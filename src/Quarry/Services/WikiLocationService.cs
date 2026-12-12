@@ -194,9 +194,19 @@ namespace Quarry.Services
         public IReadOnlyList<MapSector> GetFinishedSectorsOnMap(int achievementId, int mapId)
         {
             var rows = this.GetRows(achievementId);
+            IReadOnlyList<MapSector> sectors = null;
+            var haveSectors = this.currentMapService.TryGetSectors(mapId, out sectors);
 
-            if (rows.Count == 0 || !this.currentMapService.TryGetSectors(mapId, out var sectors))
+            if (rows.Count == 0 || !haveSectors)
             {
+                var early = $"{achievementId}/{mapId}: nothing to match (wiki rows {rows.Count}, sectors loaded {haveSectors}, sector count {sectors?.Count ?? 0})";
+
+                if (early != this.lastFinishedSectorsLog)
+                {
+                    this.lastFinishedSectorsLog = early;
+                    this.logger.Info($"Finished-step areas {early}");
+                }
+
                 return Array.Empty<MapSector>();
             }
 
