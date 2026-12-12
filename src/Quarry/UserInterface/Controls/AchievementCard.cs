@@ -129,11 +129,18 @@ namespace Quarry.UserInterface.Controls
             this.BuildChildren();
         }
 
+        private enum BadgeAction
+        {
+            None,
+            ShowPackHint,
+            ShowPathingHint,
+            Peek,
+        }
+
         private void BuildChildren()
         {
             if (this.guidance.Tier != GuidanceTier.None)
             {
-                var canPeek = this.huntService.CanPeek;
                 var packBacked = this.guidance.Tier == GuidanceTier.Tagged || this.guidance.Tier == GuidanceTier.Route;
                 var description = this.guidance.Describe();
 
@@ -149,15 +156,60 @@ namespace Quarry.UserInterface.Controls
 
                 UiStyle.ApplyShadow(this.badgeLabel, this.guidance.Color);
 
-                if (canPeek && packBacked)
+                // Pathing can load a pack after this card was built, so the route status is re-read on hover
+                // and on click rather than fixed at build time.
+                var packBackedCard = packBacked;
+                var baseDescription = description;
+                var badgeAction = BadgeAction.None;
+                string shownPackName = null;
+
+                void RefreshBadge()
                 {
-                    this.badgeLabel.BasicTooltipText = description + "\n\nClick to show this route in Pathing.";
-                    this.badgeLabel.Click += (s, e) => this.huntService.Peek(this.achievement.Id);
+                    string name = null;
+                    var status = packBackedCard ? this.huntService.GetRouteStatus(this.achievement.Id, out name) : RouteStatus.Ready;
+                    shownPackName = name;
+
+                    if (status == RouteStatus.PackNotLoaded)
+                    {
+                        badgeAction = BadgeAction.ShowPackHint;
+                        this.badgeLabel.BasicTooltipText = baseDescription + $"\n\nThese pins come from \"{name}\", which isn't enabled in Pathing. Turn it on in Blish's Pathing marker pack list to see them in the world.\n\nClick for details.";
+                    }
+                    else if (status == RouteStatus.PathingUnavailable)
+                    {
+                        badgeAction = BadgeAction.ShowPathingHint;
+                        this.badgeLabel.BasicTooltipText = baseDescription + "\n\nPathing isn't available, so routes can't be shown in the world.\n\nClick for details.";
+                    }
+                    else if (this.huntService.CanPeek && packBackedCard)
+                    {
+                        badgeAction = BadgeAction.Peek;
+                        this.badgeLabel.BasicTooltipText = baseDescription + "\n\nClick to show this route in Pathing.";
+                    }
+                    else
+                    {
+                        badgeAction = BadgeAction.None;
+                        this.badgeLabel.BasicTooltipText = baseDescription;
+                    }
                 }
-                else
+
+                RefreshBadge();
+                this.badgeLabel.MouseEntered += (s, e) => RefreshBadge();
+                this.badgeLabel.Click += (s, e) =>
                 {
-                    this.badgeLabel.BasicTooltipText = description;
-                }
+                    RefreshBadge();
+
+                    if (badgeAction == BadgeAction.ShowPackHint)
+                    {
+                        Windows.PackHintWindow.ShowFor(this.textureService, shownPackName);
+                    }
+                    else if (badgeAction == BadgeAction.ShowPathingHint)
+                    {
+                        Windows.PackHintWindow.ShowPathingUnavailable(this.textureService);
+                    }
+                    else if (badgeAction == BadgeAction.Peek)
+                    {
+                        this.huntService.Peek(this.achievement.Id);
+                    }
+                };
             }
 
             if (this.hereCardActions != null)
@@ -292,6 +344,12 @@ namespace Quarry.UserInterface.Controls
 
         private void AchievementCard_Click(object sender, Blish_HUD.Input.MouseEventArgs e)
         {
+            // The route badge has its own action; a click on it must not also track/untrack the card.
+            if (this.badgeLabel != null && this.badgeLabel.MouseOver)
+            {
+                return;
+            }
+
             if (this.achievementTrackerService.IsBeingTracked(this.achievement.Id))
             {
                 this.achievementTrackerService.RemoveAchievement(this.achievement.Id);

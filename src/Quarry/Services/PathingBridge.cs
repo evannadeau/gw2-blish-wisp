@@ -10,7 +10,8 @@ namespace Quarry.Services
     // PathingProbeService's GetPackInitiator/GetProp, same guards and once-per-session logging.
     // Target chain (verified against docs/PATHING-PR.md and a local clone of the Pathing module's source):
     // PathingModule.PackInitiator -> .PackState -> .CategoryStates -> SetInactive(string, bool) /
-    // GetNamespaceInactive(string). Nothing else in the module may reflect into Pathing.
+    // GetNamespaceInactive(string). TryHasCategory also reads CategoryStates._evaluatedRoot and calls its
+    // instance Find(string). Nothing else in the module may reflect into Pathing.
     public class PathingBridge : IPathingBridge
     {
         private const string PathingNamespace = "bh.community.pathing";
@@ -21,8 +22,12 @@ namespace Quarry.Services
         private object cachedCategoryStates;
         private MethodInfo getNamespaceInactiveMethod;
         private MethodInfo setInactiveMethod;
+        private FieldInfo evaluatedRootField;
+        private Type findResolvedForType;
+        private MethodInfo findMethod;
         private bool loggedMissing;
         private bool loggedShapeMismatch;
+        private bool loggedCategoryTreeUnreadable;
 
         public PathingBridge(Logger logger)
         {
@@ -49,6 +54,62 @@ namespace Quarry.Services
             catch (Exception ex)
             {
                 this.LogShapeMismatchOnce(ex);
+                return false;
+            }
+        }
+
+        // GetNamespaceInactive returns false for a namespace Pathing has never heard of, so it can't tell
+        // "active" from "pack not loaded". Pathing's own lookup is _evaluatedRoot.Find(ns) (null when the
+        // category isn't there); call the same thing. _evaluatedRoot is null until Pathing has evaluated
+        // its categories -- that's "unknown" (false), not "missing". If the tree can't be read this returns
+        // false, so callers show nothing extra.
+        public bool TryHasCategory(string categoryNamespace, out bool exists)
+        {
+            exists = false;
+
+            var categoryStates = this.ResolveCategoryStates();
+            if (categoryStates is null)
+            {
+                return false;
+            }
+
+            try
+            {
+                this.evaluatedRootField = this.evaluatedRootField ?? categoryStates.GetType().GetField("_evaluatedRoot", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+                var root = this.evaluatedRootField?.GetValue(categoryStates);
+
+                if (this.evaluatedRootField is null)
+                {
+                    this.LogCategoryTreeUnreadableOnce(null);
+                    return false;
+                }
+
+                if (root is null)
+                {
+                    return false;
+                }
+
+                var rootType = root.GetType();
+                if (this.findResolvedForType != rootType)
+                {
+                    this.findResolvedForType = rootType;
+                    this.findMethod = rootType.GetMethod("Find", BindingFlags.Instance | BindingFlags.Public, null, new[] { typeof(string) }, null);
+                }
+
+                if (this.findMethod is null)
+                {
+                    this.LogCategoryTreeUnreadableOnce(null);
+                    return false;
+                }
+
+                var found = this.findMethod.Invoke(root, new object[] { categoryNamespace });
+
+                exists = found != null;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                this.LogCategoryTreeUnreadableOnce(ex);
                 return false;
             }
         }
@@ -94,6 +155,9 @@ namespace Quarry.Services
             this.cachedCategoryStates = null;
             this.getNamespaceInactiveMethod = null;
             this.setInactiveMethod = null;
+            this.evaluatedRootField = null;
+            this.findResolvedForType = null;
+            this.findMethod = null;
 
             var packInitiator = GetProp(moduleInstance, "PackInitiator");
             var packState = GetProp(packInitiator, "PackState");
@@ -173,6 +237,19 @@ namespace Quarry.Services
             // dead for everyone running both modules. Once per session, so it can't flood.
             this.loggedShapeMismatch = true;
             this.logger.Error(ex, "Pathing bridge: Pathing's CategoryStates shape didn't match what we expect; hunt mode will do nothing until this is fixed.");
+        }
+
+        private void LogCategoryTreeUnreadableOnce(Exception ex)
+        {
+            if (this.loggedCategoryTreeUnreadable)
+            {
+                return;
+            }
+
+            // Separate from the shape-mismatch flag so a failure here can't hide (or be hidden by) a hunt-mode
+            // failure. Error for the same reason: it means Pathing changed its internals.
+            this.loggedCategoryTreeUnreadable = true;
+            this.logger.Error(ex, "Pathing bridge: couldn't read Pathing's category tree (_evaluatedRoot.Find); the pack-not-enabled hint won't show until this is fixed.");
         }
     }
 }

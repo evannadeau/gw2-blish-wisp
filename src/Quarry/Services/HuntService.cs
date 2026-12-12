@@ -31,6 +31,9 @@ namespace Quarry.Services
         private readonly Dictionary<int, List<string>> enabledNamespacesByAchievementId = new Dictionary<int, List<string>>();
         private readonly Dictionary<int, List<string>> peekNamespacesByAchievementId = new Dictionary<int, List<string>>();
 
+        // Packs already reported as not loaded in Pathing this session, so the log line fires once per pack.
+        private readonly HashSet<string> loggedUnloadedPacks = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         // A snapshot, not the live dictionary: PersistenceService.Save walks this while a map change can
         // be mutating it.
         public IReadOnlyDictionary<int, List<string>> HuntEnabledNamespaces
@@ -72,6 +75,80 @@ namespace Quarry.Services
                     this.enabledNamespacesByAchievementId[entry.Key] = new List<string>(entry.Value);
                 }
             }
+        }
+
+        // "Not loaded" = Pathing's category tree was readable and holds none of the route's namespaces,
+        // i.e. the pack isn't enabled in Blish. If the tree can't be read (TryHasCategory false) the
+        // answer is Ready, never a guessed hint.
+        private readonly Dictionary<int, string> lastLoggedRouteStatus = new Dictionary<int, string>();
+
+        private void LogRouteStatusChange(int achievementId, string status, int namespaceCount, int readable, int found)
+        {
+            lock (this.stateLock)
+            {
+                if (this.lastLoggedRouteStatus.TryGetValue(achievementId, out var last) && last == status)
+                {
+                    return;
+                }
+
+                this.lastLoggedRouteStatus[achievementId] = status;
+            }
+
+            this.logger.Info($"Route status for achievement {achievementId}: {status} (namespaces {namespaceCount}, readable in Pathing {readable}, present {found}).");
+        }
+
+        public RouteStatus GetRouteStatus(int achievementId, out string packName)
+        {
+            packName = null;
+
+            if (!this.markerPackIndexService.TryGet(achievementId, out AchievementRoute route))
+            {
+                return RouteStatus.Ready;
+            }
+
+            if (!this.pathingBridge.IsAvailable)
+            {
+                return RouteStatus.PathingUnavailable;
+            }
+
+            var namespaces = route.Objectives.Select(o => o.Namespace).Where(ns => !string.IsNullOrEmpty(ns)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+            var readable = 0;
+            var found = 0;
+
+            foreach (var ns in namespaces)
+            {
+                if (this.pathingBridge.TryHasCategory(ns, out var exists))
+                {
+                    readable++;
+
+                    if (exists)
+                    {
+                        found++;
+                    }
+                }
+            }
+
+            // Ready when there is nothing to check, when the tree couldn't be read for some namespace, or when any namespace is present.
+            var ready = namespaces.Count == 0 || readable < namespaces.Count || found > 0;
+            this.LogRouteStatusChange(achievementId, ready ? "Ready" : "PackNotLoaded", namespaces.Count, readable, found);
+
+            if (ready)
+            {
+                return RouteStatus.Ready;
+            }
+
+            packName = string.Join(", ", route.Packs);
+
+            lock (this.stateLock)
+            {
+                if (this.loggedUnloadedPacks.Add(packName))
+                {
+                    this.logger.Info($"Route for achievement {achievementId} is in pack \"{packName}\", which Pathing hasn't loaded.");
+                }
+            }
+
+            return RouteStatus.PackNotLoaded;
         }
 
         public void Peek(int achievementId)

@@ -38,7 +38,7 @@ namespace Quarry.Services
         // forces an old cache to rebuild rather than silently keep the wrong shape.
         // Schema 6 (2.0.7): TmfLib 3 rewrote the parser and builds category namespaces itself; rebuild
         // rather than trust namespaces the 2.x parser wrote, since hunt mode hands them to Pathing.
-        private const int CacheSchema = 6;
+        private const int CacheSchema = 7;
 
         // A trail is a path, not a point, so "how far away is it" means "how far to the nearest point on
         // it" -- which needs samples along it, not one position. Sample by *distance* rather than by
@@ -242,6 +242,7 @@ namespace Quarry.Services
             }
 
             MapSlice slice;
+            var friendlyName = displayName;
 
             try
             {
@@ -261,6 +262,7 @@ namespace Quarry.Services
                     return;
                 }
 
+                friendlyName = FriendlyPackName(pack, displayName);
                 slice = pack.LoadAll(CategoryIndex.Build(new[] { (pack, pack.Categories) }), loadTrailData: true);
             }
             catch (Exception ex)
@@ -325,7 +327,7 @@ namespace Quarry.Services
                     }
                 }
 
-                _ = route.Packs.Add(displayName);
+                _ = route.Packs.Add(friendlyName);
 
                 var categoryNamespace = record.Category?.Namespace;
                 int added;
@@ -500,6 +502,28 @@ namespace Quarry.Services
                 this.logger.Warn(ex, $"MarkerPackIndexService: failed to read {CacheFileName}; rebuilding the index.");
                 return null;
             }
+        }
+
+        // The name Pathing's pack list shows is the pack's top-level category DisplayName, not the file name.
+        private static string FriendlyPackName(Pack pack, string fallback)
+        {
+            try
+            {
+                foreach (var child in pack.Categories.Children)
+                {
+                    var name = child.DisplayName;
+                    if (!string.IsNullOrWhiteSpace(name))
+                    {
+                        return name.Trim();
+                    }
+                }
+            }
+            catch
+            {
+                // Fall through to the file name.
+            }
+
+            return fallback;
         }
 
         private static bool PacksMatch(IReadOnlyList<PackCacheEntry> cached, IReadOnlyList<PackCacheEntry> current)

@@ -593,6 +593,7 @@ namespace Quarry
             this.cornerIcon?.Dispose();
             this.window?.Dispose();
             this.overviewWindow?.Dispose();
+            PackHintWindow.CloseCurrent();
 
             if (this.huntRevertOnUnload.Value)
             {
