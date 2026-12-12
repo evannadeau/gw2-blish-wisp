@@ -69,7 +69,7 @@ namespace Quarry
 
         protected override void DefineSettings(SettingCollection settings)
         {
-            this.autoSave = settings.DefineSetting("AutoSave", false, () => "Auto save every 5 minutes", () => "Auto save tracked achievements, windows and their positions every 5 minutes");
+            this.autoSave = settings.DefineSetting("AutoSave", false, () => "Also auto save every 5 minutes", () => "Saves tracked achievements, window sizes and the Target List position every 5 minutes, as protection against a crash. They are always saved when Blish exits or the module is disabled, and shortly after you track or untrack an achievement.");
 
             this.limitAchievements = settings.DefineSetting("LimitAchievements", true, () => "Limit Achievements to 15", () => "This will limit the maximum of achievements to 15. If it's disabled expect performance and usability issues.");
 
