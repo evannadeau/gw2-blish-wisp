@@ -50,6 +50,8 @@ namespace Quarry.UserInterface.Windows
 
         private AchievementTableEntry achievement;
         private int? objectiveIndex;
+        private string chipSignature = string.Empty;
+        private bool disposed;
         private FlowPanel contentPanel;
         private Label pinLabel;
         private bool isPinned;
@@ -78,6 +80,7 @@ namespace Quarry.UserInterface.Windows
             this.externalImageService = externalImageService;
             this.achievementTrackerService = achievementTrackerService;
             this.manager = manager;
+            this.achievementService.PlayerAchievementsLoaded += this.AchievementService_PlayerAchievementsLoaded;
 
             var texture = contentsManager.GetTexture("window_blank.png");
             this.ConstructWindow(texture, new Rectangle(0, 0, WindowWidth, WindowHeight), new Rectangle(0, 30, WindowWidth, WindowHeight - 30));
@@ -150,8 +153,43 @@ namespace Quarry.UserInterface.Windows
             this.RebuildContent();
         }
 
+        // New API data arrives on a background thread. The chips (and the Next line) are only built when
+        // the content is, so without this a step the API just confirmed stayed "ticked by you" until the
+        // next click. Rebuild only when a chip's state actually changed, so the scroll position isn't
+        // reset by every poll.
+        private void AchievementService_PlayerAchievementsLoaded()
+        {
+            GameService.Overlay.QueueMainThreadUpdate(gameTime =>
+            {
+                if (this.disposed || this.achievement is null || this.chipSignature == this.ComputeChipSignature())
+                {
+                    return;
+                }
+
+                this.RebuildContent();
+            });
+        }
+
+        private string ComputeChipSignature()
+        {
+            if (this.achievement is null)
+            {
+                return string.Empty;
+            }
+
+            return string.Concat(Enumerable.Range(0, this.GetEntries().Count).Select(i => (int)this.GetChipState(i)));
+        }
+
+        protected override void DisposeControl()
+        {
+            this.disposed = true;
+            this.achievementService.PlayerAchievementsLoaded -= this.AchievementService_PlayerAchievementsLoaded;
+            base.DisposeControl();
+        }
+
         private void RebuildContent()
         {
+            this.chipSignature = this.ComputeChipSignature();
             this.contentPanel?.Dispose();
 
             this.contentPanel = new FlowPanel
