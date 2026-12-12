@@ -6,5 +6,6 @@ namespace Quarry.Models
         NotLoaded,
         NoCategoryForMap,
         NoPermission,
+        ApiUnreachable,
     }
 }

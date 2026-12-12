@@ -1,4 +1,5 @@
-﻿using Quarry.WikiData.Achievement;
+﻿using Quarry.Models;
+using Quarry.WikiData.Achievement;
 using Gw2Sharp.WebApi.V2.Models;
 using System;
 using System.Collections.Generic;
@@ -28,6 +29,19 @@ namespace Quarry.Interfaces
         IReadOnlyDictionary<int, AccountAchievement> PlayerAchievementsById { get; }
 
         IReadOnlyDictionary<int, AchievementTableEntry> AchievementsById { get; }
+
+        // Ok once the account's achievements are in; otherwise why not (yet). Read it, don't cache it:
+        // the permission part is checked live.
+        AchievementApiStatus ApiStatus { get; }
+
+        // Raised when a player-achievements fetch fails (ApiUnreachable) or the first subtoken arrives
+        // (Loading may become NoPermission); a success raises PlayerAchievementsLoaded instead.
+        event Action ApiStatusChanged;
+
+        // Called once Blish has delivered this module's API subtoken, or by Module after a 20 s wait
+        // without one. Until then ApiStatus says Loading, not NoPermission: the permissions aren't known
+        // yet, and a healthy key shouldn't flash a warning.
+        void MarkSubtokenReceived();
 
         event Action PlayerAchievementsLoaded;
 

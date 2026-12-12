@@ -83,6 +83,8 @@ namespace Quarry.UserInterface.Windows
         private Image openQuarryIcon;
         private Label menuGlyph;
         private Label hereStripHeaderLabel;
+        // The status text the strip is showing (NoPermission/ApiUnreachable), else null.
+        private string hereStripStatusText;
         private ContextMenuStrip windowMenu;
         private Point windowSize;
         private EventHandler<Blish_HUD.Input.MouseEventArgs> currentNearestWaypointHandler;
@@ -467,6 +469,11 @@ namespace Quarry.UserInterface.Windows
 
             this.hereStripRows.Clear();
 
+            this.hereStripStatusText = result?.Reason == HereResultReason.NoPermission ? AchievementApiStatusText.For(AchievementApiStatus.NoPermission)
+                : result?.Reason == HereResultReason.ApiUnreachable ? AchievementApiStatusText.For(AchievementApiStatus.ApiUnreachable)
+                : null;
+            this.hereStripHeaderLabel.BasicTooltipText = this.hereStripStatusText;
+
             var headerText = this.BuildHereStripHeaderText(result, out var shown);
 
             this.hereStripHeaderLabel.Visible = headerText != null;
@@ -508,9 +515,9 @@ namespace Quarry.UserInterface.Windows
                 return $"HERE  {mapName}: no guided achievements yet";
             }
 
-            if (result.Reason == HereResultReason.NoPermission)
+            if (result.Reason == HereResultReason.NoPermission || result.Reason == HereResultReason.ApiUnreachable)
             {
-                return "HERE  achievement permissions not granted";
+                return "HERE  " + this.hereStripStatusText;
             }
 
             // HereService doesn't know about the tracked set -- filter here so a candidate you just
@@ -684,10 +691,13 @@ namespace Quarry.UserInterface.Windows
             }
 
             // Until the account's achievements land, nothing is known to be finished -- so every
-            // objective looks outstanding and the answers are confidently wrong. Say we don't know yet.
+            // objective looks outstanding and the answers are confidently wrong. Say "loading" only while
+            // it is; a permission or API problem is said once, in the Here strip, not on every row.
             if (this.achievementService.PlayerAchievements is null)
             {
-                rowControls.NextLabel.Text = "Loading achievement data…";
+                rowControls.NextLabel.Text = this.achievementService.ApiStatus == AchievementApiStatus.Loading
+                    ? AchievementApiStatusText.For(AchievementApiStatus.Loading)
+                    : string.Empty;
                 rowControls.NextLabel.BasicTooltipText = null;
                 return null;
             }
@@ -1027,6 +1037,12 @@ namespace Quarry.UserInterface.Windows
 
                 this.hereStripHeaderLabel.Location = new Point(4, y);
                 this.hereStripHeaderLabel.Width = this.ContentRegion.Width - 8;
+
+                // A status line is one line at any window width: trimmed to fit, the whole text in the tooltip.
+                if (this.hereStripStatusText != null)
+                {
+                    this.hereStripHeaderLabel.Text = StringUtils.TrimNameToWidth("HERE  " + this.hereStripStatusText, this.hereStripHeaderLabel.Width - 4, UiStyle.SectionFont);
+                }
                 y += HereHeaderHeight;
 
                 foreach (var controls in this.hereStripRows)

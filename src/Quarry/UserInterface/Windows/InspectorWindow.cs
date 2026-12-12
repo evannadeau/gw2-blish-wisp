@@ -55,6 +55,8 @@ namespace Quarry.UserInterface.Windows
         private FlowPanel contentPanel;
         private Label pinLabel;
         private bool isPinned;
+        // The status the content was last built with: a change rebuilds it, an unchanged Ok doesn't.
+        private AchievementApiStatus builtApiStatus;
 
         public InspectorWindow(
             ContentsManager contentsManager,
@@ -119,6 +121,29 @@ namespace Quarry.UserInterface.Windows
             UiStyle.ApplyShadow(this.pinLabel, UiStyle.TextSecondary);
 
             this.pinLabel.Click += (s, e) => this.TogglePin();
+
+            this.achievementService.PlayerAchievementsLoaded += this.AchievementService_ApiStatusMayHaveChanged;
+            this.achievementService.ApiStatusChanged += this.AchievementService_ApiStatusMayHaveChanged;
+        }
+
+        // Both events arrive off the main thread. Only a status change rebuilds, so the regular poll
+        // doesn't reset the content (or its scroll) under the user once progress is in.
+        private void AchievementService_ApiStatusMayHaveChanged()
+        {
+            GameService.Overlay.QueueMainThreadUpdate(gameTime =>
+            {
+                if (this.achievement != null && this.achievementService.ApiStatus != this.builtApiStatus)
+                {
+                    this.RebuildContent();
+                }
+            });
+        }
+
+        protected override void DisposeControl()
+        {
+            this.achievementService.PlayerAchievementsLoaded -= this.AchievementService_ApiStatusMayHaveChanged;
+            this.achievementService.ApiStatusChanged -= this.AchievementService_ApiStatusMayHaveChanged;
+            base.DisposeControl();
         }
 
         public override void PaintBeforeChildren(SpriteBatch spriteBatch, Rectangle bounds)
@@ -191,6 +216,7 @@ namespace Quarry.UserInterface.Windows
         {
             this.chipSignature = this.ComputeChipSignature();
             this.contentPanel?.Dispose();
+            this.builtApiStatus = this.achievementService.ApiStatus;
 
             this.contentPanel = new FlowPanel
             {
@@ -229,6 +255,7 @@ namespace Quarry.UserInterface.Windows
 
             UiStyle.ApplyTextPrimary(nameLabel);
 
+            this.BuildApiStatusLine(contentWidth);
             this.BuildChipRow(null);
 
             var description = this.achievement.Description;
@@ -269,6 +296,8 @@ namespace Quarry.UserInterface.Windows
 
             UiStyle.ApplyShadow(breadcrumb, UiStyle.TextSecondary);
             breadcrumb.Click += (s, e) => this.SetAchievement(this.achievement);
+
+            this.BuildApiStatusLine(contentWidth);
 
             // Load-test 2026-09-13: the objective's text (often a full sentence for TEXT_LIST
             // achievements) sitting above the chip row read as if it belonged to the breadcrumb rather
@@ -711,6 +740,31 @@ namespace Quarry.UserInterface.Windows
                 default:
                     return System.Array.Empty<(string, string)>();
             }
+        }
+
+        // Without the account's progress every chip looks not done and the NEXT line is left out, so
+        // say why rather than leave it looking like a fresh start. Nothing when progress is in. One
+        // line: trimmed to fit, the whole text in the tooltip.
+        private void BuildApiStatusLine(int contentWidth)
+        {
+            var text = AchievementApiStatusText.For(this.builtApiStatus);
+
+            if (text is null)
+            {
+                return;
+            }
+
+            var label = new Label
+            {
+                Parent = this.contentPanel,
+                Text = StringUtils.TrimNameToWidth(text, contentWidth - 4, UiStyle.BodyFont),
+                Font = UiStyle.BodyFont,
+                Height = 16,
+                Width = contentWidth,
+                BasicTooltipText = text,
+            };
+
+            UiStyle.ApplyShadow(label, UiStyle.NearDone);
         }
 
         // No bearing arrow: Blish 1.3.0 does expose the avatar's facing vector (GameService.Gw2Mumble.

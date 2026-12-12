@@ -81,6 +81,7 @@ namespace Quarry.Services
             // achievements whose wiki row order differs from the API's.
             this.achievementService.ApiAchievementsLoaded += this.InvalidateCacheAndNotify;
             this.achievementService.PlayerAchievementsLoaded += this.InvalidateCacheAndNotify;
+            this.achievementService.ApiStatusChanged += this.InvalidateCacheAndNotify;
             this.bitAlignmentService.AlignmentLoaded += this.OnAlignmentLoaded;
             this.currentMapService.Changed += this.InvalidateCache;
             this.markerPackIndexService.Changed += this.InvalidateCacheAndNotify;
@@ -379,11 +380,13 @@ namespace Quarry.Services
 
             if (this.achievementService.PlayerAchievements is null)
             {
+                var apiStatus = this.achievementService.ApiStatus;
+
                 return new HereResult
                 {
-                    Reason = this.gw2ApiManager.HasPermissions(new[] { TokenPermission.Account, TokenPermission.Progression })
-                        ? HereResultReason.NotLoaded
-                        : HereResultReason.NoPermission,
+                    Reason = apiStatus == AchievementApiStatus.NoPermission ? HereResultReason.NoPermission
+                        : apiStatus == AchievementApiStatus.ApiUnreachable ? HereResultReason.ApiUnreachable
+                        : HereResultReason.NotLoaded,
                 };
             }
 

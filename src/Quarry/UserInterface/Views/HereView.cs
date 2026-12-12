@@ -344,6 +344,7 @@ namespace Quarry.UserInterface.Views
                 {
                     if (!this.IsStale(requestId, mapIdAtRequest, cancellationToken))
                     {
+                        this.headerLabel.BasicTooltipText = null;
                         this.headerLabel.Text = $"{this.currentMapService.MapName ?? "This map"}: couldn't load achievements — try again shortly.";
                     }
                 });
@@ -395,6 +396,7 @@ namespace Quarry.UserInterface.Views
             this.lastCandidates = System.Array.Empty<HereCandidate>();
             this.UpdateTrackTheseButton();
 
+            this.headerLabel.BasicTooltipText = null;
             this.headerLabel.Text = hidden.Count == 0
                 ? "Nothing hidden."
                 : $"Hidden: {hidden.Count} achievement(s), anywhere. Unhide from a card's + menu.";
@@ -408,6 +410,7 @@ namespace Quarry.UserInterface.Views
         private void RenderLiveList(HereResult result, IReadOnlyList<HereCandidate> anywhere)
         {
             var mapName = this.currentMapService.MapName ?? "This map";
+            this.headerLabel.BasicTooltipText = null;
 
             if (result.Reason == HereResultReason.NoCategoryForMap)
             {
@@ -415,9 +418,12 @@ namespace Quarry.UserInterface.Views
                     ? $"{mapName}: only guided achievements shown here."
                     : $"{mapName}: Core Tyria not supported yet.";
             }
-            else if (result.Reason == HereResultReason.NoPermission)
+            else if (result.Reason == HereResultReason.NoPermission || result.Reason == HereResultReason.ApiUnreachable)
             {
-                this.headerLabel.Text = $"{mapName}: achievement permissions not granted for this API key.";
+                // One line: trimmed to fit if it must, the whole text in the tooltip.
+                var statusText = AchievementApiStatusText.For(result.Reason == HereResultReason.NoPermission ? AchievementApiStatus.NoPermission : AchievementApiStatus.ApiUnreachable);
+                this.headerLabel.Text = StringUtils.TrimNameToWidth(statusText, this.headerLabel.Width - 4, UiStyle.HeaderFont);
+                this.headerLabel.BasicTooltipText = statusText;
             }
             else if (result.Reason == HereResultReason.NotLoaded)
             {

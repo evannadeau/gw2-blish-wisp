@@ -39,6 +39,9 @@ namespace Quarry.Services
         private Task trackAchievementProgressTask;
         private bool permissionsWarningLogged;
         private bool loadRetryScheduled;
+        // Set when the last player-achievements fetch threw, cleared when one succeeds.
+        private volatile bool playerAchievementsLoadFailed;
+        private volatile bool subtokenReceived;
         private CancellationTokenSource trackAchievementProgressCancellationTokenSource;
         private readonly CancellationTokenSource apiAchievementsCancellationTokenSource = new CancellationTokenSource();
 
@@ -52,6 +55,27 @@ namespace Quarry.Services
         public IEnumerable<AccountAchievement> PlayerAchievements { get; private set; }
 
         public IReadOnlyDictionary<int, AccountAchievement> PlayerAchievementsById { get; private set; } = new Dictionary<int, AccountAchievement>();
+
+        // An earlier snapshot still counts as Ok after a failed refresh: the progress shown is just a poll old.
+        public AchievementApiStatus ApiStatus =>
+            this.PlayerAchievements != null ? AchievementApiStatus.Ok
+            : !this.subtokenReceived ? AchievementApiStatus.Loading
+            : !this.gw2ApiManager.HasPermissions(new[] { TokenPermission.Account, TokenPermission.Progression }) ? AchievementApiStatus.NoPermission
+            : this.playerAchievementsLoadFailed ? AchievementApiStatus.ApiUnreachable
+            : AchievementApiStatus.Loading;
+
+        public event Action ApiStatusChanged;
+
+        public void MarkSubtokenReceived()
+        {
+            if (this.subtokenReceived)
+            {
+                return;
+            }
+
+            this.subtokenReceived = true;
+            this.ApiStatusChanged?.Invoke();
+        }
 
         public IReadOnlyList<AchievementTableEntry> Achievements { get; private set; }
 
@@ -795,6 +819,7 @@ namespace Quarry.Services
                         // refresh leaves the previous snapshot in place rather than half of a new one.
                         this.PlayerAchievements = byId.Values.ToList();
                         this.PlayerAchievementsById = byId;
+                        this.playerAchievementsLoadFailed = false;
 
                         lock (this.ManualCompletedSync)
                         {
@@ -835,6 +860,12 @@ namespace Quarry.Services
                     catch (Exception ex)
                     {
                         this.logger.Warn(ex, "Exception occured during refresh of player achievements. Skipping this time.");
+
+                        if (!this.playerAchievementsLoadFailed)
+                        {
+                            this.playerAchievementsLoadFailed = true;
+                            this.ApiStatusChanged?.Invoke();
+                        }
                     }
 
                     this.TrackAchievementProgress();
