@@ -45,6 +45,7 @@ namespace Quarry.UserInterface.Controls
         private readonly string title;
 
         private GlowButton eye;
+        private bool disposedCard;
         private Label hideLabel;
         private Label badgeLabel;
         private ContextMenuStrip hereMenu;
@@ -122,6 +123,7 @@ namespace Quarry.UserInterface.Controls
 
             this.BasicTooltipText = this.progress.RemainingText;
 
+            this.achievementTrackerService.AchievementTracked += this.Tracker_AchievementTracked;
             this.achievementTrackerService.AchievementUntracked += this.Tracker_AchievementUntracked;
 
             this.BuildChildren();
@@ -176,6 +178,10 @@ namespace Quarry.UserInterface.Controls
                     Checked = this.achievementTrackerService.IsBeingTracked(this.achievement.Id),
                     BasicTooltipText = this.achievementTrackerService.IsBeingTracked(this.achievement.Id) ? "Drop this" : "Target this",
                 };
+
+                // The card's own click does the tracking; the button also flips itself on a click, which
+                // could leave it out of step. Re-read the real state once both have run.
+                this.eye.Click += (s, e) => this.QueueEyeSync();
             }
         }
 
@@ -251,13 +257,37 @@ namespace Quarry.UserInterface.Controls
             }
         }
 
+        private void Tracker_AchievementTracked(int achievementId)
+        {
+            if (this.achievement.Id == achievementId)
+            {
+                this.QueueEyeSync();
+            }
+        }
+
         private void Tracker_AchievementUntracked(int achievementId)
         {
-            if (this.achievement.Id == achievementId && this.eye != null)
+            if (this.achievement.Id == achievementId)
             {
-                this.eye.Checked = false;
-                this.eye.BasicTooltipText = "Target this";
+                this.QueueEyeSync();
             }
+        }
+
+        private void QueueEyeSync()
+        {
+            GameService.Overlay.QueueMainThreadUpdate(_ => this.SyncEye());
+        }
+
+        private void SyncEye()
+        {
+            if (this.eye == null || this.disposedCard)
+            {
+                return;
+            }
+
+            var tracked = this.achievementTrackerService.IsBeingTracked(this.achievement.Id);
+            this.eye.Checked = tracked;
+            this.eye.BasicTooltipText = tracked ? "Drop this" : "Target this";
         }
 
         private void AchievementCard_Click(object sender, Blish_HUD.Input.MouseEventArgs e)
@@ -409,6 +439,8 @@ namespace Quarry.UserInterface.Controls
 
         protected override void DisposeControl()
         {
+            this.disposedCard = true;
+            this.achievementTrackerService.AchievementTracked -= this.Tracker_AchievementTracked;
             this.achievementTrackerService.AchievementUntracked -= this.Tracker_AchievementUntracked;
 
             this.hereMenu?.Dispose();
