@@ -13,6 +13,8 @@ namespace Quarry.Services
     // Show* call -- a pinned copy stops being the default and lives on its own, closed the normal way.
     public class InspectorWindowManager : IInspectorWindowManager
     {
+        private static readonly Logger Logger = Logger.GetLogger<InspectorWindowManager>();
+
         private readonly GraphicsService graphicsService;
         private readonly ContentsManager contentsManager;
         private readonly IAchievementService achievementService;
@@ -63,7 +65,18 @@ namespace Quarry.Services
         public void ShowAchievement(AchievementTableEntry achievement)
         {
             var window = this.GetOrCreateDefaultWindow();
-            window.SetAchievement(achievement);
+
+            // Building the content can throw (it reads live API, pin and wiki data). Without this the click
+            // did nothing and logged nothing; log it and still show whatever was built.
+            try
+            {
+                window.SetAchievement(achievement);
+            }
+            catch (System.Exception ex)
+            {
+                Logger.Warn(ex, $"Inspector: couldn't build content for achievement {achievement?.Id}.");
+            }
+
             window.Show();
         }
 
