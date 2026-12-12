@@ -29,7 +29,11 @@ namespace Quarry.UserInterface.Views
         private Task delayTask;
         private CancellationTokenSource delayCancellationToken;
         private TextBox searchBar;
+        private const string LoadingMessage = "Loading achievements from the Guild Wars 2 API...";
+        private const string LoadFailedMessage = "Couldn't get achievement data from the Guild Wars 2 API. Trying again in 5 minutes. Details are in the Blish log.";
+
         private Action apiAchievementsLoadedHandler;
+        private Action apiAchievementsLoadFailedHandler;
 
         public AchievementTrackerView(
             IAchievementItemOverviewFactory achievementItemOverviewFactory,
@@ -97,13 +101,13 @@ namespace Quarry.UserInterface.Views
 
             var apiErrorLabel = new Label()
             {
-                Text = "Weren't able to gather needed information from the API or it is still ongoing. Consult the log for details. Retrying every 5 minutes",
+                Text = LoadingMessage,
                 Parent = buildPanel,
                 Font = GameService.Content.DefaultFont18,
                 AutoSizeHeight = true,
                 Width = 250,
                 WrapText = true,
-                TextColor = Microsoft.Xna.Framework.Color.Red,
+                TextColor = Microsoft.Xna.Framework.Color.White,
             };
 
             apiErrorLabel.Visible = false;
@@ -126,6 +130,18 @@ namespace Quarry.UserInterface.Views
 
                 this.achievementService.ApiAchievementsLoaded += this.apiAchievementsLoadedHandler;
 
+                // Loading is the normal state at startup; only a failed attempt turns it into an error.
+                void ShowApiState()
+                {
+                    var failed = this.achievementService.ApiAchievementsFailed;
+                    apiErrorLabel.Text = failed ? LoadFailedMessage : LoadingMessage;
+                    apiErrorLabel.TextColor = failed ? Microsoft.Xna.Framework.Color.Red : Microsoft.Xna.Framework.Color.White;
+                }
+
+                this.apiAchievementsLoadFailedHandler = () => GameService.Overlay.QueueMainThreadUpdate(gameTime => ShowApiState());
+                this.achievementService.ApiAchievementsLoadFailed += this.apiAchievementsLoadFailedHandler;
+
+                ShowApiState();
                 this.searchBar.Enabled = false;
                 apiErrorLabel.Visible = true;
             }
@@ -140,6 +156,11 @@ namespace Quarry.UserInterface.Views
             if (this.apiAchievementsLoadedHandler != null)
             {
                 this.achievementService.ApiAchievementsLoaded -= this.apiAchievementsLoadedHandler;
+            }
+
+            if (this.apiAchievementsLoadFailedHandler != null)
+            {
+                this.achievementService.ApiAchievementsLoadFailed -= this.apiAchievementsLoadFailedHandler;
             }
 
             this.delayCancellationToken?.Cancel();

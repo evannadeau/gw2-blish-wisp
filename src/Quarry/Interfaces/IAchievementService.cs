@@ -33,6 +33,12 @@ namespace Quarry.Interfaces
 
         event Action ApiAchievementsLoaded;
 
+        // True from a failed attempt at the GW2 API's achievement groups/categories until the next
+        // attempt starts; the Quarry tab shows "loading" until then, not an error.
+        bool ApiAchievementsFailed { get; }
+
+        event Action ApiAchievementsLoadFailed;
+
         bool HasFinishedAchievement(int achievementId);
 
         bool HasFinishedAchievementBit(int achievementId, int positionIndex);

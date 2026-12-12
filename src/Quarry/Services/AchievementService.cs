@@ -79,6 +79,10 @@ namespace Quarry.Services
 
         public event Action ApiAchievementsLoaded;
 
+        public event Action ApiAchievementsLoadFailed;
+
+        public bool ApiAchievementsFailed { get; private set; }
+
         public AchievementService(ContentsManager contentsManager, Gw2ApiManager gw2ApiManager, Logger logger, DirectoriesManager directoriesManager, Func<IPersistenceService> getPersistenceService, ITextureService textureService, Func<IBitAlignmentService> getBitAlignmentService)
         {
             this.contentsManager = contentsManager;
@@ -479,6 +483,7 @@ namespace Quarry.Services
         private async Task InitializeApiAchievements(CancellationToken cancellationToken = default)
         {
             this.logger.Debug("Getting achievement data from api");
+            this.ApiAchievementsFailed = false;
 
             try
             {
@@ -505,6 +510,8 @@ namespace Quarry.Services
             catch (Exception ex)
             {
                 this.logger.Warn(ex, "Failed getting api achievements. Retrying in 5 minutes");
+                this.ApiAchievementsFailed = true;
+                this.ApiAchievementsLoadFailed?.Invoke();
 
                 try
                 {
