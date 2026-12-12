@@ -21,11 +21,13 @@ namespace Quarry.Services
         private readonly IBitAlignmentService bitAlignmentService;
         private readonly IWikiLocationService wikiLocationService;
         private readonly ICurrentMapService currentMapService;
+        private readonly IGatheredPinService gatheredPinService;
         private readonly Logger logger;
 
-        public NearestObjectiveService(IMarkerPackIndexService markerPackIndexService, IAchievementService achievementService, IBitAlignmentService bitAlignmentService, IWikiLocationService wikiLocationService, ICurrentMapService currentMapService, Logger logger)
+        public NearestObjectiveService(IMarkerPackIndexService markerPackIndexService, IAchievementService achievementService, IBitAlignmentService bitAlignmentService, IWikiLocationService wikiLocationService, ICurrentMapService currentMapService, IGatheredPinService gatheredPinService, Logger logger)
         {
             this.currentMapService = currentMapService;
+            this.gatheredPinService = gatheredPinService;
             this.logger = logger;
             this.markerPackIndexService = markerPackIndexService;
             this.achievementService = achievementService;
@@ -306,7 +308,11 @@ namespace Quarry.Services
 
                     if (objective.Bit < 0)
                     {
-                        untagged.Add(objective);
+                        // Pathing's own saved "gathered" state: a pin the player already took is not left.
+                        if (!this.gatheredPinService.IsGathered(objective.Guid))
+                        {
+                            untagged.Add(objective);
+                        }
                     }
                     else if (!this.achievementService.HasFinishedBitIndex(achievementId, objective.Bit))
                     {

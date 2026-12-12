@@ -38,7 +38,8 @@ namespace Quarry.Services
         // forces an old cache to rebuild rather than silently keep the wrong shape.
         // Schema 6 (2.0.7): TmfLib 3 rewrote the parser and builds category namespaces itself; rebuild
         // rather than trust namespaces the 2.x parser wrote, since hunt mode hands them to Pathing.
-        private const int CacheSchema = 6;
+        // Schema 7: objectives carry the POI's GUID, so the gathered-pin filter can match Pathing's saved state.
+        private const int CacheSchema = 7;
 
         // A trail is a path, not a point, so "how far away is it" means "how far to the nearest point on
         // it" -- which needs samples along it, not one position. Sample by *distance* rather than by
@@ -327,6 +328,12 @@ namespace Quarry.Services
 
                 _ = route.Packs.Add(displayName);
 
+                string objectiveGuid = null;
+                if (attributes.TryGetAttribute("guid", out var guidAttribute))
+                {
+                    objectiveGuid = GatheredPinService.NormaliseBase64Guid(guidAttribute.Value);
+                }
+
                 var categoryNamespace = record.Category?.Namespace;
                 int added;
 
@@ -366,6 +373,7 @@ namespace Quarry.Services
                         Z = z,
                         IsTrail = false,
                         Waypoint = objectiveWaypoint,
+                        Guid = objectiveGuid,
                     });
 
                     added = 1;

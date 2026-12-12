@@ -62,6 +62,8 @@ namespace Quarry.Services
 
         public IMarkerPackIndexService MarkerPackIndexService { get; private set; }
 
+        public IGatheredPinService GatheredPinService { get; private set; }
+
         public INearestObjectiveService NearestObjectiveService { get; private set; }
 
         public IWikiLocationService WikiLocationService { get; private set; }
@@ -93,7 +95,8 @@ namespace Quarry.Services
             this.MarkerPackIndexService = new MarkerPackIndexService(this.directoriesManager, this.logger);
             this.WikiSubpageDataService = new WikiSubpageDataService(this.contentsManager, this.logger);
             this.WikiLocationService = new WikiLocationService(this.AchievementService, this.WikiSubpageDataService, this.BitAlignmentService, this.CurrentMapService, this.logger);
-            this.NearestObjectiveService = new NearestObjectiveService(this.MarkerPackIndexService, this.AchievementService, this.BitAlignmentService, this.WikiLocationService, this.CurrentMapService, this.logger);
+            this.GatheredPinService = new GatheredPinService(this.directoriesManager, this.logger);
+            this.NearestObjectiveService = new NearestObjectiveService(this.MarkerPackIndexService, this.AchievementService, this.BitAlignmentService, this.WikiLocationService, this.CurrentMapService, this.GatheredPinService, this.logger);
 
             // Phase 31: constructed before HereService, which takes it as a dependency.
             var hereExclusionService = new HereExclusionService(this.logger);
