@@ -120,7 +120,7 @@ namespace Quarry.UserInterface.Windows
 
         public override void PaintBeforeChildren(SpriteBatch spriteBatch, Rectangle bounds)
         {
-            WindowBodyPainter.PaintBody(spriteBatch, this, this.ContentRegion, showLeftAccent: false);
+            WindowBodyPainter.PaintBody(spriteBatch, this, WindowBodyPainter.BodyRegion(this), showLeftAccent: false);
             base.PaintBeforeChildren(spriteBatch, bounds);
         }
 

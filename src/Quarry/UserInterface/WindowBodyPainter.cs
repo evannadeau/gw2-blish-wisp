@@ -25,6 +25,15 @@ namespace Quarry.UserInterface
         // resolve to anything. Flag at the load-test: if it doesn't show, drop this rather than chase it.
         private static AsyncTexture2D LeftAccent => leftAccent ?? (leftAccent = AsyncTexture2D.FromAssetId(605025));
 
+        // A little under the 40px title bar; the title bar texture is drawn on top afterwards and its
+        // bottom edge is partly transparent.
+        private const int BodyTop = 34;
+
+        // Everything under the title bar, right of the sidebar (if any). Painting only ContentRegion
+        // left see-through bands between the title bar, the tabs and the content.
+        public static Rectangle BodyRegion(Control window, int sidebarWidth = 0)
+            => new Rectangle(sidebarWidth, BodyTop, window.Width - sidebarWidth, window.Height - BodyTop);
+
         public static void PaintBody(SpriteBatch spriteBatch, Control ctrl, Rectangle contentRegion, bool showLeftAccent)
         {
             spriteBatch.DrawOnCtrl(ctrl, ContentService.Textures.Pixel, contentRegion, UiStyle.WindowBody);

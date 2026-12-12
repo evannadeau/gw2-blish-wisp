@@ -162,7 +162,7 @@ namespace Quarry.UserInterface.Windows
 
         public override void PaintBeforeChildren(SpriteBatch spriteBatch, Rectangle bounds)
         {
-            WindowBodyPainter.PaintBody(spriteBatch, this, this.ContentRegion, showLeftAccent: false);
+            WindowBodyPainter.PaintBody(spriteBatch, this, WindowBodyPainter.BodyRegion(this), showLeftAccent: false);
 
             // Phase 35: the Here strip's top edge -- separates "what you're doing" (targets, above) from
             // "what you could add" (the strip, below). Only drawn when the strip has content; y is kept
