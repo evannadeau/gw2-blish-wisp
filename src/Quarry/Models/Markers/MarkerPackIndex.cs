@@ -73,6 +73,11 @@ namespace Quarry.Models.Markers
         // exact. Carried through to RemainingObjective.AreaHint so the tooltip can say so.
         public string SectorName { get; set; }
 
+        // The POI's GUID attribute as a hyphenated lowercase string, matching the ids in Pathing's saved
+        // timers.txt. Null when the POI had none (trail objectives, old cache entries), which just means
+        // it can't be matched against gathered state.
+        public string Guid { get; set; }
+
         // Pack (default, and what the cache holds) or Wiki, which is computed at runtime and never cached.
         public ObjectiveSource Source { get; set; }
     }
