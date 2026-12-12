@@ -48,6 +48,8 @@ namespace Quarry.Services
 
         public IHereExclusionService HereExclusionService { get; private set; }
 
+        public IDismissedPinService DismissedPinService { get; private set; }
+
         // Phase 33a: the Here list's cap, read by HereView and Module's toast path. Default 10 --
         // the product rule's cap stays the default.
         public SettingEntry<int> HereCap { get; private set; }
@@ -95,8 +97,10 @@ namespace Quarry.Services
             this.MarkerPackIndexService = new MarkerPackIndexService(this.directoriesManager, this.logger);
             this.WikiSubpageDataService = new WikiSubpageDataService(this.contentsManager, this.logger);
             this.WikiLocationService = new WikiLocationService(this.AchievementService, this.WikiSubpageDataService, this.BitAlignmentService, this.CurrentMapService, this.logger);
+            var dismissedPinService = new DismissedPinService(this.logger);
+            this.DismissedPinService = dismissedPinService;
             this.GatheredPinService = new GatheredPinService(this.directoriesManager, this.logger);
-            this.NearestObjectiveService = new NearestObjectiveService(this.MarkerPackIndexService, this.AchievementService, this.BitAlignmentService, this.WikiLocationService, this.CurrentMapService, this.GatheredPinService, this.logger);
+            this.NearestObjectiveService = new NearestObjectiveService(this.MarkerPackIndexService, this.AchievementService, this.BitAlignmentService, this.WikiLocationService, this.CurrentMapService, this.DismissedPinService, this.GatheredPinService, this.logger);
 
             // Phase 31: constructed before HereService, which takes it as a dependency.
             var hereExclusionService = new HereExclusionService(this.logger);
@@ -120,9 +124,9 @@ namespace Quarry.Services
             this.HuntService = huntService;
 
             this.AchievementCardFactory = new AchievementCardFactory(this.AchievementTrackerService, this.AchievementService, this.TextureService, this.HuntService, this.NearestObjectiveService, this.CurrentMapService);
-            this.InspectorWindowManager = new InspectorWindowManager(this.graphicsService, this.contentsManager, this.AchievementService, this.WikiSubpageDataService, this.BitAlignmentService, this.HuntService, this.NearestObjectiveService, this.CurrentMapService, this.FormattedLabelHtmlService, this.ExternalImageService, this.AchievementTrackerService);
+            this.InspectorWindowManager = new InspectorWindowManager(this.graphicsService, this.contentsManager, this.AchievementService, this.WikiSubpageDataService, this.BitAlignmentService, this.HuntService, this.NearestObjectiveService, this.DismissedPinService, this.CurrentMapService, this.FormattedLabelHtmlService, this.ExternalImageService, this.AchievementTrackerService);
             this.AchievementItemOverviewFactory = new AchievementItemOverviewFactory(this.AchievementCardFactory, this.AchievementService, this.BitAlignmentService);
-            this.PersistenceService = new PersistenceService(this.directoriesManager, achievementTrackerService, this.logger, achievementService, this.HuntService, this.HereExclusionService, autoSave);
+            this.PersistenceService = new PersistenceService(this.directoriesManager, achievementTrackerService, this.logger, achievementService, this.HuntService, this.HereExclusionService, this.DismissedPinService, autoSave);
 
             await this.HereService.LoadAsync(cancellationToken);
             await achievementService.LoadAsync(cancellationToken);
@@ -137,6 +141,7 @@ namespace Quarry.Services
             achievementTrackerService.Load(this.PersistenceService);
             huntService.Load(this.PersistenceService);
             hereExclusionService.Load(this.PersistenceService);
+            dismissedPinService.Load(this.PersistenceService);
         }
     }
 }

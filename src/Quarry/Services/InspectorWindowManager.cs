@@ -22,6 +22,7 @@ namespace Quarry.Services
         private readonly IBitAlignmentService bitAlignmentService;
         private readonly IHuntService huntService;
         private readonly INearestObjectiveService nearestObjectiveService;
+        private readonly IDismissedPinService dismissedPinService;
         private readonly ICurrentMapService currentMapService;
         private readonly IFormattedLabelHtmlService formattedLabelHtmlService;
         private readonly IExternalImageService externalImageService;
@@ -44,6 +45,7 @@ namespace Quarry.Services
             IBitAlignmentService bitAlignmentService,
             IHuntService huntService,
             INearestObjectiveService nearestObjectiveService,
+            IDismissedPinService dismissedPinService,
             ICurrentMapService currentMapService,
             IFormattedLabelHtmlService formattedLabelHtmlService,
             IExternalImageService externalImageService,
@@ -56,6 +58,7 @@ namespace Quarry.Services
             this.bitAlignmentService = bitAlignmentService;
             this.huntService = huntService;
             this.nearestObjectiveService = nearestObjectiveService;
+            this.dismissedPinService = dismissedPinService;
             this.currentMapService = currentMapService;
             this.formattedLabelHtmlService = formattedLabelHtmlService;
             this.externalImageService = externalImageService;
@@ -121,6 +124,7 @@ namespace Quarry.Services
                 this.bitAlignmentService,
                 this.huntService,
                 this.nearestObjectiveService,
+                this.dismissedPinService,
                 this.currentMapService,
                 this.formattedLabelHtmlService,
                 this.externalImageService,

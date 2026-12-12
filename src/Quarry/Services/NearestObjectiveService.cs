@@ -21,11 +21,13 @@ namespace Quarry.Services
         private readonly IBitAlignmentService bitAlignmentService;
         private readonly IWikiLocationService wikiLocationService;
         private readonly ICurrentMapService currentMapService;
+        private readonly IDismissedPinService dismissedPinService;
         private readonly IGatheredPinService gatheredPinService;
         private readonly Logger logger;
 
-        public NearestObjectiveService(IMarkerPackIndexService markerPackIndexService, IAchievementService achievementService, IBitAlignmentService bitAlignmentService, IWikiLocationService wikiLocationService, ICurrentMapService currentMapService, IGatheredPinService gatheredPinService, Logger logger)
+        public NearestObjectiveService(IMarkerPackIndexService markerPackIndexService, IAchievementService achievementService, IBitAlignmentService bitAlignmentService, IWikiLocationService wikiLocationService, ICurrentMapService currentMapService, IDismissedPinService dismissedPinService, IGatheredPinService gatheredPinService, Logger logger)
         {
+            this.dismissedPinService = dismissedPinService;
             this.currentMapService = currentMapService;
             this.gatheredPinService = gatheredPinService;
             this.logger = logger;
@@ -173,6 +175,37 @@ namespace Quarry.Services
         public bool HasAnyObjectives(int achievementId)
             => this.markerPackIndexService.TryGet(achievementId, out _) || this.wikiLocationService.HasAnyLocations(achievementId);
 
+        // The unlabelled pin the NEAREST line would point at, ignoring the tagged/wiki precedence: the
+        // Inspector's "Stop guiding" button dismisses exactly this one.
+        private AchievementObjective NearestUntaggedPin(int achievementId, int mapId, Vector3 player)
+        {
+            if (!this.markerPackIndexService.TryGet(achievementId, out var route))
+            {
+                return null;
+            }
+
+            return route.Objectives
+                .Where(o => o.MapId == mapId && o.Bit < 0 && !this.dismissedPinService.IsDismissed(achievementId, o) && !this.gatheredPinService.IsGathered(o.Guid))
+                .OrderBy(o => ObjectiveGeometry.DistanceMetres(player, o))
+                .FirstOrDefault();
+        }
+
+        public bool HasUndismissedUntaggedPin(int achievementId, int mapId)
+            => this.NearestUntaggedPin(achievementId, mapId, Vector3.Zero) != null;
+
+        public bool DismissNearestUntaggedPin(int achievementId, int mapId, Vector3 player)
+        {
+            var pin = this.NearestUntaggedPin(achievementId, mapId, player);
+
+            if (pin is null)
+            {
+                return false;
+            }
+
+            this.dismissedPinService.Dismiss(achievementId, pin.MapId, pin.X, pin.Z);
+            return true;
+        }
+
         public IReadOnlyList<string> Waypoints(int achievementId)
             => this.markerPackIndexService.TryGet(achievementId, out var route) ? (IReadOnlyList<string>)route.Waypoints.ToList() : System.Array.Empty<string>();
 
@@ -308,8 +341,9 @@ namespace Quarry.Services
 
                     if (objective.Bit < 0)
                     {
-                        // Pathing's own saved "gathered" state: a pin the player already took is not left.
-                        if (!this.gatheredPinService.IsGathered(objective.Guid))
+                        // Pathing's own saved "gathered" state: a pin the player already took is not left,
+                        // and neither is one the player dismissed in the Inspector.
+                        if (!this.dismissedPinService.IsDismissed(achievementId, objective) && !this.gatheredPinService.IsGathered(objective.Guid))
                         {
                             untagged.Add(objective);
                         }

@@ -20,6 +20,7 @@ namespace Quarry.Services
         private readonly AchievementService achievementService;
         private readonly IHuntService huntService;
         private readonly IHereExclusionService hereExclusionService;
+        private readonly IDismissedPinService dismissedPinService;
         private Storage storage;
         private Task autoSaveTask;
         private CancellationTokenSource autoSaveCancellationTokenSource;
@@ -35,6 +36,7 @@ namespace Quarry.Services
             AchievementService achievementService,
             IHuntService huntService,
             IHereExclusionService hereExclusionService,
+            IDismissedPinService dismissedPinService,
             Blish_HUD.Settings.SettingEntry<bool> autoSave)
         {
             this.directoriesManager = directoriesManager;
@@ -43,6 +45,7 @@ namespace Quarry.Services
             this.achievementService = achievementService;
             this.huntService = huntService;
             this.hereExclusionService = hereExclusionService;
+            this.dismissedPinService = dismissedPinService;
             this.autoSaveSetting = autoSave;
             this.autoSaveSetting.SettingChanged += this.AutoSaveSetting_SettingChanged;
 
@@ -154,6 +157,8 @@ namespace Quarry.Services
                 // this method rebuilds Storage from scratch every time.
                 storage.HiddenAchievements = this.hereExclusionService.HiddenAchievementIds.ToList();
                 storage.SnoozedAchievements = this.hereExclusionService.SnoozedUntilUtc.ToDictionary(kv => kv.Key, kv => kv.Value);
+
+                storage.DismissedPins = this.dismissedPinService.Snapshot();
 
                 storage.TrackWindowLocationX = achievementTrackWindowLocationX;
                 storage.TrackWindowLocationY = achievementTrackWindowLocationY;
