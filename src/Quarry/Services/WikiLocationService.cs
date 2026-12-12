@@ -313,6 +313,11 @@ namespace Quarry.Services
             }
         }
 
+        private static readonly Dictionary<string, string> SectorNameAliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "Lyssa High Road", "Lyssa Low Road" },
+        };
+
         private static MapSector FindSectorMatch(IReadOnlyList<MapSector> sectors, IReadOnlyList<string> placeNames)
         {
             if (sectors is null || sectors.Count == 0 || placeNames is null)
@@ -322,9 +327,14 @@ namespace Quarry.Services
 
             foreach (var place in placeNames)
             {
+                // The wiki and the game's own text sometimes name an area differently from the API's sector
+                // list; Informed Politics' "Lyssa High Road" is the API's "Lyssa Low Road" (checked against
+                // a gathered pin's position and Regions of Tyria's text, 2026-12-11).
+                var wanted = SectorNameAliases.TryGetValue(place ?? string.Empty, out var alias) ? alias : place;
+
                 foreach (var sector in sectors)
                 {
-                    if (string.Equals(place, sector.Name, StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(wanted, sector.Name, StringComparison.OrdinalIgnoreCase))
                     {
                         return sector;
                     }
