@@ -42,6 +42,7 @@ namespace Quarry.UserInterface.Windows
         private readonly IBitAlignmentService bitAlignmentService;
         private readonly IHuntService huntService;
         private readonly INearestObjectiveService nearestObjectiveService;
+        private readonly IDismissedPinService dismissedPinService;
         private readonly ICurrentMapService currentMapService;
         private readonly IFormattedLabelHtmlService formattedLabelHtmlService;
         private readonly IExternalImageService externalImageService;
@@ -61,6 +62,7 @@ namespace Quarry.UserInterface.Windows
             IBitAlignmentService bitAlignmentService,
             IHuntService huntService,
             INearestObjectiveService nearestObjectiveService,
+            IDismissedPinService dismissedPinService,
             ICurrentMapService currentMapService,
             IFormattedLabelHtmlService formattedLabelHtmlService,
             IExternalImageService externalImageService,
@@ -73,6 +75,7 @@ namespace Quarry.UserInterface.Windows
             this.bitAlignmentService = bitAlignmentService;
             this.huntService = huntService;
             this.nearestObjectiveService = nearestObjectiveService;
+            this.dismissedPinService = dismissedPinService;
             this.currentMapService = currentMapService;
             this.formattedLabelHtmlService = formattedLabelHtmlService;
             this.externalImageService = externalImageService;
@@ -799,6 +802,50 @@ namespace Quarry.UserInterface.Windows
 
                     _ = Blish_HUD.ClipboardUtil.WindowsClipboardService.SetTextAsync(suggestion.Code);
                     ScreenNotification.ShowNotification(suggestion.Name is null ? "Waypoint copied" : $"Copied {suggestion.Name}");
+                };
+            }
+
+            // Untagged pack pins can never be marked done, so this is the manual way to stop the NEAREST
+            // line pointing at one the player already finished.
+            if (this.nearestObjectiveService.HasUndismissedUntaggedPin(this.achievement.Id, this.currentMapService.MapId))
+            {
+                var stopButton = new StandardButton
+                {
+                    Parent = actionsPanel,
+                    Text = "Stop guiding to nearest pin",
+                    Width = 170,
+                    Height = 26,
+                    BasicTooltipText = "Hides the unlabelled pin nearest you for this achievement. Saved.",
+                };
+
+                stopButton.Click += (s, e) =>
+                {
+                    var player = GameService.Gw2Mumble.PlayerCharacter.Position;
+
+                    if (this.nearestObjectiveService.DismissNearestUntaggedPin(this.achievement.Id, this.currentMapService.MapId, player))
+                    {
+                        this.RebuildContent();
+                    }
+                };
+            }
+
+            var dismissedCount = this.dismissedPinService.Count(this.achievement.Id);
+
+            if (dismissedCount > 0)
+            {
+                var undoButton = new StandardButton
+                {
+                    Parent = actionsPanel,
+                    Text = $"Undo ({dismissedCount})",
+                    Width = 80,
+                    Height = 26,
+                    BasicTooltipText = "Brings back the pin you hid last for this achievement.",
+                };
+
+                undoButton.Click += (s, e) =>
+                {
+                    _ = this.dismissedPinService.UndoLast(this.achievement.Id);
+                    this.RebuildContent();
                 };
             }
 

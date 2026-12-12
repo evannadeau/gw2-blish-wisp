@@ -23,6 +23,12 @@ namespace Quarry.Interfaces
 
         IReadOnlyList<string> Waypoints(int achievementId);
 
+        // Unlabelled marker-pack pins the player can still dismiss on this map (see IDismissedPinService).
+        bool HasUndismissedUntaggedPin(int achievementId, int mapId);
+
+        // Dismisses the undismissed unlabelled pin nearest the player; false when there is none.
+        bool DismissNearestUntaggedPin(int achievementId, int mapId, Vector3 player);
+
         // The waypoint to take to reach whatever is left nearest on this map -- measured from that
         // objective, not from the player, and chosen from the map's REAL waypoints (the API knows where
         // they are). A marker pack's own waypoint annotations sit on markers hundreds of metres from the

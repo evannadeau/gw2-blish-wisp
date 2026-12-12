@@ -24,6 +24,10 @@ namespace Quarry.Models.Persistence
         // namespaces *we* enabled (leaf + inactive ancestors), so untracking reverts only what we touched.
         public Dictionary<int, List<string>> HuntEnabledNamespaces { get; set; } = new Dictionary<int, List<string>>();
 
+        // Unlabelled marker-pack pins the player dismissed, per achievement id. Owned at runtime by
+        // DismissedPinService; this is only its on-disk shape. Defaults empty so older files load.
+        public Dictionary<int, List<DismissedPin>> DismissedPins { get; set; } = new Dictionary<int, List<DismissedPin>>();
+
         public int TrackWindowLocationX { get; set; } = -1;
 
         public int TrackWindowLocationY { get; set; } = -1;
