@@ -189,6 +189,42 @@ namespace Quarry.Services
             return false;
         }
 
+        public IReadOnlyList<MapSector> GetFinishedSectorsOnMap(int achievementId, int mapId)
+        {
+            var rows = this.GetRows(achievementId);
+
+            if (rows.Count == 0 || !this.currentMapService.TryGetSectors(mapId, out var sectors))
+            {
+                return Array.Empty<MapSector>();
+            }
+
+            var result = new List<MapSector>();
+
+            foreach (var row in rows)
+            {
+                if (row.HasCoordinate)
+                {
+                    continue;
+                }
+
+                var bit = this.bitAlignmentService.MapRowToBit(achievementId, row.Row);
+
+                if (bit < 0 || !this.achievementService.HasFinishedBitIndex(achievementId, bit))
+                {
+                    continue;
+                }
+
+                var sector = FindSectorMatch(sectors, row.PlaceNames);
+
+                if (sector != null && !result.Contains(sector))
+                {
+                    result.Add(sector);
+                }
+            }
+
+            return result;
+        }
+
         private static MapSector FindSectorMatch(IReadOnlyList<MapSector> sectors, IReadOnlyList<string> placeNames)
         {
             if (sectors is null || sectors.Count == 0 || placeNames is null)

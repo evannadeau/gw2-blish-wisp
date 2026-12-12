@@ -23,5 +23,9 @@ namespace Quarry.Interfaces
         // meaningful to call once GetRemainingOnMap is empty: a row that matched a sector already resolved
         // one tier better, through GetRemainingOnMap, and checking again here would double-count it.
         bool HasAreaOnlyRemaining(int achievementId, int mapId);
+
+        // Sectors on this map named by a wiki row of this achievement whose step is finished (by the API
+        // or by a manual tick). Unlabelled pack pins inside one of these belong to a finished step.
+        IReadOnlyList<Quarry.Models.MapSector> GetFinishedSectorsOnMap(int achievementId, int mapId);
     }
 }

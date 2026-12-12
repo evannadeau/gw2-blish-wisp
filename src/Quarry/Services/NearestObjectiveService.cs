@@ -334,7 +334,19 @@ namespace Quarry.Services
             // well cover steps the pack never tagged.
             if (remaining.Count == 0)
             {
-                remaining.AddRange(untagged);
+                // An untagged pin can't be ticked off itself, but if it lies inside the area of a step that
+                // is finished, it belonged to that step -- so it stops counting.
+                var finishedSectors = this.wikiLocationService.GetFinishedSectorsOnMap(achievementId, mapId);
+
+                foreach (var pin in untagged)
+                {
+                    var point = new Vector2(pin.X, pin.Z);
+
+                    if (!finishedSectors.Any(sector => sector.Contains(point)))
+                    {
+                        remaining.Add(pin);
+                    }
+                }
             }
 
             return remaining;
