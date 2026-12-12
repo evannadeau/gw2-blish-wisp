@@ -82,7 +82,6 @@ namespace Quarry.UserInterface.Windows
             this.externalImageService = externalImageService;
             this.achievementTrackerService = achievementTrackerService;
             this.manager = manager;
-            this.achievementService.PlayerAchievementsLoaded += this.AchievementService_PlayerAchievementsLoaded;
 
             var texture = contentsManager.GetTexture("window_blank.png");
             this.ConstructWindow(texture, new Rectangle(0, 0, WindowWidth, WindowHeight), new Rectangle(0, 30, WindowWidth, WindowHeight - 30));
@@ -122,28 +121,8 @@ namespace Quarry.UserInterface.Windows
 
             this.pinLabel.Click += (s, e) => this.TogglePin();
 
-            this.achievementService.PlayerAchievementsLoaded += this.AchievementService_ApiStatusMayHaveChanged;
-            this.achievementService.ApiStatusChanged += this.AchievementService_ApiStatusMayHaveChanged;
-        }
-
-        // Both events arrive off the main thread. Only a status change rebuilds, so the regular poll
-        // doesn't reset the content (or its scroll) under the user once progress is in.
-        private void AchievementService_ApiStatusMayHaveChanged()
-        {
-            GameService.Overlay.QueueMainThreadUpdate(gameTime =>
-            {
-                if (this.achievement != null && this.achievementService.ApiStatus != this.builtApiStatus)
-                {
-                    this.RebuildContent();
-                }
-            });
-        }
-
-        protected override void DisposeControl()
-        {
-            this.achievementService.PlayerAchievementsLoaded -= this.AchievementService_ApiStatusMayHaveChanged;
-            this.achievementService.ApiStatusChanged -= this.AchievementService_ApiStatusMayHaveChanged;
-            base.DisposeControl();
+            this.achievementService.PlayerAchievementsLoaded += this.AchievementService_DataOrStatusChanged;
+            this.achievementService.ApiStatusChanged += this.AchievementService_DataOrStatusChanged;
         }
 
         public override void PaintBeforeChildren(SpriteBatch spriteBatch, Rectangle bounds)
@@ -178,15 +157,21 @@ namespace Quarry.UserInterface.Windows
             this.RebuildContent();
         }
 
-        // New API data arrives on a background thread. The chips (and the Next line) are only built when
-        // the content is, so without this a step the API just confirmed stayed "ticked by you" until the
-        // next click. Rebuild only when a chip's state actually changed, so the scroll position isn't
-        // reset by every poll.
-        private void AchievementService_PlayerAchievementsLoaded()
+        // New API data and API status changes arrive on a background thread. The chips, the Next line
+        // and the status line are only built when the content is, so without this a step the API just
+        // confirmed stayed "ticked by you" until the next click. Rebuild only when a chip's state or the
+        // API status actually changed, so the scroll position isn't reset by every poll. One handler for
+        // both events, so a poll that changes both rebuilds once.
+        private void AchievementService_DataOrStatusChanged()
         {
             GameService.Overlay.QueueMainThreadUpdate(gameTime =>
             {
-                if (this.disposed || this.achievement is null || this.chipSignature == this.ComputeChipSignature())
+                if (this.disposed || this.achievement is null)
+                {
+                    return;
+                }
+
+                if (this.achievementService.ApiStatus == this.builtApiStatus && this.chipSignature == this.ComputeChipSignature())
                 {
                     return;
                 }
@@ -208,7 +193,8 @@ namespace Quarry.UserInterface.Windows
         protected override void DisposeControl()
         {
             this.disposed = true;
-            this.achievementService.PlayerAchievementsLoaded -= this.AchievementService_PlayerAchievementsLoaded;
+            this.achievementService.PlayerAchievementsLoaded -= this.AchievementService_DataOrStatusChanged;
+            this.achievementService.ApiStatusChanged -= this.AchievementService_DataOrStatusChanged;
             base.DisposeControl();
         }
 
