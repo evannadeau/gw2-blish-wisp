@@ -21,5 +21,8 @@ namespace Quarry.Interfaces
         // own Update loop) -- same rule extended to every live Inspector (default and pinned). Called
         // from Module.Update().
         void Update();
+
+        // Applies the "Esc closes Inspector windows" setting to every live Inspector and to any opened later.
+        void SetCanCloseWithEscape(bool canCloseWithEscape);
     }
 }

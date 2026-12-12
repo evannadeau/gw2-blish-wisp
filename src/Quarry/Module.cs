@@ -4,6 +4,7 @@ using Blish_HUD.Input;
 using Blish_HUD.Modules;
 using Blish_HUD.Modules.Managers;
 using Blish_HUD.Settings;
+using Quarry.Interfaces;
 using Quarry.Models;
 using Quarry.Services;
 using Quarry.UserInterface.Views;
@@ -28,6 +29,7 @@ namespace Quarry
         private AchievementOverviewWindow overviewWindow;
         private AchievementTrackWindow window;
         private CornerIcon cornerIcon;
+        private IEscapeForwardingService escapeForwardingService;
         private bool purposelyHidden;
         private SettingEntry<bool> autoSave;
         private SettingEntry<bool> limitAchievements;
@@ -37,6 +39,9 @@ namespace Quarry
         private SettingEntry<bool> huntMode;
         private SettingEntry<bool> autoUntrackCompleted;
         private SettingEntry<bool> huntRevertOnUnload;
+        private SettingEntry<bool> escClosesOverview;
+        private SettingEntry<bool> escClosesTargetList;
+        private SettingEntry<bool> escClosesInspector;
         private SettingEntry<HereGuidanceFilter> hereGuidanceFilter;
         private SettingEntry<int> hereCap;
         private SettingEntry<KeyBinding> toggleTrackWindowKeyBind;
@@ -88,6 +93,12 @@ namespace Quarry
             this.hereCap.SetRange(5, 15);
 
             this.huntRevertOnUnload = settings.DefineSetting("HuntRevertOnUnload", false, () => "Revert hunt routes on disable", () => "Turn off every route this module enabled when the module is disabled. Leave off to keep routes visible in Pathing across a restart.");
+
+            this.escClosesOverview = settings.DefineSetting("EscClosesOverview", true, () => "Esc closes the Achievements window", () => "Pressing Esc closes the main Achievements window. Turn off to keep it open; close it with its X instead.");
+
+            this.escClosesTargetList = settings.DefineSetting("EscClosesTargetList", true, () => "Esc closes the Target List", () => "Pressing Esc closes the Target List. Turn off to keep it open; close it with its X or the keybind instead.");
+
+            this.escClosesInspector = settings.DefineSetting("EscClosesInspector", true, () => "Esc closes Inspector windows", () => "Pressing Esc closes Inspector windows, pinned ones included. Turn off to keep them open; close them with their X instead.");
         }
 
         protected override void Initialize()
@@ -198,6 +209,9 @@ namespace Quarry
                     new Point(savedWindowLocation.TrackWindowLocationX, savedWindowLocation.TrackWindowLocationY);
 
                 this.logger.Debug($"AchievementTrackWindowLocation -  X:{this.window.Location.X} Y:{this.window.Location.Y}");
+
+                // The Target List is created lazily, often after OnModuleLoaded applied the Esc settings.
+                this.window.CanCloseWithEscape = this.escClosesTargetList.Value;
             }
         }
 
@@ -225,6 +239,28 @@ namespace Quarry
             };
 
             this.cornerIcon.Click += (s, e) => this.overviewWindow.ToggleWindow();
+        }
+
+        private void EscClose_SettingChanged(object sender, ValueChangedEventArgs<bool> e)
+        {
+            this.ApplyEscCloseSettings();
+        }
+
+        // Blish closes a WindowBase2 on Esc when CanCloseWithEscape is true (its default); these settings
+        // let a window the user keeps open on purpose (the Target List, say) ignore Esc.
+        private void ApplyEscCloseSettings()
+        {
+            if (this.overviewWindow != null)
+            {
+                this.overviewWindow.CanCloseWithEscape = this.escClosesOverview.Value;
+            }
+
+            if (this.window != null)
+            {
+                this.window.CanCloseWithEscape = this.escClosesTargetList.Value;
+            }
+
+            this.dependencyInjectionContainer.InspectorWindowManager?.SetCanCloseWithEscape(this.escClosesInspector.Value);
         }
 
         private void ShowCornerIcon_SettingChanged(object sender, ValueChangedEventArgs<bool> e)
@@ -483,6 +519,12 @@ namespace Quarry
             this.logger.Info($"Startup timing: module load to corner icon visible took {this.loadStopwatch?.ElapsedMilliseconds ?? 0} ms");
 
             this.showCornerIcon.SettingChanged += this.ShowCornerIcon_SettingChanged;
+
+            this.ApplyEscCloseSettings();
+            this.escClosesOverview.SettingChanged += this.EscClose_SettingChanged;
+            this.escClosesTargetList.SettingChanged += this.EscClose_SettingChanged;
+            this.escClosesInspector.SettingChanged += this.EscClose_SettingChanged;
+            this.escapeForwardingService = new EscapeForwardingService();
             this.toggleTrackWindowKeyBind.Value.Activated += this.ToggleTrackWindowKeyBind_Activated;
 
             if (this.dependencyInjectionContainer.PersistenceService.Get().ShowTrackWindow)
@@ -497,6 +539,7 @@ namespace Quarry
         protected override void Update(GameTime gameTime)
         {
             this.dependencyInjectionContainer?.InspectorWindowManager?.Update();
+            this.escapeForwardingService?.Update();
 
             if (GameService.Gw2Mumble.IsAvailable && this.window != null)
             {
@@ -540,6 +583,10 @@ namespace Quarry
             // ShowCornerIcon's SettingEntry and the keybind's KeyBinding value both outlive the module
             // instance (same class as Phase 11's autoSave.SettingChanged leak) -- unsubscribe here.
             this.showCornerIcon.SettingChanged -= this.ShowCornerIcon_SettingChanged;
+            this.escClosesOverview.SettingChanged -= this.EscClose_SettingChanged;
+            this.escClosesTargetList.SettingChanged -= this.EscClose_SettingChanged;
+            this.escClosesInspector.SettingChanged -= this.EscClose_SettingChanged;
+            this.escapeForwardingService?.Dispose();
             this.toggleTrackWindowKeyBind.Value.Enabled = false;
             this.toggleTrackWindowKeyBind.Value.Activated -= this.ToggleTrackWindowKeyBind_Activated;
 

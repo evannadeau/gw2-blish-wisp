@@ -32,6 +32,7 @@ namespace Quarry.Services
         private readonly HashSet<InspectorWindow> forciblyHidden = new HashSet<InspectorWindow>();
 
         private InspectorWindow defaultWindow;
+        private bool canCloseWithEscape = true;
 
         public InspectorWindowManager(
             GraphicsService graphicsService,
@@ -115,6 +116,7 @@ namespace Quarry.Services
                 isDefault: true)
             {
                 Parent = this.graphicsService.SpriteScreen,
+                CanCloseWithEscape = this.canCloseWithEscape,
             };
 
             window.Hidden += (s, e) =>
@@ -134,6 +136,21 @@ namespace Quarry.Services
 
             this.defaultWindow = window;
             return window;
+        }
+
+        public void SetCanCloseWithEscape(bool canCloseWithEscape)
+        {
+            this.canCloseWithEscape = canCloseWithEscape;
+
+            foreach (var window in this.pinnedWindows)
+            {
+                window.CanCloseWithEscape = canCloseWithEscape;
+            }
+
+            if (this.defaultWindow != null)
+            {
+                this.defaultWindow.CanCloseWithEscape = canCloseWithEscape;
+            }
         }
 
         // ArranPell, 2026-09-13: same rule the Target List already has (Module.cs's own Update loop) --
