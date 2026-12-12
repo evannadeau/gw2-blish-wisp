@@ -59,6 +59,8 @@ namespace Quarry.Services
         // you play.
         private readonly Dictionary<int, IReadOnlyList<WikiRowLocation>> rowsByAchievementId = new Dictionary<int, IReadOnlyList<WikiRowLocation>>();
 
+        private string lastFinishedSectorsLog;
+
         public WikiLocationService(IAchievementService achievementService, IWikiSubpageDataService wikiSubpageDataService, IBitAlignmentService bitAlignmentService, ICurrentMapService currentMapService, Logger logger)
         {
             this.achievementService = achievementService;
@@ -199,14 +201,10 @@ namespace Quarry.Services
             }
 
             var result = new List<MapSector>();
+            var notes = new List<string>();
 
             foreach (var row in rows)
             {
-                if (row.HasCoordinate)
-                {
-                    continue;
-                }
-
                 var bit = this.bitAlignmentService.MapRowToBit(achievementId, row.Row);
 
                 if (bit < 0 || !this.achievementService.HasFinishedBitIndex(achievementId, bit))
@@ -214,12 +212,35 @@ namespace Quarry.Services
                     continue;
                 }
 
+                if (row.HasCoordinate)
+                {
+                    notes.Add($"row {row.Row} bit {bit}: exact coordinate, no area");
+                    continue;
+                }
+
                 var sector = FindSectorMatch(sectors, row.PlaceNames);
 
-                if (sector != null && !result.Contains(sector))
+                if (sector is null)
                 {
-                    result.Add(sector);
+                    notes.Add($"row {row.Row} bit {bit}: no sector named [{string.Join("|", row.PlaceNames ?? new List<string>())}]");
                 }
+                else
+                {
+                    notes.Add($"row {row.Row} bit {bit}: sector '{sector.Name}' ({sector.Outline?.Count ?? 0} outline pts)");
+
+                    if (!result.Contains(sector))
+                    {
+                        result.Add(sector);
+                    }
+                }
+            }
+
+            var key = $"{achievementId}/{mapId}: {string.Join("; ", notes)}";
+
+            if (key != this.lastFinishedSectorsLog)
+            {
+                this.lastFinishedSectorsLog = key;
+                this.logger.Info($"Finished-step areas {key}");
             }
 
             return result;
