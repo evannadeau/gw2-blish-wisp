@@ -145,7 +145,20 @@ namespace Quarry.Services
 
                         if (this.TryContinentToWorld(mapId, sector.Coord.X, sector.Coord.Y, out var world))
                         {
-                            sectors.Add(new MapSector { Name = sector.Name, World = world });
+                            var outline = new List<Vector2>();
+
+                            if (sector.Bounds != null)
+                            {
+                                foreach (var corner in sector.Bounds)
+                                {
+                                    if (this.TryContinentToWorld(mapId, corner.X, corner.Y, out var cornerWorld))
+                                    {
+                                        outline.Add(cornerWorld);
+                                    }
+                                }
+                            }
+
+                            sectors.Add(new MapSector { Name = sector.Name, World = world, Outline = outline });
                         }
                     }
 

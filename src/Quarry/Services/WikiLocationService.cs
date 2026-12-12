@@ -189,6 +189,135 @@ namespace Quarry.Services
             return false;
         }
 
+        public IReadOnlyList<MapSector> GetFinishedSectorsOnMap(int achievementId, int mapId)
+        {
+            IReadOnlyList<MapSector> sectors = null;
+            var haveSectors = this.currentMapService.TryGetSectors(mapId, out sectors);
+            var names = this.achievementService.AchievementsById.TryGetValue(achievementId, out var achievement)
+                ? GetEntryNames(achievement)
+                : null;
+
+            if (!haveSectors || names is null || names.Count == 0)
+            {
+                this.LogFinishedSectors($"{achievementId}/{mapId}: nothing to match (sectors loaded {haveSectors}, rows {names?.Count ?? 0})");
+                return Array.Empty<MapSector>();
+            }
+
+            // Row -> API bit depends on alignment, which is otherwise only requested when wiki rows exist.
+            _ = this.bitAlignmentService.PrefetchAsync(achievementId, achievement);
+
+            var rowsByIndex = this.GetRows(achievementId).ToDictionary(r => r.Row);
+
+            // Per sector: how many steps name it, and how many of those are finished. Several steps can
+            // share one area (three posters in Shire of Beetletun), so a sector only counts as cleared
+            // once every step that names it is finished -- finishing one must not hide the others' pins.
+            var total = new Dictionary<MapSector, int>();
+            var done = new Dictionary<MapSector, int>();
+            var notes = new List<string>();
+
+            for (var row = 0; row < names.Count; row++)
+            {
+                rowsByIndex.TryGetValue(row, out var wikiRow);
+
+                if (wikiRow != null && wikiRow.HasCoordinate)
+                {
+                    continue;
+                }
+
+                // A wiki place name when the row's subpage gave one, else the row's own text, which for
+                // area-style achievements reads "Zone: Place" (e.g. "Divinity's Reach: Ossan Quarter").
+                var places = wikiRow?.PlaceNames ?? PlaceNamesFromText(names[row]);
+                var sector = FindSectorMatch(sectors, places);
+
+                if (sector is null)
+                {
+                    continue;
+                }
+
+                total[sector] = (total.TryGetValue(sector, out var t) ? t : 0) + 1;
+
+                var bit = this.bitAlignmentService.MapRowToBit(achievementId, row);
+
+                if (bit >= 0 && this.achievementService.HasFinishedBitIndex(achievementId, bit))
+                {
+                    done[sector] = (done.TryGetValue(sector, out var d) ? d : 0) + 1;
+                }
+            }
+
+            var result = new List<MapSector>();
+
+            foreach (var pair in total)
+            {
+                var finished = done.TryGetValue(pair.Key, out var f) ? f : 0;
+                notes.Add($"'{pair.Key.Name}' {finished}/{pair.Value} done, {pair.Key.Outline?.Count ?? 0} outline pts");
+
+                if (finished == pair.Value)
+                {
+                    result.Add(pair.Key);
+                }
+            }
+
+            this.LogFinishedSectors($"{achievementId}/{mapId}: {(notes.Count == 0 ? "no row text matched a sector" : string.Join("; ", notes))}");
+
+            return result;
+        }
+
+        private readonly Dictionary<string, string> lastFinishedLogByKey = new Dictionary<string, string>();
+
+        private void LogFinishedSectors(string line)
+        {
+            var key = line.Substring(0, line.IndexOf(':'));
+
+            if (this.lastFinishedLogByKey.TryGetValue(key, out var last) && last == line)
+            {
+                return;
+            }
+
+            this.lastFinishedLogByKey[key] = line;
+            this.logger.Info($"Finished-step areas {line}");
+        }
+
+        // "Divinity's Reach: Salma District (Home)" -> ["Salma District (Home)", "Salma District"]. Only the
+        // text after the first colon is a place; a row with no colon gives nothing to match.
+        private static IReadOnlyList<string> PlaceNamesFromText(string text)
+        {
+            var colon = text?.IndexOf(':') ?? -1;
+
+            if (colon < 0)
+            {
+                return null;
+            }
+
+            var place = text.Substring(colon + 1).Trim();
+            var result = new List<string> { place };
+            var paren = place.IndexOf('(');
+
+            if (paren > 0)
+            {
+                result.Add(place.Substring(0, paren).Trim());
+            }
+
+            return result;
+        }
+
+        private static IReadOnlyList<string> GetEntryNames(AchievementTableEntry achievement)
+        {
+            switch (achievement.Description)
+            {
+                case CollectionDescription collection:
+                    return collection.EntryList.Select(e => e.DisplayName).ToList();
+                case ObjectivesDescription objectives:
+                    return objectives.EntryList.Select(e => e.DisplayName).ToList();
+                default:
+                    return null;
+            }
+        }
+
+        private static readonly Dictionary<string, string> SectorNameAliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "Lyssa High Road", "Lyssa Low Road" },
+        };
+
         private static MapSector FindSectorMatch(IReadOnlyList<MapSector> sectors, IReadOnlyList<string> placeNames)
         {
             if (sectors is null || sectors.Count == 0 || placeNames is null)
@@ -198,9 +327,14 @@ namespace Quarry.Services
 
             foreach (var place in placeNames)
             {
+                // The wiki and the game's own text sometimes name an area differently from the API's sector
+                // list; Informed Politics' "Lyssa High Road" is the API's "Lyssa Low Road" (checked against
+                // a gathered pin's position and Regions of Tyria's text, 2026-12-11).
+                var wanted = SectorNameAliases.TryGetValue(place ?? string.Empty, out var alias) ? alias : place;
+
                 foreach (var sector in sectors)
                 {
-                    if (string.Equals(place, sector.Name, StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(wanted, sector.Name, StringComparison.OrdinalIgnoreCase))
                     {
                         return sector;
                     }
