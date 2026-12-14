@@ -30,8 +30,14 @@ namespace Quarry.UserInterface.Windows
 
         private bool applyingSizeClamp;
         private readonly Tab settingsTab;
+        private readonly Tab achievementsTabRef;
+        private readonly Tab hereTabRef;
 
         // Opened from Blish's Module Settings panel ("Open Settings").
+        public void ShowAchievementsTab() { this.SelectedTab = this.achievementsTabRef; this.Show(); this.BringWindowToFront(); }
+
+        public void ShowHereTab() { this.SelectedTab = this.hereTabRef; this.Show(); this.BringWindowToFront(); }
+
         public void ShowSettingsTab()
         {
             this.SelectedTab = this.settingsTab;
@@ -93,6 +99,8 @@ namespace Quarry.UserInterface.Windows
             this.Tabs.Add(hereTab);
             this.Tabs.Add(settingsTab);
             this.settingsTab = settingsTab;
+            this.achievementsTabRef = achievementsTab;
+            this.hereTabRef = hereTab;
 
             var storage = persistenceService.Get();
             var screen = Blish_HUD.GameService.Graphics.SpriteScreen;
