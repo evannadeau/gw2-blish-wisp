@@ -61,6 +61,10 @@ namespace Quarry.UserInterface.Windows
         // True when the "Next" line just built is the pooled unlabelled-pin entry (no step selected), the only
         // case where "Stop guiding" hides what the line shows.
         private bool nextLineIsUntaggedPin;
+        private Label nextLabel;
+        private int? nextLineBitIndex;
+        private double nextRefreshAccumulator;
+        private const double NextRefreshIntervalSeconds = 1.0;
 
         public InspectorWindow(
             ContentsManager contentsManager,
@@ -766,12 +770,34 @@ namespace Quarry.UserInterface.Windows
         private void BuildNextLine(int? bitIndex)
         {
             this.nextLineIsUntaggedPin = false;
+            this.nextLabel = null;
+            this.nextLineBitIndex = bitIndex;
+            this.nextRefreshAccumulator = 0;
 
             if (this.achievementService.PlayerAchievements is null || !this.nearestObjectiveService.HasAnyObjectives(this.achievement.Id))
             {
                 return;
             }
 
+            var contentWidth = (this.contentPanel.ContentRegion.Width - ContentScrollbarAllowance);
+            var (text, hasTarget) = this.ComputeNextLine(bitIndex);
+
+            this.nextLabel = new Label
+            {
+                Parent = this.contentPanel,
+                Text = text,
+                Font = UiStyle.BodyFont,
+                WrapText = true,
+                AutoSizeHeight = true,
+                Width = contentWidth,
+            };
+
+            UiStyle.ApplyShadow(this.nextLabel, hasTarget ? UiStyle.TextPrimary : UiStyle.Rank);
+        }
+
+        // Sets nextLineIsUntaggedPin as a side effect; the text and whether there is a target come back.
+        private (string Text, bool HasTarget) ComputeNextLine(int? bitIndex)
+        {
             var mapId = this.currentMapService.MapId;
             var player = GameService.Gw2Mumble.PlayerCharacter.Position;
             var nearest = this.nearestObjectiveService.GetRemaining(this.achievement.Id, mapId, player);
@@ -789,23 +815,46 @@ namespace Quarry.UserInterface.Windows
 
             this.nextLineIsUntaggedPin = !bitIndex.HasValue && target != null && target.Bit < 0;
 
-            var contentWidth = (this.contentPanel.ContentRegion.Width - ContentScrollbarAllowance);
-
             var text = unresolved
                 ? "step not identified — this wiki row couldn't be matched to an API step"
                 : target is null ? "no route on this map" : $"{target.Name} · {target.DistanceMetres:F0} m{(target.GroundDistanceOnly ? " (ground)" : string.Empty)}";
 
-            var label = new Label
-            {
-                Parent = this.contentPanel,
-                Text = text,
-                Font = UiStyle.BodyFont,
-                WrapText = true,
-                AutoSizeHeight = true,
-                Width = contentWidth,
-            };
+            return (text, target != null);
+        }
 
-            UiStyle.ApplyShadow(label, target is null ? UiStyle.Rank : UiStyle.TextPrimary);
+        // The Next line is a live distance: refresh it in place about once a second. A change in whether
+        // it shows an unlabelled pin changes which buttons exist, so that one case rebuilds the content.
+        public override void UpdateContainer(GameTime gameTime)
+        {
+            base.UpdateContainer(gameTime);
+
+            if (!this.Visible || this.nextLabel is null)
+            {
+                return;
+            }
+
+            this.nextRefreshAccumulator += gameTime.ElapsedGameTime.TotalSeconds;
+
+            if (this.nextRefreshAccumulator < NextRefreshIntervalSeconds)
+            {
+                return;
+            }
+
+            this.nextRefreshAccumulator = 0;
+
+            var wasUntagged = this.nextLineIsUntaggedPin;
+            var (text, _) = this.ComputeNextLine(this.nextLineBitIndex);
+
+            if (wasUntagged != this.nextLineIsUntaggedPin)
+            {
+                this.RebuildContent();
+                return;
+            }
+
+            if (this.nextLabel.Text != text)
+            {
+                this.nextLabel.Text = text;
+            }
         }
 
         private void BuildTickToggle(int rowIndex, int bitIndex)
