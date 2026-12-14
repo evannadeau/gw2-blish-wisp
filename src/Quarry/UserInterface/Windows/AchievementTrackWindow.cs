@@ -25,6 +25,8 @@ namespace Quarry.UserInterface.Windows
         private const int RowHeight = 40;
         // Phase 35: 22 -> 28, to give the now-20px icons (was 16) room to re-centre at y=4.
         private const int NearestStripHeight = 22;
+        // The strip only earns its height while the NEAREST label shows; the icons live in the title bar.
+        private int StripHeight => this.nearestStripLabel != null && this.nearestStripLabel.Visible ? NearestStripHeight : 4;
         private const int SummaryRowHeight = 18;
         private const int CompactMinRows = 3;
         // Phase 33c: the session line's tooltip lists what was completed; capped so a long session
@@ -195,11 +197,8 @@ namespace Quarry.UserInterface.Windows
         {
             base.PaintAfterChildren(spriteBatch, bounds);
 
-            if (!this.IsOverlay)
-            {
-                // Smaller than the native 32px title so it stays inside the title bar.
-                spriteBatch.DrawStringOnCtrl(this, "Target List", UiStyle.SectionFont, new Rectangle(58, 6, 200, 26), UiStyle.TextPrimary);
-            }
+            // Smaller than the native 32px title so it stays inside the title bar; kept in overlay mode too.
+            spriteBatch.DrawStringOnCtrl(this, "Target List", UiStyle.SectionFont, new Rectangle(58, 6, 200, 26), UiStyle.TextPrimary);
         }
 
         public override void PaintBeforeChildren(SpriteBatch spriteBatch, Rectangle bounds)
@@ -790,7 +789,20 @@ namespace Quarry.UserInterface.Windows
             return top;
         }
 
+        private int lastStripHeight = -1;
+
         private void UpdateNearestStrip(RemainingObjective objective, int achievementId)
+        {
+            this.UpdateNearestStripCore(objective, achievementId);
+
+            if (this.StripHeight != this.lastStripHeight)
+            {
+                this.lastStripHeight = this.StripHeight;
+                this.RelayoutChildren();
+            }
+        }
+
+        private void UpdateNearestStripCore(RemainingObjective objective, int achievementId)
         {
             if (objective is null)
             {
@@ -1073,7 +1085,7 @@ namespace Quarry.UserInterface.Windows
             var hereStripHeight = this.HereStripContentHeight();
             var summaryHeight = this.sessionSummaryService.GetSummaryLine() != null ? SummaryRowHeight : 0;
 
-            return NearestStripHeight + rowsHeight + hereStripHeight + summaryHeight;
+            return this.StripHeight + rowsHeight + hereStripHeight + summaryHeight;
         }
 
         // Everything in BuildWindow that depends on ContentRegion, re-run whenever the window's Size
@@ -1086,10 +1098,10 @@ namespace Quarry.UserInterface.Windows
             }
 
             this.nearestStripLabel.Width = this.ContentRegion.Width - 116;
-            this.nearestWaypointIcon.Location = new Point(this.ContentRegion.Width - 92, 1);
-            this.openQuarryIcon.Location = new Point(this.ContentRegion.Width - 66, 1);
+            this.nearestWaypointIcon.Location = new Point(this.ContentRegion.Width - 108, -28);
+            this.openQuarryIcon.Location = new Point(this.ContentRegion.Width - 86, -28);
             this.menuGlyph.Location = new Point(this.ContentRegion.Width - 40, 0);
-            this.overlayGlyph.Location = new Point(this.ContentRegion.Width - 20, 1);
+            this.overlayGlyph.Location = new Point(this.ContentRegion.Width - 64, -28);
 
             // Phase 35: everything below the top bar is now laid out bottom-up over what's actually
             // showing, rather than the top bar/flowPanel/summary-line's fixed three-way split -- a
@@ -1143,9 +1155,9 @@ namespace Quarry.UserInterface.Windows
                 this.hereStripDividerVisible = false;
             }
 
-            this.flowPanel.Location = new Point(0, NearestStripHeight);
+            this.flowPanel.Location = new Point(0, this.StripHeight);
             this.flowPanel.Width = this.ContentRegion.Width;
-            this.flowPanel.Height = Math.Max(bottomY - NearestStripHeight, 0);
+            this.flowPanel.Height = Math.Max(bottomY - this.StripHeight, 0);
 
             this.noAchievementsLabel.Location = this.flowPanel.Location;
             this.noAchievementsLabel.Width = this.flowPanel.Width;
