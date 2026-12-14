@@ -29,6 +29,15 @@ namespace Quarry.UserInterface.Windows
         private const int ScreenMarginY = 180;
 
         private bool applyingSizeClamp;
+        private readonly Tab settingsTab;
+
+        // Opened from Blish's Module Settings panel ("Open Settings").
+        public void ShowSettingsTab()
+        {
+            this.SelectedTab = this.settingsTab;
+            this.Show();
+            this.BringWindowToFront();
+        }
 
         public AchievementOverviewWindow(
             ContentsManager contentsManager,
@@ -83,6 +92,7 @@ namespace Quarry.UserInterface.Windows
             this.Tabs.Add(achievementsTab);
             this.Tabs.Add(hereTab);
             this.Tabs.Add(settingsTab);
+            this.settingsTab = settingsTab;
 
             var storage = persistenceService.Get();
             var screen = Blish_HUD.GameService.Graphics.SpriteScreen;

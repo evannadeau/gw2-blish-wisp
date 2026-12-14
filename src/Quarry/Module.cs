@@ -1,5 +1,6 @@
 ﻿using Blish_HUD;
 using Blish_HUD.Controls;
+using Blish_HUD.Graphics.UI;
 using Blish_HUD.Input;
 using Blish_HUD.Modules;
 using Blish_HUD.Modules.Managers;
@@ -231,6 +232,15 @@ namespace Quarry
                 // The Target List is created lazily, often after OnModuleLoaded applied the Esc settings.
                 this.window.CanCloseWithEscape = this.escClosesTargetList.Value;
             }
+        }
+
+        // Blish's Manage Modules > Quarry > Module Settings: icon buttons that open our windows, like Pathing's.
+        public override IView GetSettingsView()
+        {
+            return new ModuleSettingsPanelView(
+                ("Open Settings", Blish_HUD.Content.AsyncTexture2D.FromAssetId(155052), () => this.overviewWindow?.ShowSettingsTab()),
+                ("Open Quarry", this.ContentsManager.GetTexture("achievement_icon.png"), () => this.OpenOverview()),
+                ("Open Target List", this.ContentsManager.GetTexture("track_enabled.png"), () => this.ToggleTrackWindow()));
         }
 
         private void OpenOverview()
