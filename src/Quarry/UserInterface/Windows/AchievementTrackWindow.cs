@@ -948,7 +948,7 @@ namespace Quarry.UserInterface.Windows
             this.Title = string.Empty; // drawn smaller in PaintAfterChildren
             this.Emblem = this.contentsManager.GetTexture("track_enabled.png");
 
-            this.ConstructWindow(this.texture, new Rectangle(0, 0, ConstructRect.X, ConstructRect.Y), new Rectangle(0, 30, ConstructRect.X, ConstructRect.Y - 30));
+            this.ConstructWindow(this.texture, new Rectangle(0, 0, ConstructRect.X, ConstructRect.Y), new Rectangle(0, 20, ConstructRect.X, ConstructRect.Y - 20));
 
             // ArranPell, 2026-09-13, after confirming it works well on the Quarry window (Phase 42): the same
             // drag-resize handle here. OnResized re-lays out the rows the same way a track/untrack does.

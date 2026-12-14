@@ -104,14 +104,14 @@ namespace Quarry
 
             this.huntRevertOnUnload = settings.DefineSetting("HuntRevertOnUnload", false, () => "Revert hunt routes on disable", () => "Turn off every route this module enabled when the module is disabled. Leave off to keep routes visible in Pathing across a restart.");
 
-            this.escClosesOverview = settings.DefineSetting("EscClosesOverview", true, () => "Esc closes the Achievements window", () => "Pressing Esc closes the main Achievements window. Turn off to keep it open; close it with its X instead.");
-
-            this.escClosesTargetList = settings.DefineSetting("EscClosesTargetList", true, () => "Esc closes the Target List", () => "Pressing Esc closes the Target List. Turn off to keep it open; close it with its X or the keybind instead.");
-
             this.targetListOverlay = settings.DefineSetting("TargetListOverlay", false, () => "Target List overlay mode", () => "Show the Target List as floating text with no window body. The ◐ button on the Target List flips this too.");
             this.targetListOverlayOpacity = settings.DefineSetting("TargetListOverlayOpacity", 0, () => "Overlay background opacity (%)", () => "How dark the backdrop behind the Target List is in overlay mode. 0 is fully transparent.");
             this.targetListOverlayOpacity.SetRange(0, 100);
             this.targetListHideInCombat = settings.DefineSetting("TargetListHideInCombat", false, () => "Hide the Target List in combat", () => "Hide the Target List while in combat and bring it back afterwards.");
+
+            this.escClosesOverview = settings.DefineSetting("EscClosesOverview", true, () => "Esc closes the Achievements window", () => "Pressing Esc closes the main Achievements window. Turn off to keep it open; close it with its X instead.");
+
+            this.escClosesTargetList = settings.DefineSetting("EscClosesTargetList", true, () => "Esc closes the Target List", () => "Pressing Esc closes the Target List. Turn off to keep it open; close it with its X or the keybind instead.");
 
             this.escClosesInspector = settings.DefineSetting("EscClosesInspector", true, () => "Esc closes Inspector windows", () => "Pressing Esc closes Inspector windows, pinned ones included. Turn off to keep them open; close them with their X instead.");
         }
