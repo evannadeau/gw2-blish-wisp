@@ -216,6 +216,14 @@ namespace Quarry.UserInterface.Controls
             {
                 this.BuildHereCardActions();
             }
+            else
+            {
+                // Every other card still gets a right-click menu: just Copy name. (hereMenu is simply the
+                // card's one menu; DisposeControl already cleans it up.)
+                this.hereMenu = new ContextMenuStrip();
+                this.AddCopyNameItem(this.hereMenu);
+                this.Menu = this.hereMenu;
+            }
 
             if (!this.isComplete)
             {
@@ -268,6 +276,7 @@ namespace Quarry.UserInterface.Controls
                 notInterested.Click += (s, e) => this.hereCardActions.HideIndefinitely(this.achievement.Id);
             }
 
+            this.AddCopyNameItem(this.hereMenu);
             this.Menu = this.hereMenu;
 
             this.hideLabel = new Label
@@ -493,6 +502,17 @@ namespace Quarry.UserInterface.Controls
             var shadowRect = new Rectangle(destRect.X + 1, destRect.Y + 1, destRect.Width, destRect.Height);
             spriteBatch.DrawStringOnCtrl(this, text, font, shadowRect, UiStyle.ShadowColor);
             spriteBatch.DrawStringOnCtrl(this, text, font, destRect, color);
+        }
+
+        private void AddCopyNameItem(ContextMenuStrip menu)
+        {
+            var copyName = menu.AddMenuItem("Copy name");
+            copyName.BasicTooltipText = "Copies the achievement's name. Paste it into the achievement window's search box.";
+            copyName.Click += (s, e) =>
+            {
+                _ = Blish_HUD.ClipboardUtil.WindowsClipboardService.SetTextAsync(this.achievement.Name.Trim());
+                ScreenNotification.ShowNotification("Achievement name copied");
+            };
         }
 
         protected override void DisposeControl()

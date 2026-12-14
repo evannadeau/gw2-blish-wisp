@@ -301,6 +301,19 @@ namespace Quarry.UserInterface.Windows
             var drop = menu.AddMenuItem("Drop");
             drop.Click += (s, e) => this.achievementTrackerService.RemoveAchievement(achievementId);
 
+            var copyName = menu.AddMenuItem("Copy name");
+            copyName.BasicTooltipText = "Copies the achievement's name. Paste it into the achievement window's search box.";
+            copyName.Click += (s, e) =>
+            {
+                var name = this.achievementService.Achievements?.FirstOrDefault(x => x.Id == achievementId)?.Name?.Trim();
+
+                if (!string.IsNullOrEmpty(name))
+                {
+                    _ = Blish_HUD.ClipboardUtil.WindowsClipboardService.SetTextAsync(name);
+                    ScreenNotification.ShowNotification("Achievement name copied");
+                }
+            };
+
             if (this.huntService.CanPeek && this.nearestObjectiveService.HasAnyObjectives(achievementId))
             {
                 var peek = menu.AddMenuItem("Show route in Pathing");
