@@ -48,7 +48,7 @@ namespace Quarry.UserInterface.Windows
                 // memory of Pathing's source, unchecked); regions are Pathing's too.
                 AsyncTexture2D.FromAssetId(155985),
                 new Rectangle(40, 26, 913, 691),
-                new Rectangle(70, 71, 839, 605))
+                new Rectangle(107, 71, 802, 605))
         {
             this.Title = "Quarry";
             this.Emblem = contentsManager.GetTexture("achievement_icon.png");
