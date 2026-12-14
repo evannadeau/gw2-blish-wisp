@@ -44,11 +44,11 @@ namespace Quarry.UserInterface.Windows
             Blish_HUD.Settings.SettingEntry<int> hereCap,
             Action openTrackedWindow)
             : base(
-                contentsManager.GetTexture("window_blank.png"),
-                new Rectangle(0, 0, 900, 640),
-                // Content used to end 16px past the window's right edge (clipping the right column and
-                // pushing the header buttons against it) and start 95px in, leaving a dead band beside the tabs.
-                new Rectangle(TabSidebarWidth + 18, 42, 900 - TabSidebarWidth - 18 - 8, 592))
+                // Asset 155985: the GW2 settings-window background Pathing's own window uses (id taken from
+                // memory of Pathing's source, unchecked); regions are Pathing's too.
+                AsyncTexture2D.FromAssetId(155985),
+                new Rectangle(40, 26, 913, 691),
+                new Rectangle(70, 71, 839, 605))
         {
             this.Title = "Quarry";
             this.Emblem = contentsManager.GetTexture("achievement_icon.png");
@@ -80,9 +80,8 @@ namespace Quarry.UserInterface.Windows
 
             // A saved size (from a previous resize) wins; otherwise the same screen-fraction default as
             // before Phase 42.
-            var defaultSize = new Point(
-                MathHelper.Clamp(screen.Width - ScreenMarginX, MinWindowSize.X, MaxWindowSize.X),
-                MathHelper.Clamp(screen.Height - ScreenMarginY, MinWindowSize.Y, MaxWindowSize.Y));
+            // GW2 theme: the textured background is drawn stretched, so open at its natural size (as Pathing does).
+            var defaultSize = new Point(913, 691);
 
             this.Size = storage.OverviewWindowWidth > 0 && storage.OverviewWindowHeight > 0
                 ? new Point(
@@ -124,7 +123,7 @@ namespace Quarry.UserInterface.Windows
         {
             // The body starts a few px under the sidebar (which paints over it afterwards) so no gap shows
             // between the two, as in Pathing's window; the left accent line would only add a seam there.
-            WindowBodyPainter.PaintBody(spriteBatch, this, WindowBodyPainter.BodyRegion(this, TabSidebarWidth - SidebarOverlap), showLeftAccent: false);
+            // GW2 theme: the textured background now paints the body, so no flat fill (WindowBodyPainter).
             base.PaintBeforeChildren(spriteBatch, bounds);
         }
     }
