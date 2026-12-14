@@ -1,4 +1,4 @@
-using Blish_HUD.Content;
+﻿using Blish_HUD.Content;
 using Blish_HUD.Controls;
 using Blish_HUD.Graphics.UI;
 using Microsoft.Xna.Framework;
@@ -11,8 +11,7 @@ namespace Quarry.UserInterface.Views
     // The settings themselves live in the main window's Settings tab.
     public class ModuleSettingsPanelView : View
     {
-        private const int ButtonSize = 96;
-        private const int ButtonGap = 90;
+        private const int IconSize = 128;
 
         private readonly (string Label, AsyncTexture2D Icon, Action OnClick)[] buttons;
 
@@ -21,37 +20,53 @@ namespace Quarry.UserInterface.Views
             this.buttons = buttons;
         }
 
+        // One full-height cell per button, side by side like Pathing's panel: a large icon over a gold
+        // label, and the whole cell darkens on hover.
         protected override void Build(Container buildPanel)
         {
-            var total = this.buttons.Length * ButtonSize + (this.buttons.Length - 1) * ButtonGap;
-            var x = Math.Max(20, (buildPanel.Width - total) / 2);
+            var gold = new Color(255, 204, 119);
+            var cellHeight = buildPanel.Height > 150 ? buildPanel.Height : 260;
+            var cellWidth = Math.Max(150, buildPanel.Width / this.buttons.Length);
+            var x = 0;
 
             foreach (var (label, icon, onClick) in this.buttons)
             {
                 var action = onClick;
-                var image = new Image(icon)
+                var cell = new Panel
                 {
                     Parent = buildPanel,
-                    Size = new Point(ButtonSize, ButtonSize),
-                    Location = new Point(x, 30),
+                    Size = new Point(cellWidth, cellHeight),
+                    Location = new Point(x, 0),
+                    BasicTooltipText = label,
+                };
+                var image = new Image(icon)
+                {
+                    Parent = cell,
+                    Size = new Point(IconSize, IconSize),
+                    Location = new Point((cellWidth - IconSize) / 2, (cellHeight - IconSize) / 2 - 30),
                     BasicTooltipText = label,
                 };
                 var text = new Label
                 {
-                    Parent = buildPanel,
+                    Parent = cell,
                     Text = label,
                     AutoSizeWidth = true,
                     AutoSizeHeight = true,
-                    TextColor = new Color(255, 204, 119),
+                    TextColor = gold,
                 };
-                text.Location = new Point(x + (ButtonSize - text.Width) / 2, 30 + ButtonSize + 14);
+                text.Location = new Point((cellWidth - text.Width) / 2, (cellHeight - IconSize) / 2 + IconSize - 10);
 
-                image.Click += (s, e) => action();
-                text.Click += (s, e) => action();
-                text.MouseEntered += (s, e) => text.TextColor = Color.White;
-                text.MouseLeft += (s, e) => text.TextColor = new Color(255, 204, 119);
+                var dark = Color.Black * 0.55f;
+                Action enter = () => { cell.BackgroundColor = dark; text.TextColor = Color.White; };
+                Action leave = () => { cell.BackgroundColor = Color.Transparent; text.TextColor = gold; };
+                foreach (Control c in new Control[] { cell, image, text })
+                {
+                    c.MouseEntered += (s, e) => enter();
+                    c.MouseLeft += (s, e) => { if (!cell.MouseOver) leave(); };
+                    c.Click += (s, e) => action();
+                }
 
-                x += ButtonSize + ButtonGap;
+                x += cellWidth;
             }
         }
     }
