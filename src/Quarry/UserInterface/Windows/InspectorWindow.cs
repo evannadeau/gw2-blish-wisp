@@ -905,19 +905,19 @@ namespace Quarry.UserInterface.Windows
                 wikiButton.Click += (s, e) => _ = System.Diagnostics.Process.Start("https://wiki.guildwars2.com" + wikiLink);
             }
 
-            var chatLinkButton = new StandardButton
+            var copyNameButton = new StandardButton
             {
                 Parent = actionsPanel,
-                Text = "Copy link",
-                Width = 80,
+                Text = "Copy name",
+                Width = 90,
                 Height = 26,
-                BasicTooltipText = "Copies this achievement's chat link. Paste it in game chat and click it to open the achievement.",
+                BasicTooltipText = "Copies this achievement's name. Paste it into the achievement window's search box to find it.",
             };
 
-            chatLinkButton.Click += (s, e) =>
+            copyNameButton.Click += (s, e) =>
             {
-                _ = Blish_HUD.ClipboardUtil.WindowsClipboardService.SetTextAsync(AchievementChatLink(this.achievement.Id));
-                ScreenNotification.ShowNotification("Achievement link copied");
+                _ = Blish_HUD.ClipboardUtil.WindowsClipboardService.SetTextAsync(this.achievement.Name.Trim());
+                ScreenNotification.ShowNotification("Achievement name copied");
             };
 
             // Own row, so the pin buttons appearing or going never moves Copy waypoint or Wiki.
@@ -973,14 +973,6 @@ namespace Quarry.UserInterface.Windows
                     this.RebuildContent();
                 };
             }
-        }
-
-        // Chat link header 0x0E, then the id as 3 little-endian bytes and a zero byte (wiki: Chat link format).
-        // Gw2Sharp has no class for this type, so it is built by hand.
-        private static string AchievementChatLink(int achievementId)
-        {
-            var bytes = new byte[] { 0x0E, (byte)(achievementId & 0xFF), (byte)((achievementId >> 8) & 0xFF), (byte)((achievementId >> 16) & 0xFF), 0x00 };
-            return "[&" + System.Convert.ToBase64String(bytes) + "]";
         }
     }
 }
