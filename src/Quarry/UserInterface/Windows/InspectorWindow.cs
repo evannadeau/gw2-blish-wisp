@@ -58,6 +58,9 @@ namespace Quarry.UserInterface.Windows
         private bool isPinned;
         // The status the content was last built with: a change rebuilds it, an unchanged Ok doesn't.
         private AchievementApiStatus builtApiStatus;
+        // True when the "Next" line just built is the pooled unlabelled-pin entry (no step selected), the only
+        // case where "Stop guiding" hides what the line shows.
+        private bool nextLineIsUntaggedPin;
 
         public InspectorWindow(
             ContentsManager contentsManager,
@@ -762,6 +765,8 @@ namespace Quarry.UserInterface.Windows
         // NearestObjectiveService change, and Batch F rules those out. Distance alone still works.
         private void BuildNextLine(int? bitIndex)
         {
+            this.nextLineIsUntaggedPin = false;
+
             if (this.achievementService.PlayerAchievements is null || !this.nearestObjectiveService.HasAnyObjectives(this.achievement.Id))
             {
                 return;
@@ -781,6 +786,8 @@ namespace Quarry.UserInterface.Windows
                 : bitIndex.HasValue
                     ? nearest.FirstOrDefault(o => o.Bit == bitIndex.Value)
                     : nearest.FirstOrDefault();
+
+            this.nextLineIsUntaggedPin = !bitIndex.HasValue && target != null && target.Bit < 0;
 
             var contentWidth = (this.contentPanel.ContentRegion.Width - ContentScrollbarAllowance);
 
@@ -885,15 +892,15 @@ namespace Quarry.UserInterface.Windows
 
             // Untagged pack pins can never be marked done, so this is the manual way to stop the NEAREST
             // line pointing at one the player already finished.
-            if (this.nearestObjectiveService.HasUndismissedUntaggedPin(this.achievement.Id, this.currentMapService.MapId))
+            if (this.nextLineIsUntaggedPin && this.nearestObjectiveService.HasUndismissedUntaggedPin(this.achievement.Id, this.currentMapService.MapId))
             {
                 var stopButton = new StandardButton
                 {
                     Parent = actionsPanel,
-                    Text = "Stop guiding to nearest pin",
+                    Text = "Stop guiding to this pin",
                     Width = 170,
                     Height = 26,
-                    BasicTooltipText = "Hides the unlabelled pin nearest you for this achievement. Saved.",
+                    BasicTooltipText = "Hides the pin the Next line is pointing at, for this achievement. Saved.",
                 };
 
                 stopButton.Click += (s, e) =>
