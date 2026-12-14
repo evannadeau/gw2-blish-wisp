@@ -890,13 +890,38 @@ namespace Quarry.UserInterface.Windows
                 };
             }
 
+            var wikiLink = entryLink ?? this.achievement.Link;
+
+            if (!string.IsNullOrEmpty(wikiLink))
+            {
+                var wikiButton = new StandardButton
+                {
+                    Parent = actionsPanel,
+                    Text = "Wiki",
+                    Width = 60,
+                    Height = 26,
+                };
+
+                wikiButton.Click += (s, e) => _ = System.Diagnostics.Process.Start("https://wiki.guildwars2.com" + wikiLink);
+            }
+
+            // Own row, so the pin buttons appearing or going never moves Copy waypoint or Wiki.
+            var pinRow = new FlowPanel
+            {
+                Parent = this.dismissedPinService.Count(this.achievement.Id) > 0 || this.nextLineIsUntaggedPin ? this.contentPanel : null,
+                Width = (this.contentPanel.ContentRegion.Width - ContentScrollbarAllowance),
+                HeightSizingMode = SizingMode.AutoSize,
+                FlowDirection = ControlFlowDirection.LeftToRight,
+                ControlPadding = new Vector2(4, 4),
+            };
+
             // Untagged pack pins can never be marked done, so this is the manual way to stop the NEAREST
             // line pointing at one the player already finished.
             if (this.nextLineIsUntaggedPin && this.nearestObjectiveService.HasUndismissedUntaggedPin(this.achievement.Id, this.currentMapService.MapId))
             {
                 var stopButton = new StandardButton
                 {
-                    Parent = actionsPanel,
+                    Parent = pinRow,
                     Text = "Stop guiding to this pin",
                     Width = 170,
                     Height = 26,
@@ -920,7 +945,7 @@ namespace Quarry.UserInterface.Windows
             {
                 var undoButton = new StandardButton
                 {
-                    Parent = actionsPanel,
+                    Parent = pinRow,
                     Text = $"Undo ({dismissedCount})",
                     Width = 80,
                     Height = 26,
@@ -932,21 +957,6 @@ namespace Quarry.UserInterface.Windows
                     _ = this.dismissedPinService.UndoLast(this.achievement.Id);
                     this.RebuildContent();
                 };
-            }
-
-            var wikiLink = entryLink ?? this.achievement.Link;
-
-            if (!string.IsNullOrEmpty(wikiLink))
-            {
-                var wikiButton = new StandardButton
-                {
-                    Parent = actionsPanel,
-                    Text = "Wiki",
-                    Width = 60,
-                    Height = 26,
-                };
-
-                wikiButton.Click += (s, e) => _ = System.Diagnostics.Process.Start("https://wiki.guildwars2.com" + wikiLink);
             }
         }
     }
