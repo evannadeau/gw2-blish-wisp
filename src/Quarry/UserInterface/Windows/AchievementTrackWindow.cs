@@ -193,9 +193,51 @@ namespace Quarry.UserInterface.Windows
             }
         }
 
+        private IEnumerable<(Blish_HUD.Content.AsyncTexture2D Icon, Rectangle Rect, Color Tint)> TitleBarIcons()
+        {
+            var w = this.ContentRegion.Width;
+            if (this.nearestWaypointIcon.Visible)
+            {
+                yield return (this.nearestWaypointIcon.Texture, new Rectangle(w - 108, 8, WaypointIconSize, WaypointIconSize), Color.White);
+            }
+
+            yield return (this.openQuarryIcon.Texture, new Rectangle(w - 86, 8, WaypointIconSize, WaypointIconSize), UiStyle.NearDone);
+            yield return (this.overlayGlyph.Texture, new Rectangle(w - 64, 8, WaypointIconSize, WaypointIconSize), Color.White);
+        }
+
+        protected override void OnLeftMouseButtonReleased(Blish_HUD.Input.MouseEventArgs e)
+        {
+            base.OnLeftMouseButtonReleased(e);
+
+            var m = this.RelativeMousePosition;
+            var w = this.ContentRegion.Width;
+            if (this.nearestWaypointIcon.Visible && new Rectangle(w - 108, 8, WaypointIconSize, WaypointIconSize).Contains(m))
+            {
+                this.currentNearestWaypointHandler?.Invoke(this, e);
+            }
+            else if (new Rectangle(w - 86, 8, WaypointIconSize, WaypointIconSize).Contains(m))
+            {
+                this.openOverview();
+            }
+            else if (new Rectangle(w - 64, 8, WaypointIconSize, WaypointIconSize).Contains(m) && this.overlayMode != null)
+            {
+                this.overlayMode.Value = !this.overlayMode.Value;
+            }
+        }
+
         public override void PaintAfterChildren(SpriteBatch spriteBatch, Rectangle bounds)
         {
             base.PaintAfterChildren(spriteBatch, bounds);
+
+            // Title-bar icons: Blish clips child controls to the content area, so these are painted
+            // by the window itself and hit-tested in OnLeftMouseButtonReleased.
+            foreach (var (icon, rect, tint) in this.TitleBarIcons())
+            {
+                if (icon != null && icon.HasTexture)
+                {
+                    spriteBatch.DrawOnCtrl(this, icon, rect, tint);
+                }
+            }
 
             // Smaller than the native 32px title so it stays inside the title bar; kept in overlay mode too.
             spriteBatch.DrawStringOnCtrl(this, "Target List", UiStyle.SectionFont, new Rectangle(58, 6, 200, 26), UiStyle.TextPrimary);
