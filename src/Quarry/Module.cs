@@ -238,7 +238,7 @@ namespace Quarry
         public override IView GetSettingsView()
         {
             return new ModuleSettingsPanelView(
-                ("Open Settings", Blish_HUD.Content.AsyncTexture2D.FromAssetId(155052), () => this.overviewWindow?.ShowSettingsTab()),
+                ("Open Settings", Blish_HUD.Content.AsyncTexture2D.FromAssetId(156027), () => this.overviewWindow?.ShowSettingsTab()),
                 ("Open Quarry", this.ContentsManager.GetTexture("achievement_icon.png"), () => this.OpenOverview()),
                 ("Open Target List", this.ContentsManager.GetTexture("track_enabled.png"), () => this.ToggleTrackWindow()));
         }

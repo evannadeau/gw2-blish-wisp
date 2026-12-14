@@ -53,10 +53,11 @@ namespace Quarry.UserInterface.Views
                     AutoSizeWidth = true,
                     AutoSizeHeight = true,
                     TextColor = gold,
+                    Font = Blish_HUD.GameService.Content.DefaultFont18,
                 };
                 text.Location = new Point((cellWidth - text.Width) / 2, (cellHeight - IconSize) / 2 + IconSize - 10);
 
-                var dark = Color.Black * 0.55f;
+                var dark = Color.Black * 0.3f;
                 Action enter = () => { cell.BackgroundColor = dark; text.TextColor = Color.White; };
                 Action leave = () => { cell.BackgroundColor = Color.Transparent; text.TextColor = gold; };
                 foreach (Control c in new Control[] { cell, image, text })
