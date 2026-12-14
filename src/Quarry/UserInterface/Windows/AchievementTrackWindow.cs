@@ -1,4 +1,4 @@
-using Blish_HUD;
+﻿using Blish_HUD;
 using Blish_HUD.Controls;
 using Blish_HUD.Modules.Managers;
 using Blish_HUD.Settings;
@@ -82,6 +82,10 @@ namespace Quarry.UserInterface.Windows
         private Image nearestWaypointIcon;
         private Image openQuarryIcon;
         private Label menuGlyph;
+        private Label overlayGlyph;
+        private SettingEntry<bool> overlayMode;
+        private SettingEntry<int> overlayOpacity;
+        private bool hiddenByCombat;
         private Label hereStripHeaderLabel;
         // The status text the strip is showing (NoPermission/ApiUnreachable), else null.
         private string hereStripStatusText;
@@ -162,8 +166,44 @@ namespace Quarry.UserInterface.Windows
             }
         }
 
+        // Solid = today's black body. Overlay = no title bar or border, only an optional see-through
+        // backdrop (opacity 0-100, default 0 = fully transparent) so the rows float over the game.
+        public void ConfigureLook(SettingEntry<bool> overlay, SettingEntry<int> opacity)
+        {
+            this.overlayMode = overlay;
+            this.overlayOpacity = opacity;
+        }
+
+        private bool IsOverlay => this.overlayMode != null && this.overlayMode.Value;
+
+        // Hide while in combat (when the setting is on), and bring it back after, but only if combat hid it.
+        public void ApplyCombatVisibility(bool hideInCombat, bool inCombat)
+        {
+            if (hideInCombat && inCombat && this.Visible)
+            {
+                this.hiddenByCombat = true;
+                this.Hide();
+            }
+            else if (this.hiddenByCombat && (!inCombat || !hideInCombat))
+            {
+                this.hiddenByCombat = false;
+                this.Show();
+            }
+        }
+
         public override void PaintBeforeChildren(SpriteBatch spriteBatch, Rectangle bounds)
         {
+            if (this.IsOverlay)
+            {
+                var alpha = (this.overlayOpacity?.Value ?? 0) / 100f;
+                if (alpha > 0f)
+                {
+                    spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, WindowBodyPainter.BodyRegion(this), new Color(12, 11, 9) * alpha);
+                }
+
+                return;
+            }
+
             WindowBodyPainter.PaintBody(spriteBatch, this, WindowBodyPainter.BodyRegion(this), showLeftAccent: false);
 
             // Phase 35: the Here strip's top edge -- separates "what you're doing" (targets, above) from
@@ -921,6 +961,26 @@ namespace Quarry.UserInterface.Windows
 
             this.menuGlyph.Click += (s, e) => this.windowMenu.Show(GameService.Input.Mouse.Position);
 
+            this.overlayGlyph = new Label()
+            {
+                Parent = this,
+                Text = "◐",
+                Font = UiStyle.SectionFont,
+                Width = 20,
+                Height = NearestStripHeight,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                BasicTooltipText = "Switch between the solid window and the transparent overlay",
+            };
+
+            UiStyle.ApplyShadow(this.overlayGlyph, UiStyle.TextSecondary);
+            this.overlayGlyph.Click += (s, e) =>
+            {
+                if (this.overlayMode != null)
+                {
+                    this.overlayMode.Value = !this.overlayMode.Value;
+                }
+            };
+
             this.sessionSummaryLabel = new Label()
             {
                 Height = SummaryRowHeight,
@@ -1017,10 +1077,11 @@ namespace Quarry.UserInterface.Windows
                 return;
             }
 
-            this.nearestStripLabel.Width = this.ContentRegion.Width - 96;
-            this.nearestWaypointIcon.Location = new Point(this.ContentRegion.Width - 72, 4);
-            this.openQuarryIcon.Location = new Point(this.ContentRegion.Width - 46, 4);
-            this.menuGlyph.Location = new Point(this.ContentRegion.Width - 20, 0);
+            this.nearestStripLabel.Width = this.ContentRegion.Width - 116;
+            this.nearestWaypointIcon.Location = new Point(this.ContentRegion.Width - 92, 4);
+            this.openQuarryIcon.Location = new Point(this.ContentRegion.Width - 66, 4);
+            this.menuGlyph.Location = new Point(this.ContentRegion.Width - 40, 0);
+            this.overlayGlyph.Location = new Point(this.ContentRegion.Width - 20, 0);
 
             // Phase 35: everything below the top bar is now laid out bottom-up over what's actually
             // showing, rather than the top bar/flowPanel/summary-line's fixed three-way split -- a
