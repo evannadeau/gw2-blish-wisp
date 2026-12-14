@@ -24,7 +24,7 @@ namespace Quarry.UserInterface.Windows
     {
         private const int RowHeight = 40;
         // Phase 35: 22 -> 28, to give the now-20px icons (was 16) room to re-centre at y=4.
-        private const int NearestStripHeight = 28;
+        private const int NearestStripHeight = 22;
         private const int SummaryRowHeight = 18;
         private const int CompactMinRows = 3;
         // Phase 33c: the session line's tooltip lists what was completed; capped so a long session
@@ -82,7 +82,7 @@ namespace Quarry.UserInterface.Windows
         private Image nearestWaypointIcon;
         private Image openQuarryIcon;
         private Label menuGlyph;
-        private Label overlayGlyph;
+        private Image overlayGlyph;
         private SettingEntry<bool> overlayMode;
         private SettingEntry<int> overlayOpacity;
         private bool hiddenByCombat;
@@ -188,6 +188,17 @@ namespace Quarry.UserInterface.Windows
             {
                 this.hiddenByCombat = false;
                 this.Show();
+            }
+        }
+
+        public override void PaintAfterChildren(SpriteBatch spriteBatch, Rectangle bounds)
+        {
+            base.PaintAfterChildren(spriteBatch, bounds);
+
+            if (!this.IsOverlay)
+            {
+                // Smaller than the native 32px title so it stays inside the title bar.
+                spriteBatch.DrawStringOnCtrl(this, "Target List", UiStyle.SectionFont, new Rectangle(58, 6, 200, 26), UiStyle.TextPrimary);
             }
         }
 
@@ -880,7 +891,7 @@ namespace Quarry.UserInterface.Windows
             var height = storage.TrackWindowCompactHeight > 0 ? storage.TrackWindowCompactHeight : this.ComputeDefaultContentHeight();
             this.windowSize = new Point(storage.TrackWindowCompactWidth > 0 ? storage.TrackWindowCompactWidth : DefaultWindowWidth, height);
 
-            this.Title = "Target List";
+            this.Title = string.Empty; // drawn smaller in PaintAfterChildren
             this.Emblem = this.contentsManager.GetTexture("track_enabled.png");
 
             this.ConstructWindow(this.texture, new Rectangle(0, 0, ConstructRect.X, ConstructRect.Y), new Rectangle(0, 30, ConstructRect.X, ConstructRect.Y - 30));
@@ -961,18 +972,15 @@ namespace Quarry.UserInterface.Windows
 
             this.menuGlyph.Click += (s, e) => this.windowMenu.Show(GameService.Input.Mouse.Position);
 
-            this.overlayGlyph = new Label()
+            this.overlayGlyph = new Image()
             {
                 Parent = this,
-                Text = "◐",
-                Font = UiStyle.SectionFont,
-                Width = 20,
-                Height = NearestStripHeight,
-                HorizontalAlignment = HorizontalAlignment.Center,
+                Width = WaypointIconSize,
+                Height = WaypointIconSize,
+                Texture = this.contentsManager.GetTexture("overlay_icon.png"),
                 BasicTooltipText = "Switch between the solid window and the transparent overlay",
             };
 
-            UiStyle.ApplyShadow(this.overlayGlyph, UiStyle.TextSecondary);
             this.overlayGlyph.Click += (s, e) =>
             {
                 if (this.overlayMode != null)
@@ -1078,10 +1086,10 @@ namespace Quarry.UserInterface.Windows
             }
 
             this.nearestStripLabel.Width = this.ContentRegion.Width - 116;
-            this.nearestWaypointIcon.Location = new Point(this.ContentRegion.Width - 92, 4);
-            this.openQuarryIcon.Location = new Point(this.ContentRegion.Width - 66, 4);
+            this.nearestWaypointIcon.Location = new Point(this.ContentRegion.Width - 92, 1);
+            this.openQuarryIcon.Location = new Point(this.ContentRegion.Width - 66, 1);
             this.menuGlyph.Location = new Point(this.ContentRegion.Width - 40, 0);
-            this.overlayGlyph.Location = new Point(this.ContentRegion.Width - 20, 0);
+            this.overlayGlyph.Location = new Point(this.ContentRegion.Width - 20, 1);
 
             // Phase 35: everything below the top bar is now laid out bottom-up over what's actually
             // showing, rather than the top bar/flowPanel/summary-line's fixed three-way split -- a
