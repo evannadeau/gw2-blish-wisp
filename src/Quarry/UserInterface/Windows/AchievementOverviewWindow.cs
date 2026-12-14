@@ -42,7 +42,8 @@ namespace Quarry.UserInterface.Windows
             IAchievementTrackerService achievementTrackerService,
             IPersistenceService persistenceService,
             Blish_HUD.Settings.SettingEntry<int> hereCap,
-            Action openTrackedWindow)
+            Action openTrackedWindow,
+            Blish_HUD.Settings.SettingCollection moduleSettings)
             : base(
                 // Asset 155985: the GW2 settings-window background Pathing's own window uses (id taken from
                 // memory of Pathing's source, unchecked); regions are Pathing's too.
@@ -72,8 +73,16 @@ namespace Quarry.UserInterface.Windows
                 () => new HereView(hereService, currentMapService, achievementCardFactory, hereExclusionService, achievementTrackerService, hereCap, openTrackedWindow),
                 "Here");
 
+            // Settings tab: Blish's own settings view over the module's settings, so every setting
+            // shows here as well as on the Manage Modules page. Asset 155052: the cog icon (unchecked).
+            var settingsTab = new Tab(
+                AsyncTexture2D.FromAssetId(155052),
+                () => new Blish_HUD.Settings.UI.Views.SettingsView(moduleSettings),
+                "Settings");
+
             this.Tabs.Add(achievementsTab);
             this.Tabs.Add(hereTab);
+            this.Tabs.Add(settingsTab);
 
             var storage = persistenceService.Get();
             var screen = Blish_HUD.GameService.Graphics.SpriteScreen;

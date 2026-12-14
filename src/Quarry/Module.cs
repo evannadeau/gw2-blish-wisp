@@ -520,7 +520,8 @@ namespace Quarry
                 this.dependencyInjectionContainer.AchievementTrackerService,
                 this.dependencyInjectionContainer.PersistenceService,
                 this.hereCap,
-                this.ToggleTrackWindow)
+                this.ToggleTrackWindow,
+                this.SettingsManager.ModuleSettings)
             {
                 Parent = GameService.Graphics.SpriteScreen,
                 Location = new Point(100, 100),
