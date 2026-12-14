@@ -77,10 +77,11 @@ namespace Quarry.UserInterface.Windows
             // confirm; the size clamp and content-height sizing below don't depend on it working.
             this.CanResize = true;
 
+            // Padded copy of the Quarry icon so it sits inside the sidebar like the Here and Settings icons.
             var achievementsTab = new Tab(
-                contentsManager.GetTexture("achievement_icon.png"),
+                contentsManager.GetTexture("achievement_tab_icon.png"),
                 () => new AchievementTrackerView(achievementItemOverviewFactory, achievementService, textureService, openTrackedWindow),
-                "All");
+                "All achievements");
 
             // Asset 157123: the icon Pathing uses for its own Map Settings tab.
             var hereTab = new Tab(
@@ -95,8 +96,8 @@ namespace Quarry.UserInterface.Windows
                 () => new Blish_HUD.Settings.UI.Views.SettingsView(moduleSettings),
                 "Settings");
 
-            this.Tabs.Add(achievementsTab);
             this.Tabs.Add(hereTab);
+            this.Tabs.Add(achievementsTab);
             this.Tabs.Add(settingsTab);
             this.settingsTab = settingsTab;
             this.achievementsTabRef = achievementsTab;
