@@ -152,7 +152,7 @@ namespace Wisp
             this.loadStopwatch = Stopwatch.StartNew();
 
             // First-run diagnostics for the Wisp fork: which build is this, and where does it keep and fetch things.
-            this.logger.Info($"Wisp {this.ModuleParameters.Manifest.Version} starting (namespace {this.ModuleParameters.Manifest.Namespace}); data folder '{ModuleConstants.DataDirectoryName}', markers folder '{ModuleConstants.MarkerPacksDirectoryName}'.");
+            this.logger.Info($"Wisp (schmevn.wisp) starting; data folder '{ModuleConstants.DataDirectoryName}', markers folder '{ModuleConstants.MarkerPacksDirectoryName}'.");
 
             try
             {
