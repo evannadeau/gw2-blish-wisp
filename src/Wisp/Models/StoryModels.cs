@@ -63,6 +63,17 @@ namespace Wisp.Models
         public List<QuestGoalInfo> Goals { get; set; } = new List<QuestGoalInfo>();
     }
 
+    // 0.3.1: a quest's place in the wiki's play order (quest_order.json in the wisp-data repo). Any part
+    // may be null; quests without an entry fall back to level, then id.
+    public class QuestOrder
+    {
+        public double? Chapter { get; set; }
+
+        public double? SortKey { get; set; }
+
+        public double? Step { get; set; }
+    }
+
     // One goal of a quest: the journal line while it's open, and the line once it's done.
     public class QuestGoalInfo
     {
@@ -133,7 +144,8 @@ namespace Wisp.Models
         // character took, so TotalQuests is every branch added together and "X of Y" would mislead.
         public bool IsBranching { get; set; }
 
-        // Ordered by level, then id.
+        // 0.3.1: ordered by the wiki play order (chapter, sort key, step) where known; quests without one
+        // follow, by level then id.
         public IReadOnlyList<QuestProgress> Quests { get; set; } = Array.Empty<QuestProgress>();
     }
 
