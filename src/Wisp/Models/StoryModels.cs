@@ -74,6 +74,24 @@ namespace Wisp.Models
         public double? Step { get; set; }
     }
 
+    // 0.3.3: a quest's links in the wiki's quest graph (quest_paths.json in the wisp-data repo): the
+    // quests that lead into it and the ones it leads to. Several next ids make it a branch point.
+    public class QuestLinks
+    {
+        public IReadOnlyList<int> Previous { get; set; } = Array.Empty<int>();
+
+        public IReadOnlyList<int> Next { get; set; } = Array.Empty<int>();
+    }
+
+    // 0.3.3: the last /v2/characters/{name}/quests result for one character, kept on disk so the Story
+    // tab can show something the moment Blish starts, before the API answers.
+    public class CharacterQuestsCacheEntry
+    {
+        public DateTime FetchedUtc { get; set; }
+
+        public List<int> Ids { get; set; } = new List<int>();
+    }
+
     // One goal of a quest: the journal line while it's open, and the line once it's done.
     public class QuestGoalInfo
     {
@@ -154,6 +172,12 @@ namespace Wisp.Models
         // 0.3.1: ordered by the wiki play order (chapter, sort key, step) where known; quests without one
         // follow, by level then id.
         public IReadOnlyList<QuestProgress> Quests { get; set; } = Array.Empty<QuestProgress>();
+
+        // 0.3.3: the story has a branch point in quest_paths.json (My Story, The Orders of Tyria, Zhaitan).
+        public bool HasPathBranches { get; set; }
+
+        // 0.3.3: quests marked NotTaken. Zero means the plain ordered list.
+        public int NotTakenCount { get; set; }
     }
 
     public class QuestProgress
@@ -166,6 +190,10 @@ namespace Wisp.Models
 
         // On the character's /quests list ("on record"); the API has no finer state.
         public bool Done { get; set; }
+
+        // 0.3.3: on a branch the character provably didn't take: a done quest sits on a sibling branch of
+        // the same branch point and nothing on this one is done. Never set on a done quest.
+        public bool NotTaken { get; set; }
 
         public IReadOnlyList<QuestGoalInfo> Goals { get; set; } = Array.Empty<QuestGoalInfo>();
     }

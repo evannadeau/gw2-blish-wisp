@@ -31,6 +31,14 @@ namespace Wisp.Services
         private const string QuestOrderUrl = "https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp-data/main/data/quest_order.json";
         private const string QuestOrderFileName = "quest_order.json";
 
+        // 0.3.3: the wiki's quest graph (previous/next quests), same repo, same freshness. Optional: without
+        // it branching stories show the plain ordered list.
+        private const string QuestPathsUrl = "https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp-data/main/data/quest_paths.json";
+        private const string QuestPathsFileName = "quest_paths.json";
+
+        // 0.3.3: the last quest id list fetched per character, so a restart shows the Story tab at once.
+        private const string CharacterQuestsFileName = "character_quests.json";
+
         // The fetch runs under dataLock before the first compute: a hung GitHub call must not hold the
         // Story tab for Flurl's 100 s default.
         private const int QuestOrderTimeoutSeconds = 10;
@@ -67,6 +75,14 @@ namespace Wisp.Services
         private volatile bool characterFailed;
         private bool? lastLoggedPermission;
         private volatile IReadOnlyDictionary<int, QuestOrder> questOrder;
+        private volatile IReadOnlyDictionary<int, QuestLinks> questPaths;
+
+        // 0.3.3: character_quests.json in memory (null until first read), guarded by diskLock. snapshotLock
+        // keeps a disk-copy snapshot from landing on top of a fresh one.
+        private readonly object diskLock = new object();
+        private readonly object snapshotLock = new object();
+        private Dictionary<string, CharacterQuestsCacheEntry> diskQuests;
+        private readonly ConcurrentDictionary<int, string> lastLoggedPaths = new ConcurrentDictionary<int, string>();
 
         // 0.3.2: /v2/account's access list (GuildWars2, HeartOfThorns, ...), fetched once per subtoken.
         // Null until fetched, or after a failure: every season then counts as owned.
@@ -129,6 +145,12 @@ namespace Wisp.Services
                 if (this.data is null)
                 {
                     return this.dataFailed ? StoryStatus.DataUnavailable : StoryStatus.LoadingData;
+                }
+
+                // 0.3.3: a disk-copy snapshot shows while Blish's subtoken is still on its way.
+                if (!this.subtokenReceived && !this.subtokenWaitExpired && this.Snapshot != null && this.Snapshot.CharacterName == this.CharacterName)
+                {
+                    return StoryStatus.Ok;
                 }
 
                 if (!this.subtokenReceived)
@@ -202,6 +224,9 @@ namespace Wisp.Services
                     return;
                 }
 
+                // 0.3.3: something on screen now; the API refresh below replaces it.
+                this.ShowFromDisk(name);
+
                 if (!this.subtokenReceived || !this.HasPermission())
                 {
                     this.LogPermissionState("progress requested");
@@ -221,7 +246,7 @@ namespace Wisp.Services
                     this.logger.Info($"Story: cache hit for character quests ({cached.Ids.Count} ids, fetched {(int)(DateTime.UtcNow - cached.FetchedUtc).TotalSeconds} s ago).");
                     await this.CheckCharactersAsync(name);
                     await this.CheckAccessAsync();
-                    await this.ComputeAsync(name, cached.Ids);
+                    await this.ComputeAsync(name, cached.Ids, null);
                     return;
                 }
 
@@ -237,11 +262,16 @@ namespace Wisp.Services
                     var ids = response?.ToList() ?? new List<int>();
                     this.logger.Info($"Story: GET /v2/characters/{{name}}/quests -> {ids.Count} quest ids in {stopwatch.ElapsedMilliseconds} ms.");
 
-                    this.characterCache[name] = (ids, DateTime.UtcNow);
+                    var fetchedUtc = DateTime.UtcNow;
+                    this.characterCache[name] = (ids, fetchedUtc);
                     this.characterLoading = false;
                     await this.CheckCharactersAsync(name);
                     await this.CheckAccessAsync();
-                    await this.ComputeAsync(name, ids);
+
+                    // Read after the checks: a remade character's old disk copy is gone by then.
+                    var diskPrevious = this.ReadDiskQuests(name)?.Ids;
+                    this.SaveDiskQuests(name, ids, fetchedUtc);
+                    await this.ComputeAsync(name, ids, diskPrevious);
                 }
                 finally
                 {
@@ -256,7 +286,7 @@ namespace Wisp.Services
             catch (Exception ex)
             {
                 this.characterFailed = true;
-                this.logger.Warn(ex, "Story: fetching the character's quests failed; the Story tab will retry when reopened.");
+                this.logger.Warn(ex, $"Story: fetching the character's quests failed ({ex.Message}); {(this.Snapshot?.CharacterName == name ? "keeping what's shown" : "nothing to show")}, the Story tab will retry when reopened.");
                 this.RaiseChanged();
             }
         }
@@ -341,6 +371,12 @@ namespace Wisp.Services
             this.characterFailed = false;
             this.RaiseChanged();
 
+            // 0.3.3: the disk copy costs no request, so it shows whether or not the tab has been opened.
+            if (name != null)
+            {
+                _ = Task.Run(() => this.ShowFromDisk(name));
+            }
+
             // Only fetch once someone has opened the Story tab this session: on demand, not on every login.
             if (this.demand && name != null)
             {
@@ -348,10 +384,11 @@ namespace Wisp.Services
             }
         }
 
-        private async Task ComputeAsync(string name, IReadOnlyList<int> ids)
+        // previousFallback: the disk copy's ids, used as "last seen" only when the saved state has none.
+        private async Task ComputeAsync(string name, IReadOnlyList<int> ids, IReadOnlyList<int> previousFallback)
         {
             var race = GameService.Gw2Mumble.IsAvailable ? GameService.Gw2Mumble.PlayerCharacter.Race.ToString() : null;
-            var snapshot = StoryProgressCalculator.Compute(this.data, ids, name, race, this.questOrder, this.UnownedSeasonIds());
+            var snapshot = StoryProgressCalculator.Compute(this.data, ids, name, race, this.questOrder, this.UnownedSeasonIds(), this.questPaths);
 
             // A quest id the cache doesn't know means a game release newer than the cache: refetch the
             // public data once this session, then recompute.
@@ -359,25 +396,30 @@ namespace Wisp.Services
             {
                 this.logger.Info($"Story: {snapshot.UnknownQuestIdCount} of the character's quest ids are missing from the cached /v2/quests; refetching story data.");
                 await this.LoadDataAsync(forceRefresh: true, this.disposeCts.Token);
-                snapshot = StoryProgressCalculator.Compute(this.data, ids, name, race, this.questOrder, this.UnownedSeasonIds());
+                snapshot = StoryProgressCalculator.Compute(this.data, ids, name, race, this.questOrder, this.UnownedSeasonIds(), this.questPaths);
             }
 
-            // The character may have changed while this was computing; a stale snapshot is dropped.
-            if (name != this.CharacterName)
+            lock (this.snapshotLock)
             {
-                return;
+                // The character may have changed while this was computing; a stale snapshot is dropped.
+                if (name != this.CharacterName)
+                {
+                    return;
+                }
+
+                this.Snapshot = snapshot;
             }
 
-            this.Snapshot = snapshot;
             this.LogSummary(snapshot, race);
-            this.TrackNewQuests(name, snapshot, ids);
+            this.LogPaths(snapshot);
+            this.TrackNewQuests(name, snapshot, ids, previousFallback);
             this.LogSelectionIfChanged(name, "refresh");
             this.RaiseChanged();
         }
 
         // 0.3.0: compares this refresh's quest ids with the last one saved for the character. New ids move
         // the auto guess to their story; the first refresh for a character only records the set.
-        private void TrackNewQuests(string name, StoryProgressSnapshot snapshot, IReadOnlyList<int> ids)
+        private void TrackNewQuests(string name, StoryProgressSnapshot snapshot, IReadOnlyList<int> ids, IReadOnlyList<int> previousFallback)
         {
             bool changed;
             int newCount;
@@ -387,7 +429,9 @@ namespace Wisp.Services
             lock (this.stateLock)
             {
                 var state = this.GetOrCreateStateLocked(name);
-                var previous = state.SeenQuestIds;
+                // 0.3.3: the disk copy stands in only when nothing was saved; fresh minus it is then the
+                // ordinary new-ids case. The disk copy itself never goes through here.
+                var previous = state.SeenQuestIds ?? previousFallback?.ToList();
                 newCount = previous is null ? 0 : ids.Count(id => !previous.Contains(id));
                 move = StoryProgressCalculator.DetectMove(snapshot, previous, ids);
                 pinned = state.PinnedStoryId.HasValue;
@@ -536,6 +580,7 @@ namespace Wisp.Services
                 if (this.data != null)
                 {
                     await this.LoadQuestOrderAsync(forceRefresh, cancellationToken);
+                    await this.LoadQuestPathsAsync(forceRefresh, cancellationToken);
                 }
             }
             finally
@@ -544,6 +589,11 @@ namespace Wisp.Services
             }
 
             this.RaiseChanged();
+
+            if (this.data != null && !forceRefresh)
+            {
+                this.ShowFromDisk(this.CharacterName);
+            }
 
             if (this.data != null && this.demand && !forceRefresh)
             {
@@ -607,67 +657,7 @@ namespace Wisp.Services
                 return;
             }
 
-            var path = this.GetCachePath(QuestOrderFileName);
-            Dictionary<int, QuestOrder> loaded = null;
-            string source = null;
-
-            try
-            {
-                var fresh = path != null && File.Exists(path) && DateTime.UtcNow - File.GetLastWriteTimeUtc(path) < CacheMaxAge;
-                if (fresh && !forceRefresh)
-                {
-                    loaded = ParseQuestOrder(File.ReadAllText(path));
-                    source = "cache";
-                }
-            }
-            catch (Exception ex)
-            {
-                this.logger.Warn(ex, $"Story: {QuestOrderFileName} is unreadable; refetching.");
-            }
-
-            if (loaded is null)
-            {
-                try
-                {
-                    var stopwatch = Stopwatch.StartNew();
-                    var json = await QuestOrderUrl.WithTimeout(QuestOrderTimeoutSeconds).GetStringAsync(cancellationToken);
-                    loaded = ParseQuestOrder(json);
-                    if (loaded.Count == 0)
-                    {
-                        // A valid but empty file is a publishing slip, not data: keep the cached copy.
-                        loaded = null;
-                        throw new InvalidDataException($"{QuestOrderFileName} downloaded with no usable entries.");
-                    }
-
-                    source = "download";
-                    this.logger.Info($"Story: GET {QuestOrderFileName} -> {loaded.Count} entries in {stopwatch.ElapsedMilliseconds} ms.");
-                    if (path != null)
-                    {
-                        this.WriteText(path, json, QuestOrderFileName);
-                    }
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    this.logger.Warn(ex, "Story: fetching the quest play order failed; using a cached copy if there is one, else quests sort by level.");
-                    try
-                    {
-                        if (path != null && File.Exists(path))
-                        {
-                            loaded = ParseQuestOrder(File.ReadAllText(path));
-                            source = "stale cache";
-                        }
-                    }
-                    catch (Exception readEx)
-                    {
-                        this.logger.Warn(readEx, $"Story: {QuestOrderFileName} is unreadable too.");
-                    }
-                }
-            }
-
+            var (loaded, source) = await this.LoadDataFileAsync(QuestOrderUrl, QuestOrderFileName, ParseQuestOrder, "the quest play order", "quests sort by level", forceRefresh, cancellationToken);
             if (loaded is null)
             {
                 return;
@@ -677,6 +667,297 @@ namespace Wisp.Services
             var questCount = this.data?.Quests?.Count ?? 0;
             var ordered = this.data?.Quests?.Count(q => loaded.ContainsKey(q.Id)) ?? 0;
             this.logger.Info($"Story: quest play order from {source}: {ordered} of {questCount} quests got a wiki order; the rest sort by level.");
+        }
+
+        // 0.3.3: same rules as the play order. Without it, branching stories show the plain ordered list.
+        private async Task LoadQuestPathsAsync(bool forceRefresh, CancellationToken cancellationToken)
+        {
+            if (this.questPaths != null && !forceRefresh)
+            {
+                return;
+            }
+
+            var (loaded, source) = await this.LoadDataFileAsync(QuestPathsUrl, QuestPathsFileName, ParseQuestPaths, "the quest paths", "branching stories show the plain list", forceRefresh, cancellationToken);
+            if (loaded is null)
+            {
+                return;
+            }
+
+            this.questPaths = loaded;
+            var questCount = this.data?.Quests?.Count ?? 0;
+            var linked = this.data?.Quests?.Count(q => loaded.ContainsKey(q.Id)) ?? 0;
+            this.logger.Info($"Story: quest paths from {source}: {linked} of {questCount} quests got links.");
+        }
+
+        // A public file from the wisp-data repo, cached under the data folder for CacheMaxAge. Never
+        // throws (bar a cancel): a failed or empty download falls back to the cached file even if stale,
+        // else returns null.
+        private async Task<(Dictionary<int, T> Loaded, string Source)> LoadDataFileAsync<T>(string url, string fileName, Func<string, Dictionary<int, T>> parse, string what, string fallback, bool forceRefresh, CancellationToken cancellationToken)
+        {
+            var path = this.GetCachePath(fileName);
+
+            try
+            {
+                var fresh = path != null && File.Exists(path) && DateTime.UtcNow - File.GetLastWriteTimeUtc(path) < CacheMaxAge;
+                if (fresh && !forceRefresh)
+                {
+                    var cached = parse(File.ReadAllText(path));
+                    if (cached.Count > 0)
+                    {
+                        return (cached, "cache");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                this.logger.Warn(ex, $"Story: {fileName} is unreadable; refetching.");
+            }
+
+            try
+            {
+                var stopwatch = Stopwatch.StartNew();
+                var json = await url.WithTimeout(QuestOrderTimeoutSeconds).GetStringAsync(cancellationToken);
+                var loaded = parse(json);
+                if (loaded.Count == 0)
+                {
+                    // A valid but empty file is a publishing slip, not data: keep the cached copy.
+                    throw new InvalidDataException($"{fileName} downloaded with no usable entries.");
+                }
+
+                this.logger.Info($"Story: GET {fileName} -> {loaded.Count} entries in {stopwatch.ElapsedMilliseconds} ms.");
+                if (path != null)
+                {
+                    this.WriteText(path, json, fileName);
+                }
+
+                return (loaded, "download");
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                this.logger.Warn(ex, $"Story: fetching {what} failed; using a cached copy if there is one, else {fallback}.");
+                try
+                {
+                    if (path != null && File.Exists(path))
+                    {
+                        var stale = parse(File.ReadAllText(path));
+                        if (stale.Count > 0)
+                        {
+                            return (stale, "stale cache");
+                        }
+                    }
+                }
+                catch (Exception readEx)
+                {
+                    this.logger.Warn(readEx, $"Story: {fileName} is unreadable too.");
+                }
+            }
+
+            return (null, null);
+        }
+
+        // quest_paths.json: {"15": {"p": [], "n": [17, 21, 25]}, ...}. Entries that aren't that shape are skipped.
+        private static Dictionary<int, QuestLinks> ParseQuestPaths(string json)
+        {
+            List<int> Ids(JsonElement entry, string name)
+            {
+                var ids = new List<int>();
+                if (entry.TryGetProperty(name, out var array) && array.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var element in array.EnumerateArray())
+                    {
+                        if (element.ValueKind == JsonValueKind.Number && element.TryGetInt32(out var id))
+                        {
+                            ids.Add(id);
+                        }
+                    }
+                }
+
+                return ids;
+            }
+
+            var result = new Dictionary<int, QuestLinks>();
+            using (var document = JsonDocument.Parse(json))
+            {
+                if (document.RootElement.ValueKind != JsonValueKind.Object)
+                {
+                    return result;
+                }
+
+                foreach (var property in document.RootElement.EnumerateObject())
+                {
+                    if (!int.TryParse(property.Name, out var id) || property.Value.ValueKind != JsonValueKind.Object)
+                    {
+                        continue;
+                    }
+
+                    var links = new QuestLinks { Previous = Ids(property.Value, "p"), Next = Ids(property.Value, "n") };
+                    if (links.Previous.Count > 0 || links.Next.Count > 0)
+                    {
+                        result[id] = links;
+                    }
+                }
+            }
+
+            return result;
+        }
+
+        // 0.3.3: one line per branching story, logged when it changes.
+        private void LogPaths(StoryProgressSnapshot snapshot)
+        {
+            foreach (var story in snapshot.Seasons.SelectMany(s => s.Stories).Where(s => s.HasPathBranches))
+            {
+                var done = story.Quests.Count(q => q.Done);
+                var line = story.NotTakenCount > 0
+                    ? $"Story: paths for '{story.Name}' (id {story.Id}): {story.Quests.Count - story.NotTakenCount} on the path, {story.NotTakenCount} on branches not taken, {done} done."
+                    : $"Story: paths for '{story.Name}' (id {story.Id}): {(done == 0 ? "no quest done yet" : $"{done} done, none on a decided branch")}; plain list of {story.Quests.Count}.";
+
+                if (!this.lastLoggedPaths.TryGetValue(story.Id, out var last) || last != line)
+                {
+                    this.lastLoggedPaths[story.Id] = line;
+                    this.logger.Info(line);
+                }
+            }
+        }
+
+        // 0.3.3: computes and shows the character's last known quest ids (this session's fetch, else the
+        // disk copy) when nothing is shown for it yet. No request, no detect-move. Returns true if shown.
+        private bool ShowFromDisk(string name)
+        {
+            try
+            {
+                if (this.data is null || name is null || this.Snapshot?.CharacterName == name)
+                {
+                    return false;
+                }
+
+                IReadOnlyList<int> ids;
+                string from;
+                if (this.characterCache.TryGetValue(name, out var memory))
+                {
+                    ids = memory.Ids;
+                    from = $"this session's fetch from {memory.FetchedUtc:HH:mm} UTC";
+                }
+                else
+                {
+                    var entry = this.ReadDiskQuests(name);
+                    if (entry is null)
+                    {
+                        return false;
+                    }
+
+                    ids = entry.Ids;
+                    from = $"the disk copy from {entry.FetchedUtc:yyyy-MM-dd HH:mm} UTC";
+                }
+
+                var race = GameService.Gw2Mumble.IsAvailable ? GameService.Gw2Mumble.PlayerCharacter.Race.ToString() : null;
+                var snapshot = StoryProgressCalculator.Compute(this.data, ids, name, race, this.questOrder, this.UnownedSeasonIds(), this.questPaths);
+
+                lock (this.snapshotLock)
+                {
+                    // A fresh snapshot may have landed meanwhile; it wins.
+                    if (name != this.CharacterName || this.Snapshot?.CharacterName == name)
+                    {
+                        return false;
+                    }
+
+                    this.Snapshot = snapshot;
+                }
+
+                this.logger.Info($"Story: showing {ids.Count} quest ids from {from} until the API answers.");
+                this.LogSummary(snapshot, race);
+                this.LogPaths(snapshot);
+                this.LogSelectionIfChanged(name, "saved copy");
+                this.RaiseChanged();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                this.logger.Warn(ex, "Story: showing the saved quest list failed; waiting for the API.");
+                return false;
+            }
+        }
+
+        private CharacterQuestsCacheEntry ReadDiskQuests(string name)
+        {
+            lock (this.diskLock)
+            {
+                return this.DiskQuestsLocked().TryGetValue(name, out var entry) ? entry : null;
+            }
+        }
+
+        private void SaveDiskQuests(string name, IReadOnlyList<int> ids, DateTime fetchedUtc)
+        {
+            string json;
+            lock (this.diskLock)
+            {
+                this.DiskQuestsLocked()[name] = new CharacterQuestsCacheEntry { FetchedUtc = fetchedUtc, Ids = ids.ToList() };
+                json = JsonSerializer.Serialize(this.diskQuests);
+            }
+
+            this.WriteDiskQuests(json);
+        }
+
+        private void RemoveDiskQuests(IEnumerable<string> names)
+        {
+            string json = null;
+            lock (this.diskLock)
+            {
+                var all = this.DiskQuestsLocked();
+                var removed = names.Count(n => all.Remove(n));
+                if (removed > 0)
+                {
+                    json = JsonSerializer.Serialize(all);
+                }
+            }
+
+            if (json != null)
+            {
+                this.WriteDiskQuests(json);
+            }
+        }
+
+        private void WriteDiskQuests(string json)
+        {
+            var path = this.GetCachePath(CharacterQuestsFileName);
+            if (path != null)
+            {
+                this.WriteText(path, json, CharacterQuestsFileName);
+            }
+        }
+
+        private Dictionary<string, CharacterQuestsCacheEntry> DiskQuestsLocked()
+        {
+            if (this.diskQuests != null)
+            {
+                return this.diskQuests;
+            }
+
+            this.diskQuests = new Dictionary<string, CharacterQuestsCacheEntry>(StringComparer.Ordinal);
+            var path = this.GetCachePath(CharacterQuestsFileName);
+            try
+            {
+                if (path != null && File.Exists(path))
+                {
+                    var read = JsonSerializer.Deserialize<Dictionary<string, CharacterQuestsCacheEntry>>(File.ReadAllText(path));
+                    foreach (var entry in read ?? new Dictionary<string, CharacterQuestsCacheEntry>())
+                    {
+                        if (!string.IsNullOrEmpty(entry.Key) && entry.Value?.Ids != null)
+                        {
+                            this.diskQuests[entry.Key] = entry.Value;
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                this.logger.Warn($"Story: {CharacterQuestsFileName} is unreadable ({ex.Message}); starting without saved quest lists.");
+            }
+
+            return this.diskQuests;
         }
 
         private static Dictionary<int, QuestOrder> ParseQuestOrder(string json)
@@ -818,6 +1099,7 @@ namespace Wisp.Services
 
                         if (pruned.Count > 0)
                         {
+                            this.RemoveDiskQuests(pruned);
                             this.logger.Info($"Story: pruned saved story state for {pruned.Count} character(s) no longer on the account: {string.Join(", ", pruned)}.");
                             this.RaiseStateChanged();
                         }
@@ -843,8 +1125,11 @@ namespace Wisp.Services
 
             try
             {
-                var core = await v2.Characters[name].Core.GetAsync(this.disposeCts.Token);
-                var created = core.Created.UtcDateTime;
+                // 0.3.3: not .Core: Gw2Sharp 1.7.3's CharactersCore.Guild is a non-nullable Guid, so /core
+                // throws a JsonException for any character not representing a guild ("guild": null).
+                // The full character model has Guid? there and carries the same created date.
+                var character = await v2.Characters[name].GetAsync(this.disposeCts.Token);
+                var created = character.Created.UtcDateTime;
 
                 DateTime? previous;
                 lock (this.stateLock)
@@ -865,6 +1150,7 @@ namespace Wisp.Services
 
                 if (previous.HasValue && previous.Value != created)
                 {
+                    this.RemoveDiskQuests(new[] { name });
                     this.logger.Info($"Story: this character was created {created:yyyy-MM-dd HH:mm} UTC, not {previous.Value:yyyy-MM-dd HH:mm} UTC as saved: a new character under the same name. Its pin and auto guess were reset.");
                 }
 
@@ -879,7 +1165,7 @@ namespace Wisp.Services
             }
             catch (Exception ex)
             {
-                this.logger.Warn(ex, "Story: GET /v2/characters/{name}/core failed; the creation-date check is skipped this time.");
+                this.logger.Warn(ex, $"Story: GET /v2/characters/{{name}} failed ({ex.GetType().Name}: {ex.Message}); the creation-date check is skipped this time.");
             }
         }
 

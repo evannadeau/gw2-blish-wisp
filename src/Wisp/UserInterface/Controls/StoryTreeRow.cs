@@ -18,6 +18,7 @@ namespace Wisp.UserInterface.Controls
         public const int SeasonHeight = 28;
         public const int StoryHeight = 32;
         public const int QuestHeight = 38;
+        public const int GroupHeight = 26;
 
         private const int Indent = 18;
         private const int ChevronSlot = 16;
@@ -39,7 +40,7 @@ namespace Wisp.UserInterface.Controls
             this.context = context;
             this.Kind = kind;
             this.Depth = depth;
-            this.Height = kind == StoryTreeRowKind.Season ? SeasonHeight : kind == StoryTreeRowKind.Story ? StoryHeight : QuestHeight;
+            this.Height = kind == StoryTreeRowKind.Season ? SeasonHeight : kind == StoryTreeRowKind.Story ? StoryHeight : kind == StoryTreeRowKind.PathGroup ? GroupHeight : QuestHeight;
             this.MouseEntered += (s, e) => this.hovering = true;
             this.MouseLeft += (s, e) => this.hovering = false;
         }
@@ -111,6 +112,9 @@ namespace Wisp.UserInterface.Controls
                     break;
                 case StoryTreeRowKind.Story:
                     this.PaintStory(spriteBatch, bounds, x);
+                    break;
+                case StoryTreeRowKind.PathGroup:
+                    this.PaintGroup(spriteBatch, bounds, x);
                     break;
                 default:
                     this.PaintQuest(spriteBatch, bounds, x);
@@ -188,9 +192,25 @@ namespace Wisp.UserInterface.Controls
             }
         }
 
+        // 0.3.3: the folded "Other paths (not taken)" row under a branching story.
+        private void PaintGroup(SpriteBatch spriteBatch, Rectangle bounds, int x)
+        {
+            var color = UiStyle.TextMuted;
+            this.PaintChevron(spriteBatch, x + 4, (bounds.Height - 9) / 2, color);
+
+            var count = this.Story?.NotTakenCount ?? 0;
+            var textX = x + ChevronSlot + 4;
+            var nameWidth = Math.Max(40, bounds.Width - textX - CountWidth - 8);
+            this.DrawShadowed(spriteBatch, this.Trim("Other paths (not taken)", nameWidth, UiStyle.BodyFont), UiStyle.BodyFont, new Rectangle(textX, 0, nameWidth, bounds.Height), color);
+            this.DrawShadowed(spriteBatch, count == 1 ? "1 quest" : $"{count} quests", UiStyle.BodyFont, new Rectangle(bounds.Width - CountWidth - 6, 0, CountWidth, bounds.Height), color, HorizontalAlignment.Right);
+        }
+
         private void PaintQuest(SpriteBatch spriteBatch, Rectangle bounds, int x)
         {
             var quest = this.Quest;
+
+            // 0.3.3: quests on a branch not taken are drawn dimmed.
+            var dim = quest.NotTaken ? 0.55f : 1f;
 
             // Done marker: a filled square for on record, an outline for not.
             var markerX = x + 4;
@@ -202,7 +222,7 @@ namespace Wisp.UserInterface.Controls
             }
             else
             {
-                var outline = UiStyle.TextMuted;
+                var outline = UiStyle.TextMuted * dim;
                 spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX, markerY, size, 1), outline);
                 spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX, markerY + size - 1, size, 1), outline);
                 spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX, markerY, 1, size), outline);
@@ -212,12 +232,12 @@ namespace Wisp.UserInterface.Controls
             var textX = x + ChevronSlot + 4;
             var width = Math.Max(40, bounds.Width - textX - 8);
             var title = $"Lv {quest.Level}  {quest.Name}";
-            this.DrawShadowed(spriteBatch, this.Trim(title, width, UiStyle.BodyFont), UiStyle.BodyFont, new Rectangle(textX, 0, width, 19), quest.Done ? UiStyle.TextPrimary : UiStyle.TextSecondary);
+            this.DrawShadowed(spriteBatch, this.Trim(title, width, UiStyle.BodyFont), UiStyle.BodyFont, new Rectangle(textX, 0, width, 19), (quest.Done ? UiStyle.TextPrimary : UiStyle.TextSecondary) * dim);
 
             var goal = GoalLine(quest);
             if (!string.IsNullOrEmpty(goal))
             {
-                this.DrawShadowed(spriteBatch, this.Trim(goal, width, UiStyle.BodyFont), UiStyle.BodyFont, new Rectangle(textX, 18, width, 18), UiStyle.TextMuted);
+                this.DrawShadowed(spriteBatch, this.Trim(goal, width, UiStyle.BodyFont), UiStyle.BodyFont, new Rectangle(textX, 18, width, 18), UiStyle.TextMuted * dim);
             }
         }
 
@@ -300,6 +320,9 @@ namespace Wisp.UserInterface.Controls
         Season,
         Story,
         Quest,
+
+        // 0.3.3: groups a branching story's quests on branches the character didn't take.
+        PathGroup,
     }
 
     // Shared by every row of one tree: what's selected right now, read at paint time so a pin change

@@ -14,7 +14,7 @@ namespace Wisp.Services
     // (choices pick between quests), so even a finished one rarely reaches "all of its quests".
     public static class StoryProgressCalculator
     {
-        public static StoryProgressSnapshot Compute(StoryData data, IEnumerable<int> characterQuestIds, string characterName, string race, IReadOnlyDictionary<int, QuestOrder> questOrder = null, ISet<string> unownedSeasonIds = null)
+        public static StoryProgressSnapshot Compute(StoryData data, IEnumerable<int> characterQuestIds, string characterName, string race, IReadOnlyDictionary<int, QuestOrder> questOrder = null, ISet<string> unownedSeasonIds = null, IReadOnlyDictionary<int, QuestLinks> questPaths = null)
         {
             var ids = new HashSet<int>(characterQuestIds ?? Enumerable.Empty<int>());
             var questsByStory = new Dictionary<int, List<QuestInfo>>();
@@ -83,6 +83,8 @@ namespace Wisp.Services
                     {
                         continue;
                     }
+
+                    ApplyPaths(progress, questPaths);
 
                     stories.Add(progress);
                 }
@@ -269,6 +271,125 @@ namespace Wisp.Services
             }
 
             return new StorySelection { Source = StorySelectionSource.None, Reason = snapshot.GuessReason };
+        }
+
+        // 0.3.3: marks quests on branches the character provably didn't take. Only stories with a branch
+        // point (a quest linking to several next quests within the story) are touched; the rest, and any
+        // story where the done set doesn't decide, keep the plain ordered list.
+        public static void ApplyPaths(StoryProgress story, IReadOnlyDictionary<int, QuestLinks> questPaths)
+        {
+            if (questPaths is null || questPaths.Count == 0 || story.Quests.Count == 0)
+            {
+                return;
+            }
+
+            var done = new HashSet<int>(story.Quests.Where(q => q.Done).Select(q => q.Id));
+            var notTaken = FindNotTaken(story.Quests.Select(q => q.Id).ToList(), done, questPaths, out var branching);
+            story.HasPathBranches = branching;
+
+            foreach (var quest in story.Quests)
+            {
+                quest.NotTaken = !quest.Done && notTaken.Contains(quest.Id);
+            }
+
+            story.NotTakenCount = story.Quests.Count(q => q.NotTaken);
+        }
+
+        // The graph is the story's own quests, with an edge a -> b when quest_paths.json lists b as a's
+        // next or a as b's previous (the file isn't always symmetric: 26 -> 27 is only on 27's side).
+        // For every branch point b and every ordered pair of its next quests (ci, cj): the quests reachable
+        // from ci but not from cj are ci's own branch. If a done quest sits on cj's own branch and none on
+        // ci's, ci's branch wasn't taken. Quests after the branches merge are reachable from both, so they
+        // stay. No done quest, or done quests on both sides, proves nothing.
+        public static HashSet<int> FindNotTaken(IReadOnlyCollection<int> storyQuestIds, ISet<int> done, IReadOnlyDictionary<int, QuestLinks> questPaths, out bool branching)
+        {
+            var result = new HashSet<int>();
+            var inStory = new HashSet<int>(storyQuestIds);
+            var next = inStory.ToDictionary(id => id, id => new SortedSet<int>());
+
+            foreach (var id in inStory)
+            {
+                if (!questPaths.TryGetValue(id, out var links))
+                {
+                    continue;
+                }
+
+                foreach (var n in links.Next ?? Array.Empty<int>())
+                {
+                    if (n != id && inStory.Contains(n))
+                    {
+                        _ = next[id].Add(n);
+                    }
+                }
+
+                foreach (var p in links.Previous ?? Array.Empty<int>())
+                {
+                    if (p != id && inStory.Contains(p))
+                    {
+                        _ = next[p].Add(id);
+                    }
+                }
+            }
+
+            var branchPoints = next.Where(kv => kv.Value.Count > 1).Select(kv => kv.Key).ToList();
+            branching = branchPoints.Count > 0;
+            if (!branching || done is null || done.Count == 0)
+            {
+                return result;
+            }
+
+            var reach = new Dictionary<int, HashSet<int>>();
+            HashSet<int> Reach(int start)
+            {
+                if (!reach.TryGetValue(start, out var seen))
+                {
+                    seen = new HashSet<int>();
+                    var stack = new Stack<int>();
+                    stack.Push(start);
+                    while (stack.Count > 0)
+                    {
+                        var x = stack.Pop();
+                        if (seen.Add(x))
+                        {
+                            foreach (var n in next[x])
+                            {
+                                stack.Push(n);
+                            }
+                        }
+                    }
+
+                    reach[start] = seen;
+                }
+
+                return seen;
+            }
+
+            foreach (var b in branchPoints)
+            {
+                foreach (var ci in next[b])
+                {
+                    foreach (var cj in next[b])
+                    {
+                        if (ci == cj)
+                        {
+                            continue;
+                        }
+
+                        var own = new HashSet<int>(Reach(ci));
+                        own.ExceptWith(Reach(cj));
+                        var other = new HashSet<int>(Reach(cj));
+                        other.ExceptWith(Reach(ci));
+
+                        if (other.Overlaps(done) && !own.Overlaps(done))
+                        {
+                            result.UnionWith(own);
+                        }
+                    }
+                }
+            }
+
+            result.ExceptWith(done);
+            return result;
         }
 
         // 0.3.1: quests with a wiki play order first, by (chapter, sort key, step), nulls last in each;

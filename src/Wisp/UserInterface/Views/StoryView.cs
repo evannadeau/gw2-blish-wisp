@@ -259,9 +259,22 @@ namespace Wisp.UserInterface.Views
                 {
                     var storyNode = new Node { Kind = StoryTreeRowKind.Story, Key = "story:" + story.Id, Story = story, Parent = seasonNode, Order = order++ };
 
-                    foreach (var quest in story.Quests)
+                    // 0.3.3: quests on the character's path in order, then one folded group for the
+                    // branches it provably didn't take. NotTaken is only ever set on branching stories.
+                    foreach (var quest in story.Quests.Where(q => !q.NotTaken))
                     {
                         storyNode.Children.Add(new Node { Kind = StoryTreeRowKind.Quest, Key = "quest:" + quest.Id, Quest = quest, Parent = storyNode, Order = order++ });
+                    }
+
+                    if (story.NotTakenCount > 0)
+                    {
+                        var group = new Node { Kind = StoryTreeRowKind.PathGroup, Key = "paths:" + story.Id, Story = story, Parent = storyNode, Order = order++ };
+                        foreach (var quest in story.Quests.Where(q => q.NotTaken))
+                        {
+                            group.Children.Add(new Node { Kind = StoryTreeRowKind.Quest, Key = "quest:" + quest.Id, Quest = quest, Parent = group, Order = order++ });
+                        }
+
+                        storyNode.Children.Add(group);
                     }
 
                     seasonNode.Children.Add(storyNode);
@@ -284,21 +297,12 @@ namespace Wisp.UserInterface.Views
             this.renderedSnapshot = null;
         }
 
-        private IEnumerable<Node> AllNodes()
-        {
-            foreach (var season in this.roots)
-            {
-                yield return season;
-                foreach (var story in season.Children)
-                {
-                    yield return story;
-                    foreach (var quest in story.Children)
-                    {
-                        yield return quest;
-                    }
-                }
-            }
-        }
+        private IEnumerable<Node> AllNodes() => this.roots.SelectMany(Descendants);
+
+        private static IEnumerable<Node> Descendants(Node node) => new[] { node }.Concat(node.Children.SelectMany(Descendants));
+
+        // A story's quest nodes, those in its "Other paths" group included.
+        private static IEnumerable<Node> QuestNodes(Node story) => story.Children.SelectMany(c => c.Kind == StoryTreeRowKind.PathGroup ? c.Children : new List<Node> { c });
 
         // Walks the model and shows exactly the rows that should show, making any missing ones.
         private void ApplyVisibility()
@@ -317,7 +321,7 @@ namespace Wisp.UserInterface.Views
                 foreach (var season in this.roots)
                 {
                     var seasonSelf = !filtering || this.Matches(season.Season.Name);
-                    var storyMatches = season.Children.Select(st => (Node: st, Self: !filtering || this.Matches(st.Story.Name), Quests: filtering ? st.Children.Where(q => this.Matches(q.Quest.Name)).ToList() : NoNodes)).ToList();
+                    var storyMatches = season.Children.Select(st => (Node: st, Self: !filtering || this.Matches(st.Story.Name), Quests: filtering ? QuestNodes(st).Where(q => this.Matches(q.Quest.Name)).ToList() : NoNodes)).ToList();
                     var seasonVisible = seasonSelf || storyMatches.Any(m => m.Self || m.Quests.Count > 0);
                     var seasonOpen = seasonVisible && this.IsExpanded(season, filtering && !seasonSelf);
 
@@ -333,10 +337,25 @@ namespace Wisp.UserInterface.Views
 
                         created |= this.Show(story, storyVisible, storyOpen, canExpand: story.Children.Count > 0);
 
-                        foreach (var quest in story.Children)
+                        foreach (var child in story.Children)
                         {
-                            var questVisible = storyOpen && (!questMatchOnly || quests.Contains(quest));
-                            created |= this.Show(quest, questVisible, false, canExpand: false);
+                            if (child.Kind == StoryTreeRowKind.PathGroup)
+                            {
+                                var groupMatch = questMatchOnly && child.Children.Any(quests.Contains);
+                                var groupVisible = storyOpen && (!questMatchOnly || groupMatch);
+                                var groupOpen = groupVisible && this.IsExpanded(child, groupMatch);
+                                created |= this.Show(child, groupVisible, groupOpen, canExpand: child.Children.Count > 0);
+
+                                foreach (var quest in child.Children)
+                                {
+                                    created |= this.Show(quest, groupOpen && (!questMatchOnly || quests.Contains(quest)), false, canExpand: false);
+                                }
+
+                                continue;
+                            }
+
+                            var questVisible = storyOpen && (!questMatchOnly || quests.Contains(child));
+                            created |= this.Show(child, questVisible, false, canExpand: false);
                         }
                     }
                 }
@@ -370,7 +389,10 @@ namespace Wisp.UserInterface.Views
             var created = false;
             if (node.Row is null)
             {
-                var depth = node.Kind == StoryTreeRowKind.Season ? 0 : node.Kind == StoryTreeRowKind.Story ? 1 : 2;
+                var depth = node.Kind == StoryTreeRowKind.Season ? 0
+                    : node.Kind == StoryTreeRowKind.Story ? 1
+                    : node.Parent?.Kind == StoryTreeRowKind.PathGroup ? 3
+                    : 2;
                 node.Row = new StoryTreeRow(this.context, node.Kind, depth)
                 {
                     Width = this.rowWidth,
@@ -500,12 +522,19 @@ namespace Wisp.UserInterface.Views
                         lines.AppendLine(Wrap($"This story branches by race and choices: the API lists all {story.TotalQuests} quests across every branch, with nothing saying which ones a character gets, so Wisp shows no total."));
                     }
 
+                    if (story.NotTakenCount > 0)
+                    {
+                        lines.AppendLine(Wrap($"{story.NotTakenCount} quests sit on branches this character didn't take (a done quest is on another branch of the same choice); they're folded under \"Other paths\"."));
+                    }
+
                     lines.Append(Wrap("Counts are quests on record: the API can't tell finished from in progress."));
                     return lines.ToString();
+                case StoryTreeRowKind.PathGroup:
+                    return "Click to expand or collapse.\n" + Wrap("Quests on branches this character didn't take: at a choice, a quest on another branch is on record and none on these.");
                 default:
                     var quest = node.Quest;
                     var text = new StringBuilder();
-                    text.AppendLine($"{quest.Name} (level {quest.Level}) - {(quest.Done ? "on record for this character" : "not on record")}");
+                    text.AppendLine($"{quest.Name} (level {quest.Level}) - {(quest.Done ? "on record for this character" : quest.NotTaken ? "on a branch this character didn't take" : "not on record")}");
                     foreach (var goal in quest.Goals ?? Array.Empty<QuestGoalInfo>())
                     {
                         if (!string.IsNullOrWhiteSpace(goal.Active))
