@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework.Graphics;
 using MonoGame.Extended.BitmapFonts;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Wisp.Models;
 
 namespace Wisp.UserInterface.Controls
@@ -71,6 +72,11 @@ namespace Wisp.UserInterface.Controls
 
         private bool IsEffective => this.Kind == StoryTreeRowKind.Story && this.Story != null && this.context.Selection?.StoryId == this.Story.Id;
 
+        // 0.3.5: a collapsed season holding the story in effect takes the in-effect colour, so the
+        // active story can be found with everything folded. Open, the story row itself shows it.
+        private bool HoldsEffectiveCollapsed => this.Kind == StoryTreeRowKind.Season && !this.Expanded && this.Season != null
+            && this.context.Selection?.StoryId is int current && this.Season.Stories.Any(s => s.Id == current);
+
         private bool IsPinned => this.IsEffective && this.context.Selection.Source == StorySelectionSource.Pinned;
 
         private bool MouseInPinArea => this.Kind == StoryTreeRowKind.Story && this.RelativeMousePosition.X >= this.Width - PinWidth;
@@ -125,7 +131,13 @@ namespace Wisp.UserInterface.Controls
         private void PaintSeason(SpriteBatch spriteBatch, Rectangle bounds, int x)
         {
             var season = this.Season;
-            var color = season.NotOwned ? NotOwnedColor : season.HasProgress ? UiStyle.Accent : UiStyle.TextMuted;
+            var holdsEffective = this.HoldsEffectiveCollapsed;
+            var color = holdsEffective ? UiStyle.InEffect : season.NotOwned ? NotOwnedColor : season.HasProgress ? UiStyle.Accent : UiStyle.TextMuted;
+            if (holdsEffective)
+            {
+                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(x, 0, 3, bounds.Height), UiStyle.InEffect);
+            }
+
             this.PaintChevron(spriteBatch, x + 4, (bounds.Height - 9) / 2, color);
 
             var started = 0;

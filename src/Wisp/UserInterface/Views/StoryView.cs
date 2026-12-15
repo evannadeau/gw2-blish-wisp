@@ -52,13 +52,22 @@ namespace Wisp.UserInterface.Views
 
         // 0.3.4: Blish's Scrollbar resets to the top whenever the list's content height changes (its
         // RecalculateLayout zeroes ScrollDistance when the thumb size changes), so every expand,
-        // collapse, filter or refresh threw the reader back to the top. The view puts the offset back:
-        // pendingScroll is the pixel offset wanted, held for a moment so a reset that lands a frame
-        // later is undone too, and dropped as soon as the reader scrolls.
+        // collapse, filter or refresh threw the reader back to the top. The view puts the offset back.
+        //
+        // 0.3.5: the 0.3.4 restore never took. Setting Scrollbar.ScrollDistance invalidates the bar,
+        // and Blish runs Invalidate's layout pass synchronously, so the bar's first RecalculateLayout
+        // after the content changed ran *inside* our own setter: it saw the new thumb size, zeroed
+        // ScrollDistance, and our PropertyChanged handler ignored that reset because settingScroll was
+        // still true. Now the bar is made to recalculate (and reset) first, then the offset is set,
+        // then it's checked for ScrollCheckFrames frames and put back if anything moved it.
+        private const int ScrollCheckFrames = 10;
+        private static readonly Logger ScrollLog = Logger.GetLogger<StoryView>();
+
         private Scrollbar scrollbar;
         private int? pendingScroll;
         private DateTime pendingScrollUntil;
         private bool settingScroll;
+        private int scrollGeneration;
 
         public StoryView(IStoryService storyService)
         {
@@ -230,6 +239,10 @@ namespace Wisp.UserInterface.Views
             // A refresh rebuilds every row; keep the reader's place unless it's another character's tree.
             var sameCharacter = this.renderedSnapshot != null && snapshot != null && this.renderedSnapshot.CharacterName == snapshot.CharacterName;
             var anchor = sameCharacter ? this.CaptureScroll(null) : null;
+            if (anchor != null)
+            {
+                this.LogBefore("refresh", anchor);
+            }
 
             // The season open by default follows the story in effect. When that story changes while the
             // reader is in the tree (scrolled, or they just picked one), a season open by default stays
@@ -249,7 +262,7 @@ namespace Wisp.UserInterface.Views
             }
 
             this.ApplyVisibility();
-            this.RestoreScroll(anchor);
+            this.RestoreScroll("refresh", anchor);
         }
 
         private void KeepDefaultOpenSeasons()
@@ -295,12 +308,22 @@ namespace Wisp.UserInterface.Views
             return new ScrollAnchor { Offset = offset, Key = row?.Key, Delta = row is null ? 0 : row.Top - offset };
         }
 
-        private void RestoreScroll(ScrollAnchor anchor)
+        private void LogBefore(string what, ScrollAnchor anchor)
+        {
+            ScrollLog.Info(anchor is null
+                ? $"Story scroll [{what}] before: offset {this.listPanel?.VerticalScrollOffset ?? 0} (at top, nothing to keep)."
+                : $"Story scroll [{what}] before: offset {anchor.Offset}, anchor row {anchor.Key ?? "none"} at {anchor.Delta}px from the top of the view.");
+        }
+
+        private void RestoreScroll(string what, ScrollAnchor anchor)
         {
             if (anchor is null)
             {
                 return;
             }
+
+            var bar = this.FindScrollbar();
+            ScrollLog.Info($"Story scroll [{what}] after rebuild: offset {this.listPanel.VerticalScrollOffset}, bar distance {bar?.ScrollDistance.ToString("0.000") ?? "no bar"}, content range {this.ScrollRange()}.");
 
             var target = anchor.Offset;
             if (anchor.Key != null)
@@ -313,31 +336,85 @@ namespace Wisp.UserInterface.Views
             }
 
             this.pendingScroll = Math.Max(0, target);
-            this.pendingScrollUntil = DateTime.UtcNow.AddMilliseconds(500);
-            this.ApplyPendingScroll();
+            this.pendingScrollUntil = DateTime.UtcNow.AddMilliseconds(1000);
+            var generation = ++this.scrollGeneration;
+            this.ApplyPendingScroll(what, "now");
+
+            // Belt and braces: whatever else lays the bar out over the next frames, check the offset
+            // each frame and put it back if it moved.
+            this.QueueScrollCheck(what, generation, 1);
         }
 
-        private void ApplyPendingScroll()
+        private void QueueScrollCheck(string what, int generation, int frame)
+        {
+            GameService.Overlay.QueueMainThreadUpdate(gameTime =>
+            {
+                if (generation != this.scrollGeneration || this.listPanel?.Parent is null)
+                {
+                    return;
+                }
+
+                if (this.pendingScroll is null)
+                {
+                    ScrollLog.Info($"Story scroll [{what}] frame {frame}: offset {this.listPanel.VerticalScrollOffset}, restore dropped (reader scrolled or time up).");
+                    return;
+                }
+
+                var want = Math.Min(this.pendingScroll.Value, Math.Max(0, this.ScrollRange()));
+                var have = this.listPanel.VerticalScrollOffset;
+                if (Math.Abs(have - want) > 1)
+                {
+                    ScrollLog.Info($"Story scroll [{what}] frame {frame}: offset {have}, wanted {want}; putting it back.");
+                    this.ApplyPendingScroll(what, $"frame {frame}");
+                }
+                else
+                {
+                    ScrollLog.Info($"Story scroll [{what}] frame {frame}: offset {have}, wanted {want}; holds.");
+                }
+
+                if (frame < ScrollCheckFrames)
+                {
+                    this.QueueScrollCheck(what, generation, frame + 1);
+                }
+                else
+                {
+                    this.pendingScroll = null;
+                }
+            });
+        }
+
+        // Mirrors Scrollbar: lowest = max(lowest visible child bottom, view height); range = lowest - view.
+        private int ScrollRange()
+        {
+            var view = this.listPanel.ContentRegion.Height;
+            var lowest = Math.Max(view, this.listPanel.Children.Where(c => c.Visible).Select(c => c.Bottom).DefaultIfEmpty(0).Max());
+            return lowest - view;
+        }
+
+        private void ApplyPendingScroll(string what, string attempt)
         {
             var bar = this.FindScrollbar();
             if (bar is null || this.pendingScroll is null)
             {
-                return;
-            }
-
-            // Mirrors Scrollbar: offset = floor((lowest visible child bottom, at least the view) - view) * distance.
-            var view = this.listPanel.ContentRegion.Height;
-            var lowest = Math.Max(view, this.listPanel.Children.Where(c => c.Visible).Select(c => c.Bottom).DefaultIfEmpty(0).Max());
-            var range = lowest - view;
-            if (range <= 0)
-            {
+                ScrollLog.Info($"Story scroll [{what}] restore {attempt}: skipped ({(bar is null ? "no scrollbar found" : "nothing pending")}).");
                 return;
             }
 
             this.settingScroll = true;
             try
             {
-                bar.ScrollDistance = MathHelper.Clamp((this.pendingScroll.Value + 0.5f) / range, 0f, 1f);
+                // Let the bar take in the new content height now, under our guard: this is the pass
+                // that zeroes ScrollDistance. Afterwards the thumb size is current, so the set below
+                // doesn't trigger a second reset.
+                bar.Invalidate();
+
+                var range = this.ScrollRange();
+                if (range > 0)
+                {
+                    bar.ScrollDistance = MathHelper.Clamp((this.pendingScroll.Value + 0.5f) / range, 0f, 1f);
+                }
+
+                ScrollLog.Info($"Story scroll [{what}] restore {attempt}: target {this.pendingScroll.Value}, range {range}, bar distance {bar.ScrollDistance:0.000}, offset now {this.listPanel.VerticalScrollOffset}.");
             }
             finally
             {
@@ -381,7 +458,7 @@ namespace Wisp.UserInterface.Views
             }
 
             // Scrollbar's reset to the top after the content changed: put the offset back.
-            this.ApplyPendingScroll();
+            this.ApplyPendingScroll("bar reset", "on reset");
         }
 
         private static string StatusMessage(StoryStatus status)
@@ -629,9 +706,11 @@ namespace Wisp.UserInterface.Views
                 this.collapseClicks++;
             }
 
+            var what = (open ? "expand " : "collapse ") + row.Key;
             var anchor = this.CaptureScroll(row);
+            this.LogBefore(what, anchor);
             this.ApplyVisibility();
-            this.RestoreScroll(anchor);
+            this.RestoreScroll(what, anchor);
         }
 
         private void Row_PinClicked(StoryTreeRow row)
@@ -655,9 +734,11 @@ namespace Wisp.UserInterface.Views
 
             this.filterExpand.Clear();
             Logger.GetLogger<StoryView>().Info($"Story tab: {(open ? "expand" : "collapse")} all ({nodes.Count} seasons and stories).");
+            var what = open ? "expand all" : "collapse all";
             var anchor = this.CaptureScroll(null);
+            this.LogBefore(what, anchor);
             this.ApplyVisibility();
-            this.RestoreScroll(anchor);
+            this.RestoreScroll(what, anchor);
         }
 
         private void FilterBox_TextChanged(object sender, EventArgs e)
@@ -671,8 +752,9 @@ namespace Wisp.UserInterface.Views
             this.filter = text;
             this.filterExpand.Clear();
             var anchor = this.CaptureScroll(null);
+            this.LogBefore("filter", anchor);
             this.ApplyVisibility();
-            this.RestoreScroll(anchor);
+            this.RestoreScroll("filter", anchor);
         }
 
         private bool Matches(string name) => name != null && name.IndexOf(this.filter, StringComparison.OrdinalIgnoreCase) >= 0;
