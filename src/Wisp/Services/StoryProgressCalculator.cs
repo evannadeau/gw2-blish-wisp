@@ -14,7 +14,7 @@ namespace Wisp.Services
     // (choices pick between quests), so even a finished one rarely reaches "all of its quests".
     public static class StoryProgressCalculator
     {
-        public static StoryProgressSnapshot Compute(StoryData data, IEnumerable<int> characterQuestIds, string characterName, string race)
+        public static StoryProgressSnapshot Compute(StoryData data, IEnumerable<int> characterQuestIds, string characterName, string race, IReadOnlyDictionary<int, QuestOrder> questOrder = null)
         {
             var ids = new HashSet<int>(characterQuestIds ?? Enumerable.Empty<int>());
             var questsByStory = new Dictionary<int, List<QuestInfo>>();
@@ -65,9 +65,7 @@ namespace Wisp.Services
                         TotalQuests = storyQuests.Count,
                         QuestsWithProgress = storyQuests.Count(x => ids.Contains(x.Id)),
                         Races = story.Races ?? new List<string>(),
-                        Quests = storyQuests
-                            .OrderBy(x => x.Level)
-                            .ThenBy(x => x.Id)
+                        Quests = OrderQuests(storyQuests, questOrder)
                             .Select(x => new QuestProgress
                             {
                                 Id = x.Id,
@@ -265,6 +263,23 @@ namespace Wisp.Services
             }
 
             return new StorySelection { Source = StorySelectionSource.None, Reason = snapshot.GuessReason };
+        }
+
+        // 0.3.1: quests with a wiki play order first, by (chapter, sort key, step), nulls last in each;
+        // the rest after them in the old (level, id) order. Level and id also break ties among the first.
+        public static IEnumerable<QuestInfo> OrderQuests(IEnumerable<QuestInfo> quests, IReadOnlyDictionary<int, QuestOrder> questOrder)
+        {
+            QuestOrder Entry(QuestInfo q) => questOrder != null && questOrder.TryGetValue(q.Id, out var o) ? o : null;
+
+            return quests
+                .Select(q => (Quest: q, Order: Entry(q)))
+                .OrderBy(x => x.Order is null ? 1 : 0)
+                .ThenBy(x => x.Order?.Chapter ?? double.MaxValue)
+                .ThenBy(x => x.Order?.SortKey ?? double.MaxValue)
+                .ThenBy(x => x.Order?.Step ?? double.MaxValue)
+                .ThenBy(x => x.Quest.Level)
+                .ThenBy(x => x.Quest.Id)
+                .Select(x => x.Quest);
         }
 
         private static List<StoryProgress> Ordered(IEnumerable<SeasonProgress> seasons) => seasons
