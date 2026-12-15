@@ -1,6 +1,6 @@
 {
   "name": "Wisp",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "namespace": "schmevn.wisp",
   "package": "Wisp.dll",
   "manifest_version": 1,
@@ -12,7 +12,7 @@
   "url": "https://github.com/evannadeau/gw2-blish-wisp",
   "contributors": [
     {
-      "name": "schmevn"
+      "name": "Schmevn"
     }
   ],
   "api_permissions": {
@@ -23,6 +23,10 @@
     "progression": {
       "optional": true,
       "details": "Needed if you want to automatically track achievement progression."
+    },
+    "characters": {
+      "optional": true,
+      "details": "Needed for the Story tab: reads your current character's story quests to show where it is in the story."
     }
   },
   "directories": [ "wisp", "markers" ]
