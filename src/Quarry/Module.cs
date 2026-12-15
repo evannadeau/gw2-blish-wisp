@@ -46,6 +46,8 @@ namespace Quarry
         private SettingEntry<int> targetListOverlayOpacity;
         private SettingEntry<bool> targetListHideInCombat;
         private SettingEntry<bool> hereInTargetList;
+        private SettingEntry<bool> hereOwnWindow;
+        private HereWindow hereWindow;
         private SettingEntry<bool> escClosesInspector;
         private SettingEntry<HereGuidanceFilter> hereGuidanceFilter;
         private SettingEntry<int> hereCap;
@@ -114,6 +116,8 @@ namespace Quarry
             this.hereToast = settings.DefineSetting("HereToast", true, () => "Notify on map change", () => "Show a short notification when the current map has nearly-complete achievements");
 
             this.hereInTargetList = settings.DefineSetting("HereInTargetList", true, () => "Show Here in the Target List", () => "Show the Here section at the bottom of the Target List. Turn off to keep it out of the way; Here is still in the main window's Here tab.");
+
+            this.hereOwnWindow = settings.DefineSetting("HereOwnWindow", false, () => "Show Nearby (Here) in its own window", () => "Show the Here list in a small window of its own that pulses when the nearby set changes. Untick \"Show Here in the Target List\" to avoid seeing it twice.");
 
             this.hereGuidanceFilter = settings.DefineSetting("HereGuidanceFilter", HereGuidanceFilter.Everything, () => "Here: minimum guidance", () => "Only list achievements this well guided on the current map. TaggedOnly = marker-pack objectives that disappear as you finish them; CoordinatesOrBetter = those plus wiki coordinates; AnyGuidance = anything with a route or an area; Everything = no filter.");
 
@@ -283,6 +287,31 @@ namespace Quarry
             };
 
             this.cornerIcon.Click += (s, e) => this.overviewWindow.ToggleWindow();
+        }
+
+        private void HereOwnWindow_SettingChanged(object sender, ValueChangedEventArgs<bool> e) => this.ApplyHereWindow();
+
+        private void ApplyHereWindow()
+        {
+            if (!this.hereOwnWindow.Value)
+            {
+                this.hereWindow?.Hide();
+                return;
+            }
+
+            if (this.hereWindow is null)
+            {
+                var di = this.dependencyInjectionContainer;
+                this.hereWindow = new HereWindow(
+                    this.ContentsManager, di.HereService, di.HereExclusionService, di.AchievementTrackerService,
+                    di.CurrentMapService, di.InspectorWindowManager, this.hereCap, this.logger)
+                {
+                    Parent = GameService.Graphics.SpriteScreen,
+                    Location = new Point(GameService.Graphics.SpriteScreen.Width / 2 + 200, 200),
+                };
+            }
+
+            this.hereWindow.Show();
         }
 
         private void EscClose_SettingChanged(object sender, ValueChangedEventArgs<bool> e)
@@ -569,6 +598,8 @@ namespace Quarry
             this.escClosesOverview.SettingChanged += this.EscClose_SettingChanged;
             this.escClosesTargetList.SettingChanged += this.EscClose_SettingChanged;
             this.escClosesInspector.SettingChanged += this.EscClose_SettingChanged;
+            this.hereOwnWindow.SettingChanged += this.HereOwnWindow_SettingChanged;
+            this.ApplyHereWindow();
             this.escapeForwardingService = new EscapeForwardingService();
             this.toggleTrackWindowKeyBind.Value.Activated += this.ToggleTrackWindowKeyBind_Activated;
 
@@ -585,6 +616,7 @@ namespace Quarry
         {
             this.dependencyInjectionContainer?.InspectorWindowManager?.Update();
             this.escapeForwardingService?.Update();
+            this.hereWindow?.ApplyCombatVisibility(this.targetListHideInCombat.Value, GameService.Gw2Mumble.PlayerCharacter.IsInCombat);
             this.window?.ApplyCombatVisibility(this.targetListHideInCombat.Value, GameService.Gw2Mumble.PlayerCharacter.IsInCombat);
 
             if (this.subtokenWaitStopwatch != null && this.subtokenWaitStopwatch.Elapsed >= SubtokenWaitTimeout)
@@ -647,6 +679,8 @@ namespace Quarry
             this.escapeForwardingService?.Dispose();
             this.toggleTrackWindowKeyBind.Value.Enabled = false;
             this.toggleTrackWindowKeyBind.Value.Activated -= this.ToggleTrackWindowKeyBind_Activated;
+            this.hereOwnWindow.SettingChanged -= this.HereOwnWindow_SettingChanged;
+            this.hereWindow?.Dispose();
 
             this.cornerIcon?.Dispose();
             this.window?.Dispose();
