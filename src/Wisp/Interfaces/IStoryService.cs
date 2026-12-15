@@ -22,6 +22,10 @@ namespace Wisp.Interfaces
         // Raised (off the main thread) whenever Status, CharacterName or Snapshot may have changed.
         event Action Changed;
 
+        // 0.4.0: story id -> related achievement ids (story_achievements.json from the wisp-data repo).
+        // Empty until loaded, and stays empty if the file can't be fetched. Replaced, never mutated.
+        IReadOnlyDictionary<int, IReadOnlyList<int>> StoryAchievements { get; }
+
         // 0.3.0: the story the tab treats as current for the snapshot's character: a pin beats a detected
         // move, which beats the heuristic guess.
         StorySelection Selection { get; }

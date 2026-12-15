@@ -42,6 +42,12 @@ namespace Wisp.Services
         private const string QuestUnavailableUrl = "https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp-data/main/data/quest_unavailable.json";
         private const string QuestUnavailableFileName = "quest_unavailable.json";
 
+        // 0.4.0: story id -> related achievement ids, matched by name from the API's achievement
+        // categories (the API has no id link). Same repo, same freshness. Optional: without it no story
+        // shows related achievements.
+        private const string StoryAchievementsUrl = "https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp-data/main/data/story_achievements.json";
+        private const string StoryAchievementsFileName = "story_achievements.json";
+
         // 0.3.3: the last quest id list fetched per character, so a restart shows the Story tab at once.
         private const string CharacterQuestsFileName = "character_quests.json";
 
@@ -83,6 +89,8 @@ namespace Wisp.Services
         private volatile IReadOnlyDictionary<int, QuestOrder> questOrder;
         private volatile IReadOnlyDictionary<int, QuestLinks> questPaths;
         private volatile ISet<int> questUnavailable;
+        private volatile IReadOnlyDictionary<int, IReadOnlyList<int>> storyAchievements = new Dictionary<int, IReadOnlyList<int>>();
+        private bool storyAchievementsLoaded;
 
         // 0.3.3: character_quests.json in memory (null until first read), guarded by diskLock. snapshotLock
         // keeps a disk-copy snapshot from landing on top of a fresh one.
@@ -125,6 +133,8 @@ namespace Wisp.Services
         public StoryProgressSnapshot Snapshot { get; private set; }
 
         public event Action Changed;
+
+        public IReadOnlyDictionary<int, IReadOnlyList<int>> StoryAchievements => this.storyAchievements;
 
         public event Action StateChanged;
 
@@ -673,6 +683,7 @@ namespace Wisp.Services
                     await this.LoadQuestOrderAsync(forceRefresh, cancellationToken);
                     await this.LoadQuestPathsAsync(forceRefresh, cancellationToken);
                     await this.LoadQuestUnavailableAsync(forceRefresh, cancellationToken);
+                    await this.LoadStoryAchievementsAsync(forceRefresh, cancellationToken);
                 }
             }
             finally
@@ -799,6 +810,64 @@ namespace Wisp.Services
             this.questUnavailable = ids;
             var known = this.data?.Quests?.Count(q => ids.Contains(q.Id)) ?? 0;
             this.logger.Info($"Story: unavailable quests from {source}: {known} of {ids.Count} ids hid from the tree, counts and guess (a quest on record for the character still shows).");
+        }
+
+        // 0.4.0: same rules as the play order. Without it, no story shows related achievements.
+        private async Task LoadStoryAchievementsAsync(bool forceRefresh, CancellationToken cancellationToken)
+        {
+            if (this.storyAchievementsLoaded && !forceRefresh)
+            {
+                return;
+            }
+
+            var (loaded, source) = await this.LoadDataFileAsync(StoryAchievementsUrl, StoryAchievementsFileName, ParseStoryAchievements, "the story achievement links", "no story shows related achievements", forceRefresh, cancellationToken);
+            if (loaded is null)
+            {
+                return;
+            }
+
+            this.storyAchievementsLoaded = true;
+            this.storyAchievements = loaded.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<int>)kv.Value);
+            var storyCount = this.data?.Stories?.Count ?? 0;
+            var linked = this.data?.Stories?.Count(s => loaded.ContainsKey(s.Id)) ?? 0;
+            this.logger.Info($"Story: story achievement links from {source}: {linked} of {storyCount} stories have related achievements ({loaded.Values.Sum(v => v.Count)} links).");
+        }
+
+        // story_achievements.json: {"11": [2391, 2427, ...], ...}. Non-numeric entries are skipped.
+        private static Dictionary<int, List<int>> ParseStoryAchievements(string json)
+        {
+            var result = new Dictionary<int, List<int>>();
+            using (var document = JsonDocument.Parse(json))
+            {
+                if (document.RootElement.ValueKind != JsonValueKind.Object)
+                {
+                    return result;
+                }
+
+                foreach (var property in document.RootElement.EnumerateObject())
+                {
+                    if (!int.TryParse(property.Name, out var storyId) || property.Value.ValueKind != JsonValueKind.Array)
+                    {
+                        continue;
+                    }
+
+                    var ids = new List<int>();
+                    foreach (var element in property.Value.EnumerateArray())
+                    {
+                        if (element.ValueKind == JsonValueKind.Number && element.TryGetInt32(out var id) && !ids.Contains(id))
+                        {
+                            ids.Add(id);
+                        }
+                    }
+
+                    if (ids.Count > 0)
+                    {
+                        result[storyId] = ids;
+                    }
+                }
+            }
+
+            return result;
         }
 
         // quest_unavailable.json: {"note": "...", "ids": [317, 318, ...]}. Kept as id -> true so it shares

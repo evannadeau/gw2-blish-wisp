@@ -555,6 +555,7 @@ namespace Wisp
                 this.dependencyInjectionContainer.AchievementTrackerService,
                 this.dependencyInjectionContainer.PersistenceService,
                 this.dependencyInjectionContainer.StoryService,
+                this.dependencyInjectionContainer.InspectorWindowManager,
                 this.hereCap,
                 this.ToggleTrackWindow,
                 this.SettingsManager.ModuleSettings)
