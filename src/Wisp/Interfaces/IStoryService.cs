@@ -52,7 +52,8 @@ namespace Wisp.Interfaces
         void OnSubtokenWaitExpired();
 
         // The Story tab calls this when it opens: fetches the current character's quests unless a copy
-        // younger than the cache window exists (or force is set). Also marks that someone is looking, so
+        // younger than the cache window exists (or force is set; force, and the first fetch per character
+        // this session, also skip Gw2Sharp's HTTP cache). Also marks that someone is looking, so
         // later character changes fetch too.
         Task RequestCharacterProgressAsync(bool force = false);
     }

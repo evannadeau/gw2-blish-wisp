@@ -264,10 +264,10 @@ namespace Wisp.Services
                     this.characterFailed = false;
                     this.RaiseChanged();
 
-                    var stopwatch = Stopwatch.StartNew();
-                    var response = await this.gw2ApiManager.Gw2ApiClient.V2.Characters[name].Quests.GetAsync(this.disposeCts.Token);
-                    var ids = response?.ToList() ?? new List<int>();
-                    this.logger.Info($"Story: GET /v2/characters/{{name}}/quests -> {ids.Count} quest ids in {stopwatch.ElapsedMilliseconds} ms.");
+                    // 0.3.6: Refresh, a character change and the first fetch this session go to the network;
+                    // Blish's shared Gw2Sharp cache can hold a stale list for minutes after a quest is done.
+                    var fresh = force || !this.characterCache.ContainsKey(name);
+                    var ids = await this.FetchCharacterQuestsAsync(name, fresh);
 
                     var fetchedUtc = DateTime.UtcNow;
                     this.characterCache[name] = (ids, fetchedUtc);
@@ -295,6 +295,89 @@ namespace Wisp.Services
                 this.characterFailed = true;
                 this.logger.Warn(ex, $"Story: fetching the character's quests failed ({ex.Message}); {(this.Snapshot?.CharacterName == name ? "keeping what's shown" : "nothing to show")}, the Story tab will retry when reopened.");
                 this.RaiseChanged();
+            }
+        }
+
+        // 0.3.6: one quest-list fetch. fresh = straight to the network with the module's subtoken, past
+        // Gw2Sharp's cache (keyed on endpoint path + locale + token hash, so a query string can't bust it;
+        // lives until the response's Expires). Otherwise through Gw2Sharp, cache allowed, but a cached
+        // answer older than a fetch already held (this session or the disk copy) loses to it.
+        private async Task<IReadOnlyList<int>> FetchCharacterQuestsAsync(string name, bool fresh)
+        {
+            var stopwatch = Stopwatch.StartNew();
+            if (fresh)
+            {
+                var token = this.GetAccessToken();
+                if (!string.IsNullOrEmpty(token))
+                {
+                    try
+                    {
+                        var url = $"https://api.guildwars2.com/v2/characters/{Uri.EscapeDataString(name)}/quests";
+                        var json = await url
+                            .WithOAuthBearerToken(token)
+                            .WithHeader("Cache-Control", "no-cache")
+                            .WithHeader("User-Agent", "Wisp (Blish HUD module)")
+                            .WithTimeout(QuestOrderTimeoutSeconds)
+                            .GetStringAsync(this.disposeCts.Token);
+                        var fetched = JsonSerializer.Deserialize<List<int>>(json) ?? new List<int>();
+                        this.logger.Info($"Story: GET /v2/characters/{{name}}/quests -> {fetched.Count} quest ids in {stopwatch.ElapsedMilliseconds} ms from the network (cache bypassed).");
+                        return fetched;
+                    }
+                    catch (Exception ex) when (!this.disposeCts.IsCancellationRequested && (ex is FlurlHttpException || ex is JsonException))
+                    {
+                        // Status code and type only: the message carries no token, but keep it that way.
+                        var status = (ex as FlurlHttpException)?.Call?.HttpStatus;
+                        this.logger.Warn($"Story: direct quest request failed ({ex.GetType().Name}{(status.HasValue ? $", HTTP {(int)status.Value}" : string.Empty)}) after {stopwatch.ElapsedMilliseconds} ms; asking through Gw2Sharp, which may answer from its cache.");
+                        stopwatch.Restart();
+                    }
+                }
+                else
+                {
+                    this.logger.Info("Story: no subtoken readable for a direct request; asking through Gw2Sharp, which may answer from its cache.");
+                }
+            }
+
+            var response = await this.gw2ApiManager.Gw2ApiClient.V2.Characters[name].Quests.GetAsync(this.disposeCts.Token);
+            var ids = response?.ToList() ?? new List<int>();
+            var info = response?.HttpResponseInfo;
+            var fromCache = info?.CacheState == Gw2Sharp.WebApi.Http.CacheState.FromCache;
+            this.logger.Info($"Story: GET /v2/characters/{{name}}/quests -> {ids.Count} quest ids in {stopwatch.ElapsedMilliseconds} ms from {(fromCache ? "Gw2Sharp's cache" : info is null ? "Gw2Sharp (source unknown)" : "the network")}{(info is null ? string.Empty : $", API date {info.Date.UtcDateTime:HH:mm:ss} UTC")}.");
+
+            if (fromCache && info != null)
+            {
+                var answeredUtc = info.Date.UtcDateTime;
+                var memoryUtc = this.characterCache.TryGetValue(name, out var memory) ? memory.FetchedUtc : DateTime.MinValue;
+                var disk = this.ReadDiskQuests(name);
+                var diskUtc = disk?.FetchedUtc ?? DateTime.MinValue;
+                if (memoryUtc > answeredUtc && memoryUtc >= diskUtc)
+                {
+                    this.logger.Info($"Story: that cached answer predates this session's fetch from {memoryUtc:HH:mm:ss} UTC; keeping that fetch's {memory.Ids.Count} ids.");
+                    return memory.Ids;
+                }
+
+                if (diskUtc > answeredUtc && disk?.Ids != null)
+                {
+                    this.logger.Info($"Story: that cached answer predates the disk copy from {diskUtc:HH:mm:ss} UTC; keeping its {disk.Ids.Count} ids.");
+                    return disk.Ids;
+                }
+            }
+
+            return ids;
+        }
+
+        // The module's subtoken, read from Blish's connection (Gw2ApiManager keeps it private). Never logged.
+        private string GetAccessToken()
+        {
+            try
+            {
+                var field = typeof(Gw2ApiManager).GetField("_connection", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                var connection = field?.GetValue(this.gw2ApiManager) as Blish_HUD.Gw2WebApi.ManagedConnection;
+                return connection?.Connection?.AccessToken;
+            }
+            catch (Exception ex)
+            {
+                this.logger.Warn($"Story: reading the subtoken for a direct request failed ({ex.GetType().Name}).");
+                return null;
             }
         }
 
@@ -387,7 +470,8 @@ namespace Wisp.Services
             // Only fetch once someone has opened the Story tab this session: on demand, not on every login.
             if (this.demand && name != null)
             {
-                _ = Task.Run(() => this.RequestCharacterProgressAsync());
+                // 0.3.6: force, so the first fetch after a switch skips both caches.
+                _ = Task.Run(() => this.RequestCharacterProgressAsync(force: true));
             }
         }
 
