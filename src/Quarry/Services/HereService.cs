@@ -604,6 +604,12 @@ namespace Quarry.Services
                 return false;
             }
 
+            // An expansion the account doesn't own can't be played at all; these list in the Unavailable tab.
+            if (this.achievementService.MissingExpansionFor(id) != null)
+            {
+                return false;
+            }
+
             this.achievementService.PlayerAchievementsById.TryGetValue(id, out var playerAchievement);
 
             // Finished means nothing's left to do -- by the API's Done or by the last step ticked manually

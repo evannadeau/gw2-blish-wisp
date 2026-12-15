@@ -99,6 +99,19 @@ namespace Quarry.Services
 
         public IEnumerable<AchievementCategory> AchievementCategories { get; private set; }
 
+        // /v2/achievements/groups names the expansion groups after the product; matched normalized
+        // (letters and digits only, lower case) against the account's access list.
+        private static readonly HashSet<string> ExpansionGroupKeys = new HashSet<string>(
+            new[] { "Heart of Thorns", "Path of Fire", "End of Dragons", "Secrets of the Obscure", "Janthir Wilds", "Visions of Eternity" }
+                .Select(NormalizeProductName));
+
+        private IReadOnlyDictionary<int, string> expansionByAchievement = new Dictionary<int, string>();
+
+        // Null until /v2/account answers; normalized product names.
+        private HashSet<string> ownedProducts;
+
+        public bool ExpansionAccessKnown => this.ownedProducts != null;
+
         public event Action PlayerAchievementsLoaded;
 
         public event Action ApiAchievementsLoaded;
@@ -522,6 +535,8 @@ namespace Quarry.Services
 
                 this.logger.Debug("Finished getting achievement data from api");
 
+                this.BuildExpansionMap();
+
                 // Phase 60: before the event, so every view's first refresh already sees them.
                 await this.AddApiOnlyAchievementsAsync(cancellationToken);
 
@@ -723,6 +738,87 @@ namespace Quarry.Services
         // for (API bits plus manual ticks) counts as finished now rather than whenever the poll catches
         // up. Without this, ticking the last step left the card on screen, the achievement in the Track
         // window, and no "Done:" toast, until the API agreed (load-test, 2026-09-10).
+        private void BuildExpansionMap()
+        {
+            var categoriesById = this.AchievementCategories.ToDictionary(c => c.Id);
+            var map = new Dictionary<int, string>();
+
+            foreach (var group in this.AchievementGroups.Where(g => ExpansionGroupKeys.Contains(NormalizeProductName(g.Name))))
+            {
+                foreach (var categoryId in group.Categories ?? Enumerable.Empty<int>())
+                {
+                    if (!categoriesById.TryGetValue(categoryId, out var category))
+                    {
+                        continue;
+                    }
+
+                    foreach (var achievementId in category.Achievements ?? Enumerable.Empty<int>())
+                    {
+                        if (!map.ContainsKey(achievementId))
+                        {
+                            map[achievementId] = group.Name;
+                        }
+                    }
+                }
+            }
+
+            this.expansionByAchievement = map;
+        }
+
+        // Best effort: on failure ownership stays as it was (unknown on first load), so nothing is hidden.
+        private async Task LoadOwnedProductsAsync(CancellationToken cancellationToken)
+        {
+            try
+            {
+                var account = await this.gw2ApiManager.Gw2ApiClient.V2.Account.GetAsync(cancellationToken);
+                if (account?.Access == null)
+                {
+                    return;
+                }
+
+                // RawValue, plus UnknownList, so a product newer than Gw2Sharp's enum still counts.
+                var owned = new HashSet<string>(account.Access.Select(a => NormalizeProductName(a.RawValue)));
+                owned.UnionWith((account.Access.UnknownList ?? Enumerable.Empty<ApiEnum<GameAccess>>()).Select(a => NormalizeProductName(a.RawValue)));
+                this.ownedProducts = owned;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                this.logger.Warn(ex, "Couldn't get account access from the API; not filtering achievements by expansion.");
+            }
+        }
+
+        private static string NormalizeProductName(string name)
+            => new string((name ?? string.Empty).Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+
+        public string MissingExpansionFor(int achievementId)
+        {
+            var owned = this.ownedProducts;
+            if (owned == null || !this.expansionByAchievement.TryGetValue(achievementId, out var expansion))
+            {
+                return null;
+            }
+
+            return owned.Contains(NormalizeProductName(expansion)) ? null : expansion;
+        }
+
+        public IReadOnlyList<(int AchievementId, string Expansion)> UnavailableAchievements()
+        {
+            var owned = this.ownedProducts;
+            if (owned == null)
+            {
+                return Array.Empty<(int, string)>();
+            }
+
+            return this.expansionByAchievement
+                .Where(kv => !owned.Contains(NormalizeProductName(kv.Value)))
+                .Select(kv => (kv.Key, kv.Value))
+                .ToList();
+        }
+
         public bool HasFinishedAchievement(int achievementId)
         {
             if (this.PlayerAchievementsById.TryGetValue(achievementId, out var achievement) && achievement.Done)
@@ -812,6 +908,11 @@ namespace Quarry.Services
                     this.logger.Debug("Refreshing Player Achievements");
                     try
                     {
+                        if (forceRefresh || this.ownedProducts == null)
+                        {
+                            await this.LoadOwnedProductsAsync(cancellationToken);
+                        }
+
                         var response = await this.gw2ApiManager.Gw2ApiClient.V2.Account.Achievements.GetAsync(cancellationToken);
                         var byId = DeduplicateAccountAchievements(response);
 

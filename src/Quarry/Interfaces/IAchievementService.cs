@@ -53,6 +53,16 @@ namespace Quarry.Interfaces
 
         event Action ApiAchievementsLoadFailed;
 
+        // The expansion an achievement belongs to when the account doesn't own it, else null. Also null
+        // while account access is unknown (no permission, fetch failed): nothing is filtered then.
+        string MissingExpansionFor(int achievementId);
+
+        // True once /v2/account's access list is in, so MissingExpansionFor can answer.
+        bool ExpansionAccessKnown { get; }
+
+        // Every achievement MissingExpansionFor would return a name for. Empty while access is unknown.
+        IReadOnlyList<(int AchievementId, string Expansion)> UnavailableAchievements();
+
         bool HasFinishedAchievement(int achievementId);
 
         bool HasFinishedAchievementBit(int achievementId, int positionIndex);

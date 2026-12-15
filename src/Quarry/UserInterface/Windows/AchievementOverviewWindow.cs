@@ -89,6 +89,12 @@ namespace Quarry.UserInterface.Windows
                 () => new HereView(hereService, currentMapService, achievementCardFactory, hereExclusionService, achievementTrackerService, hereCap, openTrackedWindow),
                 "Here");
 
+            // Asset 156027 (unchecked which icon it renders as): achievements hidden for an unowned expansion.
+            var unavailableTab = new Tab(
+                AsyncTexture2D.FromAssetId(156027),
+                () => new UnavailableView(achievementService),
+                "Unavailable");
+
             // Settings tab: Blish's own settings view over the module's settings, so every setting
             // shows here as well as on the Manage Modules page. Asset 155052: the cog icon (unchecked).
             var settingsTab = new Tab(
@@ -97,6 +103,7 @@ namespace Quarry.UserInterface.Windows
                 "Settings");
 
             this.Tabs.Add(hereTab);
+            this.Tabs.Add(unavailableTab);
             this.Tabs.Add(achievementsTab);
             this.Tabs.Add(settingsTab);
             this.settingsTab = settingsTab;
