@@ -54,13 +54,13 @@ Quarry is English-only.
 You'll need Visual Studio 2022 (or the Build Tools) with the .NET Framework 4.7.2 targeting pack, plus the .NET 8 SDK.
 
 ```
-dotnet build src/Quarry/Quarry.csproj -c Debug
+dotnet build src/Wisp/Wisp.csproj -c Debug
 ```
 
-The BlishHUD NuGet package's build targets produce `src\Quarry\bin\Debug\net4.7.2\Quarry.bhm`. To run it against a Blish HUD install without installing it:
+The BlishHUD NuGet package's build targets produce `src\Wisp\bin\Debug\net4.7.2\Wisp.bhm`. To run it against a Blish HUD install without installing it:
 
 ```
-& "<Blish HUD install>\Blish HUD.exe" --debug --module "<this repo>\src\Quarry\bin\Debug\net4.7.2\Quarry.bhm"
+& "<Blish HUD install>\Blish HUD.exe" --debug --module "<this repo>\src\Wisp\bin\Debug\net4.7.2\Wisp.bhm"
 ```
 
 `docs/` holds the plan, the roadmap, the backlog, the UI design brief and the Pathing notes. Some of those docs, and a few source comments, cite a decision log (`docs/DECISIONS.md`) and a completed-phase archive (`docs/COMPLETED.md`). Both files exist, but they live in my private working repo, so you won't find them here.

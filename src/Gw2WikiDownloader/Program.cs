@@ -1,6 +1,6 @@
 ﻿// See https://aka.ms/new-console-template for more information
-using Quarry.WikiData.Achievement;
-using Quarry.WikiData.Interfaces;
+using Wisp.WikiData.Achievement;
+using Wisp.WikiData.Interfaces;
 using HtmlAgilityPack;
 using Spectre.Console;
 using System.Collections.Concurrent;

@@ -1,11 +1,11 @@
 // Phase 48. Reads the two hosted wiki-data files the module already downloads and emits one small,
-// purpose-built file -- derived_subpages.json -- carrying only what Quarry actually
+// purpose-built file -- derived_subpages.json -- carrying only what Wisp actually
 // reads out of subPages.json (70 MB): WikiLocationService's coordinates/place-names/Title, and the
 // Inspector's Description/ImageUrl for pages an achievement objective can actually link to. See
 // Phase 48 in docs/COMPLETED.md for why these fields and not others.
 //
 // Run: dotnet run --project src/DerivedSubpageGenerator -- [output-path]
-// Defaults to src/Quarry/ref/derived_subpages.json, which ships in the .bhm (Phase 48's
+// Defaults to src/Wisp/ref/derived_subpages.json, which ships in the .bhm (Phase 48's
 // embed decision, DECISIONS.md 2026-09-13/14) -- so refreshing this file means rebuilding the module,
 // not a runtime download.
 
@@ -28,7 +28,7 @@ var visualTags = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "a", "i
 
 var outputPath = args.Length > 0
     ? args[0]
-    : Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "Quarry", "ref", "derived_subpages.json");
+    : Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "Wisp", "ref", "derived_subpages.json");
 outputPath = Path.GetFullPath(outputPath);
 
 using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };

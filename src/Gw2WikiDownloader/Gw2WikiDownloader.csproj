@@ -14,7 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Quarry.WikiData\Quarry.WikiData.csproj" />
+    <ProjectReference Include="..\Wisp.WikiData\Wisp.WikiData.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,165 @@
+﻿using Blish_HUD.Content;
+using Blish_HUD.Controls;
+using Blish_HUD.Modules.Managers;
+using Wisp.Interfaces;
+using Wisp.UserInterface.Views;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using System;
+
+namespace Wisp.UserInterface.Windows
+{
+    // Replaces the Phase 0-18 Blish HUD overlay tab: current modules own their windows (Pathing,
+    // Timers, Event Table...), and the overlay tab was the likely cause of the "Settings icon
+    // selected, our content showing" quirk. Built the way Pathing builds its settings window
+    // (the Pathing module's PathingModule.cs, ~L119).
+    public class AchievementOverviewWindow : TabbedWindow2
+    {
+        // Phase 42: now the resize *clamp*, not a one-time fixed size -- CanResize lets the user go past
+        // either bound by hand, but a script/settings-file value can't push the window off a usable size.
+        // WindowBase2's SIDEBAR_WIDTH (46) plus its 3px offset.
+        private const int TabSidebarWidth = 49;
+        private const int SidebarOverlap = 8;
+        private static readonly Point MinWindowSize = new Point(900, 680);
+        private static readonly Point MaxWindowSize = new Point(1200, 1100);
+
+        // Slack left around the window so it can't open with its edges off-screen at Module's default
+        // (100, 100) location.
+        private const int ScreenMarginX = 200;
+        private const int ScreenMarginY = 180;
+
+        private bool applyingSizeClamp;
+        private readonly Tab settingsTab;
+        private readonly Tab achievementsTabRef;
+        private readonly Tab hereTabRef;
+
+        // Opened from Blish's Module Settings panel ("Open Settings").
+        public void ShowAchievementsTab() { this.SelectedTab = this.achievementsTabRef; this.Show(); this.BringWindowToFront(); }
+
+        public void ShowHereTab() { this.SelectedTab = this.hereTabRef; this.Show(); this.BringWindowToFront(); }
+
+        public void ShowSettingsTab()
+        {
+            this.SelectedTab = this.settingsTab;
+            this.Show();
+            this.BringWindowToFront();
+        }
+
+        public AchievementOverviewWindow(
+            ContentsManager contentsManager,
+            IAchievementItemOverviewFactory achievementItemOverviewFactory,
+            IAchievementService achievementService,
+            ITextureService textureService,
+            IHereService hereService,
+            ICurrentMapService currentMapService,
+            IAchievementCardFactory achievementCardFactory,
+            IHereExclusionService hereExclusionService,
+            IAchievementTrackerService achievementTrackerService,
+            IPersistenceService persistenceService,
+            Blish_HUD.Settings.SettingEntry<int> hereCap,
+            Action openTrackedWindow,
+            Blish_HUD.Settings.SettingCollection moduleSettings)
+            : base(
+                // Asset 155985: the GW2 settings-window background Pathing's own window uses (id taken from
+                // memory of Pathing's source, unchecked); regions are Pathing's too.
+                AsyncTexture2D.FromAssetId(155985),
+                new Rectangle(40, 26, 913, 691),
+                new Rectangle(100, 71, 809, 605))
+        {
+            this.Title = "Wisp";
+            this.Emblem = contentsManager.GetTexture("achievement_icon.png");
+            this.Id = "wisp_main";
+            this.SavesPosition = true;
+
+            // Phase 42: CardGrid re-lays out in RecalculateLayout, which OnResized triggers -- and the
+            // views below size their CardGrid with WidthSizingMode.Fill rather than a fixed pixel Width,
+            // so it tracks this window's ContentRegion as it's dragged. Reflow on drag is ArranPell's to
+            // confirm; the size clamp and content-height sizing below don't depend on it working.
+            this.CanResize = true;
+
+            // Padded copy of the Wisp icon so it sits inside the sidebar like the Here and Settings icons.
+            var achievementsTab = new Tab(
+                contentsManager.GetTexture("achievement_tab_icon.png"),
+                () => new AchievementTrackerView(achievementItemOverviewFactory, achievementService, textureService, openTrackedWindow),
+                "All achievements");
+
+            // Asset 157123: the icon Pathing uses for its own Map Settings tab.
+            var hereTab = new Tab(
+                AsyncTexture2D.FromAssetId(157123),
+                () => new HereView(hereService, currentMapService, achievementCardFactory, hereExclusionService, achievementTrackerService, hereCap, openTrackedWindow),
+                "Here");
+
+            // Asset 156027 (unchecked which icon it renders as): achievements hidden for an unowned expansion.
+            var unavailableTab = new Tab(
+                contentsManager.GetTexture("unavailable_tab_icon.png"),
+                () => new UnavailableView(hereService, currentMapService, achievementService, hereCap),
+                "Unavailable");
+
+            // Settings tab: Blish's own settings view over the module's settings, so every setting
+            // shows here as well as on the Manage Modules page. Asset 155052: the cog icon (unchecked).
+            var settingsTab = new Tab(
+                AsyncTexture2D.FromAssetId(155052),
+                () => new Blish_HUD.Settings.UI.Views.SettingsView(moduleSettings),
+                "Settings");
+
+            this.Tabs.Add(hereTab);
+            this.Tabs.Add(unavailableTab);
+            this.Tabs.Add(achievementsTab);
+            this.Tabs.Add(settingsTab);
+            this.settingsTab = settingsTab;
+            this.achievementsTabRef = achievementsTab;
+            this.hereTabRef = hereTab;
+
+            var storage = persistenceService.Get();
+            var screen = Blish_HUD.GameService.Graphics.SpriteScreen;
+
+            // A saved size (from a previous resize) wins; otherwise the same screen-fraction default as
+            // before Phase 42.
+            // GW2 theme: the textured background is drawn stretched, so open at its natural size (as Pathing does).
+            var defaultSize = new Point(913, 691);
+
+            this.Size = storage.OverviewWindowWidth > 0 && storage.OverviewWindowHeight > 0
+                ? new Point(
+                    MathHelper.Clamp(storage.OverviewWindowWidth, MinWindowSize.X, MaxWindowSize.X),
+                    MathHelper.Clamp(storage.OverviewWindowHeight, MinWindowSize.Y, MaxWindowSize.Y))
+                : defaultSize;
+        }
+
+        // WindowBase2 has no MinSize/MaxSize of its own (verified against Blish v1.3.0 source) -- CanResize's
+        // drag handle would otherwise let the window go arbitrarily small or large. Guarded against
+        // re-entrancy: setting Size here re-enters OnResized once, which must see applyingSizeClamp and
+        // return rather than clamp again.
+        protected override void OnResized(Blish_HUD.Controls.ResizedEventArgs e)
+        {
+            base.OnResized(e);
+
+            if (this.applyingSizeClamp)
+            {
+                return;
+            }
+
+            var clamped = new Point(
+                MathHelper.Clamp(this.Size.X, MinWindowSize.X, MaxWindowSize.X),
+                MathHelper.Clamp(this.Size.Y, MinWindowSize.Y, MaxWindowSize.Y));
+
+            if (clamped != this.Size)
+            {
+                this.applyingSizeClamp = true;
+                this.Size = clamped;
+                this.applyingSizeClamp = false;
+            }
+        }
+
+        // Phase 41: window_blank.png made the base stretch invisible; this is what actually paints the
+        // content area now. Painted first, then base.PaintBeforeChildren, so the native sidebar fade and
+        // title bar land on top -- TabbedWindow2 doesn't override PaintBeforeChildren itself (verified
+        // against Blish v1.3.0 source), so this override is safe to add here.
+        public override void PaintBeforeChildren(SpriteBatch spriteBatch, Rectangle bounds)
+        {
+            // The body starts a few px under the sidebar (which paints over it afterwards) so no gap shows
+            // between the two, as in Pathing's window; the left accent line would only add a seam there.
+            // GW2 theme: the textured background now paints the body, so no flat fill (WindowBodyPainter).
+            base.PaintBeforeChildren(spriteBatch, bounds);
+        }
+    }
+}
