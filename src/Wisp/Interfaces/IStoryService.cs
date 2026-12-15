@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Wisp.Models;
+using Wisp.Models.Persistence;
 
 namespace Wisp.Interfaces
 {
@@ -19,6 +21,26 @@ namespace Wisp.Interfaces
 
         // Raised (off the main thread) whenever Status, CharacterName or Snapshot may have changed.
         event Action Changed;
+
+        // 0.3.0: the story the tab treats as current for the snapshot's character: a pin beats a detected
+        // move, which beats the heuristic guess.
+        StorySelection Selection { get; }
+
+        // 0.3.0: raised when per-character state worth saving changed (pin, detected move, seen quests).
+        event Action StateChanged;
+
+        // 0.3.0: the Story tab's expanded/collapsed nodes, kept for the module's lifetime so reopening
+        // the tab finds the tree as it was left. Main thread only.
+        IDictionary<string, bool> SessionExpandState { get; }
+
+        // 0.3.0: pins storyId as "I'm here" for the current character; null clears the pin.
+        void PinStory(int? storyId);
+
+        // 0.3.0: deep copy of the per-character state, for PersistenceService.Save.
+        Dictionary<string, StoryCharacterState> SnapshotState();
+
+        // 0.3.0: restores the per-character state from persistanceStorage.json.
+        void LoadState(IPersistenceService persistenceService);
 
         // Loads the public story data: from the cache under the data folder, refetched when stale.
         Task LoadAsync(CancellationToken cancellationToken = default);

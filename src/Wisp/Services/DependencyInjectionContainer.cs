@@ -130,7 +130,7 @@ namespace Wisp.Services
             this.AchievementCardFactory = new AchievementCardFactory(this.AchievementTrackerService, this.AchievementService, this.TextureService, this.HuntService, this.NearestObjectiveService, this.CurrentMapService);
             this.InspectorWindowManager = new InspectorWindowManager(this.graphicsService, this.contentsManager, this.AchievementService, this.WikiSubpageDataService, this.BitAlignmentService, this.HuntService, this.NearestObjectiveService, this.DismissedPinService, this.CurrentMapService, this.FormattedLabelHtmlService, this.ExternalImageService, this.AchievementTrackerService);
             this.AchievementItemOverviewFactory = new AchievementItemOverviewFactory(this.AchievementCardFactory, this.AchievementService, this.BitAlignmentService);
-            this.PersistenceService = new PersistenceService(this.directoriesManager, achievementTrackerService, this.logger, achievementService, this.HuntService, this.HereExclusionService, this.DismissedPinService, autoSave);
+            this.PersistenceService = new PersistenceService(this.directoriesManager, achievementTrackerService, this.logger, achievementService, this.HuntService, this.HereExclusionService, this.DismissedPinService, this.StoryService, autoSave);
 
             await this.HereService.LoadAsync(cancellationToken);
             await achievementService.LoadAsync(cancellationToken);
@@ -141,6 +141,9 @@ namespace Wisp.Services
             // with it so a slow pack parse doesn't compete with achievement data for the module's
             // startup I/O.
             _ = Task.Run(() => this.MarkerPackIndexService.LoadAsync(cancellationToken), cancellationToken);
+
+            // Before the data load so the saved pins and seen quest ids are in place for the first compute.
+            this.StoryService.LoadState(this.PersistenceService);
 
             // Not awaited either: only the Story tab needs it, and it shows "loading" until it lands.
             _ = Task.Run(() => this.StoryService.LoadAsync(cancellationToken), cancellationToken);

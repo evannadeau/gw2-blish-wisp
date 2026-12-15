@@ -17,7 +17,7 @@ namespace Wisp.Services
         public static StoryProgressSnapshot Compute(StoryData data, IEnumerable<int> characterQuestIds, string characterName, string race)
         {
             var ids = new HashSet<int>(characterQuestIds ?? Enumerable.Empty<int>());
-            var questsByStory = new Dictionary<int, List<int>>();
+            var questsByStory = new Dictionary<int, List<QuestInfo>>();
             var knownQuestIds = new HashSet<int>();
 
             foreach (var quest in data?.Quests ?? new List<QuestInfo>())
@@ -25,15 +25,21 @@ namespace Wisp.Services
                 _ = knownQuestIds.Add(quest.Id);
                 if (!questsByStory.TryGetValue(quest.StoryId, out var list))
                 {
-                    list = new List<int>();
+                    list = new List<QuestInfo>();
                     questsByStory[quest.StoryId] = list;
                 }
 
-                list.Add(quest.Id);
+                list.Add(quest);
             }
 
             var storiesById = (data?.Stories ?? new List<StoryInfo>()).GroupBy(s => s.Id).ToDictionary(g => g.Key, g => g.First());
             var seasons = new List<SeasonProgress>();
+
+            // The personal-story season is the one holding race-specific stories (checked 2026-12-15:
+            // only "My Story" does). Every story in it branches, so it gets no "of Y" denominator.
+            var branchingSeasonIds = new HashSet<string>(
+                storiesById.Values.Where(s => s.Races?.Count > 0 && s.SeasonId != null).Select(s => s.SeasonId),
+                StringComparer.OrdinalIgnoreCase);
 
             foreach (var season in (data?.Seasons ?? new List<StorySeasonInfo>()).OrderBy(s => s.Order))
             {
@@ -46,16 +52,31 @@ namespace Wisp.Services
                         continue;
                     }
 
-                    var questIds = questsByStory.TryGetValue(storyId, out var q) ? q : new List<int>();
+                    var storyQuests = questsByStory.TryGetValue(storyId, out var q) ? q : new List<QuestInfo>();
                     var progress = new StoryProgress
                     {
                         Id = story.Id,
                         Name = story.Name,
                         Order = story.Order,
                         SeasonOrder = season.Order,
-                        TotalQuests = questIds.Count,
-                        QuestsWithProgress = questIds.Count(ids.Contains),
+                        SeasonId = season.Id,
+                        SeasonName = season.Name,
+                        IsBranching = season.Id != null && branchingSeasonIds.Contains(season.Id),
+                        TotalQuests = storyQuests.Count,
+                        QuestsWithProgress = storyQuests.Count(x => ids.Contains(x.Id)),
                         Races = story.Races ?? new List<string>(),
+                        Quests = storyQuests
+                            .OrderBy(x => x.Level)
+                            .ThenBy(x => x.Id)
+                            .Select(x => new QuestProgress
+                            {
+                                Id = x.Id,
+                                Name = x.Name,
+                                Level = x.Level,
+                                Done = ids.Contains(x.Id),
+                                Goals = x.Goals ?? new List<QuestGoalInfo>(),
+                            })
+                            .ToList(),
                     };
 
                     if (!IsVisibleForRace(progress, race))
@@ -116,8 +137,9 @@ namespace Wisp.Services
         //   4. If every one of its quests is on record, it's probably finished, so the guess moves to the
         //      next story in (season order, story order) among the visible ones. If there is none, the
         //      character looks caught up and the guess stays on the last story.
-        // Branching stories (the personal story) almost never reach step 4, so a character who finished
-        // one of those reads as still in it. Seasons are ordered by the API's own season order, which is
+        // Branching stories (the personal story) skip step 4 (0.3.0): their totals add every branch
+        // together, so "every quest on record" never happens, and a character who finished one reads as
+        // still in it. The Story tab's "I'm here" pin is the way out of that. Seasons are ordered by the API's own season order, which is
         // release order, not necessarily the order a player chose to play them.
         public static (int? StoryId, string Reason) GuessCurrentStory(IReadOnlyList<SeasonProgress> seasons)
         {
@@ -134,17 +156,120 @@ namespace Wisp.Services
 
             var furthest = furthestSeason.Stories.Where(s => s.HasProgress).OrderByDescending(s => s.Order).ThenByDescending(s => s.Id).First();
 
-            if (furthest.QuestsWithProgress < furthest.TotalQuests)
+            if (furthest.IsBranching || furthest.QuestsWithProgress < furthest.TotalQuests)
             {
-                return (furthest.Id, $"Guess: {furthest.Name} ({furthestSeason.Name}), the furthest story with quests on record.");
+                return (furthest.Id, $"{furthest.Name} ({furthestSeason.Name}), the furthest story with quests on record.");
             }
 
             var index = ordered.FindIndex(s => s.Id == furthest.Id);
             var next = index >= 0 && index + 1 < ordered.Count ? ordered[index + 1] : null;
 
             return next is null
-                ? (furthest.Id, $"Guess: caught up. Every quest of {furthest.Name} is on record and nothing comes after it.")
-                : (next.Id, $"Guess: {next.Name}, next after {furthest.Name}, which has every quest on record.");
+                ? (furthest.Id, $"Caught up. Every quest of {furthest.Name} is on record and nothing comes after it.")
+                : (next.Id, $"{next.Name}, next after {furthest.Name}, which has every quest on record.");
         }
+            // 0.3.0: a refresh showed quest ids that weren't on the last one. The new quest furthest along
+        // (season order, story order, level, id) says where the character just was. If that finished a
+        // non-branching story (every quest on record), the character has moved on to the next one.
+        // Null when nothing new maps to a visible story, or when there's no previous set to compare.
+        public static (int StoryId, string Reason)? DetectMove(StoryProgressSnapshot snapshot, IEnumerable<int> previousIds, IEnumerable<int> currentIds)
+        {
+            if (snapshot is null || previousIds is null || currentIds is null)
+            {
+                return null;
+            }
+
+            var previous = new HashSet<int>(previousIds);
+            if (previous.Count == 0)
+            {
+                return null;
+            }
+
+            var fresh = new HashSet<int>(currentIds.Where(id => !previous.Contains(id)));
+            if (fresh.Count == 0)
+            {
+                return null;
+            }
+
+            var ordered = Ordered(snapshot.Seasons);
+            var hit = ordered
+                .SelectMany(story => story.Quests.Where(quest => fresh.Contains(quest.Id)).Select(quest => (story, quest)))
+                .OrderByDescending(x => x.story.SeasonOrder)
+                .ThenByDescending(x => x.story.Order)
+                .ThenByDescending(x => x.story.Id)
+                .ThenByDescending(x => x.quest.Level)
+                .ThenByDescending(x => x.quest.Id)
+                .FirstOrDefault();
+
+            if (hit.story is null)
+            {
+                return null;
+            }
+
+            var finished = !hit.story.IsBranching && hit.story.TotalQuests > 0 && hit.story.QuestsWithProgress >= hit.story.TotalQuests;
+            if (finished)
+            {
+                var index = ordered.FindIndex(s => s.Id == hit.story.Id);
+                var next = index >= 0 && index + 1 < ordered.Count ? ordered[index + 1] : null;
+                if (next != null)
+                {
+                    return (next.Id, $"Moved to {next.Name} after finishing {hit.story.Name} (new quest: {hit.quest.Name}).");
+                }
+            }
+
+            return (hit.story.Id, $"Moved to {hit.story.Name} after completing a quest ({hit.quest.Name}).");
+        }
+
+        // 0.3.0: an explicit pin always wins, then a detected move, then the heuristic guess. A pin or a
+        // detection pointing at a story this snapshot doesn't show (another race's, say) is skipped.
+        public static StorySelection Resolve(StoryProgressSnapshot snapshot, int? pinnedStoryId, int? detectedStoryId, string detectedReason)
+        {
+            if (snapshot is null)
+            {
+                return new StorySelection { Source = StorySelectionSource.None };
+            }
+
+            var stories = snapshot.Seasons.SelectMany(s => s.Stories).ToList();
+            StoryProgress Find(int? id) => id.HasValue ? stories.FirstOrDefault(s => s.Id == id.Value) : null;
+
+            var pinned = Find(pinnedStoryId);
+            if (pinned != null)
+            {
+                return new StorySelection
+                {
+                    StoryId = pinned.Id,
+                    Source = StorySelectionSource.Pinned,
+                    Reason = $"You picked: {pinned.Name} ({pinned.SeasonName}).",
+                };
+            }
+
+            var detected = Find(detectedStoryId);
+            if (detected != null)
+            {
+                return new StorySelection
+                {
+                    StoryId = detected.Id,
+                    Source = StorySelectionSource.Detected,
+                    Reason = "Auto guess: " + (string.IsNullOrEmpty(detectedReason) ? detected.Name + "." : detectedReason),
+                };
+            }
+
+            if (snapshot.GuessedStoryId.HasValue)
+            {
+                return new StorySelection
+                {
+                    StoryId = snapshot.GuessedStoryId,
+                    Source = StorySelectionSource.Heuristic,
+                    Reason = "Auto guess: " + (snapshot.GuessReason ?? "furthest story with quests on record."),
+                };
+            }
+
+            return new StorySelection { Source = StorySelectionSource.None, Reason = snapshot.GuessReason };
+        }
+
+        private static List<StoryProgress> Ordered(IEnumerable<SeasonProgress> seasons) => seasons
+            .OrderBy(s => s.Order)
+            .SelectMany(s => s.Stories.OrderBy(st => st.Order).ThenBy(st => st.Id))
+            .ToList();
     }
 }

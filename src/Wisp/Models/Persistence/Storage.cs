@@ -28,6 +28,10 @@ namespace Wisp.Models.Persistence
         // DismissedPinService; this is only its on-disk shape. Defaults empty so older files load.
         public Dictionary<int, List<DismissedPin>> DismissedPins { get; set; } = new Dictionary<int, List<DismissedPin>>();
 
+        // 0.3.0: the Story tab's per-character state, keyed by character name. Owned at runtime by
+        // StoryService; defaults empty so older files load.
+        public Dictionary<string, StoryCharacterState> StoryCharacters { get; set; } = new Dictionary<string, StoryCharacterState>();
+
         public int TrackWindowLocationX { get; set; } = -1;
 
         public int TrackWindowLocationY { get; set; } = -1;

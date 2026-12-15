@@ -174,6 +174,7 @@ namespace Wisp
                 this.dependencyInjectionContainer.AchievementTrackerService.AchievementTracked += this.DebounceSave;
                 this.dependencyInjectionContainer.AchievementTrackerService.AchievementUntracked += this.DebounceSave;
                 this.dependencyInjectionContainer.DismissedPinService.Changed += () => this.DebounceSave(0);
+                this.dependencyInjectionContainer.StoryService.StateChanged += () => this.DebounceSave(0);
                 this.dependencyInjectionContainer.AchievementTrackerService.AchievementTracked += this.PrefetchBitAlignment;
                 this.dependencyInjectionContainer.SessionSummaryService.AchievementCompleted += this.SessionSummaryService_AchievementCompleted;
 

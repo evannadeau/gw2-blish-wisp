@@ -3,27 +3,51 @@ using Blish_HUD.Controls;
 using Blish_HUD.Graphics.UI;
 using Microsoft.Xna.Framework;
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using Wisp.Interfaces;
 using Wisp.Models;
+using Wisp.UserInterface.Controls;
 using UiStyle = Wisp.UserInterface.UiStyle;
 
 namespace Wisp.UserInterface.Views
 {
-    // 0.2.0: the current character's story progress, season by season. Read-only: the groundwork for
-    // suggesting achievements along the story, built first so we can look at real data.
+    // 0.2.0: the current character's story progress. 0.3.0: an explorer tree -- Season > Story > Quests,
+    // collapsed except the season holding the story in effect -- with an "I'm here" pin per story.
+    //
+    // The tree is one flat, scrolling FlowPanel of StoryTreeRow controls. Expanding a node shows its
+    // children's rows; collapsing hides them (FlowPanel skips hidden children). Rows are made only the
+    // first time they need to show, so a closed season costs one row, and are kept (hidden) after that.
     public class StoryView : View
     {
-        private const int RowHeight = 34;
-        private const int BarHeight = 4;
-        private const int CountWidth = 140;
+        private const string CountsHint = "Counts are quests on record for this character: the API can't tell finished from in progress. "
+            + "My Story, The Orders of Tyria and Zhaitan branch by race and choices, so they show quests done with no total.";
+
+        private static readonly List<Node> NoNodes = new List<Node>();
 
         private readonly IStoryService storyService;
+        private readonly StoryTreeContext context = new StoryTreeContext();
+        private readonly List<Node> roots = new List<Node>();
+
+        // Expand/collapse while a filter is typed: separate from the session state and reset when the
+        // filter changes, so clearing the filter puts the tree back as it was.
+        private readonly Dictionary<string, bool> filterExpand = new Dictionary<string, bool>(StringComparer.Ordinal);
 
         private Label headerLabel;
-        private Label guessLabel;
+        private Label selectionLabel;
         private StandardButton refreshButton;
+        private StandardButton unpinButton;
+        private TextBox filterBox;
+        private StandardButton expandAllButton;
+        private StandardButton collapseAllButton;
         private FlowPanel listPanel;
+
+        private StoryProgressSnapshot renderedSnapshot;
+        private string filter = string.Empty;
+        private int rowWidth;
+        private int expandClicks;
+        private int collapseClicks;
 
         public StoryView(IStoryService storyService)
         {
@@ -32,13 +56,14 @@ namespace Wisp.UserInterface.Views
 
         protected override void Build(Container buildPanel)
         {
+            var width = buildPanel.ContentRegion.Width;
+
             this.headerLabel = new Label()
             {
                 Parent = buildPanel,
                 Font = UiStyle.HeaderFont,
-                Width = buildPanel.ContentRegion.Width - 110,
+                Width = width - 110,
                 Height = 30,
-                WrapText = true,
             };
 
             UiStyle.ApplyTextPrimary(this.headerLabel);
@@ -48,32 +73,75 @@ namespace Wisp.UserInterface.Views
                 Parent = buildPanel,
                 Text = "Refresh",
                 Width = 90,
-                Location = new Point(buildPanel.ContentRegion.Width - 100, 2),
+                Location = new Point(width - 100, 2),
                 BasicTooltipText = "Fetch this character's quests again.",
             };
             this.refreshButton.Click += (s, e) => _ = this.storyService.RequestCharacterProgressAsync(force: true);
 
-            this.guessLabel = new Label()
+            this.selectionLabel = new Label()
             {
                 Parent = buildPanel,
                 Font = UiStyle.BodyFont,
-                Location = new Point(0, this.headerLabel.Height),
-                Width = buildPanel.ContentRegion.Width,
+                Location = new Point(0, 32),
+                Width = width - 140,
                 Height = 40,
                 WrapText = true,
+                BasicTooltipText = CountsHint,
             };
 
-            UiStyle.ApplyShadow(this.guessLabel, UiStyle.Accent);
+            UiStyle.ApplyShadow(this.selectionLabel, UiStyle.Accent);
+
+            this.unpinButton = new StandardButton()
+            {
+                Parent = buildPanel,
+                Text = "Use auto guess",
+                Width = 130,
+                Location = new Point(width - 140, 38),
+                BasicTooltipText = "Forget the story you picked and let Wisp guess again.",
+                Visible = false,
+            };
+            this.unpinButton.Click += (s, e) => this.storyService.PinStory(null);
+
+            const int toolbarY = 76;
+            const int buttonWidth = 105;
+
+            this.filterBox = new TextBox()
+            {
+                Parent = buildPanel,
+                PlaceholderText = "Filter stories and quests...",
+                Location = new Point(0, toolbarY),
+                Width = width - (2 * buttonWidth) - 20,
+                BasicTooltipText = "Shows seasons, stories and quests whose name contains this text.",
+            };
+            this.filterBox.TextChanged += this.FilterBox_TextChanged;
+
+            this.expandAllButton = new StandardButton()
+            {
+                Parent = buildPanel,
+                Text = "Expand all",
+                Width = buttonWidth,
+                Location = new Point(this.filterBox.Right + 5, toolbarY),
+            };
+            this.expandAllButton.Click += (s, e) => this.SetAll(true);
+
+            this.collapseAllButton = new StandardButton()
+            {
+                Parent = buildPanel,
+                Text = "Collapse all",
+                Width = buttonWidth,
+                Location = new Point(this.expandAllButton.Right + 5, toolbarY),
+            };
+            this.collapseAllButton.Click += (s, e) => this.SetAll(false);
 
             this.listPanel = new FlowPanel()
             {
                 Parent = buildPanel,
-                Location = new Point(0, this.guessLabel.Bottom + 4),
+                Location = new Point(0, toolbarY + Math.Max(this.filterBox.Height, this.expandAllButton.Height) + 6),
                 WidthSizingMode = SizingMode.Fill,
                 HeightSizingMode = SizingMode.Fill,
                 FlowDirection = ControlFlowDirection.SingleTopToBottom,
-                OuterControlPadding = new Vector2(8, 4),
-                ControlPadding = new Vector2(0, 2),
+                OuterControlPadding = new Vector2(6, 4),
+                ControlPadding = new Vector2(0, 1),
                 ShowBorder = true,
                 CanScroll = true,
             };
@@ -86,6 +154,20 @@ namespace Wisp.UserInterface.Views
         protected override void Unload()
         {
             this.storyService.Changed -= this.Changed;
+
+            if (this.filterBox != null)
+            {
+                this.filterBox.TextChanged -= this.FilterBox_TextChanged;
+            }
+
+            if (this.expandClicks + this.collapseClicks > 0)
+            {
+                Logger.GetLogger<StoryView>().Info(
+                    $"Story tab: {this.expandClicks} expand(s), {this.collapseClicks} collapse(s) this visit; " +
+                    $"{this.storyService.SessionExpandState.Count(kv => kv.Value)} node(s) left open for the session.");
+            }
+
+            this.DisposeTree();
             base.Unload();
         }
 
@@ -102,29 +184,38 @@ namespace Wisp.UserInterface.Views
             var status = this.storyService.Status;
             var name = this.storyService.CharacterName;
             var snapshot = this.storyService.Snapshot;
+            var selection = this.storyService.Selection;
 
             this.refreshButton.Enabled = status == StoryStatus.Ok || status == StoryStatus.CharacterFetchFailed;
             this.headerLabel.Text = name is null ? "Story: no character" : $"Story: {name}";
 
+            var stale = snapshot is null || snapshot.CharacterName != name;
+            this.context.Selection = stale ? null : selection;
+            this.unpinButton.Visible = !stale && selection.Source == StorySelectionSource.Pinned;
+
             var message = StatusMessage(status);
             if (message != null)
             {
-                this.guessLabel.Text = message;
+                this.selectionLabel.Text = message;
 
-                // A list left over from another character would read as this one's, so it goes.
-                if (snapshot is null || snapshot.CharacterName != name)
+                // A tree left over from another character would read as this one's, so it goes.
+                if (stale)
                 {
-                    this.listPanel.ClearChildren();
+                    this.DisposeTree();
                     return;
                 }
             }
             else
             {
-                this.guessLabel.Text = (snapshot.GuessReason ?? string.Empty)
-                    + "\nCounts are quests on record for this character: the API can't tell finished from in progress.";
+                this.selectionLabel.Text = selection.Reason ?? "No story quests on record for this character yet.";
             }
 
-            this.RenderList(snapshot);
+            if (!ReferenceEquals(snapshot, this.renderedSnapshot))
+            {
+                this.BuildModel(snapshot);
+            }
+
+            this.ApplyVisibility();
         }
 
         private static string StatusMessage(StoryStatus status)
@@ -152,96 +243,326 @@ namespace Wisp.UserInterface.Views
             }
         }
 
-        private void RenderList(StoryProgressSnapshot snapshot)
+        // The node model for the whole tree: plain objects, cheap. Rows (controls) come later, on demand.
+        private void BuildModel(StoryProgressSnapshot snapshot)
         {
-            this.listPanel.ClearChildren();
+            this.DisposeTree();
+            this.renderedSnapshot = snapshot;
+            this.rowWidth = Math.Max(240, this.listPanel.ContentRegion.Width - 24);
 
-            var width = Math.Max(200, this.listPanel.ContentRegion.Width - 24);
-
+            var order = 0;
             foreach (var season in snapshot.Seasons)
             {
-                var seasonLabel = new Label()
-                {
-                    Parent = this.listPanel,
-                    Text = season.HasProgress
-                        ? $"{season.Name}  ({season.Stories.Count(s => s.HasProgress)} of {season.Stories.Count} stories started)"
-                        : season.Name,
-                    Font = UiStyle.SectionFont,
-                    Width = width,
-                    Height = 26,
-                    VerticalAlignment = VerticalAlignment.Bottom,
-                };
-
-                UiStyle.ApplyShadow(seasonLabel, season.HasProgress ? UiStyle.Accent : UiStyle.TextMuted);
+                var seasonNode = new Node { Kind = StoryTreeRowKind.Season, Key = "season:" + season.Id, Season = season, Order = order++ };
 
                 foreach (var story in season.Stories)
                 {
-                    this.AddStoryRow(story, story.Id == snapshot.GuessedStoryId, width);
+                    var storyNode = new Node { Kind = StoryTreeRowKind.Story, Key = "story:" + story.Id, Story = story, Parent = seasonNode, Order = order++ };
+
+                    foreach (var quest in story.Quests)
+                    {
+                        storyNode.Children.Add(new Node { Kind = StoryTreeRowKind.Quest, Key = "quest:" + quest.Id, Quest = quest, Parent = storyNode, Order = order++ });
+                    }
+
+                    seasonNode.Children.Add(storyNode);
+                }
+
+                this.roots.Add(seasonNode);
+            }
+        }
+
+        private void DisposeTree()
+        {
+            foreach (var row in this.AllNodes().Where(n => n.Row != null).Select(n => n.Row).ToList())
+            {
+                row.Toggled -= this.Row_Toggled;
+                row.PinClicked -= this.Row_PinClicked;
+                row.Dispose();
+            }
+
+            this.roots.Clear();
+            this.renderedSnapshot = null;
+        }
+
+        private IEnumerable<Node> AllNodes()
+        {
+            foreach (var season in this.roots)
+            {
+                yield return season;
+                foreach (var story in season.Children)
+                {
+                    yield return story;
+                    foreach (var quest in story.Children)
+                    {
+                        yield return quest;
+                    }
                 }
             }
         }
 
-        private void AddStoryRow(StoryProgress story, bool guessed, int width)
+        // Walks the model and shows exactly the rows that should show, making any missing ones.
+        private void ApplyVisibility()
         {
-            var row = new Panel()
+            if (this.roots.Count == 0)
             {
-                Parent = this.listPanel,
-                Width = width,
-                Height = RowHeight,
-                BackgroundColor = guessed ? UiStyle.CardBackground : Color.Transparent,
-                BasicTooltipText = guessed ? "Wisp's guess at where this character is in the story." : null,
-            };
-
-            var textColor = guessed ? UiStyle.NearDone : story.HasProgress ? UiStyle.TextPrimary : UiStyle.TextMuted;
-
-            _ = new Label()
-            {
-                Parent = row,
-                Text = guessed ? story.Name + "  (current guess)" : story.Name,
-                Font = UiStyle.BodyFont,
-                TextColor = textColor,
-                StrokeText = true,
-                Location = new Point(6, 4),
-                Width = width - CountWidth - 12,
-                Height = 20,
-            };
-
-            _ = new Label()
-            {
-                Parent = row,
-                // 29 of 148 stories (all of Visions of Eternity, the back half of Janthir Wilds) have no quests in /v2/quests
-                // (checked 2026-12-15), so they can never show progress.
-                Text = story.TotalQuests == 0 ? "no quests in API" : $"{story.QuestsWithProgress} of {story.TotalQuests} quests",
-                Font = UiStyle.BodyFont,
-                TextColor = story.HasProgress ? UiStyle.TextSecondary : UiStyle.TextMuted,
-                StrokeText = true,
-                HorizontalAlignment = HorizontalAlignment.Right,
-                Location = new Point(width - CountWidth - 6, 4),
-                Width = CountWidth,
-                Height = 20,
-            };
-
-            // Thin progress bar: a dim track with a fill sized to the share of quests on record.
-            var barWidth = width - 12;
-            _ = new Panel()
-            {
-                Parent = row,
-                Location = new Point(6, RowHeight - BarHeight - 4),
-                Size = new Point(barWidth, BarHeight),
-                BackgroundColor = UiStyle.PipTodo,
-            };
-
-            if (story.TotalQuests > 0 && story.QuestsWithProgress > 0)
-            {
-                var fill = (int)Math.Round(barWidth * Math.Min(1.0, story.QuestsWithProgress / (double)story.TotalQuests));
-                _ = new Panel()
-                {
-                    Parent = row,
-                    Location = new Point(6, RowHeight - BarHeight - 4),
-                    Size = new Point(Math.Max(2, fill), BarHeight),
-                    BackgroundColor = guessed ? UiStyle.NearDone : UiStyle.ProgressFill,
-                };
+                return;
             }
+
+            var filtering = this.filter.Length > 0;
+            var created = false;
+
+            this.listPanel.SuspendLayout();
+            try
+            {
+                foreach (var season in this.roots)
+                {
+                    var seasonSelf = !filtering || this.Matches(season.Season.Name);
+                    var storyMatches = season.Children.Select(st => (Node: st, Self: !filtering || this.Matches(st.Story.Name), Quests: filtering ? st.Children.Where(q => this.Matches(q.Quest.Name)).ToList() : NoNodes)).ToList();
+                    var seasonVisible = seasonSelf || storyMatches.Any(m => m.Self || m.Quests.Count > 0);
+                    var seasonOpen = seasonVisible && this.IsExpanded(season, filtering && !seasonSelf);
+
+                    created |= this.Show(season, seasonVisible, seasonOpen, canExpand: season.Children.Count > 0);
+
+                    foreach (var (story, storySelf, quests) in storyMatches)
+                    {
+                        // Under a filter: a season that matched by name shows all its stories; otherwise
+                        // only the stories that match, by name or through a quest.
+                        var storyVisible = seasonOpen && (!filtering || seasonSelf || storySelf || quests.Count > 0);
+                        var questMatchOnly = filtering && !storySelf && !seasonSelf && quests.Count > 0;
+                        var storyOpen = storyVisible && this.IsExpanded(story, questMatchOnly);
+
+                        created |= this.Show(story, storyVisible, storyOpen, canExpand: story.Children.Count > 0);
+
+                        foreach (var quest in story.Children)
+                        {
+                            var questVisible = storyOpen && (!questMatchOnly || quests.Contains(quest));
+                            created |= this.Show(quest, questVisible, false, canExpand: false);
+                        }
+                    }
+                }
+
+                if (created)
+                {
+                    this.listPanel.SortChildren<StoryTreeRow>((a, b) => a.Order.CompareTo(b.Order));
+                }
+            }
+            finally
+            {
+                this.listPanel.ResumeLayout(true);
+            }
+
+            this.listPanel.RecalculateLayout();
+        }
+
+        // Returns true when a row had to be made.
+        private bool Show(Node node, bool visible, bool expanded, bool canExpand)
+        {
+            if (!visible)
+            {
+                if (node.Row != null)
+                {
+                    node.Row.Visible = false;
+                }
+
+                return false;
+            }
+
+            var created = false;
+            if (node.Row is null)
+            {
+                var depth = node.Kind == StoryTreeRowKind.Season ? 0 : node.Kind == StoryTreeRowKind.Story ? 1 : 2;
+                node.Row = new StoryTreeRow(this.context, node.Kind, depth)
+                {
+                    Width = this.rowWidth,
+                    Order = node.Order,
+                    Key = node.Key,
+                    Season = node.Season,
+                    Story = node.Story,
+                    Quest = node.Quest,
+                    BasicTooltipText = Tooltip(node),
+                    Parent = this.listPanel,
+                };
+                node.Row.Toggled += this.Row_Toggled;
+                node.Row.PinClicked += this.Row_PinClicked;
+                created = true;
+            }
+
+            node.Row.CanExpand = canExpand;
+            node.Row.Expanded = expanded && canExpand;
+            node.Row.Visible = true;
+            return created;
+        }
+
+        // Session state first; with none, a season starts open only if it holds the story in effect, and
+        // a story starts closed. Under a filter, a node whose match is only below it opens by itself.
+        private bool IsExpanded(Node node, bool openForFilter)
+        {
+            if (this.filter.Length > 0 && this.filterExpand.TryGetValue(node.Key, out var filtered))
+            {
+                return filtered;
+            }
+
+            if (this.storyService.SessionExpandState.TryGetValue(node.Key, out var expanded))
+            {
+                return expanded || openForFilter;
+            }
+
+            if (openForFilter)
+            {
+                return true;
+            }
+
+            return node.Kind == StoryTreeRowKind.Season
+                && this.context.Selection?.StoryId is int current
+                && node.Children.Any(c => c.Story.Id == current);
+        }
+
+        private void Row_Toggled(StoryTreeRow row)
+        {
+            var open = !row.Expanded;
+
+            if (this.filter.Length > 0)
+            {
+                this.filterExpand[row.Key] = open;
+            }
+            else
+            {
+                this.storyService.SessionExpandState[row.Key] = open;
+            }
+
+            if (open)
+            {
+                this.expandClicks++;
+            }
+            else
+            {
+                this.collapseClicks++;
+            }
+
+            this.ApplyVisibility();
+        }
+
+        private void Row_PinClicked(StoryTreeRow row)
+        {
+            if (row.Story is null)
+            {
+                return;
+            }
+
+            var pinnedHere = this.context.Selection?.Source == StorySelectionSource.Pinned && this.context.Selection.StoryId == row.Story.Id;
+            this.storyService.PinStory(pinnedHere ? (int?)null : row.Story.Id);
+        }
+
+        private void SetAll(bool open)
+        {
+            var nodes = this.AllNodes().Where(n => n.Kind != StoryTreeRowKind.Quest && n.Children.Count > 0).ToList();
+            foreach (var node in nodes)
+            {
+                this.storyService.SessionExpandState[node.Key] = open;
+            }
+
+            this.filterExpand.Clear();
+            Logger.GetLogger<StoryView>().Info($"Story tab: {(open ? "expand" : "collapse")} all ({nodes.Count} seasons and stories).");
+            this.ApplyVisibility();
+        }
+
+        private void FilterBox_TextChanged(object sender, EventArgs e)
+        {
+            var text = (this.filterBox.Text ?? string.Empty).Trim();
+            if (text == this.filter)
+            {
+                return;
+            }
+
+            this.filter = text;
+            this.filterExpand.Clear();
+            this.ApplyVisibility();
+        }
+
+        private bool Matches(string name) => name != null && name.IndexOf(this.filter, StringComparison.OrdinalIgnoreCase) >= 0;
+
+        private static string Tooltip(Node node)
+        {
+            switch (node.Kind)
+            {
+                case StoryTreeRowKind.Season:
+                    return "Click to expand or collapse.";
+                case StoryTreeRowKind.Story:
+                    var story = node.Story;
+                    var lines = new StringBuilder();
+                    lines.AppendLine(story.TotalQuests > 0 ? "Click to show its quests. Click \"I'm here\" (right) to pick this as the story you're on." : "Click \"I'm here\" (right) to pick this as the story you're on.");
+                    if (story.IsBranching)
+                    {
+                        lines.AppendLine(Wrap($"This story branches by race and choices: the API lists all {story.TotalQuests} quests across every branch, with nothing saying which ones a character gets, so Wisp shows no total."));
+                    }
+
+                    lines.Append(Wrap("Counts are quests on record: the API can't tell finished from in progress."));
+                    return lines.ToString();
+                default:
+                    var quest = node.Quest;
+                    var text = new StringBuilder();
+                    text.AppendLine($"{quest.Name} (level {quest.Level}) - {(quest.Done ? "on record for this character" : "not on record")}");
+                    foreach (var goal in quest.Goals ?? Array.Empty<QuestGoalInfo>())
+                    {
+                        if (!string.IsNullOrWhiteSpace(goal.Active))
+                        {
+                            text.AppendLine(Wrap("To do: " + goal.Active.Trim()));
+                        }
+
+                        if (!string.IsNullOrWhiteSpace(goal.Complete))
+                        {
+                            text.AppendLine(Wrap("Done: " + goal.Complete.Trim()));
+                        }
+                    }
+
+                    return text.ToString().TrimEnd();
+            }
+        }
+
+        // Blish's basic tooltip doesn't wrap, and goal text runs to a paragraph.
+        private static string Wrap(string text, int maxChars = 80)
+        {
+            var result = new StringBuilder();
+            var line = 0;
+            foreach (var word in text.Split(new[] { ' ', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (line > 0 && line + 1 + word.Length > maxChars)
+                {
+                    result.Append('\n');
+                    line = 0;
+                }
+                else if (line > 0)
+                {
+                    result.Append(' ');
+                    line++;
+                }
+
+                result.Append(word);
+                line += word.Length;
+            }
+
+            return result.ToString();
+        }
+
+        private sealed class Node
+        {
+            public StoryTreeRowKind Kind { get; set; }
+
+            public string Key { get; set; }
+
+            public int Order { get; set; }
+
+            public SeasonProgress Season { get; set; }
+
+            public StoryProgress Story { get; set; }
+
+            public QuestProgress Quest { get; set; }
+
+            public Node Parent { get; set; }
+
+            public List<Node> Children { get; } = new List<Node>();
+
+            public StoryTreeRow Row { get; set; }
         }
     }
 }

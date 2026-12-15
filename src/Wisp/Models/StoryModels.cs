@@ -56,6 +56,19 @@ namespace Wisp.Models
         public int StoryId { get; set; }
 
         public string Name { get; set; }
+
+        // 0.3.0 (cache schema 2): shown in the Story tab's quest rows.
+        public int Level { get; set; }
+
+        public List<QuestGoalInfo> Goals { get; set; } = new List<QuestGoalInfo>();
+    }
+
+    // One goal of a quest: the journal line while it's open, and the line once it's done.
+    public class QuestGoalInfo
+    {
+        public string Active { get; set; }
+
+        public string Complete { get; set; }
     }
 
     // What the Story tab shows: computed from StoryData plus one character's quest ids.
@@ -110,6 +123,56 @@ namespace Wisp.Models
         public bool HasProgress => this.QuestsWithProgress > 0;
 
         public IReadOnlyList<string> Races { get; set; } = Array.Empty<string>();
+
+        public string SeasonId { get; set; }
+
+        public string SeasonName { get; set; }
+
+        // 0.3.0: stories in the personal-story season (the one holding the race "My Story" entries).
+        // Those branch by race, biography and choices, and /v2 has no data saying which branch a
+        // character took, so TotalQuests is every branch added together and "X of Y" would mislead.
+        public bool IsBranching { get; set; }
+
+        // Ordered by level, then id.
+        public IReadOnlyList<QuestProgress> Quests { get; set; } = Array.Empty<QuestProgress>();
+    }
+
+    public class QuestProgress
+    {
+        public int Id { get; set; }
+
+        public string Name { get; set; }
+
+        public int Level { get; set; }
+
+        // On the character's /quests list ("on record"); the API has no finer state.
+        public bool Done { get; set; }
+
+        public IReadOnlyList<QuestGoalInfo> Goals { get; set; } = Array.Empty<QuestGoalInfo>();
+    }
+
+    // Where the Story tab says the character is, and why.
+    public enum StorySelectionSource
+    {
+        None,
+
+        // The user pinned this story ("I'm here").
+        Pinned,
+
+        // A refresh showed a new quest id; its story (or the next one, if that finished it).
+        Detected,
+
+        // StoryProgressCalculator.GuessCurrentStory's furthest-story heuristic.
+        Heuristic,
+    }
+
+    public class StorySelection
+    {
+        public int? StoryId { get; set; }
+
+        public StorySelectionSource Source { get; set; }
+
+        public string Reason { get; set; }
     }
 
     public enum StoryStatus
