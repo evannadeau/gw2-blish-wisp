@@ -412,7 +412,9 @@ namespace Wisp.UserInterface.Views
                 return true;
             }
 
+            // 0.3.2: an expansion the account doesn't own starts collapsed.
             return node.Kind == StoryTreeRowKind.Season
+                && !node.Season.NotOwned
                 && this.context.Selection?.StoryId is int current
                 && node.Children.Any(c => c.Story.Id == current);
         }
@@ -486,7 +488,9 @@ namespace Wisp.UserInterface.Views
             switch (node.Kind)
             {
                 case StoryTreeRowKind.Season:
-                    return "Click to expand or collapse.";
+                    return node.Season.NotOwned
+                        ? "Click to expand or collapse.\nYour account doesn't own this expansion (from the API's account access list), so the auto guess skips it."
+                        : "Click to expand or collapse.";
                 case StoryTreeRowKind.Story:
                     var story = node.Story;
                     var lines = new StringBuilder();

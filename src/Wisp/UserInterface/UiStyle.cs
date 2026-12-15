@@ -41,6 +41,10 @@ namespace Wisp.UserInterface
 
         public static readonly Color NearDone = new Color(212, 175, 55);
 
+        // 0.3.2: the Story tab's story in effect (pin, detected or guess). Bright cyan, unused elsewhere in
+        // the tab, so the row stands apart from white/grey story rows and the gold of other tabs.
+        public static readonly Color InEffect = new Color(90, 215, 235);
+
         public static readonly Color Complete = new Color(120, 200, 120) * 0.35f;
 
         public static readonly Color CardBackground = Color.Black * 0.40f;

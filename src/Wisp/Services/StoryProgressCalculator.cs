@@ -14,7 +14,7 @@ namespace Wisp.Services
     // (choices pick between quests), so even a finished one rarely reaches "all of its quests".
     public static class StoryProgressCalculator
     {
-        public static StoryProgressSnapshot Compute(StoryData data, IEnumerable<int> characterQuestIds, string characterName, string race, IReadOnlyDictionary<int, QuestOrder> questOrder = null)
+        public static StoryProgressSnapshot Compute(StoryData data, IEnumerable<int> characterQuestIds, string characterName, string race, IReadOnlyDictionary<int, QuestOrder> questOrder = null, ISet<string> unownedSeasonIds = null)
         {
             var ids = new HashSet<int>(characterQuestIds ?? Enumerable.Empty<int>());
             var questsByStory = new Dictionary<int, List<QuestInfo>>();
@@ -44,6 +44,7 @@ namespace Wisp.Services
             foreach (var season in (data?.Seasons ?? new List<StorySeasonInfo>()).OrderBy(s => s.Order))
             {
                 var stories = new List<StoryProgress>();
+                var notOwned = season.Id != null && unownedSeasonIds != null && unownedSeasonIds.Contains(season.Id);
 
                 foreach (var storyId in season.Stories ?? new List<int>())
                 {
@@ -62,6 +63,7 @@ namespace Wisp.Services
                         SeasonId = season.Id,
                         SeasonName = season.Name,
                         IsBranching = season.Id != null && branchingSeasonIds.Contains(season.Id),
+                        NotOwned = notOwned,
                         TotalQuests = storyQuests.Count,
                         QuestsWithProgress = storyQuests.Count(x => ids.Contains(x.Id)),
                         Races = story.Races ?? new List<string>(),
@@ -98,6 +100,7 @@ namespace Wisp.Services
                     Order = season.Order,
                     Stories = stories.OrderBy(s => s.Order).ThenBy(s => s.Id).ToList(),
                     HasProgress = stories.Any(s => s.HasProgress),
+                    NotOwned = notOwned,
                 });
             }
 
@@ -139,8 +142,10 @@ namespace Wisp.Services
         // together, so "every quest on record" never happens, and a character who finished one reads as
         // still in it. The Story tab's "I'm here" pin is the way out of that. Seasons are ordered by the API's own season order, which is
         // release order, not necessarily the order a player chose to play them.
-        public static (int? StoryId, string Reason) GuessCurrentStory(IReadOnlyList<SeasonProgress> seasons)
+        // Expansion seasons the account doesn't own (0.3.2) take no part.
+        public static (int? StoryId, string Reason) GuessCurrentStory(IReadOnlyList<SeasonProgress> allSeasons)
         {
+            var seasons = allSeasons.Where(s => !s.NotOwned).ToList();
             var ordered = seasons
                 .OrderBy(s => s.Order)
                 .SelectMany(s => s.Stories.OrderBy(st => st.Order).ThenBy(st => st.Id))
@@ -207,8 +212,9 @@ namespace Wisp.Services
             var finished = !hit.story.IsBranching && hit.story.TotalQuests > 0 && hit.story.QuestsWithProgress >= hit.story.TotalQuests;
             if (finished)
             {
+                // The story after it, skipping expansions the account doesn't own (0.3.2).
                 var index = ordered.FindIndex(s => s.Id == hit.story.Id);
-                var next = index >= 0 && index + 1 < ordered.Count ? ordered[index + 1] : null;
+                var next = index >= 0 ? ordered.Skip(index + 1).FirstOrDefault(s => !s.NotOwned) : null;
                 if (next != null)
                 {
                     return (next.Id, $"Moved to {next.Name} after finishing {hit.story.Name} (new quest: {hit.quest.Name}).");

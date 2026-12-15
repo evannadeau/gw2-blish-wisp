@@ -113,6 +113,10 @@ namespace Wisp.Models
         public IReadOnlyList<StoryProgress> Stories { get; set; } = Array.Empty<StoryProgress>();
 
         public bool HasProgress { get; set; }
+
+        // 0.3.2: an expansion season the account hasn't bought (/v2/account access). Still listed, greyed
+        // and collapsed, but left out of the auto guess. Living World seasons are never flagged.
+        public bool NotOwned { get; set; }
     }
 
     public class StoryProgress
@@ -143,6 +147,9 @@ namespace Wisp.Models
         // Those branch by race, biography and choices, and /v2 has no data saying which branch a
         // character took, so TotalQuests is every branch added together and "X of Y" would mislead.
         public bool IsBranching { get; set; }
+
+        // 0.3.2: copied from the season (SeasonProgress.NotOwned) so a story row can grey itself.
+        public bool NotOwned { get; set; }
 
         // 0.3.1: ordered by the wiki play order (chapter, sort key, step) where known; quests without one
         // follow, by level then id.
