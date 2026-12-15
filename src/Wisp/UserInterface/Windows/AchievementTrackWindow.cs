@@ -232,7 +232,7 @@ namespace Wisp.UserInterface.Windows
                 yield return (this.nearestWaypointIcon.Texture, new Rectangle(w - 130, 12, WaypointIconSize, WaypointIconSize), Color.White);
             }
 
-            yield return (this.openWispIcon.Texture, new Rectangle(w - 108, 12, WaypointIconSize, WaypointIconSize), UiStyle.NearDone);
+            yield return (this.openWispIcon.Texture, new Rectangle(w - 108, 12, WaypointIconSize, WaypointIconSize), Microsoft.Xna.Framework.Color.White);
             yield return (this.overlayGlyph.Texture, new Rectangle(w - 64, 12, WaypointIconSize, WaypointIconSize), Color.White);
         }
 
@@ -1051,7 +1051,7 @@ namespace Wisp.UserInterface.Windows
                 Height = WaypointIconSize,
                 Location = new Point(this.ContentRegion.Width - 46, 4),
                 Texture = this.contentsManager.GetTexture("achievement_icon.png"),
-                Tint = UiStyle.NearDone,
+                Tint = Microsoft.Xna.Framework.Color.White,
                 BasicTooltipText = "Open Wisp",
             };
 
