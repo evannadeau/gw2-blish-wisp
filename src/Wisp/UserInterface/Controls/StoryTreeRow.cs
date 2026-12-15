@@ -6,6 +6,7 @@ using MonoGame.Extended.BitmapFonts;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Wisp.Interfaces;
 using Wisp.Models;
 
 namespace Wisp.UserInterface.Controls
@@ -20,6 +21,7 @@ namespace Wisp.UserInterface.Controls
         public const int StoryHeight = 32;
         public const int QuestHeight = 38;
         public const int GroupHeight = 26;
+        public const int AchievementHeight = 24;
 
         private const int Indent = 18;
         private const int ChevronSlot = 16;
@@ -41,7 +43,11 @@ namespace Wisp.UserInterface.Controls
             this.context = context;
             this.Kind = kind;
             this.Depth = depth;
-            this.Height = kind == StoryTreeRowKind.Season ? SeasonHeight : kind == StoryTreeRowKind.Story ? StoryHeight : kind == StoryTreeRowKind.PathGroup ? GroupHeight : QuestHeight;
+            this.Height = kind == StoryTreeRowKind.Season ? SeasonHeight
+                : kind == StoryTreeRowKind.Story ? StoryHeight
+                : kind == StoryTreeRowKind.PathGroup || kind == StoryTreeRowKind.AchievementGroup ? GroupHeight
+                : kind == StoryTreeRowKind.Achievement ? AchievementHeight
+                : QuestHeight;
             this.MouseEntered += (s, e) => this.hovering = true;
             this.MouseLeft += (s, e) => this.hovering = false;
         }
@@ -50,6 +56,9 @@ namespace Wisp.UserInterface.Controls
         public event Action<StoryTreeRow> Toggled;
 
         public event Action<StoryTreeRow> PinClicked;
+
+        // 0.4.0: a click on a related achievement row.
+        public event Action<StoryTreeRow> AchievementClicked;
 
         public StoryTreeRowKind Kind { get; }
 
@@ -65,6 +74,11 @@ namespace Wisp.UserInterface.Controls
         public StoryProgress Story { get; set; }
 
         public QuestProgress Quest { get; set; }
+
+        // 0.4.0: the achievement an Achievement row shows, and the ids an AchievementGroup row counts.
+        public int AchievementId { get; set; }
+
+        public IReadOnlyList<int> RelatedAchievementIds { get; set; }
 
         public bool Expanded { get; set; }
 
@@ -89,6 +103,10 @@ namespace Wisp.UserInterface.Controls
             {
                 this.PinClicked?.Invoke(this);
             }
+            else if (this.Kind == StoryTreeRowKind.Achievement)
+            {
+                this.AchievementClicked?.Invoke(this);
+            }
             else if (this.CanExpand)
             {
                 this.Toggled?.Invoke(this);
@@ -106,7 +124,7 @@ namespace Wisp.UserInterface.Controls
                 spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(x, 0, bounds.Width - x, bounds.Height), UiStyle.InEffect * 0.14f);
                 spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(x, 0, 3, bounds.Height), UiStyle.InEffect);
             }
-            else if (this.hovering && (this.CanExpand || this.Kind == StoryTreeRowKind.Story))
+            else if (this.hovering && (this.CanExpand || this.Kind == StoryTreeRowKind.Story || this.Kind == StoryTreeRowKind.Achievement))
             {
                 spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(x, 0, bounds.Width - x, bounds.Height), UiStyle.CardBackgroundHover * 0.5f);
             }
@@ -121,6 +139,12 @@ namespace Wisp.UserInterface.Controls
                     break;
                 case StoryTreeRowKind.PathGroup:
                     this.PaintGroup(spriteBatch, bounds, x);
+                    break;
+                case StoryTreeRowKind.AchievementGroup:
+                    this.PaintAchievementGroup(spriteBatch, bounds, x);
+                    break;
+                case StoryTreeRowKind.Achievement:
+                    this.PaintAchievement(spriteBatch, bounds, x);
                     break;
                 default:
                     this.PaintQuest(spriteBatch, bounds, x);
@@ -215,6 +239,85 @@ namespace Wisp.UserInterface.Controls
             var nameWidth = Math.Max(40, bounds.Width - textX - CountWidth - 8);
             this.DrawShadowed(spriteBatch, this.Trim("Other paths (not taken)", nameWidth, UiStyle.BodyFont), UiStyle.BodyFont, new Rectangle(textX, 0, nameWidth, bounds.Height), color);
             this.DrawShadowed(spriteBatch, count == 1 ? "1 quest" : $"{count} quests", UiStyle.BodyFont, new Rectangle(bounds.Width - CountWidth - 6, 0, CountWidth, bounds.Height), color, HorizontalAlignment.Right);
+        }
+
+        // 0.4.0: "Related achievements (N, M done)". Counted at paint time, so it updates when the
+        // account's progress lands without a rebuild.
+        private void PaintAchievementGroup(SpriteBatch spriteBatch, Rectangle bounds, int x)
+        {
+            var color = UiStyle.Accent;
+            this.PaintChevron(spriteBatch, x + 4, (bounds.Height - 9) / 2, color);
+
+            var ids = this.RelatedAchievementIds ?? Array.Empty<int>();
+            var service = this.context.AchievementService;
+            var progressKnown = service != null && service.ApiStatus == AchievementApiStatus.Ok;
+            var label = $"Related achievements ({ids.Count})";
+            if (progressKnown)
+            {
+                var done = 0;
+                foreach (var id in ids)
+                {
+                    done += service.HasFinishedAchievement(id) ? 1 : 0;
+                }
+
+                label = $"Related achievements ({ids.Count}, {done} done)";
+            }
+
+            var textX = x + ChevronSlot + 4;
+            var nameWidth = Math.Max(40, bounds.Width - textX - 8);
+            this.DrawShadowed(spriteBatch, this.Trim(label, nameWidth, UiStyle.BodyFont), UiStyle.BodyFont, new Rectangle(textX, 0, nameWidth, bounds.Height), color);
+        }
+
+        // 0.4.0: one related achievement: done/partial/to-do marker (only once the account's progress is
+        // in), name, and "current / max" for one in progress. Read at paint time, like the group count.
+        private void PaintAchievement(SpriteBatch spriteBatch, Rectangle bounds, int x)
+        {
+            var service = this.context.AchievementService;
+            string name = null;
+            if (service != null && service.AchievementsById.TryGetValue(this.AchievementId, out var entry))
+            {
+                name = entry.Name?.Trim();
+            }
+
+            var progressKnown = service != null && service.ApiStatus == AchievementApiStatus.Ok;
+            var done = progressKnown && service.HasFinishedAchievement(this.AchievementId);
+            Gw2Sharp.WebApi.V2.Models.AccountAchievement record = null;
+            var partial = progressKnown && !done && service.PlayerAchievementsById.TryGetValue(this.AchievementId, out record) && record.Current > 0;
+
+            var markerX = x + 4;
+            var markerY = (bounds.Height - 9) / 2;
+            const int size = 9;
+            if (progressKnown)
+            {
+                if (done)
+                {
+                    spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX, markerY, size, size), DoneColor);
+                }
+                else
+                {
+                    var outline = partial ? UiStyle.Accent : UiStyle.TextMuted;
+                    spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX, markerY, size, 1), outline);
+                    spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX, markerY + size - 1, size, 1), outline);
+                    spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX, markerY, 1, size), outline);
+                    spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX + size - 1, markerY, 1, size), outline);
+                    if (partial)
+                    {
+                        // Partial: the lower half filled.
+                        spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX, markerY + (size / 2), size, size - (size / 2)), UiStyle.Accent);
+                    }
+                }
+            }
+
+            var progressText = partial && record.Max > 0 ? $"{record.Current} / {record.Max}" : null;
+            var textX = x + ChevronSlot + 4;
+            var progressWidth = progressText is null ? 0 : 90;
+            var width = Math.Max(40, bounds.Width - textX - progressWidth - 8);
+            var color = name is null ? UiStyle.TextMuted : done ? UiStyle.TextSecondary : UiStyle.TextPrimary;
+            this.DrawShadowed(spriteBatch, this.Trim(name ?? $"Achievement {this.AchievementId} (loading name…)", width, UiStyle.BodyFont), UiStyle.BodyFont, new Rectangle(textX, 0, width, bounds.Height), color);
+            if (progressText != null)
+            {
+                this.DrawShadowed(spriteBatch, progressText, UiStyle.BodyFont, new Rectangle(bounds.Width - progressWidth - 6, 0, progressWidth, bounds.Height), UiStyle.TextSecondary, HorizontalAlignment.Right);
+            }
         }
 
         private void PaintQuest(SpriteBatch spriteBatch, Rectangle bounds, int x)
@@ -335,6 +438,10 @@ namespace Wisp.UserInterface.Controls
 
         // 0.3.3: groups a branching story's quests on branches the character didn't take.
         PathGroup,
+
+        // 0.4.0: a story's "Related achievements" group and its rows.
+        AchievementGroup,
+        Achievement,
     }
 
     // Shared by every row of one tree: what's selected right now, read at paint time so a pin change
@@ -342,5 +449,8 @@ namespace Wisp.UserInterface.Controls
     public class StoryTreeContext
     {
         public StorySelection Selection { get; set; }
+
+        // 0.4.0: names and account progress for the related achievement rows, read at paint time.
+        public IAchievementService AchievementService { get; set; }
     }
 }
