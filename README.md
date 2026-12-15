@@ -1,3 +1,5 @@
+> **Wisp** is the successor of a fork of ArranPell's [Quarry](https://github.com/ArranPell/Quarry) (MIT), itself based on Denrage's Achievement Tracker (MIT). The text below still describes Quarry and is being rewritten.
+
 # Quarry
 
 An achievement hunter for Guild Wars 2, built as a [Blish HUD](https://blishhud.com/) module. It answers one question while you play: on the map you're standing on, what can you finish, and where's the next piece of it?

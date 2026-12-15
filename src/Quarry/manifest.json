@@ -1,7 +1,7 @@
 {
-  "name": "Quarry",
-  "version": "2.0.8-evan.37",
-  "namespace": "ArranPell.Quarry",
+  "name": "Wisp",
+  "version": "0.1.0",
+  "namespace": "schmevn.wisp",
   "package": "Quarry.dll",
   "manifest_version": 1,
 
@@ -9,11 +9,14 @@
   "dependencies": {
     "bh.blishhud": ">=0.5.2"
   },
-  "url": "https://github.com/ArranPell/Quarry",
+  "url": "https://github.com/evannadeau/gw2-blish-wisp",
   "contributors": [
     {
-      "name": "ArranPell",
-      "url": "https://github.com/ArranPell"
+      "name": "schmevn"
+    },
+    {
+      "name": "ArranPell (Quarry)",
+      "url": "https://github.com/ArranPell/Quarry"
     }
   ],
   "api_permissions": {
@@ -26,5 +29,5 @@
       "details": "Needed if you want to automatically track achievement progression."
     }
   },
-  "directories": [ "quarry", "markers" ]
+  "directories": [ "wisp", "markers" ]
 }
