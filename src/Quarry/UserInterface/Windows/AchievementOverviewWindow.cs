@@ -68,7 +68,7 @@ namespace Quarry.UserInterface.Windows
         {
             this.Title = "Quarry";
             this.Emblem = contentsManager.GetTexture("achievement_icon.png");
-            this.Id = "Quarry_OverviewWindow";
+            this.Id = "Wisp_OverviewWindow";
             this.SavesPosition = true;
 
             // Phase 42: CardGrid re-lays out in RecalculateLayout, which OnResized triggers -- and the
