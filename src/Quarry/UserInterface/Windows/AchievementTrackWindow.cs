@@ -204,6 +204,8 @@ namespace Quarry.UserInterface.Windows
         // Nearby badge on the Quarry title-bar icon: count of Here candidates for this map; click opens the Nearby tab.
         public Action OpenNearby { get; set; }
 
+        public Action OpenAll { get; set; }
+
         private int nearbyCount;
         private string nearbyIds = null;
         private DateTime nearbyPulseUntilUtc = DateTime.MinValue;
@@ -245,7 +247,7 @@ namespace Quarry.UserInterface.Windows
             }
             else if (new Rectangle(w - 108, 12, WaypointIconSize, WaypointIconSize).Contains(m))
             {
-                this.openOverview();
+                (this.OpenAll ?? this.openOverview)();
             }
             else if (this.nearbyCount > 0 && new Rectangle(w - 88, 10, 24, 24).Contains(m))
             {
