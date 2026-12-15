@@ -226,11 +226,11 @@ namespace Quarry.UserInterface.Windows
             var w = this.ContentRegion.Width;
             if (this.nearestWaypointIcon.Visible)
             {
-                yield return (this.nearestWaypointIcon.Texture, new Rectangle(w - 130, 8, WaypointIconSize, WaypointIconSize), Color.White);
+                yield return (this.nearestWaypointIcon.Texture, new Rectangle(w - 130, 12, WaypointIconSize, WaypointIconSize), Color.White);
             }
 
-            yield return (this.openQuarryIcon.Texture, new Rectangle(w - 108, 8, WaypointIconSize, WaypointIconSize), UiStyle.NearDone);
-            yield return (this.overlayGlyph.Texture, new Rectangle(w - 64, 8, WaypointIconSize, WaypointIconSize), Color.White);
+            yield return (this.openQuarryIcon.Texture, new Rectangle(w - 108, 12, WaypointIconSize, WaypointIconSize), UiStyle.NearDone);
+            yield return (this.overlayGlyph.Texture, new Rectangle(w - 64, 12, WaypointIconSize, WaypointIconSize), Color.White);
         }
 
         protected override void OnLeftMouseButtonReleased(Blish_HUD.Input.MouseEventArgs e)
@@ -239,19 +239,19 @@ namespace Quarry.UserInterface.Windows
 
             var m = this.RelativeMousePosition;
             var w = this.ContentRegion.Width;
-            if (this.nearestWaypointIcon.Visible && new Rectangle(w - 130, 8, WaypointIconSize, WaypointIconSize).Contains(m))
+            if (this.nearestWaypointIcon.Visible && new Rectangle(w - 130, 12, WaypointIconSize, WaypointIconSize).Contains(m))
             {
                 this.currentNearestWaypointHandler?.Invoke(this, e);
             }
-            else if (new Rectangle(w - 108, 8, WaypointIconSize, WaypointIconSize).Contains(m))
+            else if (new Rectangle(w - 108, 12, WaypointIconSize, WaypointIconSize).Contains(m))
             {
                 this.openOverview();
             }
-            else if (this.nearbyCount > 0 && new Rectangle(w - 88, 6, 24, 24).Contains(m))
+            else if (this.nearbyCount > 0 && new Rectangle(w - 88, 10, 24, 24).Contains(m))
             {
                 (this.OpenNearby ?? this.openOverview)();
             }
-            else if (new Rectangle(w - 64, 8, WaypointIconSize, WaypointIconSize).Contains(m) && this.overlayMode != null)
+            else if (new Rectangle(w - 64, 12, WaypointIconSize, WaypointIconSize).Contains(m) && this.overlayMode != null)
             {
                 this.overlayMode.Value = !this.overlayMode.Value;
             }
@@ -276,7 +276,7 @@ namespace Quarry.UserInterface.Windows
                 var pulsing = DateTime.UtcNow < this.nearbyPulseUntilUtc;
                 var gold = new Color(255, 214, 110);
                 var cx = this.ContentRegion.Width - 76;
-                var cy = 26;
+                var cy = 22;
                 var t = (float)(DateTime.UtcNow - DateTime.UtcNow.Date).TotalSeconds;
                 var beat = pulsing ? 0.55f + 0.45f * (float)Math.Sin(t * 9) : 0.18f;
                 var rayLen = pulsing ? 26 : 20;
