@@ -31,6 +31,10 @@ namespace Wisp.Services
         private const string QuestOrderUrl = "https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp-data/main/data/quest_order.json";
         private const string QuestOrderFileName = "quest_order.json";
 
+        // The fetch runs under dataLock before the first compute: a hung GitHub call must not hold the
+        // Story tab for Flurl's 100 s default.
+        private const int QuestOrderTimeoutSeconds = 10;
+
         // Bump when StoryData's shape changes so an old cache is refetched rather than misread.
         // 2 (0.3.0): quests carry level and goals.
         private const int CacheSchemaVersion = 2;
@@ -615,8 +619,15 @@ namespace Wisp.Services
                 try
                 {
                     var stopwatch = Stopwatch.StartNew();
-                    var json = await QuestOrderUrl.GetStringAsync(cancellationToken);
+                    var json = await QuestOrderUrl.WithTimeout(QuestOrderTimeoutSeconds).GetStringAsync(cancellationToken);
                     loaded = ParseQuestOrder(json);
+                    if (loaded.Count == 0)
+                    {
+                        // A valid but empty file is a publishing slip, not data: keep the cached copy.
+                        loaded = null;
+                        throw new InvalidDataException($"{QuestOrderFileName} downloaded with no usable entries.");
+                    }
+
                     source = "download";
                     this.logger.Info($"Story: GET {QuestOrderFileName} -> {loaded.Count} entries in {stopwatch.ElapsedMilliseconds} ms.");
                     if (path != null)
@@ -701,8 +712,8 @@ namespace Wisp.Services
             bool checkRoster;
             lock (this.stateLock)
             {
+                // Set only after a successful call, so one failure doesn't turn pruning off for the session.
                 checkRoster = !this.rosterChecked;
-                this.rosterChecked = true;
             }
 
             if (checkRoster)
@@ -712,10 +723,17 @@ namespace Wisp.Services
                     var names = await v2.Characters.IdsAsync(this.disposeCts.Token);
                     if (names?.Count > 0)
                     {
-                        var current = new HashSet<string>(names, StringComparer.Ordinal);
+                        // The character being played is never pruned, even if the roster spells it differently.
+                        var current = new HashSet<string>(names, StringComparer.Ordinal) { name };
+                        if (this.CharacterName != null)
+                        {
+                            _ = current.Add(this.CharacterName);
+                        }
+
                         List<string> pruned;
                         lock (this.stateLock)
                         {
+                            this.rosterChecked = true;
                             pruned = this.characterStates.Keys.Where(k => !current.Contains(k)).ToList();
                             foreach (var key in pruned)
                             {
