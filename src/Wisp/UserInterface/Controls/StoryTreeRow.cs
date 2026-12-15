@@ -27,6 +27,9 @@ namespace Wisp.UserInterface.Controls
 
         private static readonly Color DoneColor = new Color(120, 200, 120);
 
+        // 0.3.2: seasons and stories of an expansion the account doesn't own.
+        private static readonly Color NotOwnedColor = new Color(110, 110, 110);
+
         private readonly StoryTreeContext context;
         private readonly Dictionary<string, string> trimCache = new Dictionary<string, string>(StringComparer.Ordinal);
         private bool hovering;
@@ -91,8 +94,10 @@ namespace Wisp.UserInterface.Controls
 
             if (this.IsEffective)
             {
+                // 0.3.2: a cyan-tinted band and a wider edge, so the row reads apart at a glance.
                 spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(x, 0, bounds.Width - x, bounds.Height), UiStyle.CardBackground);
-                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(x, 0, 2, bounds.Height), UiStyle.NearDone);
+                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(x, 0, bounds.Width - x, bounds.Height), UiStyle.InEffect * 0.14f);
+                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(x, 0, 3, bounds.Height), UiStyle.InEffect);
             }
             else if (this.hovering && (this.CanExpand || this.Kind == StoryTreeRowKind.Story))
             {
@@ -116,7 +121,7 @@ namespace Wisp.UserInterface.Controls
         private void PaintSeason(SpriteBatch spriteBatch, Rectangle bounds, int x)
         {
             var season = this.Season;
-            var color = season.HasProgress ? UiStyle.Accent : UiStyle.TextMuted;
+            var color = season.NotOwned ? NotOwnedColor : season.HasProgress ? UiStyle.Accent : UiStyle.TextMuted;
             this.PaintChevron(spriteBatch, x + 4, (bounds.Height - 9) / 2, color);
 
             var started = 0;
@@ -126,9 +131,10 @@ namespace Wisp.UserInterface.Controls
             }
 
             var count = started > 0 ? $"{started} of {season.Stories.Count} stories started" : $"{season.Stories.Count} stories";
+            var seasonName = season.NotOwned ? season.Name + "  (not owned)" : season.Name;
             var textX = x + ChevronSlot + 4;
             var nameWidth = Math.Max(40, bounds.Width - textX - CountWidth - 8);
-            this.DrawShadowed(spriteBatch, this.Trim(season.Name, nameWidth, UiStyle.SectionFont), UiStyle.SectionFont, new Rectangle(textX, 0, nameWidth, bounds.Height), color);
+            this.DrawShadowed(spriteBatch, this.Trim(seasonName, nameWidth, UiStyle.SectionFont), UiStyle.SectionFont, new Rectangle(textX, 0, nameWidth, bounds.Height), color);
             this.DrawShadowed(spriteBatch, count, UiStyle.BodyFont, new Rectangle(bounds.Width - CountWidth - 6, 0, CountWidth, bounds.Height), UiStyle.TextSecondary, HorizontalAlignment.Right);
         }
 
@@ -137,7 +143,7 @@ namespace Wisp.UserInterface.Controls
             var story = this.Story;
             var effective = this.IsEffective;
             var pinned = this.IsPinned;
-            var color = effective ? UiStyle.NearDone : story.HasProgress ? UiStyle.TextPrimary : UiStyle.TextMuted;
+            var color = effective ? UiStyle.InEffect : story.NotOwned ? NotOwnedColor : story.HasProgress ? UiStyle.TextPrimary : UiStyle.TextMuted;
 
             if (this.CanExpand)
             {
@@ -161,7 +167,7 @@ namespace Wisp.UserInterface.Controls
             {
                 var inArea = this.hovering && this.MouseInPinArea;
                 var pinText = pinned ? (inArea ? "Unpin" : "Pinned") : "I'm here";
-                var pinColor = pinned ? UiStyle.NearDone : inArea ? UiStyle.TextPrimary : UiStyle.TextMuted;
+                var pinColor = pinned ? UiStyle.InEffect : inArea ? UiStyle.TextPrimary : UiStyle.TextMuted;
                 this.DrawShadowed(spriteBatch, pinText, UiStyle.BodyFont, new Rectangle(bounds.Width - PinWidth, 2, PinWidth - 6, 20), pinColor, HorizontalAlignment.Right);
             }
 
@@ -177,7 +183,7 @@ namespace Wisp.UserInterface.Controls
                 if (story.QuestsWithProgress > 0)
                 {
                     var fill = (int)Math.Round(barWidth * Math.Min(1.0, story.QuestsWithProgress / (double)story.TotalQuests));
-                    spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(barX, barY, Math.Max(2, fill), BarHeight), effective ? UiStyle.NearDone : UiStyle.ProgressFill);
+                    spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(barX, barY, Math.Max(2, fill), BarHeight), effective ? UiStyle.InEffect : UiStyle.ProgressFill);
                 }
             }
         }

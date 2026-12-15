@@ -68,6 +68,12 @@ namespace Wisp.Services
         private bool? lastLoggedPermission;
         private volatile IReadOnlyDictionary<int, QuestOrder> questOrder;
 
+        // 0.3.2: /v2/account's access list (GuildWars2, HeartOfThorns, ...), fetched once per subtoken.
+        // Null until fetched, or after a failure: every season then counts as owned.
+        private volatile IReadOnlyCollection<string> accountAccess;
+        private volatile bool accessChecked;
+        private string lastLoggedOwnership;
+
         // 0.3.1: characters whose creation date was checked this session, and whether the account's
         // character list has been checked for deleted names. Both guarded by stateLock.
         private readonly HashSet<string> createdChecked = new HashSet<string>(StringComparer.Ordinal);
@@ -157,6 +163,9 @@ namespace Wisp.Services
         public void OnSubtokenUpdated()
         {
             this.subtokenReceived = true;
+
+            // A new subtoken may be a different account: ask again on the next compute.
+            this.accessChecked = false;
             this.LogPermissionState("subtoken updated");
             this.RaiseChanged();
 
@@ -211,6 +220,7 @@ namespace Wisp.Services
                 {
                     this.logger.Info($"Story: cache hit for character quests ({cached.Ids.Count} ids, fetched {(int)(DateTime.UtcNow - cached.FetchedUtc).TotalSeconds} s ago).");
                     await this.CheckCharactersAsync(name);
+                    await this.CheckAccessAsync();
                     await this.ComputeAsync(name, cached.Ids);
                     return;
                 }
@@ -230,6 +240,7 @@ namespace Wisp.Services
                     this.characterCache[name] = (ids, DateTime.UtcNow);
                     this.characterLoading = false;
                     await this.CheckCharactersAsync(name);
+                    await this.CheckAccessAsync();
                     await this.ComputeAsync(name, ids);
                 }
                 finally
@@ -340,7 +351,7 @@ namespace Wisp.Services
         private async Task ComputeAsync(string name, IReadOnlyList<int> ids)
         {
             var race = GameService.Gw2Mumble.IsAvailable ? GameService.Gw2Mumble.PlayerCharacter.Race.ToString() : null;
-            var snapshot = StoryProgressCalculator.Compute(this.data, ids, name, race, this.questOrder);
+            var snapshot = StoryProgressCalculator.Compute(this.data, ids, name, race, this.questOrder, this.UnownedSeasonIds());
 
             // A quest id the cache doesn't know means a game release newer than the cache: refetch the
             // public data once this session, then recompute.
@@ -348,7 +359,7 @@ namespace Wisp.Services
             {
                 this.logger.Info($"Story: {snapshot.UnknownQuestIdCount} of the character's quest ids are missing from the cached /v2/quests; refetching story data.");
                 await this.LoadDataAsync(forceRefresh: true, this.disposeCts.Token);
-                snapshot = StoryProgressCalculator.Compute(this.data, ids, name, race, this.questOrder);
+                snapshot = StoryProgressCalculator.Compute(this.data, ids, name, race, this.questOrder, this.UnownedSeasonIds());
             }
 
             // The character may have changed while this was computing; a stale snapshot is dropped.
@@ -700,6 +711,69 @@ namespace Wisp.Services
             }
 
             return result;
+        }
+
+        // 0.3.2: which expansions the account owns, once per subtoken. Never throws (bar a cancel on
+        // dispose): a failure or a missing permission leaves accountAccess null, so nothing is flagged.
+        private async Task CheckAccessAsync()
+        {
+            if (this.accessChecked)
+            {
+                return;
+            }
+
+            this.accessChecked = true;
+            try
+            {
+                var account = await this.gw2ApiManager.Gw2ApiClient.V2.Account.GetAsync(this.disposeCts.Token);
+                // Values newer than Gw2Sharp's GameAccess enum (JanthirWilds, VisionsOfEternity, ...) arrive
+                // as unknowns: their raw string is the API's own value.
+                var access = new List<string>();
+                var flags = account?.Access;
+                var entries = (flags?.List ?? (IEnumerable<ApiEnum<GameAccess>>)Array.Empty<ApiEnum<GameAccess>>())
+                    .Concat(flags?.UnknownList ?? (IEnumerable<ApiEnum<GameAccess>>)Array.Empty<ApiEnum<GameAccess>>());
+                foreach (var entry in entries)
+                {
+                    var value = entry.IsUnknown ? entry.RawValue
+                        : entry.Value == GameAccess.Unknown || entry.Value == GameAccess.None ? null
+                        : entry.Value.ToString();
+                    if (!string.IsNullOrEmpty(value) && !access.Contains(value))
+                    {
+                        access.Add(value);
+                    }
+                }
+
+                this.accountAccess = access;
+            }
+            catch (OperationCanceledException) when (this.disposeCts.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                this.accountAccess = null;
+                this.logger.Warn(ex, "Story: GET /v2/account failed; every expansion shows as owned this time.");
+            }
+        }
+
+        private HashSet<string> UnownedSeasonIds()
+        {
+            var access = this.accountAccess;
+            var unowned = ExpansionOwnership.UnownedSeasonIds(this.data?.Seasons, access);
+
+            var line = access is null || access.Count == 0
+                ? "Story: no account access list; every expansion shows as owned."
+                : $"Story: account access [{string.Join(", ", access)}]; seasons flagged not owned: " +
+                  (unowned.Count == 0 ? "none." : string.Join(", ", this.data.Seasons.Where(s => s.Id != null && unowned.Contains(s.Id)).Select(s => s.Name)) + ".");
+
+            // Once per change, not on every refresh.
+            if (line != this.lastLoggedOwnership)
+            {
+                this.lastLoggedOwnership = line;
+                this.logger.Info(line);
+            }
+
+            return unowned;
         }
 
         // 0.3.1: once per character per session, compare its creation date with the stored one (a new
