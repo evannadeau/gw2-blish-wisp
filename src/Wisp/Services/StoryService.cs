@@ -36,6 +36,12 @@ namespace Wisp.Services
         private const string QuestPathsUrl = "https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp-data/main/data/quest_paths.json";
         private const string QuestPathsFileName = "quest_paths.json";
 
+        // 0.3.4: quest ids the game doesn't offer (Zhaitan chapter 8, say), same repo, same freshness.
+        // Hidden from the tree, counts and guess unless the character has one on record. Optional:
+        // without it everything shows.
+        private const string QuestUnavailableUrl = "https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp-data/main/data/quest_unavailable.json";
+        private const string QuestUnavailableFileName = "quest_unavailable.json";
+
         // 0.3.3: the last quest id list fetched per character, so a restart shows the Story tab at once.
         private const string CharacterQuestsFileName = "character_quests.json";
 
@@ -76,6 +82,7 @@ namespace Wisp.Services
         private bool? lastLoggedPermission;
         private volatile IReadOnlyDictionary<int, QuestOrder> questOrder;
         private volatile IReadOnlyDictionary<int, QuestLinks> questPaths;
+        private volatile ISet<int> questUnavailable;
 
         // 0.3.3: character_quests.json in memory (null until first read), guarded by diskLock. snapshotLock
         // keeps a disk-copy snapshot from landing on top of a fresh one.
@@ -388,7 +395,7 @@ namespace Wisp.Services
         private async Task ComputeAsync(string name, IReadOnlyList<int> ids, IReadOnlyList<int> previousFallback)
         {
             var race = GameService.Gw2Mumble.IsAvailable ? GameService.Gw2Mumble.PlayerCharacter.Race.ToString() : null;
-            var snapshot = StoryProgressCalculator.Compute(this.data, ids, name, race, this.questOrder, this.UnownedSeasonIds(), this.questPaths);
+            var snapshot = StoryProgressCalculator.Compute(this.data, ids, name, race, this.questOrder, this.UnownedSeasonIds(), this.questPaths, this.questUnavailable);
 
             // A quest id the cache doesn't know means a game release newer than the cache: refetch the
             // public data once this session, then recompute.
@@ -396,7 +403,7 @@ namespace Wisp.Services
             {
                 this.logger.Info($"Story: {snapshot.UnknownQuestIdCount} of the character's quest ids are missing from the cached /v2/quests; refetching story data.");
                 await this.LoadDataAsync(forceRefresh: true, this.disposeCts.Token);
-                snapshot = StoryProgressCalculator.Compute(this.data, ids, name, race, this.questOrder, this.UnownedSeasonIds(), this.questPaths);
+                snapshot = StoryProgressCalculator.Compute(this.data, ids, name, race, this.questOrder, this.UnownedSeasonIds(), this.questPaths, this.questUnavailable);
             }
 
             lock (this.snapshotLock)
@@ -581,6 +588,7 @@ namespace Wisp.Services
                 {
                     await this.LoadQuestOrderAsync(forceRefresh, cancellationToken);
                     await this.LoadQuestPathsAsync(forceRefresh, cancellationToken);
+                    await this.LoadQuestUnavailableAsync(forceRefresh, cancellationToken);
                 }
             }
             finally
@@ -687,6 +695,52 @@ namespace Wisp.Services
             var questCount = this.data?.Quests?.Count ?? 0;
             var linked = this.data?.Quests?.Count(q => loaded.ContainsKey(q.Id)) ?? 0;
             this.logger.Info($"Story: quest paths from {source}: {linked} of {questCount} quests got links.");
+        }
+
+        // 0.3.4: same rules as the play order. Without it, every quest shows.
+        private async Task LoadQuestUnavailableAsync(bool forceRefresh, CancellationToken cancellationToken)
+        {
+            if (this.questUnavailable != null && !forceRefresh)
+            {
+                return;
+            }
+
+            var (loaded, source) = await this.LoadDataFileAsync(QuestUnavailableUrl, QuestUnavailableFileName, ParseQuestUnavailable, "the unavailable quest list", "every quest shows", forceRefresh, cancellationToken);
+            if (loaded is null)
+            {
+                return;
+            }
+
+            var ids = new HashSet<int>(loaded.Keys);
+            this.questUnavailable = ids;
+            var known = this.data?.Quests?.Count(q => ids.Contains(q.Id)) ?? 0;
+            this.logger.Info($"Story: unavailable quests from {source}: {known} of {ids.Count} ids hid from the tree, counts and guess (a quest on record for the character still shows).");
+        }
+
+        // quest_unavailable.json: {"note": "...", "ids": [317, 318, ...]}. Kept as id -> true so it shares
+        // LoadDataFileAsync with the other files.
+        private static Dictionary<int, bool> ParseQuestUnavailable(string json)
+        {
+            var result = new Dictionary<int, bool>();
+            using (var document = JsonDocument.Parse(json))
+            {
+                if (document.RootElement.ValueKind != JsonValueKind.Object
+                    || !document.RootElement.TryGetProperty("ids", out var array)
+                    || array.ValueKind != JsonValueKind.Array)
+                {
+                    return result;
+                }
+
+                foreach (var element in array.EnumerateArray())
+                {
+                    if (element.ValueKind == JsonValueKind.Number && element.TryGetInt32(out var id))
+                    {
+                        result[id] = true;
+                    }
+                }
+            }
+
+            return result;
         }
 
         // A public file from the wisp-data repo, cached under the data folder for CacheMaxAge. Never
@@ -854,7 +908,7 @@ namespace Wisp.Services
                 }
 
                 var race = GameService.Gw2Mumble.IsAvailable ? GameService.Gw2Mumble.PlayerCharacter.Race.ToString() : null;
-                var snapshot = StoryProgressCalculator.Compute(this.data, ids, name, race, this.questOrder, this.UnownedSeasonIds(), this.questPaths);
+                var snapshot = StoryProgressCalculator.Compute(this.data, ids, name, race, this.questOrder, this.UnownedSeasonIds(), this.questPaths, this.questUnavailable);
 
                 lock (this.snapshotLock)
                 {
