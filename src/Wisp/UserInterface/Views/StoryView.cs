@@ -48,6 +48,17 @@ namespace Wisp.UserInterface.Views
         private int rowWidth;
         private int expandClicks;
         private int collapseClicks;
+        private int? renderedStoryId;
+
+        // 0.3.4: Blish's Scrollbar resets to the top whenever the list's content height changes (its
+        // RecalculateLayout zeroes ScrollDistance when the thumb size changes), so every expand,
+        // collapse, filter or refresh threw the reader back to the top. The view puts the offset back:
+        // pendingScroll is the pixel offset wanted, held for a moment so a reset that lands a frame
+        // later is undone too, and dropped as soon as the reader scrolls.
+        private Scrollbar scrollbar;
+        private int? pendingScroll;
+        private DateTime pendingScrollUntil;
+        private bool settingScroll;
 
         public StoryView(IStoryService storyService)
         {
@@ -155,6 +166,12 @@ namespace Wisp.UserInterface.Views
         {
             this.storyService.Changed -= this.Changed;
 
+            if (this.scrollbar != null)
+            {
+                this.scrollbar.PropertyChanged -= this.Scrollbar_PropertyChanged;
+                this.scrollbar = null;
+            }
+
             if (this.filterBox != null)
             {
                 this.filterBox.TextChanged -= this.FilterBox_TextChanged;
@@ -210,12 +227,161 @@ namespace Wisp.UserInterface.Views
                 this.selectionLabel.Text = selection.Reason ?? "No story quests on record for this character yet.";
             }
 
+            // A refresh rebuilds every row; keep the reader's place unless it's another character's tree.
+            var sameCharacter = this.renderedSnapshot != null && snapshot != null && this.renderedSnapshot.CharacterName == snapshot.CharacterName;
+            var anchor = sameCharacter ? this.CaptureScroll(null) : null;
+
+            // The season open by default follows the story in effect. When that story changes while the
+            // reader is in the tree (scrolled, or they just picked one), a season open by default stays
+            // open instead of folding under them.
+            var storyId = this.context.Selection?.StoryId;
+            var readerInTree = anchor != null || this.context.Selection?.Source == StorySelectionSource.Pinned;
+            if (sameCharacter && readerInTree && storyId != this.renderedStoryId)
+            {
+                this.KeepDefaultOpenSeasons();
+            }
+
+            this.renderedStoryId = storyId;
+
             if (!ReferenceEquals(snapshot, this.renderedSnapshot))
             {
                 this.BuildModel(snapshot);
             }
 
             this.ApplyVisibility();
+            this.RestoreScroll(anchor);
+        }
+
+        private void KeepDefaultOpenSeasons()
+        {
+            if (this.filter.Length > 0)
+            {
+                return;
+            }
+
+            foreach (var season in this.roots)
+            {
+                if (season.Row != null && season.Row.Visible && season.Row.Expanded && !this.storyService.SessionExpandState.ContainsKey(season.Key))
+                {
+                    this.storyService.SessionExpandState[season.Key] = true;
+                }
+            }
+        }
+
+        // Where the reader is: a row on screen (the given one, else the top one showing) and how far it
+        // sits below the top of the view. Null when the list is at the top, where the reset is harmless.
+        private ScrollAnchor CaptureScroll(StoryTreeRow preferred)
+        {
+            if (this.listPanel is null)
+            {
+                return null;
+            }
+
+            var offset = this.listPanel.VerticalScrollOffset;
+            if (offset <= 0)
+            {
+                return null;
+            }
+
+            var row = preferred;
+            if (row is null || !row.Visible)
+            {
+                row = this.listPanel.Children.OfType<StoryTreeRow>()
+                    .Where(r => r.Visible && r.Bottom > offset)
+                    .OrderBy(r => r.Top)
+                    .FirstOrDefault();
+            }
+
+            return new ScrollAnchor { Offset = offset, Key = row?.Key, Delta = row is null ? 0 : row.Top - offset };
+        }
+
+        private void RestoreScroll(ScrollAnchor anchor)
+        {
+            if (anchor is null)
+            {
+                return;
+            }
+
+            var target = anchor.Offset;
+            if (anchor.Key != null)
+            {
+                var row = this.listPanel.Children.OfType<StoryTreeRow>().FirstOrDefault(r => r.Visible && r.Key == anchor.Key);
+                if (row != null)
+                {
+                    target = row.Top - anchor.Delta;
+                }
+            }
+
+            this.pendingScroll = Math.Max(0, target);
+            this.pendingScrollUntil = DateTime.UtcNow.AddMilliseconds(500);
+            this.ApplyPendingScroll();
+        }
+
+        private void ApplyPendingScroll()
+        {
+            var bar = this.FindScrollbar();
+            if (bar is null || this.pendingScroll is null)
+            {
+                return;
+            }
+
+            // Mirrors Scrollbar: offset = floor((lowest visible child bottom, at least the view) - view) * distance.
+            var view = this.listPanel.ContentRegion.Height;
+            var lowest = Math.Max(view, this.listPanel.Children.Where(c => c.Visible).Select(c => c.Bottom).DefaultIfEmpty(0).Max());
+            var range = lowest - view;
+            if (range <= 0)
+            {
+                return;
+            }
+
+            this.settingScroll = true;
+            try
+            {
+                bar.ScrollDistance = MathHelper.Clamp((this.pendingScroll.Value + 0.5f) / range, 0f, 1f);
+            }
+            finally
+            {
+                this.settingScroll = false;
+            }
+        }
+
+        private Scrollbar FindScrollbar()
+        {
+            if (this.scrollbar != null && this.scrollbar.Parent != null && this.scrollbar.AssociatedContainer == this.listPanel)
+            {
+                return this.scrollbar;
+            }
+
+            if (this.scrollbar != null)
+            {
+                this.scrollbar.PropertyChanged -= this.Scrollbar_PropertyChanged;
+            }
+
+            this.scrollbar = this.listPanel?.Parent?.Children.OfType<Scrollbar>().FirstOrDefault(s => s.AssociatedContainer == this.listPanel);
+            if (this.scrollbar != null)
+            {
+                this.scrollbar.PropertyChanged += this.Scrollbar_PropertyChanged;
+            }
+
+            return this.scrollbar;
+        }
+
+        private void Scrollbar_PropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (this.settingScroll || this.pendingScroll is null || e.PropertyName != nameof(Scrollbar.ScrollDistance))
+            {
+                return;
+            }
+
+            if (DateTime.UtcNow > this.pendingScrollUntil || ((Scrollbar)sender).ScrollDistance > 0f)
+            {
+                // Time's up, or the reader scrolled: their scroll wins.
+                this.pendingScroll = null;
+                return;
+            }
+
+            // Scrollbar's reset to the top after the content changed: put the offset back.
+            this.ApplyPendingScroll();
         }
 
         private static string StatusMessage(StoryStatus status)
@@ -463,7 +629,9 @@ namespace Wisp.UserInterface.Views
                 this.collapseClicks++;
             }
 
+            var anchor = this.CaptureScroll(row);
             this.ApplyVisibility();
+            this.RestoreScroll(anchor);
         }
 
         private void Row_PinClicked(StoryTreeRow row)
@@ -487,7 +655,9 @@ namespace Wisp.UserInterface.Views
 
             this.filterExpand.Clear();
             Logger.GetLogger<StoryView>().Info($"Story tab: {(open ? "expand" : "collapse")} all ({nodes.Count} seasons and stories).");
+            var anchor = this.CaptureScroll(null);
             this.ApplyVisibility();
+            this.RestoreScroll(anchor);
         }
 
         private void FilterBox_TextChanged(object sender, EventArgs e)
@@ -500,7 +670,9 @@ namespace Wisp.UserInterface.Views
 
             this.filter = text;
             this.filterExpand.Clear();
+            var anchor = this.CaptureScroll(null);
             this.ApplyVisibility();
+            this.RestoreScroll(anchor);
         }
 
         private bool Matches(string name) => name != null && name.IndexOf(this.filter, StringComparison.OrdinalIgnoreCase) >= 0;
@@ -575,6 +747,15 @@ namespace Wisp.UserInterface.Views
             }
 
             return result.ToString();
+        }
+
+        private sealed class ScrollAnchor
+        {
+            public int Offset { get; set; }
+
+            public string Key { get; set; }
+
+            public int Delta { get; set; }
         }
 
         private sealed class Node
