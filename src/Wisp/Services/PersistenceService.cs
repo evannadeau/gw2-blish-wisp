@@ -21,6 +21,7 @@ namespace Wisp.Services
         private readonly IHuntService huntService;
         private readonly IHereExclusionService hereExclusionService;
         private readonly IDismissedPinService dismissedPinService;
+        private readonly IStoryService storyService;
         private Storage storage;
         private Task autoSaveTask;
         private CancellationTokenSource autoSaveCancellationTokenSource;
@@ -37,6 +38,7 @@ namespace Wisp.Services
             IHuntService huntService,
             IHereExclusionService hereExclusionService,
             IDismissedPinService dismissedPinService,
+            IStoryService storyService,
             Blish_HUD.Settings.SettingEntry<bool> autoSave)
         {
             this.directoriesManager = directoriesManager;
@@ -46,6 +48,7 @@ namespace Wisp.Services
             this.huntService = huntService;
             this.hereExclusionService = hereExclusionService;
             this.dismissedPinService = dismissedPinService;
+            this.storyService = storyService;
             this.autoSaveSetting = autoSave;
             this.autoSaveSetting.SettingChanged += this.AutoSaveSetting_SettingChanged;
 
@@ -159,6 +162,9 @@ namespace Wisp.Services
                 storage.SnoozedAchievements = this.hereExclusionService.SnoozedUntilUtc.ToDictionary(kv => kv.Key, kv => kv.Value);
 
                 storage.DismissedPins = this.dismissedPinService.Snapshot();
+
+                // 0.3.0: the Story tab's per-character pin and last-seen quest ids.
+                storage.StoryCharacters = this.storyService?.SnapshotState() ?? this.Get().StoryCharacters ?? new Dictionary<string, Models.Persistence.StoryCharacterState>();
 
                 storage.TrackWindowLocationX = achievementTrackWindowLocationX;
                 storage.TrackWindowLocationY = achievementTrackWindowLocationY;

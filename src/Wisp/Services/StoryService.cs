@@ -12,6 +12,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Wisp.Interfaces;
 using Wisp.Models;
+using Wisp.Models.Persistence;
 using File = System.IO.File;
 
 namespace Wisp.Services
@@ -25,7 +26,8 @@ namespace Wisp.Services
         private const string CacheFileName = "story_data.json";
 
         // Bump when StoryData's shape changes so an old cache is refetched rather than misread.
-        private const int CacheSchemaVersion = 1;
+        // 2 (0.3.0): quests carry level and goals.
+        private const int CacheSchemaVersion = 2;
 
         // Stories only change with a game release; a week keeps restarts free without going stale for long.
         private static readonly TimeSpan CacheMaxAge = TimeSpan.FromDays(7);
@@ -55,6 +57,12 @@ namespace Wisp.Services
         private volatile bool characterFailed;
         private bool? lastLoggedPermission;
 
+        // 0.3.0: per-character pin, detected move and last-seen quest ids. Reached from the compute path
+        // (thread pool), the Story tab (main thread) and PersistenceService.Save (autosave thread).
+        private readonly object stateLock = new object();
+        private readonly Dictionary<string, StoryCharacterState> characterStates = new Dictionary<string, StoryCharacterState>(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> lastLoggedSelection = new Dictionary<string, string>(StringComparer.Ordinal);
+
         public StoryService(Gw2ApiManager gw2ApiManager, DirectoriesManager directoriesManager, Logger logger)
         {
             this.gw2ApiManager = gw2ApiManager;
@@ -72,6 +80,25 @@ namespace Wisp.Services
         public StoryProgressSnapshot Snapshot { get; private set; }
 
         public event Action Changed;
+
+        public event Action StateChanged;
+
+        public IDictionary<string, bool> SessionExpandState { get; } = new Dictionary<string, bool>(StringComparer.Ordinal);
+
+        public StorySelection Selection
+        {
+            get
+            {
+                var snapshot = this.Snapshot;
+                if (snapshot is null)
+                {
+                    return new StorySelection { Source = StorySelectionSource.None };
+                }
+
+                var state = this.GetState(snapshot.CharacterName);
+                return StoryProgressCalculator.Resolve(snapshot, state?.PinnedStoryId, state?.DetectedStoryId, state?.DetectedReason);
+            }
+        }
 
         public StoryStatus Status
         {
@@ -205,6 +232,64 @@ namespace Wisp.Services
             }
         }
 
+        public void PinStory(int? storyId)
+        {
+            var snapshot = this.Snapshot;
+            var name = snapshot?.CharacterName;
+            if (name is null || name != this.CharacterName)
+            {
+                return;
+            }
+
+            int? previous;
+            lock (this.stateLock)
+            {
+                var state = this.GetOrCreateStateLocked(name);
+                previous = state.PinnedStoryId;
+                if (previous == storyId)
+                {
+                    return;
+                }
+
+                state.PinnedStoryId = storyId;
+            }
+
+            var story = snapshot.Seasons.SelectMany(s => s.Stories).FirstOrDefault(s => s.Id == storyId);
+            this.logger.Info(storyId.HasValue
+                ? $"Story: pin set to '{story?.Name ?? "?"}' (id {storyId}) for this character{(previous.HasValue ? $", replacing id {previous}" : string.Empty)}."
+                : $"Story: pin cleared (was id {previous}); back to the auto guess.");
+
+            this.LogSelectionIfChanged(name, "pin changed");
+            this.RaiseStateChanged();
+            this.RaiseChanged();
+        }
+
+        public Dictionary<string, StoryCharacterState> SnapshotState()
+        {
+            lock (this.stateLock)
+            {
+                return this.characterStates.ToDictionary(kv => kv.Key, kv => kv.Value.Clone(), StringComparer.Ordinal);
+            }
+        }
+
+        public void LoadState(IPersistenceService persistenceService)
+        {
+            var stored = persistenceService.Get()?.StoryCharacters ?? new Dictionary<string, StoryCharacterState>();
+
+            lock (this.stateLock)
+            {
+                foreach (var entry in stored)
+                {
+                    if (!string.IsNullOrEmpty(entry.Key) && entry.Value != null)
+                    {
+                        this.characterStates[entry.Key] = entry.Value.Clone();
+                    }
+                }
+
+                this.logger.Info($"Story: loaded saved story state for {this.characterStates.Count} character(s), {this.characterStates.Values.Count(s => s.PinnedStoryId.HasValue)} with a pin.");
+            }
+        }
+
         public void Dispose()
         {
             GameService.Gw2Mumble.PlayerCharacter.NameChanged -= this.nameChangedHandler;
@@ -222,6 +307,9 @@ namespace Wisp.Services
 
             this.logger.Info($"Story: character changed ('{this.CharacterName ?? "(none)"}' -> '{name ?? "(none)"}').");
             this.CharacterName = name;
+
+            // A failure belongs to the character it happened on; the new one hasn't been tried yet.
+            this.characterFailed = false;
             this.RaiseChanged();
 
             // Only fetch once someone has opened the Story tab this session: on demand, not on every login.
@@ -253,7 +341,93 @@ namespace Wisp.Services
 
             this.Snapshot = snapshot;
             this.LogSummary(snapshot, race);
+            this.TrackNewQuests(name, snapshot, ids);
+            this.LogSelectionIfChanged(name, "refresh");
             this.RaiseChanged();
+        }
+
+        // 0.3.0: compares this refresh's quest ids with the last one saved for the character. New ids move
+        // the auto guess to their story; the first refresh for a character only records the set.
+        private void TrackNewQuests(string name, StoryProgressSnapshot snapshot, IReadOnlyList<int> ids)
+        {
+            bool changed;
+            int newCount;
+            (int StoryId, string Reason)? move;
+            bool pinned;
+
+            lock (this.stateLock)
+            {
+                var state = this.GetOrCreateStateLocked(name);
+                var previous = state.SeenQuestIds;
+                newCount = previous is null ? 0 : ids.Count(id => !previous.Contains(id));
+                move = StoryProgressCalculator.DetectMove(snapshot, previous, ids);
+                pinned = state.PinnedStoryId.HasValue;
+
+                changed = previous is null || previous.Count != ids.Count || newCount > 0;
+                state.SeenQuestIds = ids.ToList();
+
+                if (move.HasValue)
+                {
+                    state.DetectedStoryId = move.Value.StoryId;
+                    state.DetectedReason = move.Value.Reason;
+                    changed = true;
+                }
+            }
+
+            if (newCount > 0)
+            {
+                this.logger.Info(move.HasValue
+                    ? $"Story: {newCount} new quest id(s) since the last refresh. {move.Value.Reason}{(pinned ? " The user's pin still wins." : string.Empty)}"
+                    : $"Story: {newCount} new quest id(s) since the last refresh, none in a story this tab shows; auto guess unchanged.");
+            }
+
+            if (changed)
+            {
+                this.RaiseStateChanged();
+            }
+        }
+
+        // Logs the story in effect (and why) whenever it differs from the last one logged for the character.
+        private void LogSelectionIfChanged(string name, string context)
+        {
+            var selection = this.Selection;
+            var key = $"{selection.Source}:{selection.StoryId}";
+
+            lock (this.stateLock)
+            {
+                if (this.lastLoggedSelection.TryGetValue(name, out var last) && last == key)
+                {
+                    return;
+                }
+
+                this.lastLoggedSelection[name] = key;
+            }
+
+            this.logger.Info($"Story: story in effect is now id {selection.StoryId?.ToString() ?? "none"} ({selection.Source}, {context}): {selection.Reason}");
+        }
+
+        private StoryCharacterState GetState(string name)
+        {
+            if (name is null)
+            {
+                return null;
+            }
+
+            lock (this.stateLock)
+            {
+                return this.characterStates.TryGetValue(name, out var state) ? state.Clone() : null;
+            }
+        }
+
+        private StoryCharacterState GetOrCreateStateLocked(string name)
+        {
+            if (!this.characterStates.TryGetValue(name, out var state))
+            {
+                state = new StoryCharacterState();
+                this.characterStates[name] = state;
+            }
+
+            return state;
         }
 
         private void LogSummary(StoryProgressSnapshot snapshot, string race)
@@ -265,11 +439,13 @@ namespace Wisp.Services
                 .Take(3)
                 .Select(s => $"{s.Name} {s.QuestsWithProgress}/{s.TotalQuests}");
             var guess = stories.FirstOrDefault(s => s.Id == snapshot.GuessedStoryId);
+            var branching = stories.Where(s => s.IsBranching && s.HasProgress).Select(s => $"{s.Name} {s.QuestsWithProgress} on record");
 
             this.logger.Info(
                 $"Story: computed for race '{race ?? "unknown"}': {snapshot.QuestIdCount} quest ids, {snapshot.UnknownQuestIdCount} unknown, " +
                 $"{stories.Count(s => s.HasProgress)} of {stories.Count} visible stories with progress. " +
-                $"Top: {string.Join("; ", top)}. Current guess: {(guess is null ? "none" : $"{guess.Name} (id {guess.Id})")}.");
+                $"Top: {string.Join("; ", top)}. Branching (no total shown): {string.Join("; ", branching)}. " +
+                $"Heuristic guess: {(guess is null ? "none" : $"{guess.Name} (id {guess.Id})")}.");
         }
 
         private async Task LoadDataAsync(bool forceRefresh, CancellationToken cancellationToken)
@@ -277,11 +453,8 @@ namespace Wisp.Services
             await this.dataLock.WaitAsync(cancellationToken);
             try
             {
-                var folder = this.directoriesManager.GetFullDirectoryPath(ModuleConstants.DataDirectoryName);
-                _ = Directory.CreateDirectory(folder);
-                var path = Path.Combine(folder, CacheFileName);
-
-                var cached = this.data ?? this.ReadCache(path);
+                var path = this.GetCachePath();
+                var cached = this.data ?? (path is null ? null : this.ReadCache(path));
                 var fresh = cached != null
                     && cached.SchemaVersion == CacheSchemaVersion
                     && DateTime.UtcNow - cached.FetchedUtc < CacheMaxAge;
@@ -301,8 +474,12 @@ namespace Wisp.Services
                     {
                         var fetched = await this.FetchDataAsync(cancellationToken);
                         this.data = fetched;
+                        this.dataFailed = false;
                         this.dataFetchedThisSession = true;
-                        this.WriteCache(path, fetched);
+                        if (path != null)
+                        {
+                            this.WriteCache(path, fetched);
+                        }
                     }
                     catch (OperationCanceledException)
                     {
@@ -381,8 +558,27 @@ namespace Wisp.Services
                     Id = q.Id,
                     StoryId = q.Story,
                     Name = q.Name,
+                    Level = q.Level,
+                    Goals = q.Goals?.Select(g => new QuestGoalInfo { Active = g.Active, Complete = g.Complete }).ToList() ?? new List<QuestGoalInfo>(),
                 }).ToList(),
             };
+        }
+
+        // Null when the data folder can't be created (permissions, a OneDrive-redirected path): the story
+        // data then lives in memory only and is refetched next start.
+        private string GetCachePath()
+        {
+            try
+            {
+                var folder = this.directoriesManager.GetFullDirectoryPath(ModuleConstants.DataDirectoryName);
+                _ = Directory.CreateDirectory(folder);
+                return Path.Combine(folder, CacheFileName);
+            }
+            catch (Exception ex)
+            {
+                this.logger.Warn(ex, $"Story: couldn't create the data folder; {CacheFileName} won't be read or written this time.");
+                return null;
+            }
         }
 
         private StoryData ReadCache(string path)
@@ -441,7 +637,11 @@ namespace Wisp.Services
                 {
                     await Task.Delay(TimeSpan.FromMinutes(5), token);
                     this.logger.Info("Story: retrying the story data fetch.");
-                    this.dataFailed = false;
+
+                    // Cleared before the attempt so a failed one schedules the next: the tab keeps saying
+                    // "Retrying in 5 minutes", and that stays true. dataFailed stays set until a fetch
+                    // succeeds, so the tab doesn't flip back to "Loading" in between.
+                    this.retryScheduled = false;
                     await this.LoadDataAsync(forceRefresh: false, token);
                 }
                 catch (OperationCanceledException)
@@ -450,7 +650,12 @@ namespace Wisp.Services
                 }
                 catch (Exception ex)
                 {
-                    this.logger.Warn(ex, "Story: the story data retry failed; not retrying again this session.");
+                    this.logger.Warn(ex, "Story: the story data retry threw; retrying in 5 minutes.");
+                    this.retryScheduled = false;
+                    if (this.data is null)
+                    {
+                        this.ScheduleRetry();
+                    }
                 }
             }, token);
         }
@@ -469,7 +674,19 @@ namespace Wisp.Services
             this.lastLoggedPermission = has;
             this.logger.Info(has
                 ? $"Story: API permissions account + characters granted ({context})."
-                : $"Story: API permission 'characters' (with 'account') not granted ({context}); the Story tab asks the user to tick Characters under Manage Modules > Wisp.");
+                : $"Story: API permission 'characters' (with 'account') not granted ({context}); the Story tab asks the user to turn Wisp off, tick Characters, turn Wisp back on (Manage Modules > Wisp).");
+        }
+
+        private void RaiseStateChanged()
+        {
+            try
+            {
+                this.StateChanged?.Invoke();
+            }
+            catch (Exception ex)
+            {
+                this.logger.Error(ex, "Story: exception in a StateChanged subscriber.");
+            }
         }
 
         private void RaiseChanged()

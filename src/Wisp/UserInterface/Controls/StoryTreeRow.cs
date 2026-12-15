@@ -1,0 +1,305 @@
+using Blish_HUD;
+using Blish_HUD.Controls;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using MonoGame.Extended.BitmapFonts;
+using System;
+using System.Collections.Generic;
+using Wisp.Models;
+
+namespace Wisp.UserInterface.Controls
+{
+    // 0.3.0: one row of the Story tab's tree (a season, a story or a quest). Paints itself -- chevron,
+    // text, count, bar, done marker -- so a row costs one control, and the tree can hold several hundred
+    // of them without a pile of child Labels. Chevrons and markers are painted rectangles, not font
+    // glyphs: Menomonia has no triangles.
+    public class StoryTreeRow : Control
+    {
+        public const int SeasonHeight = 28;
+        public const int StoryHeight = 32;
+        public const int QuestHeight = 38;
+
+        private const int Indent = 18;
+        private const int ChevronSlot = 16;
+        private const int CountWidth = 150;
+        private const int PinWidth = 74;
+        private const int BarHeight = 4;
+
+        private static readonly Color DoneColor = new Color(120, 200, 120);
+
+        private readonly StoryTreeContext context;
+        private readonly Dictionary<string, string> trimCache = new Dictionary<string, string>(StringComparer.Ordinal);
+        private bool hovering;
+
+        public StoryTreeRow(StoryTreeContext context, StoryTreeRowKind kind, int depth)
+        {
+            this.context = context;
+            this.Kind = kind;
+            this.Depth = depth;
+            this.Height = kind == StoryTreeRowKind.Season ? SeasonHeight : kind == StoryTreeRowKind.Story ? StoryHeight : QuestHeight;
+            this.MouseEntered += (s, e) => this.hovering = true;
+            this.MouseLeft += (s, e) => this.hovering = false;
+        }
+
+        // Raised for a click on the row body (expand/collapse) and for a click on the story row's pin area.
+        public event Action<StoryTreeRow> Toggled;
+
+        public event Action<StoryTreeRow> PinClicked;
+
+        public StoryTreeRowKind Kind { get; }
+
+        public int Depth { get; }
+
+        // Position in the flattened tree; the list panel sorts its rows by this.
+        public int Order { get; set; }
+
+        public string Key { get; set; }
+
+        public SeasonProgress Season { get; set; }
+
+        public StoryProgress Story { get; set; }
+
+        public QuestProgress Quest { get; set; }
+
+        public bool Expanded { get; set; }
+
+        public bool CanExpand { get; set; }
+
+        private bool IsEffective => this.Kind == StoryTreeRowKind.Story && this.Story != null && this.context.Selection?.StoryId == this.Story.Id;
+
+        private bool IsPinned => this.IsEffective && this.context.Selection.Source == StorySelectionSource.Pinned;
+
+        private bool MouseInPinArea => this.Kind == StoryTreeRowKind.Story && this.RelativeMousePosition.X >= this.Width - PinWidth;
+
+        protected override void OnClick(Blish_HUD.Input.MouseEventArgs e)
+        {
+            base.OnClick(e);
+
+            if (this.MouseInPinArea)
+            {
+                this.PinClicked?.Invoke(this);
+            }
+            else if (this.CanExpand)
+            {
+                this.Toggled?.Invoke(this);
+            }
+        }
+
+        protected override void Paint(SpriteBatch spriteBatch, Rectangle bounds)
+        {
+            var x = this.Depth * Indent;
+
+            if (this.IsEffective)
+            {
+                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(x, 0, bounds.Width - x, bounds.Height), UiStyle.CardBackground);
+                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(x, 0, 2, bounds.Height), UiStyle.NearDone);
+            }
+            else if (this.hovering && (this.CanExpand || this.Kind == StoryTreeRowKind.Story))
+            {
+                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(x, 0, bounds.Width - x, bounds.Height), UiStyle.CardBackgroundHover * 0.5f);
+            }
+
+            switch (this.Kind)
+            {
+                case StoryTreeRowKind.Season:
+                    this.PaintSeason(spriteBatch, bounds, x);
+                    break;
+                case StoryTreeRowKind.Story:
+                    this.PaintStory(spriteBatch, bounds, x);
+                    break;
+                default:
+                    this.PaintQuest(spriteBatch, bounds, x);
+                    break;
+            }
+        }
+
+        private void PaintSeason(SpriteBatch spriteBatch, Rectangle bounds, int x)
+        {
+            var season = this.Season;
+            var color = season.HasProgress ? UiStyle.Accent : UiStyle.TextMuted;
+            this.PaintChevron(spriteBatch, x + 4, (bounds.Height - 9) / 2, color);
+
+            var started = 0;
+            foreach (var story in season.Stories)
+            {
+                started += story.HasProgress ? 1 : 0;
+            }
+
+            var count = started > 0 ? $"{started} of {season.Stories.Count} stories started" : $"{season.Stories.Count} stories";
+            var textX = x + ChevronSlot + 4;
+            var nameWidth = Math.Max(40, bounds.Width - textX - CountWidth - 8);
+            this.DrawShadowed(spriteBatch, this.Trim(season.Name, nameWidth, UiStyle.SectionFont), UiStyle.SectionFont, new Rectangle(textX, 0, nameWidth, bounds.Height), color);
+            this.DrawShadowed(spriteBatch, count, UiStyle.BodyFont, new Rectangle(bounds.Width - CountWidth - 6, 0, CountWidth, bounds.Height), UiStyle.TextSecondary, HorizontalAlignment.Right);
+        }
+
+        private void PaintStory(SpriteBatch spriteBatch, Rectangle bounds, int x)
+        {
+            var story = this.Story;
+            var effective = this.IsEffective;
+            var pinned = this.IsPinned;
+            var color = effective ? UiStyle.NearDone : story.HasProgress ? UiStyle.TextPrimary : UiStyle.TextMuted;
+
+            if (this.CanExpand)
+            {
+                this.PaintChevron(spriteBatch, x + 4, 6, color);
+            }
+
+            var name = story.Name;
+            if (effective)
+            {
+                name += pinned ? "  (you picked)" : "  (auto guess)";
+            }
+
+            var textX = x + ChevronSlot + 4;
+            var countX = bounds.Width - PinWidth - CountWidth - 4;
+            var nameWidth = Math.Max(40, countX - textX - 6);
+            this.DrawShadowed(spriteBatch, this.Trim(name, nameWidth, UiStyle.BodyFont), UiStyle.BodyFont, new Rectangle(textX, 2, nameWidth, 20), color);
+            this.DrawShadowed(spriteBatch, CountText(story), UiStyle.BodyFont, new Rectangle(countX, 2, CountWidth, 20), story.HasProgress ? UiStyle.TextSecondary : UiStyle.TextMuted, HorizontalAlignment.Right);
+
+            // The pin control: always shown on the pinned row, on hover elsewhere, so the list stays quiet.
+            if (pinned || this.hovering)
+            {
+                var inArea = this.hovering && this.MouseInPinArea;
+                var pinText = pinned ? (inArea ? "Unpin" : "Pinned") : "I'm here";
+                var pinColor = pinned ? UiStyle.NearDone : inArea ? UiStyle.TextPrimary : UiStyle.TextMuted;
+                this.DrawShadowed(spriteBatch, pinText, UiStyle.BodyFont, new Rectangle(bounds.Width - PinWidth, 2, PinWidth - 6, 20), pinColor, HorizontalAlignment.Right);
+            }
+
+            // Thin progress bar. Branching stories get none: their total adds every branch together, so
+            // a share of it would understate a finished story.
+            if (!story.IsBranching && story.TotalQuests > 0)
+            {
+                var barX = textX;
+                var barWidth = Math.Max(10, bounds.Width - PinWidth - barX - 4);
+                var barY = bounds.Height - BarHeight - 3;
+                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(barX, barY, barWidth, BarHeight), UiStyle.PipTodo);
+
+                if (story.QuestsWithProgress > 0)
+                {
+                    var fill = (int)Math.Round(barWidth * Math.Min(1.0, story.QuestsWithProgress / (double)story.TotalQuests));
+                    spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(barX, barY, Math.Max(2, fill), BarHeight), effective ? UiStyle.NearDone : UiStyle.ProgressFill);
+                }
+            }
+        }
+
+        private void PaintQuest(SpriteBatch spriteBatch, Rectangle bounds, int x)
+        {
+            var quest = this.Quest;
+
+            // Done marker: a filled square for on record, an outline for not.
+            var markerX = x + 4;
+            var markerY = 6;
+            const int size = 9;
+            if (quest.Done)
+            {
+                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX, markerY, size, size), DoneColor);
+            }
+            else
+            {
+                var outline = UiStyle.TextMuted;
+                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX, markerY, size, 1), outline);
+                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX, markerY + size - 1, size, 1), outline);
+                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX, markerY, 1, size), outline);
+                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX + size - 1, markerY, 1, size), outline);
+            }
+
+            var textX = x + ChevronSlot + 4;
+            var width = Math.Max(40, bounds.Width - textX - 8);
+            var title = $"Lv {quest.Level}  {quest.Name}";
+            this.DrawShadowed(spriteBatch, this.Trim(title, width, UiStyle.BodyFont), UiStyle.BodyFont, new Rectangle(textX, 0, width, 19), quest.Done ? UiStyle.TextPrimary : UiStyle.TextSecondary);
+
+            var goal = GoalLine(quest);
+            if (!string.IsNullOrEmpty(goal))
+            {
+                this.DrawShadowed(spriteBatch, this.Trim(goal, width, UiStyle.BodyFont), UiStyle.BodyFont, new Rectangle(textX, 18, width, 18), UiStyle.TextMuted);
+            }
+        }
+
+        // Right-pointing when collapsed, down when expanded: rows of a 9px-tall triangle.
+        private void PaintChevron(SpriteBatch spriteBatch, int x, int y, Color color)
+        {
+            if (this.Expanded)
+            {
+                for (var r = 0; r < 5; r++)
+                {
+                    spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(x + r, y + 2 + r, 9 - (2 * r), 1), color);
+                }
+            }
+            else
+            {
+                for (var r = 0; r < 9; r++)
+                {
+                    spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(x + 2, y + r, 5 - Math.Abs(r - 4), 1), color);
+                }
+            }
+        }
+
+        private void DrawShadowed(SpriteBatch spriteBatch, string text, BitmapFont font, Rectangle rect, Color color, HorizontalAlignment align = HorizontalAlignment.Left)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return;
+            }
+
+            spriteBatch.DrawStringOnCtrl(this, text, font, new Rectangle(rect.X + 1, rect.Y + 1, rect.Width, rect.Height), UiStyle.ShadowColor, false, align);
+            spriteBatch.DrawStringOnCtrl(this, text, font, rect, color, false, align);
+        }
+
+        // Trimming measures character by character, so the result is cached rather than redone each frame.
+        private string Trim(string text, int width, BitmapFont font)
+        {
+            var key = text + "\u0001" + width;
+            if (!this.trimCache.TryGetValue(key, out var trimmed))
+            {
+                trimmed = StringUtils.TrimNameToWidth(text ?? string.Empty, width, font);
+                this.trimCache[key] = trimmed;
+            }
+
+            return trimmed;
+        }
+
+        public static string CountText(StoryProgress story)
+        {
+            if (story.TotalQuests == 0)
+            {
+                // 29 of 148 stories (all of Visions of Eternity, the back half of Janthir Wilds) have no
+                // quests in /v2/quests (checked 2026-12-15), so they can never show progress.
+                return "no quests in API";
+            }
+
+            if (story.IsBranching)
+            {
+                return story.QuestsWithProgress == 1 ? "1 quest done" : $"{story.QuestsWithProgress} quests done";
+            }
+
+            return $"{story.QuestsWithProgress} of {story.TotalQuests} quests";
+        }
+
+        // The journal line: what it says once done for a quest on record, what to do for one that isn't.
+        public static string GoalLine(QuestProgress quest)
+        {
+            if (quest.Goals is null || quest.Goals.Count == 0)
+            {
+                return null;
+            }
+
+            var goal = quest.Done ? quest.Goals[quest.Goals.Count - 1] : quest.Goals[0];
+            var text = quest.Done ? goal.Complete : goal.Active;
+            return string.IsNullOrWhiteSpace(text) ? null : text.Replace('\n', ' ').Trim();
+        }
+    }
+
+    public enum StoryTreeRowKind
+    {
+        Season,
+        Story,
+        Quest,
+    }
+
+    // Shared by every row of one tree: what's selected right now, read at paint time so a pin change
+    // repaints without rebuilding rows.
+    public class StoryTreeContext
+    {
+        public StorySelection Selection { get; set; }
+    }
+}
