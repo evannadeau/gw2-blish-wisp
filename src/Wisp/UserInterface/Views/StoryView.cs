@@ -138,9 +138,9 @@ namespace Wisp.UserInterface.Views
                 case StoryStatus.WaitingForApi:
                     return "Waiting for Blish HUD's API key…";
                 case StoryStatus.NoApiKey:
-                    return "No API key reached Wisp. Add one in Blish HUD's API settings, then tick Characters under Manage Modules > Wisp.";
+                    return "No API key reached Wisp. Add one in Blish HUD's API settings. Then, under Manage Modules > Wisp, turn Wisp off, tick Characters, and turn Wisp back on.";
                 case StoryStatus.NoPermission:
-                    return "Story needs the Characters permission. Tick Characters under Manage Modules > Wisp.";
+                    return "Story needs the Characters permission. Under Manage Modules > Wisp, turn Wisp off, tick Characters, and turn Wisp back on.";
                 case StoryStatus.NoCharacter:
                     return "Log in to a character to see its story progress.";
                 case StoryStatus.LoadingCharacter:
