@@ -20,11 +20,11 @@ namespace Quarry.Services
 {
     public class AchievementService : IAchievementService, IDisposable
     {
-        // Repointed to our own SSRD static branch (bhud-static/ArranPell.Quarry) 2.0.2, 2026-09-20 --
+        // Served from our own public data repo (evannadeau/gw2-blish-wisp-data), 2026-12-15 --
         // byte-identical mirrors of Denrage's files, so cached installs re-verify without redownloading.
-        private const string DataVersionUrl = "https://bhm.blishhud.com/ArranPell.Quarry/data/version.json";
-        private const string AchievementDataUrl = "https://bhm.blishhud.com/ArranPell.Quarry/data/achievement_data.json";
-        private const string AchievementTablesUrl = "https://bhm.blishhud.com/ArranPell.Quarry/data/achievement_tables.json";
+        private const string DataVersionUrl = "https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp-data/main/data/version.json";
+        private const string AchievementDataUrl = "https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp-data/main/data/achievement_data.json";
+        private const string AchievementTablesUrl = "https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp-data/main/data/achievement_tables.json";
         private const string VersionFileName = "version.json";
         private const string AchievementDataFileName = "achievement_data.json";
         private const string AchievementTablesFileName = "achievement_tables.json";
@@ -427,7 +427,7 @@ namespace Quarry.Services
                     }
                     else if (!hasCachedFiles)
                     {
-                        Blish_HUD.Debug.Contingency.NotifyHttpAccessDenied("download Quarry's achievement data from bhm.blishhud.com");
+                        Blish_HUD.Debug.Contingency.NotifyHttpAccessDenied("download Wisp's achievement data from raw.githubusercontent.com");
                     }
 
                     if (!hasCachedFiles)
