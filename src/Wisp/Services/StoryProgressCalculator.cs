@@ -14,7 +14,7 @@ namespace Wisp.Services
     // (choices pick between quests), so even a finished one rarely reaches "all of its quests".
     public static class StoryProgressCalculator
     {
-        public static StoryProgressSnapshot Compute(StoryData data, IEnumerable<int> characterQuestIds, string characterName, string race, IReadOnlyDictionary<int, QuestOrder> questOrder = null, ISet<string> unownedSeasonIds = null, IReadOnlyDictionary<int, QuestLinks> questPaths = null)
+        public static StoryProgressSnapshot Compute(StoryData data, IEnumerable<int> characterQuestIds, string characterName, string race, IReadOnlyDictionary<int, QuestOrder> questOrder = null, ISet<string> unownedSeasonIds = null, IReadOnlyDictionary<int, QuestLinks> questPaths = null, ISet<int> unavailableQuestIds = null)
         {
             var ids = new HashSet<int>(characterQuestIds ?? Enumerable.Empty<int>());
             var questsByStory = new Dictionary<int, List<QuestInfo>>();
@@ -54,6 +54,13 @@ namespace Wisp.Services
                     }
 
                     var storyQuests = questsByStory.TryGetValue(storyId, out var q) ? q : new List<QuestInfo>();
+
+                    // 0.3.4: quests the game doesn't offer leave the story entirely (rows, totals, guess,
+                    // paths), unless this character has one on record.
+                    if (unavailableQuestIds != null && unavailableQuestIds.Count > 0)
+                    {
+                        storyQuests = storyQuests.Where(x => !unavailableQuestIds.Contains(x.Id) || ids.Contains(x.Id)).ToList();
+                    }
                     var progress = new StoryProgress
                     {
                         Id = story.Id,
