@@ -1,11 +1,11 @@
 {
   "name": "Wisp",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "namespace": "schmevn.wisp",
   "package": "Wisp.dll",
   "manifest_version": 1,
 
-  "description": "Shows which achievements you can finish on the map you're on, what's left on each, and the nearest objective to walk to. Includes waypoint suggestions, a small Target List, and Hunt mode, which turns on a marker pack's routes for what you're hunting (needs the Pathing module).\nBased on Denrage's Achievement Tracker (MIT): https://github.com/Denrage/AchievementTrackerModule",
+  "description": "Shows which achievements you can finish on the map you're on, what's left on each, and the nearest objective to walk to. Includes waypoint suggestions, a small Target List, and Hunt mode, which turns on a marker pack's routes for what you're hunting (needs the Pathing module).\nBuilt on ArranPell's Quarry and Denrage's Achievement Tracker (both MIT): https://github.com/ArranPell/Quarry and https://github.com/Denrage/AchievementTrackerModule",
   "dependencies": {
     "bh.blishhud": ">=0.5.2"
   },
@@ -13,10 +13,6 @@
   "contributors": [
     {
       "name": "schmevn"
-    },
-    {
-      "name": "ArranPell (Quarry)",
-      "url": "https://github.com/ArranPell/Quarry"
     }
   ],
   "api_permissions": {
