@@ -56,6 +56,7 @@ namespace Wisp.UserInterface.Windows
             IHereExclusionService hereExclusionService,
             IAchievementTrackerService achievementTrackerService,
             IPersistenceService persistenceService,
+            IStoryService storyService,
             Blish_HUD.Settings.SettingEntry<int> hereCap,
             Action openTrackedWindow,
             Blish_HUD.Settings.SettingCollection moduleSettings)
@@ -95,6 +96,13 @@ namespace Wisp.UserInterface.Windows
                 () => new UnavailableView(hereService, currentMapService, achievementService, hereCap),
                 "Unavailable");
 
+            // 0.2.0: the current character's story progress (read-only groundwork for story-aware
+            // suggestions). An open-book glyph in the Unavailable padlock's grey and padding.
+            var storyTab = new Tab(
+                contentsManager.GetTexture("story_tab_icon.png"),
+                () => new StoryView(storyService),
+                "Story");
+
             // Settings tab: Blish's own settings view over the module's settings, so every setting
             // shows here as well as on the Manage Modules page. Asset 155052: the cog icon (unchecked).
             var settingsTab = new Tab(
@@ -105,6 +113,7 @@ namespace Wisp.UserInterface.Windows
             this.Tabs.Add(hereTab);
             this.Tabs.Add(unavailableTab);
             this.Tabs.Add(achievementsTab);
+            this.Tabs.Add(storyTab);
             this.Tabs.Add(settingsTab);
             this.settingsTab = settingsTab;
             this.achievementsTabRef = achievementsTab;

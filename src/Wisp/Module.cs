@@ -136,6 +136,7 @@ namespace Wisp
                 if (this.dependencyInjectionContainer?.AchievementService != null)
                 {
                     this.dependencyInjectionContainer.AchievementService.MarkSubtokenReceived();
+                    this.dependencyInjectionContainer.StoryService?.OnSubtokenUpdated();
                     await this.dependencyInjectionContainer.AchievementService.LoadPlayerAchievements();
                 }
             }
@@ -163,6 +164,7 @@ namespace Wisp
                 if (this.subtokenReceived)
                 {
                     this.dependencyInjectionContainer.AchievementService.MarkSubtokenReceived();
+                    this.dependencyInjectionContainer.StoryService.OnSubtokenUpdated();
                 }
                 else
                 {
@@ -551,6 +553,7 @@ namespace Wisp
                 this.dependencyInjectionContainer.HereExclusionService,
                 this.dependencyInjectionContainer.AchievementTrackerService,
                 this.dependencyInjectionContainer.PersistenceService,
+                this.dependencyInjectionContainer.StoryService,
                 this.hereCap,
                 this.ToggleTrackWindow,
                 this.SettingsManager.ModuleSettings)
@@ -600,6 +603,7 @@ namespace Wisp
                 if (!this.subtokenReceived)
                 {
                     this.logger.Info("No API subtoken after 20 s; treating the API key as lacking permissions until one arrives.");
+                    this.dependencyInjectionContainer?.StoryService?.OnSubtokenWaitExpired();
                 }
 
                 this.dependencyInjectionContainer?.AchievementService?.MarkSubtokenReceived();
@@ -679,6 +683,7 @@ namespace Wisp
             this.dependencyInjectionContainer.InspectorWindowManager?.Dispose();
 
             this.dependencyInjectionContainer.AchievementService?.Dispose();
+            this.dependencyInjectionContainer.StoryService?.Dispose();
             this.dependencyInjectionContainer.PersistenceService?.Dispose();
             this.dependencyInjectionContainer.TextureService?.Dispose();
 

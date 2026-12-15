@@ -1,0 +1,141 @@
+using System;
+using System.Collections.Generic;
+
+namespace Wisp.Models
+{
+    // Story tab (0.2.0). Plain DTOs, kept free of Blish and Gw2Sharp types so StoryService can write them
+    // to disk as JSON and StoryProgressCalculator can be exercised outside Blish.
+
+    // The public story data (/v2/stories, /v2/stories/seasons, /v2/quests), cached as one file under the
+    // module's data folder.
+    public class StoryData
+    {
+        public int SchemaVersion { get; set; }
+
+        public DateTime FetchedUtc { get; set; }
+
+        public List<StorySeasonInfo> Seasons { get; set; } = new List<StorySeasonInfo>();
+
+        public List<StoryInfo> Stories { get; set; } = new List<StoryInfo>();
+
+        public List<QuestInfo> Quests { get; set; } = new List<QuestInfo>();
+    }
+
+    public class StorySeasonInfo
+    {
+        // A GUID in the API; kept as a string so the cache doesn't care which type Gw2Sharp uses.
+        public string Id { get; set; }
+
+        public string Name { get; set; }
+
+        public int Order { get; set; }
+
+        public List<int> Stories { get; set; } = new List<int>();
+    }
+
+    public class StoryInfo
+    {
+        public int Id { get; set; }
+
+        public string SeasonId { get; set; }
+
+        public string Name { get; set; }
+
+        public int Order { get; set; }
+
+        public int Level { get; set; }
+
+        // Empty for stories every race plays; the five race "My Story" entries carry one race each.
+        public List<string> Races { get; set; } = new List<string>();
+    }
+
+    public class QuestInfo
+    {
+        public int Id { get; set; }
+
+        public int StoryId { get; set; }
+
+        public string Name { get; set; }
+    }
+
+    // What the Story tab shows: computed from StoryData plus one character's quest ids.
+    public class StoryProgressSnapshot
+    {
+        public string CharacterName { get; set; }
+
+        public IReadOnlyList<SeasonProgress> Seasons { get; set; } = Array.Empty<SeasonProgress>();
+
+        // Null when the character has no story quests on record at all.
+        public int? GuessedStoryId { get; set; }
+
+        // One short line saying why the guess is what it is, shown under the header and logged.
+        public string GuessReason { get; set; }
+
+        public int QuestIdCount { get; set; }
+
+        // Quest ids the character has that /v2/quests (as cached) doesn't know -- a sign the cache is
+        // older than a game release.
+        public int UnknownQuestIdCount { get; set; }
+    }
+
+    public class SeasonProgress
+    {
+        public string Id { get; set; }
+
+        public string Name { get; set; }
+
+        public int Order { get; set; }
+
+        public IReadOnlyList<StoryProgress> Stories { get; set; } = Array.Empty<StoryProgress>();
+
+        public bool HasProgress { get; set; }
+    }
+
+    public class StoryProgress
+    {
+        public int Id { get; set; }
+
+        public string Name { get; set; }
+
+        public int Order { get; set; }
+
+        public int SeasonOrder { get; set; }
+
+        public int TotalQuests { get; set; }
+
+        // Quests of this story whose id the character's /quests list contains. That list has no
+        // completed-vs-active flag, so this is "on record", not "finished".
+        public int QuestsWithProgress { get; set; }
+
+        public bool HasProgress => this.QuestsWithProgress > 0;
+
+        public IReadOnlyList<string> Races { get; set; } = Array.Empty<string>();
+    }
+
+    public enum StoryStatus
+    {
+        // Public story data hasn't loaded yet (first run downloads it).
+        LoadingData,
+
+        // Public story data couldn't be fetched and no cached copy exists.
+        DataUnavailable,
+
+        // No subtoken yet; Blish usually hands one over within a few seconds of startup.
+        WaitingForApi,
+
+        // No subtoken after the module's wait: no API key in Blish, or an invalid one.
+        NoApiKey,
+
+        // A key, but without the account + characters permissions.
+        NoPermission,
+
+        // Mumble has no character name (character select, or GW2 not running).
+        NoCharacter,
+
+        LoadingCharacter,
+
+        CharacterFetchFailed,
+
+        Ok,
+    }
+}

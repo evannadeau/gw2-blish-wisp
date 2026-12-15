@@ -70,6 +70,9 @@ namespace Wisp.Services
 
         public IWikiLocationService WikiLocationService { get; private set; }
 
+        // 0.2.0: the Story tab's data -- public story data plus the current character's quest ids.
+        public IStoryService StoryService { get; private set; }
+
         public DependencyInjectionContainer(Gw2ApiManager gw2ApiManager, ContentsManager contentsManager, ContentService contentService, DirectoriesManager directoriesManager, Logger logger, GraphicsService graphicsService)
         {
             this.gw2ApiManager = gw2ApiManager;
@@ -109,6 +112,7 @@ namespace Wisp.Services
             this.HereService = new HereService(this.AchievementService, this.CurrentMapService, this.gw2ApiManager, this.BitAlignmentService, this.MarkerPackIndexService, this.NearestObjectiveService, this.HereExclusionService, hereGuidanceFilter, this.logger, this.contentsManager);
             this.HereCap = hereCap;
             this.PathingBridge = new PathingBridge(this.logger);
+            this.StoryService = new StoryService(this.gw2ApiManager, this.directoriesManager, this.logger);
 
             this.FormattedLabelHtmlService = new FormattedLabelHtmlService(this.contentsManager, this.ExternalImageService);
             var achievementTrackerService = new AchievementTrackerService(this.logger, limitAchievement);
@@ -137,6 +141,9 @@ namespace Wisp.Services
             // with it so a slow pack parse doesn't compete with achievement data for the module's
             // startup I/O.
             _ = Task.Run(() => this.MarkerPackIndexService.LoadAsync(cancellationToken), cancellationToken);
+
+            // Not awaited either: only the Story tab needs it, and it shows "loading" until it lands.
+            _ = Task.Run(() => this.StoryService.LoadAsync(cancellationToken), cancellationToken);
 
             achievementTrackerService.Load(this.PersistenceService);
             huntService.Load(this.PersistenceService);
