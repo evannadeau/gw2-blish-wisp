@@ -102,7 +102,7 @@ namespace Quarry.UserInterface.Windows
             if (isDefault)
             {
                 this.SavesPosition = true;
-                this.Id = "Wisp_InspectorWindow";
+                this.Id = "wisp_inspector";
             }
 
             this.Emblem = contentsManager.GetTexture("achievement_icon.png");

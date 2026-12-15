@@ -23,6 +23,7 @@ namespace Quarry.UserInterface.Windows
             this.Title = title;
             this.Parent = GameService.Graphics.SpriteScreen;
             this.CanClose = true;
+            this.Id = "wisp_packhint";
             this.Location = new Point((GameService.Graphics.SpriteScreen.Width - WindowWidth) / 2, (GameService.Graphics.SpriteScreen.Height - WindowHeight) / 3);
 
             var message = new Label
