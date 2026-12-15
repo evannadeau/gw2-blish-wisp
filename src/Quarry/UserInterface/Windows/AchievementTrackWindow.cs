@@ -137,6 +137,7 @@ namespace Quarry.UserInterface.Windows
             this.hereCap = hereCap;
             this.logger = logger;
             this.openOverview = openOverview;
+            this.Id = "wisp_targets";
             // Phase 41: window_blank.png (transparent) replaces background.png -- the stretched draw is
             // now invisible, and WindowBodyPainter paints the real content in PaintBeforeChildren.
             this.texture = this.contentsManager.GetTexture("window_blank.png");
