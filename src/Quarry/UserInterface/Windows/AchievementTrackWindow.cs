@@ -270,11 +270,19 @@ namespace Quarry.UserInterface.Windows
             if (this.nearbyCount > 0)
             {
                 var pulsing = DateTime.UtcNow < this.nearbyPulseUntilUtc;
-                var badge = new Rectangle(this.ContentRegion.Width - 98, 17, 16, 14);
-                var gold = new Color(230, 190, 90);
-                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, badge, pulsing ? gold : new Color(20, 18, 14));
-                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(badge.X + 1, badge.Y + 1, badge.Width - 2, badge.Height - 2), new Color(20, 18, 14));
-                spriteBatch.DrawStringOnCtrl(this, this.nearbyCount.ToString(), GameService.Content.DefaultFont12, badge, pulsing ? gold : UiStyle.NearDone, false, false, 0, HorizontalAlignment.Center, VerticalAlignment.Middle);
+                var gold = new Color(255, 214, 110);
+                var cx = this.ContentRegion.Width - 90;
+                var cy = 26;
+                var t = (float)(DateTime.UtcNow - DateTime.UtcNow.Date).TotalSeconds;
+                var beat = pulsing ? 0.55f + 0.45f * (float)Math.Sin(t * 9) : 0.18f;
+                var rayLen = pulsing ? 26 : 20;
+                for (var i = 0; i < 8; i++)
+                {
+                    var ang = i * (float)Math.PI / 4f + (pulsing ? t * 0.8f : 0f);
+                    spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(cx, cy, rayLen, i % 2 == 0 ? 3 : 2), null, gold * beat, ang, new Vector2(0.5f, 0.5f));
+                }
+
+                spriteBatch.DrawStringOnCtrl(this, this.nearbyCount.ToString(), GameService.Content.DefaultFont18, new Rectangle(cx - 12, cy - 12, 24, 24), pulsing ? Color.White : gold, false, true, 2, HorizontalAlignment.Center, VerticalAlignment.Middle);
                 if (pulsing)
                 {
                     this.Invalidate();
