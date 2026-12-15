@@ -45,6 +45,7 @@ namespace Quarry
         private SettingEntry<bool> targetListOverlay;
         private SettingEntry<int> targetListOverlayOpacity;
         private SettingEntry<bool> targetListHideInCombat;
+        private SettingEntry<bool> hereInTargetList;
         private SettingEntry<bool> escClosesInspector;
         private SettingEntry<HereGuidanceFilter> hereGuidanceFilter;
         private SettingEntry<int> hereCap;
@@ -111,6 +112,8 @@ namespace Quarry
             this.escClosesTargetList = settings.DefineSetting("EscClosesTargetList", true, () => "Esc closes the Target List", () => "Pressing Esc closes the Target List. Turn off to keep it open; close it with its X or the keybind instead.");
 
             this.hereToast = settings.DefineSetting("HereToast", true, () => "Notify on map change", () => "Show a short notification when the current map has nearly-complete achievements");
+
+            this.hereInTargetList = settings.DefineSetting("HereInTargetList", true, () => "Show Here in the Target List", () => "Show the Here section at the bottom of the Target List. Turn off to keep it out of the way; Here is still in the main window's Here tab.");
 
             this.hereGuidanceFilter = settings.DefineSetting("HereGuidanceFilter", HereGuidanceFilter.Everything, () => "Here: minimum guidance", () => "Only list achievements this well guided on the current map. TaggedOnly = marker-pack objectives that disappear as you finish them; CoordinatesOrBetter = those plus wiki coordinates; AnyGuidance = anything with a route or an area; Everything = no filter.");
 
@@ -228,7 +231,7 @@ namespace Quarry
                     Parent = GameService.Graphics.SpriteScreen,
                 };
 
-                this.window.ConfigureLook(this.targetListOverlay, this.targetListOverlayOpacity);
+                this.window.ConfigureLook(this.targetListOverlay, this.targetListOverlayOpacity, this.hereInTargetList);
 
                 var savedWindowLocation = this.dependencyInjectionContainer.PersistenceService.Get();
 

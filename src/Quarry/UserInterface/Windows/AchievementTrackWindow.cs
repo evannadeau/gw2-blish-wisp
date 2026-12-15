@@ -88,6 +88,7 @@ namespace Quarry.UserInterface.Windows
         private SettingEntry<bool> overlayMode;
         private SettingEntry<int> overlayOpacity;
         private bool hiddenByCombat;
+        private SettingEntry<bool> showHereInList;
         private Label hereStripHeaderLabel;
         // The status text the strip is showing (NoPermission/ApiUnreachable), else null.
         private string hereStripStatusText;
@@ -170,10 +171,17 @@ namespace Quarry.UserInterface.Windows
 
         // Solid = today's black body. Overlay = no title bar or border, only an optional see-through
         // backdrop (opacity 0-100, default 0 = fully transparent) so the rows float over the game.
-        public void ConfigureLook(SettingEntry<bool> overlay, SettingEntry<int> opacity)
+        public void ConfigureLook(SettingEntry<bool> overlay, SettingEntry<int> opacity, SettingEntry<bool> showHere)
         {
+            this.showHereInList = showHere;
+            if (showHere != null)
+            {
+                showHere.SettingChanged += (s, e) => this.RefreshHereStrip();
+            }
+
             this.overlayMode = overlay;
             this.overlayOpacity = opacity;
+            this.RefreshHereStrip();
         }
 
         private bool IsOverlay => this.overlayMode != null && this.overlayMode.Value;
@@ -579,7 +587,9 @@ namespace Quarry.UserInterface.Windows
                 : null;
             this.hereStripHeaderLabel.BasicTooltipText = this.hereStripStatusText;
 
-            var headerText = this.BuildHereStripHeaderText(result, out var shown);
+            var showHere = this.showHereInList == null || this.showHereInList.Value;
+            IReadOnlyList<HereCandidate> shown = null;
+            var headerText = showHere ? this.BuildHereStripHeaderText(result, out shown) : null;
 
             this.hereStripHeaderLabel.Visible = headerText != null;
 
