@@ -91,8 +91,8 @@ namespace Quarry.UserInterface.Windows
 
             // Asset 156027 (unchecked which icon it renders as): achievements hidden for an unowned expansion.
             var unavailableTab = new Tab(
-                AsyncTexture2D.FromAssetId(156027),
-                () => new UnavailableView(achievementService),
+                contentsManager.GetTexture("unavailable_tab_icon.png"),
+                () => new UnavailableView(hereService, currentMapService, achievementService, hereCap),
                 "Unavailable");
 
             // Settings tab: Blish's own settings view over the module's settings, so every setting

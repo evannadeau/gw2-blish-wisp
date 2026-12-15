@@ -5,23 +5,31 @@ using Quarry.Interfaces;
 using UiStyle = Quarry.UserInterface.UiStyle;
 using Microsoft.Xna.Framework;
 using System;
+using Quarry.Models;
+using Blish_HUD.Settings;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace Quarry.UserInterface.Views
 {
     // Achievements Here and the Target List leave out because the account doesn't own their expansion.
     public class UnavailableView : View
     {
-        private const string NoAccessMessage = "Needs the account permission to tell which expansions you own.";
-
+        private readonly IHereService hereService;
+        private readonly ICurrentMapService currentMapService;
         private readonly IAchievementService achievementService;
+        private readonly SettingEntry<int> hereCap;
+        private int requestSequence;
 
         private Label headerLabel;
         private FlowPanel listPanel;
 
-        public UnavailableView(IAchievementService achievementService)
+        public UnavailableView(IHereService hereService, ICurrentMapService currentMapService, IAchievementService achievementService, SettingEntry<int> hereCap)
         {
+            this.hereService = hereService;
+            this.currentMapService = currentMapService;
             this.achievementService = achievementService;
+            this.hereCap = hereCap;
         }
 
         protected override void Build(Container buildPanel)
@@ -32,6 +40,7 @@ namespace Quarry.UserInterface.Views
                 Font = UiStyle.HeaderFont,
                 Width = buildPanel.ContentRegion.Width,
                 Height = 30,
+                WrapText = true,
             };
 
             UiStyle.ApplyTextPrimary(this.headerLabel);
@@ -44,29 +53,54 @@ namespace Quarry.UserInterface.Views
                 HeightSizingMode = SizingMode.Fill,
                 FlowDirection = ControlFlowDirection.SingleTopToBottom,
                 OuterControlPadding = new Vector2(8, 4),
-                ControlPadding = new Vector2(0, 2),
+                ControlPadding = new Vector2(0, 4),
                 ShowBorder = true,
                 CanScroll = true,
             };
 
-            this.achievementService.ApiAchievementsLoaded += this.AchievementService_Changed;
-            this.achievementService.PlayerAchievementsLoaded += this.AchievementService_Changed;
+            this.currentMapService.Changed += this.Changed;
+            this.hereService.CandidatesInvalidated += this.Changed;
+            this.achievementService.PlayerAchievementsLoaded += this.Changed;
 
             this.Refresh();
         }
 
         protected override void Unload()
         {
-            this.achievementService.ApiAchievementsLoaded -= this.AchievementService_Changed;
-            this.achievementService.PlayerAchievementsLoaded -= this.AchievementService_Changed;
+            this.currentMapService.Changed -= this.Changed;
+            this.hereService.CandidatesInvalidated -= this.Changed;
+            this.achievementService.PlayerAchievementsLoaded -= this.Changed;
 
             base.Unload();
         }
 
-        private void AchievementService_Changed()
-            => GameService.Overlay.QueueMainThreadUpdate(gameTime => this.Refresh());
+        private void Changed() => this.Refresh();
 
         private void Refresh()
+        {
+            var id = System.Threading.Interlocked.Increment(ref this.requestSequence);
+            _ = Task.Run(async () =>
+            {
+                HereResult result;
+                try
+                {
+                    result = await this.hereService.GetCandidatesAsync(this.hereCap.Value);
+                }
+                catch
+                {
+                    result = null;
+                }
+
+                if (id != this.requestSequence)
+                {
+                    return;
+                }
+
+                GameService.Overlay.QueueMainThreadUpdate(gameTime => this.Render(result));
+            });
+        }
+
+        private void Render(HereResult result)
         {
             if (this.listPanel is null || this.listPanel.Parent is null)
             {
@@ -74,50 +108,47 @@ namespace Quarry.UserInterface.Views
             }
 
             this.listPanel.ClearChildren();
+            var map = this.currentMapService.MapName ?? "this map";
 
             if (!this.achievementService.ExpansionAccessKnown)
             {
-                this.headerLabel.Text = NoAccessMessage;
+                this.headerLabel.Text = "Needs the account permission to tell which expansions you own.";
                 return;
             }
 
-            var byId = this.achievementService.AchievementsById;
-            var groups = this.achievementService.UnavailableAchievements()
-                .Select(u => (u.Expansion, Name: byId.TryGetValue(u.AchievementId, out var entry) && !string.IsNullOrEmpty(entry.Name) ? entry.Name : $"Achievement {u.AchievementId}"))
-                .GroupBy(u => u.Expansion)
-                .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            var list = result?.Unavailable;
+            this.headerLabel.Text = list == null || list.Count == 0
+                ? $"{map}: nothing is blocked by an expansion you don't own."
+                : $"{map}: {list.Count} not available to you";
 
-            var total = groups.Sum(g => g.Count());
-            this.headerLabel.Text = total == 0
-                ? "Nothing unavailable: you own every expansion with achievements."
-                : $"{total} unavailable, hidden from Here and the Target List";
+            if (list == null)
+            {
+                return;
+            }
 
-            var width = Math.Max(100, this.listPanel.ContentRegion.Width - 24);
-
-            // One label per expansion rather than per achievement: the list runs to thousands of names
-            // with no expansions owned.
-            foreach (var group in groups)
+            var width = System.Math.Max(100, this.listPanel.ContentRegion.Width - 24);
+            foreach (var item in list)
             {
                 _ = new Label()
                 {
                     Parent = this.listPanel,
-                    Text = $"Requires {group.Key} ({group.Count()})",
-                    Font = UiStyle.SectionFont,
-                    TextColor = UiStyle.Accent,
+                    Text = item.Name,
+                    Font = UiStyle.BodyFont,
+                    TextColor = UiStyle.TextPrimary,
+                    StrokeText = true,
                     Width = width,
-                    Height = 24,
+                    AutoSizeHeight = true,
+                    WrapText = true,
                 };
 
                 _ = new Label()
                 {
                     Parent = this.listPanel,
-                    Text = string.Join("\n", group.Select(u => u.Name).OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase)),
+                    Text = "Requires " + item.Expansion,
                     Font = UiStyle.BodyFont,
-                    TextColor = UiStyle.TextSecondary,
+                    TextColor = UiStyle.Accent,
                     Width = width,
                     AutoSizeHeight = true,
-                    WrapText = true,
                 };
             }
         }

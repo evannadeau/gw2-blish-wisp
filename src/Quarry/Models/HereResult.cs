@@ -44,5 +44,8 @@ namespace Quarry.Models
         // Reason == NoCategoryForMap -- lets HereView soften "not supported yet" once guided coverage
         // exists, even on a run with 0 guided candidates on this particular map.
         public bool IndexReady { get; set; }
+
+        // This map's achievements left out because the account doesn't own their expansion (Unavailable tab).
+        public IReadOnlyList<(int AchievementId, string Name, string Expansion)> Unavailable { get; set; } = Array.Empty<(int, string, string)>();
     }
 }

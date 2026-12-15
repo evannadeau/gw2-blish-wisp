@@ -476,12 +476,24 @@ namespace Quarry.Services
             var (apiAchievements, partial) = await this.FetchAchievementsAsync(candidateIds.ToList(), cancellationToken);
 
             var candidates = new List<HereCandidate>();
+            var unavailable = new List<(int AchievementId, string Name, string Expansion)>();
 
             foreach (var id in candidateIds)
             {
                 if (!apiAchievements.TryGetValue(id, out var apiAchievement))
                 {
                     // Fetch failed or the id no longer exists; skip rather than show incomplete data.
+                    continue;
+                }
+
+                var missingExpansion = this.achievementService.MissingExpansionFor(id);
+                if (missingExpansion != null)
+                {
+                    if (!this.achievementService.HasFinishedAchievement(id))
+                    {
+                        unavailable.Add((id, apiAchievement.Name, missingExpansion));
+                    }
+
                     continue;
                 }
 
@@ -573,6 +585,7 @@ namespace Quarry.Services
                 CategorySupported = categorySupported,
                 FilteredByGuidance = beforeFilter - candidates.Count,
                 HiddenCount = excludedCandidates.Count,
+                Unavailable = unavailable.OrderBy(u => u.Name, StringComparer.CurrentCultureIgnoreCase).ToList(),
                 Opportunistic = opportunistic.OrderByDescending(c => (double)c.Current / c.Max).ToList(),
             };
         }
