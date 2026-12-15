@@ -84,11 +84,13 @@ namespace Quarry
 
             this.showCornerIcon = settings.DefineSetting("ShowCornerIcon", true, () => "Show corner icon", () => "Show a corner icon to open the Quarry window. Turn off if you only use the keybind or the Target List button.");
 
+            this.bitAlignmentValidation = settings.DefineSetting("BitAlignmentValidation", false, () => "Validate bit alignment (debug)", () => "One-time startup check: aligns every collection/objective achievement and logs a summary, including a comparison against the old hand-written table. Leave off unless debugging \"what's left\" text.");
+
             this.escClosesOverview = settings.DefineSetting("EscClosesOverview", true, () => "Esc closes the Achievements window", () => "Pressing Esc closes the main Achievements window. Turn off to keep it open; close it with its X instead.");
 
-            this.escClosesInspector = settings.DefineSetting("EscClosesInspector", true, () => "Esc closes Inspector windows", () => "Pressing Esc closes Inspector windows, pinned ones included. Turn off to keep them open; close them with their X instead.");
+            this.escClosesTargetList = settings.DefineSetting("EscClosesTargetList", true, () => "Esc closes the Target List", () => "Pressing Esc closes the Target List. Turn off to keep it open; close it with its X or the keybind instead.");
 
-            this.bitAlignmentValidation = settings.DefineSetting("BitAlignmentValidation", false, () => "Validate bit alignment (debug)", () => "One-time startup check: aligns every collection/objective achievement and logs a summary, including a comparison against the old hand-written table. Leave off unless debugging \"what's left\" text.");
+            this.escClosesInspector = settings.DefineSetting("EscClosesInspector", true, () => "Esc closes Inspector windows", () => "Pressing Esc closes Inspector windows, pinned ones included. Turn off to keep them open; close them with their X instead.");
 
             this.huntMode = settings.DefineSetting("HuntMode", false, () => "Hunt mode", () => "Tracking a guided achievement turns its Pathing routes on; untracking (or completing it) turns off only what we turned on. Requires the Pathing module.");
 
@@ -108,8 +110,6 @@ namespace Quarry
             this.targetListOverlayOpacity.SetRange(0, 100);
 
             this.targetListHideInCombat = settings.DefineSetting("TargetListHideInCombat", false, () => "Hide the Target List in combat", () => "Hide the Target List while in combat and bring it back afterwards.");
-
-            this.escClosesTargetList = settings.DefineSetting("EscClosesTargetList", true, () => "Esc closes the Target List", () => "Pressing Esc closes the Target List. Turn off to keep it open; close it with its X or the keybind instead.");
 
             this.hereToast = settings.DefineSetting("HereToast", true, () => "Notify on map change", () => "Show a short notification when the current map has nearly-complete achievements");
 

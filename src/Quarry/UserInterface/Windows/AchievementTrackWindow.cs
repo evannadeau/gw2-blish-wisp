@@ -1142,8 +1142,29 @@ namespace Quarry.UserInterface.Windows
 
         // Everything in BuildWindow that depends on ContentRegion, re-run whenever the window's Size
         // changes so nothing is left sized against a stale (usually smaller) region.
+        // GW2-style readable text with no backdrop: a black outline round every label in the window.
+        private static void OutlineLabels(Blish_HUD.Controls.Container container)
+        {
+            foreach (var child in container.Children)
+            {
+                if (child is Label label)
+                {
+                    label.StrokeText = true;
+                }
+                else if (child is Blish_HUD.Controls.Container inner)
+                {
+                    OutlineLabels(inner);
+                }
+            }
+        }
+
         private void RelayoutChildren()
         {
+            if (this.flowPanel != null)
+            {
+                OutlineLabels(this);
+            }
+
             if (this.flowPanel is null)
             {
                 return;
