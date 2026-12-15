@@ -1,0 +1,33 @@
+{
+  "name": "Wisp",
+  "version": "0.1.0",
+  "namespace": "schmevn.wisp",
+  "package": "Wisp.dll",
+  "manifest_version": 1,
+
+  "description": "Shows which achievements you can finish on the map you're on, what's left on each, and the nearest objective to walk to. Includes waypoint suggestions, a small Target List, and Hunt mode, which turns on a marker pack's routes for what you're hunting (needs the Pathing module).\nBased on Denrage's Achievement Tracker (MIT): https://github.com/Denrage/AchievementTrackerModule",
+  "dependencies": {
+    "bh.blishhud": ">=0.5.2"
+  },
+  "url": "https://github.com/evannadeau/gw2-blish-wisp",
+  "contributors": [
+    {
+      "name": "schmevn"
+    },
+    {
+      "name": "ArranPell (Quarry)",
+      "url": "https://github.com/ArranPell/Quarry"
+    }
+  ],
+  "api_permissions": {
+    "account": {
+      "optional": true,
+      "details": "Needed if you want to automatically track achievement progression."
+    },
+    "progression": {
+      "optional": true,
+      "details": "Needed if you want to automatically track achievement progression."
+    }
+  },
+  "directories": [ "wisp", "markers" ]
+}
