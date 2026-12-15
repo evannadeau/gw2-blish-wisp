@@ -235,6 +235,7 @@ namespace Quarry
                     Parent = GameService.Graphics.SpriteScreen,
                 };
 
+                this.window.OpenNearby = () => { this.OpenOverview(); this.overviewWindow?.ShowHereTab(); };
                 this.window.ConfigureLook(this.targetListOverlay, this.targetListOverlayOpacity, this.hereInTargetList);
 
                 var savedWindowLocation = this.dependencyInjectionContainer.PersistenceService.Get();

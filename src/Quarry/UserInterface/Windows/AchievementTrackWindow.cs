@@ -201,6 +201,26 @@ namespace Quarry.UserInterface.Windows
             }
         }
 
+        // Nearby badge on the Quarry title-bar icon: count of Here candidates for this map; click opens the Nearby tab.
+        public Action OpenNearby { get; set; }
+
+        private int nearbyCount;
+        private string nearbyIds = null;
+        private DateTime nearbyPulseUntilUtc = DateTime.MinValue;
+
+        private void UpdateNearbyBadge(HereResult result)
+        {
+            var list = result != null && result.Reason == HereResultReason.Ok ? result.Candidates : null;
+            this.nearbyCount = list?.Count ?? 0;
+            var ids = list == null ? string.Empty : string.Join(",", list.Select(c => c.Achievement.Id).OrderBy(i => i));
+            if (this.nearbyIds != null && ids != this.nearbyIds && this.nearbyCount > 0)
+            {
+                this.nearbyPulseUntilUtc = DateTime.UtcNow.AddSeconds(4);
+            }
+
+            this.nearbyIds = ids;
+        }
+
         private IEnumerable<(Blish_HUD.Content.AsyncTexture2D Icon, Rectangle Rect, Color Tint)> TitleBarIcons()
         {
             var w = this.ContentRegion.Width;
@@ -225,7 +245,7 @@ namespace Quarry.UserInterface.Windows
             }
             else if (new Rectangle(w - 86, 8, WaypointIconSize, WaypointIconSize).Contains(m))
             {
-                this.openOverview();
+                (this.OpenNearby ?? this.openOverview)();
             }
             else if (new Rectangle(w - 64, 8, WaypointIconSize, WaypointIconSize).Contains(m) && this.overlayMode != null)
             {
@@ -244,6 +264,20 @@ namespace Quarry.UserInterface.Windows
                 if (icon != null && icon.HasTexture)
                 {
                     spriteBatch.DrawOnCtrl(this, icon, rect, tint);
+                }
+            }
+
+            if (this.nearbyCount > 0)
+            {
+                var pulsing = DateTime.UtcNow < this.nearbyPulseUntilUtc;
+                var badge = new Rectangle(this.ContentRegion.Width - 98, 17, 16, 14);
+                var gold = new Color(230, 190, 90);
+                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, badge, pulsing ? gold : new Color(20, 18, 14));
+                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(badge.X + 1, badge.Y + 1, badge.Width - 2, badge.Height - 2), new Color(20, 18, 14));
+                spriteBatch.DrawStringOnCtrl(this, this.nearbyCount.ToString(), GameService.Content.DefaultFont12, badge, pulsing ? gold : UiStyle.NearDone, false, false, 0, HorizontalAlignment.Center, VerticalAlignment.Middle);
+                if (pulsing)
+                {
+                    this.Invalidate();
                 }
             }
 
@@ -574,6 +608,7 @@ namespace Quarry.UserInterface.Windows
         // 3 rows, so this is cheap, and it keeps the "which candidate is in which row" bookkeeping simple.
         private void RenderHereStrip(HereResult result)
         {
+            this.UpdateNearbyBadge(result);
             foreach (var controls in this.hereStripRows)
             {
                 controls.Menu?.Dispose();
