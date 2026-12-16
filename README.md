@@ -20,25 +20,9 @@ The window also has tabs for all achievements, ones unavailable without an expan
 
 ## Install
 
-Copy `Wisp.bhm` into `Documents\Guild Wars 2\addons\blishhud\modules\` and enable it under Manage Modules.
+In Blish HUD, open Manage Modules, find Wisp in the module repository and enable it.
 
 Wisp keeps tracked achievements, window positions and downloaded data in `addons\blishhud\wisp\`. It reads marker packs from `addons\blishhud\markers\` and never changes them.
-
-## Building
-
-Needs Visual Studio 2022 or Build Tools, the .NET Framework 4.7.2 targeting pack and the .NET 8 SDK.
-
-```
-dotnet build src/Wisp/Wisp.csproj -c Debug
-```
-
-The output is `src\Wisp\bin\Debug\net4.7.2\Wisp.bhm`. To run it without installing:
-
-```
-& "<Blish HUD install>\Blish HUD.exe" --debug --module "<repo>\src\Wisp\bin\Debug\net4.7.2\Wisp.bhm"
-```
-
-Plans and design notes are in `docs/`.
 
 ## Credits and licence
 
