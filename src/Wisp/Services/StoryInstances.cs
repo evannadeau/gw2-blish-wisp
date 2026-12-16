@@ -74,8 +74,9 @@ namespace Wisp.Services
                     var isMeta = childIdsOf(id) != null;
                     var quest = isMeta || name is null ? default : quests.FirstOrDefault(q => q.Name == name);
 
-                    // Another story's instance: it shows there.
-                    if (!isMeta && quest.Name is null && name != null && storiesWithQuest.ContainsKey(name))
+                    // Another story's instance, and that story lists it: it shows there.
+                    if (!isMeta && quest.Name is null && name != null && storiesWithQuest.TryGetValue(name, out var homes)
+                        && (linked.Contains(id) ? homes.Any(h => links.TryGetValue(h, out var theirs) && theirs.Contains(id)) : homes.Count == 1))
                     {
                         continue;
                     }

@@ -155,8 +155,8 @@ namespace Wisp.UserInterface.Controls
         private bool JustPlayIt => this.Kind == StoryTreeRowKind.Achievement && this.context.IsFinishOnly(this.AchievementId);
 
         // No eye until the achievement is known: the Target List can't make a row without its data. None
-        // for a finish-only one, which is never tracked.
-        private bool HasEye => !this.JustPlayIt && (this.context.AchievementService?.AchievementsById.ContainsKey(this.AchievementId) ?? false);
+        // for a finish-only one, which is never tracked from here, unless it already is and needs a way off.
+        private bool HasEye => (this.Tracked || !this.JustPlayIt) && (this.context.AchievementService?.AchievementsById.ContainsKey(this.AchievementId) ?? false);
 
         protected override void OnClick(Blish_HUD.Input.MouseEventArgs e)
         {
@@ -168,7 +168,7 @@ namespace Wisp.UserInterface.Controls
             }
             else if (this.Kind == StoryTreeRowKind.Achievement)
             {
-                if (!this.MouseInEyeArea || this.JustPlayIt)
+                if (!this.MouseInEyeArea || (this.JustPlayIt && !this.Tracked))
                 {
                     this.AchievementClicked?.Invoke(this);
                 }
@@ -475,7 +475,7 @@ namespace Wisp.UserInterface.Controls
             var total = this.RelatedAchievementIds.Count;
             var label = !known ? (total == 1 ? "1 achievement" : $"{total} achievements")
                 : open == 0 ? "achievements done"
-                : $"{total - open} of {total} achievements done";
+                : $"{total - open} of {total} done";
             this.DrawShadowed(spriteBatch, label, UiStyle.BodyFont, new Rectangle(bounds.Width - QuestSideWidth - 6, 0, QuestSideWidth, 19), known && open == 0 ? UiStyle.TextMuted : UiStyle.Accent, HorizontalAlignment.Right);
 
             if (this.TrackableCount() > 0)
