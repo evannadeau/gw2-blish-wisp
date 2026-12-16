@@ -53,6 +53,9 @@ namespace Wisp.Services
         private readonly object achievementCacheLock = new object();
         private readonly Dictionary<int, Achievement> achievementCacheById = new Dictionary<int, Achievement>();
 
+        // Failed fetches aren't asked for again at once: hint refreshes would do so every second or two.
+        private readonly RetryBackoff fetchBackoff = new RetryBackoff();
+
         private readonly object nameCacheLock = new object();
         private readonly Dictionary<int, string> skinNamesById = new Dictionary<int, string>();
         private readonly Dictionary<int, string> miniNamesById = new Dictionary<int, string>();
@@ -227,7 +230,7 @@ namespace Wisp.Services
 
             lock (this.achievementCacheLock)
             {
-                missing = idList.Where(id => !this.achievementCacheById.ContainsKey(id)).ToList();
+                missing = idList.Where(id => !this.achievementCacheById.ContainsKey(id) && !this.fetchBackoff.Blocked(id, DateTime.UtcNow)).ToList();
             }
 
             for (var i = 0; i < missing.Count; i += ApiBatchSize)
@@ -245,9 +248,16 @@ namespace Wisp.Services
                             this.achievementCacheById[fetchedAchievement.Id] = fetchedAchievement;
                         }
                     }
+
+                    this.fetchBackoff.Succeeded(chunk);
                 }
                 catch (Exception ex)
                 {
+                    if (!cancellationToken.IsCancellationRequested)
+                    {
+                        this.fetchBackoff.Failed(chunk, DateTime.UtcNow);
+                    }
+
                     this.logger.Warn(ex, $"BitAlignmentService: failed to fetch {chunk.Count} achievement(s); they'll be missing from this pass' results.");
                 }
             }

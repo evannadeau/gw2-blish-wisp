@@ -32,6 +32,7 @@ namespace Wisp.UserInterface.Controls
         private const int EyeSize = 18;
         private const int EyeSlot = EyeSize + 8;
         private const int TrackButtonWidth = 118;
+        private const int OpenWidth = 48;
         private const int QuestSideWidth = 170;
         private const int QuestButtonTop = 19;
 
@@ -112,6 +113,12 @@ namespace Wisp.UserInterface.Controls
 
         private bool MouseInEyeArea => this.Kind == StoryTreeRowKind.Achievement && this.RelativeMousePosition.X >= this.Width - EyeSlot;
 
+        // A parent achievement row expands on a click, so it opens from its own spot beside the eye.
+        private bool IsParentAchievement => this.Kind == StoryTreeRowKind.Achievement && this.CanExpand;
+
+        private bool MouseInOpenArea => this.IsParentAchievement && !this.MouseInEyeArea
+            && this.RelativeMousePosition.X >= this.Width - EyeSlot - OpenWidth;
+
         // The group row's button, or a quest row's under its count.
         private bool MouseInTrackArea => this.RelativeMousePosition.X >= this.Width - TrackButtonWidth
             && (this.Kind == StoryTreeRowKind.AchievementGroup
@@ -146,7 +153,11 @@ namespace Wisp.UserInterface.Controls
             }
             else if (this.Kind == StoryTreeRowKind.Achievement)
             {
-                if (!this.MouseInEyeArea)
+                if (this.IsParentAchievement && !this.MouseInEyeArea && !this.MouseInOpenArea)
+                {
+                    this.Toggled?.Invoke(this);
+                }
+                else if (!this.MouseInEyeArea)
                 {
                     this.AchievementClicked?.Invoke(this);
                 }
@@ -373,12 +384,22 @@ namespace Wisp.UserInterface.Controls
             var progressText = partial && record.Max > 0 ? $"{record.Current} / {record.Max}" : null;
             var textX = x + ChevronSlot + 4;
             var progressWidth = progressText is null ? 0 : 90;
-            var width = Math.Max(40, bounds.Width - textX - progressWidth - EyeSlot - 8);
+            var openWidth = this.IsParentAchievement ? OpenWidth : 0;
+            var width = Math.Max(40, bounds.Width - textX - progressWidth - openWidth - EyeSlot - 8);
+            if (this.IsParentAchievement)
+            {
+                this.PaintChevron(spriteBatch, x - 12, markerY, UiStyle.Accent);
+                if (this.hovering)
+                {
+                    var openColor = this.MouseInOpenArea ? UiStyle.TextPrimary : UiStyle.TextMuted;
+                    this.DrawShadowed(spriteBatch, "Open", UiStyle.BodyFont, new Rectangle(bounds.Width - EyeSlot - OpenWidth, 0, OpenWidth - 6, bounds.Height), openColor, HorizontalAlignment.Right);
+                }
+            }
             var color = name is null ? UiStyle.TextMuted : done ? UiStyle.TextSecondary : UiStyle.TextPrimary;
             this.DrawShadowed(spriteBatch, this.Trim(name ?? $"Achievement {this.AchievementId} (loading name…)", width, UiStyle.BodyFont), UiStyle.BodyFont, new Rectangle(textX, 0, width, bounds.Height), color);
             if (progressText != null)
             {
-                this.DrawShadowed(spriteBatch, progressText, UiStyle.BodyFont, new Rectangle(bounds.Width - EyeSlot - progressWidth - 6, 0, progressWidth, bounds.Height), UiStyle.TextSecondary, HorizontalAlignment.Right);
+                this.DrawShadowed(spriteBatch, progressText, UiStyle.BodyFont, new Rectangle(bounds.Width - EyeSlot - openWidth - progressWidth - 6, 0, progressWidth, bounds.Height), UiStyle.TextSecondary, HorizontalAlignment.Right);
             }
 
             if (this.HasEye)

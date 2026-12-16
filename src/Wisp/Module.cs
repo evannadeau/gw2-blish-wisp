@@ -563,6 +563,7 @@ namespace Wisp
                 this.hereCap,
                 this.storySort,
                 this.dependencyInjectionContainer.BitAlignmentService,
+                this.dependencyInjectionContainer.ObjectiveHintService,
                 this.ToggleTrackWindow,
                 this.SettingsManager.ModuleSettings)
             {
