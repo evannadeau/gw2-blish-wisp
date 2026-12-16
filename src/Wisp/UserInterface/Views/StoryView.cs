@@ -35,8 +35,6 @@ namespace Wisp.UserInterface.Views
         // Shorter filters would match most of 2,000 achievements and make a row for each.
         private const int MinAchievementFilter = 3;
 
-        private static readonly List<Node> NoNodes = new List<Node>();
-
         private readonly IStoryService storyService;
         private readonly IAchievementService achievementService;
         private readonly IInspectorWindowManager inspectorWindowManager;
@@ -63,6 +61,12 @@ namespace Wisp.UserInterface.Views
 
         private StoryProgressSnapshot renderedSnapshot;
         private IReadOnlyDictionary<int, IReadOnlyList<int>> renderedLinks;
+        private IReadOnlyDictionary<int, StoryInstance> renderedInstances;
+
+        // 0.8.0: the parents among the linked achievements when the tree was built. Which they are is known
+        // only once their data is in, and a new one moves rows.
+        private HashSet<int> renderedParents = new HashSet<int>();
+        private Dictionary<int, StoryPlacement> placements = new Dictionary<int, StoryPlacement>();
         private string filter = string.Empty;
         private int rowWidth;
         private int expandClicks;
@@ -100,7 +104,12 @@ namespace Wisp.UserInterface.Views
             this.context.AchievementService = achievementService;
             this.context.TrackedIcon = textureService.GetRefTexture("track_enabled.png");
             this.context.UntrackedIcon = textureService.GetRefTexture("track_disabled.png");
+            this.context.IsFinishOnly = this.IsFinishOnly;
+            this.context.TargetOf = id => this.bitAlignmentService.TryGetCachedAchievement(id, out var api) ? api.Tiers?.LastOrDefault()?.Count ?? 0 : 0;
         }
+
+        private bool IsFinishOnly(int achievementId)
+            => this.storyService.Instances.TryGetValue(achievementId, out var instance) && instance.FinishOnly;
 
         protected override void Build(Container buildPanel)
         {
@@ -323,6 +332,15 @@ namespace Wisp.UserInterface.Views
                 .FirstOrDefault();
             var anchor = this.CaptureScroll(steady);
 
+            if (!this.renderedParents.SetEquals(this.Parents(this.renderedLinks)))
+            {
+                this.LogBefore("metas", anchor);
+                this.BuildModel(this.renderedSnapshot, this.renderedLinks);
+                this.ApplyVisibility();
+                this.RestoreScroll("metas", anchor);
+                return;
+            }
+
             var changed = false;
             foreach (var group in this.AllNodes().Where(n => n.AchievementIds != null).ToList())
             {
@@ -341,18 +359,17 @@ namespace Wisp.UserInterface.Views
             this.RestoreScroll("progress", anchor);
         }
 
-        // Lays out one achievements group's, or one quest's, achievements from current progress, children
-        // under their parents. Returns true when the layout changed.
+        // Lays out one achievements group's, or one quest's, achievements from current progress, the done
+        // ones behind "Done". Returns true when the layout changed.
         private bool Arrange(Node owner)
         {
             var known = this.achievementService.ApiStatus == AchievementApiStatus.Ok;
-            var (open, done) = StoryNesting.Layout(
+            var (open, done) = StoryOrdering.Arrange(
                 owner.AchievementIds,
-                this.objectiveHintService.ChildIdsOf,
                 id => known && this.achievementService.HasFinishedAchievement(id),
                 this.SortKey(owner));
 
-            var signature = Signature(open) + "/" + Signature(done);
+            var signature = string.Join(",", open) + "/" + string.Join(",", done);
             if (owner.Signature == signature)
             {
                 return false;
@@ -360,17 +377,38 @@ namespace Wisp.UserInterface.Views
 
             owner.Signature = signature;
             var previous = Descendants(owner).Skip(1).ToList();
-            // The top rows first, as shown, then what the list names that sits under one of them: the counts
-            // and "Track unfinished" go by everything listed.
-            owner.ShownIds = open.Concat(done).Select(n => n.Id).Concat(owner.AchievementIds).Distinct().ToList();
+            owner.ShownIds = open.Concat(done).ToList();
             if (owner.Row != null)
             {
                 owner.Row.RelatedAchievementIds = owner.ShownIds;
             }
 
-            var used = new HashSet<Node>();
-            this.Attach(owner, owner, string.Empty, open, done, used);
+            // Nodes are kept by id, so a row survives a re-sort.
+            owner.Children.Clear();
+            foreach (var id in open)
+            {
+                this.AttachOne(owner, owner, id);
+            }
 
+            if (done.Count > 0)
+            {
+                var doneNode = CachedNode(owner, "done:" + owner.Scope, StoryTreeRowKind.DoneGroup, 0);
+                doneNode.Parent = owner;
+                doneNode.ShownIds = done;
+                doneNode.Children.Clear();
+                owner.Children.Add(doneNode);
+                if (doneNode.Row != null)
+                {
+                    doneNode.Row.RelatedAchievementIds = done;
+                }
+
+                foreach (var id in done)
+                {
+                    this.AttachOne(owner, doneNode, id);
+                }
+            }
+
+            var used = new HashSet<Node>(Descendants(owner));
             foreach (var node in previous.Where(n => !used.Contains(n) && n.Row != null))
             {
                 this.DisposeRow(node.Row);
@@ -380,53 +418,11 @@ namespace Wisp.UserInterface.Views
             return true;
         }
 
-        private static string Signature(IReadOnlyList<NestedAchievement> level)
-            => string.Join(",", level.Select(n => n.IsParent ? $"{n.Id}({Signature(n.Open)}/{Signature(n.Done)})" : n.Id.ToString()));
-
-        // Hangs one level of the layout under a group, a quest or a parent achievement. Nodes are kept by
-        // where they sit, so a row survives a re-sort and an achievement under two parents has two rows.
-        private void Attach(Node owner, Node holder, string path, IReadOnlyList<NestedAchievement> open, IReadOnlyList<NestedAchievement> done, HashSet<Node> used)
+        private void AttachOne(Node owner, Node holder, int achievementId)
         {
-            holder.Children.Clear();
-            foreach (var item in open)
-            {
-                this.AttachOne(owner, holder, path, item, used);
-            }
-
-            if (done.Count == 0)
-            {
-                return;
-            }
-
-            var doneNode = CachedNode(owner, "done:" + owner.Scope + (path.Length == 0 ? string.Empty : ":" + path), StoryTreeRowKind.DoneGroup, 0);
-            doneNode.Parent = holder;
-            doneNode.ShownIds = done.Select(n => n.Id).ToList();
-            doneNode.Children.Clear();
-            holder.Children.Add(doneNode);
-            used.Add(doneNode);
-            if (doneNode.Row != null)
-            {
-                doneNode.Row.RelatedAchievementIds = doneNode.ShownIds;
-            }
-
-            foreach (var item in done)
-            {
-                this.AttachOne(owner, doneNode, path, item, used);
-            }
-        }
-
-        private void AttachOne(Node owner, Node holder, string path, NestedAchievement item, HashSet<Node> used)
-        {
-            var below = path.Length == 0 ? item.Id.ToString() : path + ">" + item.Id;
-            var node = CachedNode(owner, "achievement:" + owner.Scope + ":" + below, StoryTreeRowKind.Achievement, item.Id);
+            var node = CachedNode(owner, "achievement:" + owner.Scope + ":" + achievementId, StoryTreeRowKind.Achievement, achievementId);
             node.Parent = holder;
             holder.Children.Add(node);
-            used.Add(node);
-            this.Attach(owner, node, below, item.Open, item.Done, used);
-            if (node.Row != null)
-            {
-                node.Row.BasicTooltipText = Tooltip(node);
-            }
         }
 
         private static Node CachedNode(Node owner, string key, StoryTreeRowKind kind, int achievementId)
@@ -471,18 +467,6 @@ namespace Wisp.UserInterface.Views
             return moved;
         }
 
-        // Each parent's children in the order its rows are laid out, done ones last.
-        private static Dictionary<int, IReadOnlyList<int>> LaidOutChildren(Node owner)
-            => Descendants(owner)
-                .Where(n => n.Kind == StoryTreeRowKind.Achievement && n.Children.Count > 0)
-                .GroupBy(n => n.AchievementId)
-                .ToDictionary(
-                    g => g.Key,
-                    g => (IReadOnlyList<int>)g.First().Children
-                        .SelectMany(c => c.Kind == StoryTreeRowKind.DoneGroup ? c.Children : Enumerable.Repeat(c, 1))
-                        .Select(c => c.AchievementId)
-                        .ToList());
-
         // What a list's unfinished rows sort by, highest first; null keeps the default order.
         private Func<int, double> SortKey(Node owner)
         {
@@ -506,7 +490,7 @@ namespace Wisp.UserInterface.Views
         private Func<int, double> StoryShare(Node owner)
         {
             var achievements = new List<(int Id, string Name, string Description, string Requirement)>();
-            foreach (var id in this.WithDescendants(owner.AchievementIds))
+            foreach (var id in owner.AchievementIds)
             {
                 if (this.bitAlignmentService.TryGetCachedAchievement(id, out var api))
                 {
@@ -542,24 +526,14 @@ namespace Wisp.UserInterface.Views
 
         private Func<int, double> StoryShare(Node owner, IReadOnlyDictionary<int, int> questIndex)
         {
-            var ranks = StoryOrdering.StoryRanks(owner.AchievementIds, this.objectiveHintService.ChildIdsOf, id => questIndex.TryGetValue(id, out var index) ? index : (int?)null);
+            // A meta's wiki list still says which of its achievements comes first.
+            var metas = this.placements.TryGetValue(owner.Story.Id, out var placement) ? placement.Metas : Enumerable.Empty<int>();
+            var ranks = StoryOrdering.StoryRanks(owner.AchievementIds.Concat(metas), this.objectiveHintService.ChildIdsOf, id => questIndex.TryGetValue(id, out var index) ? index : (int?)null);
             return id => ranks.TryGetValue(id, out var rank) ? -rank : double.MinValue;
         }
 
-        private IReadOnlyList<int> WithDescendants(IReadOnlyList<int> ids)
-        {
-            var all = ids.Distinct().ToList();
-            var seen = new HashSet<int>(all);
-            for (var i = 0; i < all.Count; i++)
-            {
-                all.AddRange((this.objectiveHintService.ChildIdsOf(all[i]) ?? Array.Empty<int>()).Where(seen.Add).ToList());
-            }
-
-            return all;
-        }
-
-        // Story order needs the API's text for everything in an open list, parents' children included,
-        // which nothing else may have fetched.
+        // Story order needs the API's text for everything in an open list, which nothing else may have
+        // fetched.
         private void FetchForStoryOrder(Node group)
         {
             if (this.sortOrder.Value != StorySortOrder.StoryOrder || group.FetchRequested)
@@ -567,7 +541,7 @@ namespace Wisp.UserInterface.Views
                 return;
             }
 
-            var ids = this.WithDescendants(group.AchievementIds).Where(id => !this.bitAlignmentService.TryGetCachedAchievement(id, out _)).ToList();
+            var ids = group.AchievementIds.Where(id => !this.bitAlignmentService.TryGetCachedAchievement(id, out _)).ToList();
             if (ids.Count == 0)
             {
                 return;
@@ -670,7 +644,8 @@ namespace Wisp.UserInterface.Views
 
             // 0.4.0: the story achievement links can land after the snapshot; a new map rebuilds too.
             var links = this.storyService.StoryAchievements;
-            if (!ReferenceEquals(snapshot, this.renderedSnapshot) || !ReferenceEquals(links, this.renderedLinks))
+            if (!ReferenceEquals(snapshot, this.renderedSnapshot) || !ReferenceEquals(links, this.renderedLinks)
+                || !ReferenceEquals(this.storyService.Instances, this.renderedInstances))
             {
                 this.BuildModel(snapshot, links);
             }
@@ -900,13 +875,30 @@ namespace Wisp.UserInterface.Views
             }
         }
 
+        // The achievements among the linked ones that are metas, as far as is known yet.
+        private IEnumerable<int> Parents(IReadOnlyDictionary<int, IReadOnlyList<int>> links)
+            => (links?.Values.SelectMany(ids => ids) ?? Enumerable.Empty<int>()).Where(id => this.objectiveHintService.ChildIdsOf(id) != null);
+
         // The node model for the whole tree: plain objects, cheap. Rows (controls) come later, on demand.
         private void BuildModel(StoryProgressSnapshot snapshot, IReadOnlyDictionary<int, IReadOnlyList<int>> links)
         {
             this.DisposeTree();
             this.renderedSnapshot = snapshot;
             this.renderedLinks = links;
+            this.renderedInstances = this.storyService.Instances;
+            this.renderedParents = new HashSet<int>(this.Parents(links));
             this.rowWidth = Math.Max(240, this.listPanel.ContentRegion.Width - 24);
+
+            // Where a story has two quests of one name, the one on the character's path takes its achievements.
+            this.placements = StoryInstances.Place(
+                snapshot.Seasons.SelectMany(s => s.Stories).Select(story => (story.Id, (IReadOnlyList<(int, string)>)story.Quests
+                    .OrderBy(q => q.NotTaken)
+                    .ThenByDescending(q => q.Done)
+                    .Select(q => (q.Id, q.Name?.Trim()))
+                    .ToList())).ToList(),
+                links ?? new Dictionary<int, IReadOnlyList<int>>(),
+                this.renderedInstances,
+                this.objectiveHintService.ChildIdsOf);
 
             foreach (var season in snapshot.Seasons)
             {
@@ -915,15 +907,12 @@ namespace Wisp.UserInterface.Views
                 foreach (var story in season.Stories)
                 {
                     var storyNode = new Node { Kind = StoryTreeRowKind.Story, Key = "story:" + story.Id, Story = story, Parent = seasonNode };
+                    var placement = this.placements[story.Id];
 
-                    // 0.4.0: related achievements first, so under the story in effect the group sits
-                    // straight below the story row even while its quests are folded.
-                    if (links != null && links.TryGetValue(story.Id, out var achievementIds) && achievementIds.Count > 0)
+                    // 0.8.0: metas first, as progress lines.
+                    foreach (var id in placement.Metas)
                     {
-                        var group = new Node { Kind = StoryTreeRowKind.AchievementGroup, Key = "achievements:" + story.Id, Story = story, Parent = storyNode };
-                        SetAchievements(group, achievementIds, story.Id.ToString());
-                        this.Arrange(group);
-                        storyNode.Children.Add(group);
+                        storyNode.Children.Add(new Node { Kind = StoryTreeRowKind.Achievement, Key = "meta:" + story.Id + ":" + id, Story = story, AchievementId = id, IsMeta = true, Parent = storyNode });
                     }
 
                     // 0.5.0: the quests sit under one row, closed by default for My Story (the branching
@@ -939,7 +928,7 @@ namespace Wisp.UserInterface.Views
                     // branches it provably didn't take. NotTaken is only ever set on branching stories.
                     foreach (var quest in story.Quests.Where(q => !q.NotTaken))
                     {
-                        questParent.Children.Add(new Node { Kind = StoryTreeRowKind.Quest, Key = "quest:" + quest.Id, Story = story, Quest = quest, Parent = questParent });
+                        questParent.Children.Add(this.QuestNode(story, quest, questParent, placement));
                     }
 
                     if (story.NotTakenCount > 0)
@@ -947,10 +936,27 @@ namespace Wisp.UserInterface.Views
                         var group = new Node { Kind = StoryTreeRowKind.PathGroup, Key = "paths:" + story.Id, Story = story, Parent = questParent };
                         foreach (var quest in story.Quests.Where(q => q.NotTaken))
                         {
-                            group.Children.Add(new Node { Kind = StoryTreeRowKind.Quest, Key = "quest:" + quest.Id, Story = story, Quest = quest, Parent = group });
+                            group.Children.Add(this.QuestNode(story, quest, group, placement));
                         }
 
                         questParent.Children.Add(group);
+                    }
+
+                    // 0.8.0: what belongs to no instance, never mixed into the quests'. A story with no
+                    // quests in the API has no instances to be outside of.
+                    if (placement.Outside.Count > 0)
+                    {
+                        var group = new Node
+                        {
+                            Kind = StoryTreeRowKind.AchievementGroup,
+                            Key = "achievements:" + story.Id,
+                            Label = story.Quests.Count > 0 ? "Outside instances" : "Achievements (account)",
+                            Story = story,
+                            Parent = storyNode,
+                        };
+                        SetAchievements(group, placement.Outside, story.Id.ToString());
+                        this.Arrange(group);
+                        storyNode.Children.Add(group);
                     }
 
                     seasonNode.Children.Add(storyNode);
@@ -960,6 +966,18 @@ namespace Wisp.UserInterface.Views
             }
 
             this.Renumber();
+        }
+
+        private Node QuestNode(StoryProgress story, QuestProgress quest, Node parent, StoryPlacement placement)
+        {
+            var node = new Node { Kind = StoryTreeRowKind.Quest, Key = "quest:" + quest.Id, Story = story, Quest = quest, Parent = parent };
+            if (placement.ByQuest.TryGetValue(quest.Id, out var ids))
+            {
+                SetAchievements(node, ids, "q" + quest.Id);
+                this.Arrange(node);
+            }
+
+            return node;
         }
 
         private void DisposeTree()
@@ -972,6 +990,7 @@ namespace Wisp.UserInterface.Views
             this.roots.Clear();
             this.renderedSnapshot = null;
             this.renderedLinks = null;
+            this.renderedInstances = null;
         }
 
         private void DisposeRow(StoryTreeRow row)
@@ -988,9 +1007,6 @@ namespace Wisp.UserInterface.Views
 
         private static IEnumerable<Node> Descendants(Node node) => new[] { node }.Concat(node.Children.SelectMany(Descendants));
 
-        // A story's quest nodes, those in its "Quests" and "Other paths" groups included.
-        private static IEnumerable<Node> QuestNodes(Node story) => Descendants(story).Where(n => n.Kind == StoryTreeRowKind.Quest);
-
         // Walks the model and shows exactly the rows that should show, making any missing ones.
         private void ApplyVisibility()
         {
@@ -1001,7 +1017,6 @@ namespace Wisp.UserInterface.Views
 
             var filtering = this.filter.Length > 0;
             var created = false;
-            var toFetch = new List<Node>();
 
             this.listPanel.SuspendLayout();
             try
@@ -1009,49 +1024,23 @@ namespace Wisp.UserInterface.Views
                 foreach (var season in this.roots)
                 {
                     var seasonSelf = !filtering || this.Matches(season.Season.Name);
-                    var storyMatches = season.Children.Select(st => (Node: st, Self: !filtering || this.Matches(st.Story.Name), Quests: filtering ? QuestNodes(st).Where(q => this.Matches(q.Quest.Name)).ToList() : NoNodes, Hits: this.FindHits(AchievementGroup(st)))).ToList();
-                    var seasonVisible = seasonSelf || storyMatches.Any(m => m.Self || m.Quests.Count > 0 || m.Hits.Shown.Count > 0);
+                    var storyMatches = season.Children.Select(st => (Node: st, Self: !filtering || this.Matches(st.Story.Name), Hits: this.FindHits(st))).ToList();
+                    var seasonVisible = seasonSelf || storyMatches.Any(m => m.Self || m.Hits.Shown.Count > 0);
                     var seasonOpen = seasonVisible && this.IsExpanded(season, filtering && !seasonSelf);
 
                     created |= this.Show(season, seasonVisible, seasonOpen, canExpand: season.Children.Count > 0);
 
-                    foreach (var (story, storySelf, quests, hits) in storyMatches)
+                    foreach (var (story, storySelf, hits) in storyMatches)
                     {
                         // Under a filter: a season that matched by name shows all its stories; otherwise
                         // only the stories that match, by name, through a quest or through an achievement.
-                        var found = quests.Count > 0 || hits.Shown.Count > 0;
+                        var found = hits.Shown.Count > 0;
                         var storyVisible = seasonOpen && (!filtering || seasonSelf || storySelf || found);
                         var matchOnly = filtering && !storySelf && !seasonSelf && found;
                         var storyOpen = storyVisible && this.IsExpanded(story, matchOnly);
 
                         created |= this.Show(story, storyVisible, storyOpen, canExpand: story.Children.Count > 0);
-
-                        // 0.6.0: an open story's quests get their achievements, at once if the API text
-                        // is already cached, else after a fetch.
-                        if (storyOpen && !this.TryMatchQuests(story))
-                        {
-                            toFetch.Add(story);
-                        }
-
-                        foreach (var child in story.Children)
-                        {
-                            if (child.Kind == StoryTreeRowKind.AchievementGroup)
-                            {
-                                // 0.4.0: under the story in effect the group shows even with the story
-                                // folded; under any other story, once it's opened. Hidden when only a
-                                // quest matched the filter.
-                                var inEffect = this.context.Selection?.StoryId == story.Story.Id;
-                                var achievementsVisible = storyVisible && (storyOpen || inEffect) && (!matchOnly || hits.Shown.Count > 0);
-                                var achievementsOpen = achievementsVisible && this.IsExpanded(child, hits.Shown.Count > 0);
-                                created |= this.Show(child, achievementsVisible, achievementsOpen, canExpand: true);
-                                created |= achievementsOpen && this.LayOutOpened(child);
-                                created |= this.ShowAchievements(child, achievementsOpen, matchOnly ? hits.Shown : null, hits.Open);
-
-                                continue;
-                            }
-
-                            created |= this.ShowQuests(child, storyOpen, matchOnly, quests);
-                        }
+                        created |= this.ShowChildren(story, storyOpen, matchOnly ? hits.Shown : null, hits.Open);
                     }
                 }
 
@@ -1066,123 +1055,6 @@ namespace Wisp.UserInterface.Views
             }
 
             this.listPanel.RecalculateLayout();
-
-            if (toFetch.Count > 0)
-            {
-                this.FetchQuestAchievements(toFetch);
-            }
-        }
-
-        private static Node AchievementGroup(Node story) => story.Children.FirstOrDefault(c => c.Kind == StoryTreeRowKind.AchievementGroup);
-
-        private static IReadOnlyList<int> LinkedIds(Node story) => AchievementGroup(story)?.AchievementIds;
-
-        // False when the story's quests still need their achievements' API text.
-        private bool TryMatchQuests(Node story)
-        {
-            var ids = LinkedIds(story);
-            if (story.QuestsMatched || story.FetchRequested || ids is null || !QuestNodes(story).Any())
-            {
-                return true;
-            }
-
-            if (!ids.All(id => this.bitAlignmentService.TryGetCachedAchievement(id, out _)))
-            {
-                return false;
-            }
-
-            this.MatchQuests(story);
-            return true;
-        }
-
-        private void FetchQuestAchievements(List<Node> stories)
-        {
-            foreach (var story in stories)
-            {
-                story.FetchRequested = true;
-            }
-
-            var ids = stories.SelectMany(LinkedIds).Distinct().ToList();
-            _ = Task.Run(async () =>
-            {
-                var fetched = 0;
-                try
-                {
-                    fetched = (await this.bitAlignmentService.GetAchievementsAsync(ids)).Count;
-                }
-                catch (Exception ex)
-                {
-                    Logger.GetLogger<StoryView>().Warn(ex, "Story tab: couldn't fetch achievements to match to quests.");
-                }
-
-                GameService.Overlay.QueueMainThreadUpdate(gameTime => this.QuestAchievementsFetched(stories, fetched));
-            });
-        }
-
-        private void QuestAchievementsFetched(List<Node> stories, int fetched)
-        {
-            // The tab was closed or the tree rebuilt while the fetch ran.
-            var live = stories.Where(s => this.roots.Contains(s.Parent)).ToList();
-            if (this.listPanel?.Parent is null || live.Count == 0)
-            {
-                return;
-            }
-
-            // Nothing came back: leave them unmatched, so the next expand or collapse tries again.
-            if (fetched == 0)
-            {
-                foreach (var story in live)
-                {
-                    story.FetchRequested = false;
-                }
-
-                return;
-            }
-
-            var anchor = this.CaptureScroll(null);
-            this.LogBefore("quest achievements", anchor);
-            foreach (var story in live)
-            {
-                this.MatchQuests(story);
-            }
-
-            this.ApplyVisibility();
-            this.listPanel.SortChildren<StoryTreeRow>((a, b) => a.Order.CompareTo(b.Order));
-            this.RestoreScroll("quest achievements", anchor);
-        }
-
-        // Hangs each matching achievement under its quests. An id the API didn't return matches nothing.
-        private void MatchQuests(Node story)
-        {
-            story.QuestsMatched = true;
-
-            var achievements = new List<(int Id, string Name, string Description, string Requirement)>();
-            foreach (var id in LinkedIds(story))
-            {
-                if (this.bitAlignmentService.TryGetCachedAchievement(id, out var api))
-                {
-                    achievements.Add((id, api.Name, api.Description, api.Requirement));
-                }
-            }
-
-            var quests = QuestNodes(story).ToList();
-            var matches = StoryQuestMatch.Match(quests.Select(q => (q.Quest.Id, q.Quest.Name)), achievements);
-            foreach (var quest in quests)
-            {
-                if (!matches.TryGetValue(quest.Quest.Id, out var ids))
-                {
-                    continue;
-                }
-
-                SetAchievements(quest, ids, "q" + quest.Quest.Id);
-                this.Arrange(quest);
-                if (quest.Row != null)
-                {
-                    quest.Row.BasicTooltipText = Tooltip(quest);
-                }
-            }
-
-            this.Renumber();
         }
 
         // Marks a group or a quest as a list of achievements; Arrange makes its rows.
@@ -1192,14 +1064,14 @@ namespace Wisp.UserInterface.Views
             owner.Scope = scope;
         }
 
-        // Which rows of a story's achievements group a filter found: those to show (matches, everything
-        // above and below them) and those to open (above a match).
-        private FilterHits FindHits(Node group)
+        // Which rows under a story a filter found: those to show (quests and achievements that match, and
+        // everything above and below them) and those to open (above a match).
+        private FilterHits FindHits(Node story)
         {
             var hits = new FilterHits();
-            if (group != null && this.filter.Length >= MinAchievementFilter)
+            if (this.filter.Length > 0)
             {
-                this.FindHits(group, hits);
+                this.FindHits(story, hits);
             }
 
             return hits;
@@ -1210,9 +1082,12 @@ namespace Wisp.UserInterface.Views
             var found = false;
             foreach (var child in holder.Children)
             {
-                var self = child.Kind == StoryTreeRowKind.Achievement
-                    && this.achievementService.AchievementsById.TryGetValue(child.AchievementId, out var entry)
-                    && this.Matches(entry.Name);
+                var self = child.Kind == StoryTreeRowKind.Quest
+                    ? this.Matches(child.Quest.Name)
+                    : child.Kind == StoryTreeRowKind.Achievement
+                        && this.filter.Length >= MinAchievementFilter
+                        && this.achievementService.AchievementsById.TryGetValue(child.AchievementId, out var entry)
+                        && this.Matches(entry.Name);
                 var below = this.FindHits(child, hits);
 
                 if (below)
@@ -1235,46 +1110,18 @@ namespace Wisp.UserInterface.Views
             return found;
         }
 
-        // A quest row, or a "Quests" / "Other paths" group with what's under it. Under a filter that
-        // only matched quests, just the matches show, and the groups holding them open.
-        private bool ShowQuests(Node node, bool parentOpen, bool questMatchOnly, List<Node> matches)
-        {
-            if (node.Kind == StoryTreeRowKind.Quest)
-            {
-                var questVisible = parentOpen && (!questMatchOnly || matches.Contains(node));
-                var expandable = node.Children.Count > 0;
-                var questOpen = questVisible && expandable && this.IsExpanded(node, false);
-                var moved = questOpen && this.LayOutOpened(node);
-                return moved
-                    | this.Show(node, questVisible, questOpen, canExpand: expandable)
-                    | this.ShowAchievements(node, questOpen);
-            }
-
-            var groupMatch = questMatchOnly && Descendants(node).Any(matches.Contains);
-            var visible = parentOpen && (!questMatchOnly || groupMatch);
-            var open = visible && this.IsExpanded(node, groupMatch);
-            var created = this.Show(node, visible, open, canExpand: node.Children.Count > 0);
-
-            foreach (var child in node.Children)
-            {
-                created |= this.ShowQuests(child, open, questMatchOnly, matches);
-            }
-
-            return created;
-        }
-
-        // The achievement rows under a group, a quest or a parent achievement, the finished ones behind
-        // their "Done" row. With "only", rows outside it stay hidden.
-        private bool ShowAchievements(Node owner, bool open, HashSet<Node> only = null, HashSet<Node> reveal = null)
+        // The rows under a node, as far as they're open. With "only", rows outside it stay hidden.
+        private bool ShowChildren(Node owner, bool open, HashSet<Node> only, HashSet<Node> reveal)
         {
             var created = false;
             foreach (var item in owner.Children)
             {
                 var visible = open && (only is null || only.Contains(item));
                 var expandable = item.Children.Count > 0;
-                var itemOpen = visible && expandable && this.IsExpanded(item, reveal?.Contains(item) ?? false);
+                var itemOpen = visible && expandable && this.IsExpanded(item, reveal.Contains(item));
+                created |= itemOpen && item.AchievementIds != null && this.LayOutOpened(item);
                 created |= this.Show(item, visible, itemOpen, canExpand: expandable);
-                created |= this.ShowAchievements(item, itemOpen, only, reveal);
+                created |= this.ShowChildren(item, itemOpen, only, reveal);
             }
 
             return created;
@@ -1305,6 +1152,8 @@ namespace Wisp.UserInterface.Views
                     Story = node.Story,
                     Quest = node.Quest,
                     AchievementId = node.AchievementId,
+                    Label = node.Label,
+                    IsMeta = node.IsMeta,
                     RelatedAchievementIds = node.ShownIds,
                     BasicTooltipText = Tooltip(node),
                     Tracked = node.Kind == StoryTreeRowKind.Achievement && this.achievementTrackerService.IsBeingTracked(node.AchievementId),
@@ -1345,6 +1194,12 @@ namespace Wisp.UserInterface.Views
             if (openForFilter)
             {
                 return true;
+            }
+
+            // 0.8.0: the story in effect starts open, so its metas and quests are there at once.
+            if (node.Kind == StoryTreeRowKind.Story)
+            {
+                return this.context.Selection?.StoryId == node.Story.Id;
             }
 
             // 0.6.0: quests show by default, My Story's excepted.
@@ -1439,7 +1294,7 @@ namespace Wisp.UserInterface.Views
             // Story order goes by the API's text: fetched first where it's missing, as the order without it
             // isn't the one the list will show.
             var missing = this.sortOrder.Value == StorySortOrder.StoryOrder && !owner.TrackAsShown
-                ? this.WithDescendants(owner.AchievementIds).Where(id => !this.bitAlignmentService.TryGetCachedAchievement(id, out _)).ToList()
+                ? owner.AchievementIds.Where(id => !this.bitAlignmentService.TryGetCachedAchievement(id, out _)).ToList()
                 : new List<int>();
             if (missing.Count == 0)
             {
@@ -1495,12 +1350,8 @@ namespace Wisp.UserInterface.Views
                 this.RestoreScroll("track unfinished", anchor);
             }
 
-            // A parent stands for its children, taken in the order of the rows, so the cap keeps the top ones.
-            var laidOut = LaidOutChildren(owner);
-            var ids = StoryNesting.TrackIds(
-                owner.ShownIds,
-                id => laidOut.TryGetValue(id, out var children) ? children : this.objectiveHintService.ChildIdsOf(id),
-                this.achievementService.HasFinishedAchievement);
+            // Finish-only ones come with playing the instance: never tracked.
+            var ids = owner.ShownIds.Where(id => !this.IsFinishOnly(id));
 
             var result = StoryTracking.TrackUnfinished(
                 ids,
@@ -1592,12 +1443,10 @@ namespace Wisp.UserInterface.Views
                 case StoryTreeRowKind.DoneGroup:
                     return "Click to expand or collapse.\n" + Wrap("Achievements your account has completed.");
                 case StoryTreeRowKind.AchievementGroup:
-                    return "Click to expand or collapse.\n" + Wrap("\"Track unfinished\" adds the ones you haven't completed to the Target List, in order, as far as there's room.") + "\n" + Wrap("Achievements tied to this story, matched by name to the GW2 API's achievement categories (the API has no direct link). "
+                    return "Click to expand or collapse.\n" + Wrap("\"Track unfinished\" adds the ones you haven't completed to the Target List, in order, as far as there's room.") + "\n" + Wrap((node.Label == "Outside instances" ? "Achievements of this story that belong to none of its instances. " : "Achievements tied to this story. ") + "Matched by name (the API has no direct link). "
                         + "Ticks come from your account's achievement progress.");
-                case StoryTreeRowKind.Achievement when node.Children.Count > 0:
-                    return "Click to show its achievements; \"Open\" shows it in the Inspector. Click the eye to track or untrack it.\n" + Wrap("A filled square is done, a half-filled one is in progress (from your account's achievement progress).");
                 case StoryTreeRowKind.Achievement:
-                    return "Click to open it in the Inspector. Click the eye to track or untrack it.\n" + Wrap("A filled square is done, a half-filled one is in progress (from your account's achievement progress).");
+                    return "Click to open it in the Inspector. Click the eye to track or untrack it.\n" + Wrap("A filled square is done, a half-filled one is in progress (from your account's achievement progress). \"just play it\" comes with finishing or attending the instance, so it has no eye.");
                 case StoryTreeRowKind.PathGroup:
                     return "Click to expand or collapse.\n" + Wrap("Quests on branches this character didn't take: at a choice, a quest on another branch is on record and none on these.");
                 default:
@@ -1619,7 +1468,7 @@ namespace Wisp.UserInterface.Views
 
                     if (node.Children.Count > 0)
                     {
-                        text.AppendLine(Wrap("Click to show the achievements that mention this quest (matched by name, so it can miss some). \"Track these\" adds the unfinished ones to the Target List."));
+                        text.AppendLine(Wrap("Click to show this instance's achievements (matched by name, so it can miss some). \"Track these\" adds the unfinished ones to the Target List."));
                     }
 
                     return text.ToString().TrimEnd();
@@ -1683,6 +1532,10 @@ namespace Wisp.UserInterface.Views
 
             public int AchievementId { get; set; }
 
+            public string Label { get; set; }
+
+            public bool IsMeta { get; set; }
+
             public IReadOnlyList<int> AchievementIds { get; set; }
 
             // 0.6.0: on an achievements group or a quest, the top-level ids as laid out; on a "Done" node,
@@ -1705,10 +1558,7 @@ namespace Wisp.UserInterface.Views
 
             public IReadOnlyList<int> ShownIds { get; set; }
 
-            // 0.6.0: on a story node, whether its quests have their achievements yet. FetchRequested is
-            // also set on an achievements list while (or once) story order has fetched for it.
-            public bool QuestsMatched { get; set; }
-
+            // On an achievements list, while (or once) story order has fetched for it.
             public bool FetchRequested { get; set; }
 
             public Node Parent { get; set; }
