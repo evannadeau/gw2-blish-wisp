@@ -101,7 +101,7 @@ namespace Wisp.UserInterface.Windows
             // suggestions). An open-book glyph in the Unavailable padlock's grey and padding.
             var storyTab = new Tab(
                 contentsManager.GetTexture("story_tab_icon.png"),
-                () => new StoryView(storyService, achievementService, inspectorWindowManager),
+                () => new StoryView(storyService, achievementService, inspectorWindowManager, achievementTrackerService, textureService),
                 "Story");
 
             // Settings tab: Blish's own settings view over the module's settings, so every setting

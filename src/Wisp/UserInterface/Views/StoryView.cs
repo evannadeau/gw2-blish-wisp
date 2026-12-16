@@ -8,6 +8,7 @@ using System.Linq;
 using System.Text;
 using Wisp.Interfaces;
 using Wisp.Models;
+using Wisp.Services;
 using Wisp.UserInterface.Controls;
 using UiStyle = Wisp.UserInterface.UiStyle;
 
@@ -29,6 +30,7 @@ namespace Wisp.UserInterface.Views
         private readonly IStoryService storyService;
         private readonly IAchievementService achievementService;
         private readonly IInspectorWindowManager inspectorWindowManager;
+        private readonly IAchievementTrackerService achievementTrackerService;
         private readonly StoryTreeContext context = new StoryTreeContext();
         private readonly List<Node> roots = new List<Node>();
 
@@ -72,12 +74,15 @@ namespace Wisp.UserInterface.Views
         private bool settingScroll;
         private int scrollGeneration;
 
-        public StoryView(IStoryService storyService, IAchievementService achievementService, IInspectorWindowManager inspectorWindowManager)
+        public StoryView(IStoryService storyService, IAchievementService achievementService, IInspectorWindowManager inspectorWindowManager, IAchievementTrackerService achievementTrackerService, ITextureService textureService)
         {
             this.storyService = storyService;
             this.achievementService = achievementService;
             this.inspectorWindowManager = inspectorWindowManager;
+            this.achievementTrackerService = achievementTrackerService;
             this.context.AchievementService = achievementService;
+            this.context.TrackedIcon = textureService.GetRefTexture("track_enabled.png");
+            this.context.UntrackedIcon = textureService.GetRefTexture("track_disabled.png");
         }
 
         protected override void Build(Container buildPanel)
@@ -173,6 +178,8 @@ namespace Wisp.UserInterface.Views
             };
 
             this.storyService.Changed += this.Changed;
+            this.achievementTrackerService.AchievementTracked += this.Tracker_Changed;
+            this.achievementTrackerService.AchievementUntracked += this.Tracker_Changed;
             this.Render();
             _ = this.storyService.RequestCharacterProgressAsync();
         }
@@ -180,6 +187,8 @@ namespace Wisp.UserInterface.Views
         protected override void Unload()
         {
             this.storyService.Changed -= this.Changed;
+            this.achievementTrackerService.AchievementTracked -= this.Tracker_Changed;
+            this.achievementTrackerService.AchievementUntracked -= this.Tracker_Changed;
 
             if (this.scrollbar != null)
             {
@@ -205,6 +214,19 @@ namespace Wisp.UserInterface.Views
 
         // Changed is raised off the main thread; controls are touched only on it.
         private void Changed() => GameService.Overlay.QueueMainThreadUpdate(gameTime => this.Render());
+
+        // Untracked can be raised off the main thread too.
+        private void Tracker_Changed(int achievementId) => GameService.Overlay.QueueMainThreadUpdate(gameTime => this.SyncEyes(achievementId));
+
+        // One achievement can sit under several stories.
+        private void SyncEyes(int achievementId)
+        {
+            var tracked = this.achievementTrackerService.IsBeingTracked(achievementId);
+            foreach (var node in this.AllNodes().Where(n => n.Kind == StoryTreeRowKind.Achievement && n.AchievementId == achievementId && n.Row != null))
+            {
+                node.Row.Tracked = tracked;
+            }
+        }
 
         private void Render()
         {
@@ -524,22 +546,30 @@ namespace Wisp.UserInterface.Views
                         storyNode.Children.Add(group);
                     }
 
+                    // 0.5.0: a My Story story (the branching ones) folds all its quests under one row.
+                    var questParent = storyNode;
+                    if (story.IsBranching && story.Quests.Count > 0)
+                    {
+                        questParent = new Node { Kind = StoryTreeRowKind.QuestGroup, Key = "quests:" + story.Id, Story = story, Parent = storyNode, Order = order++ };
+                        storyNode.Children.Add(questParent);
+                    }
+
                     // 0.3.3: quests on the character's path in order, then one folded group for the
                     // branches it provably didn't take. NotTaken is only ever set on branching stories.
                     foreach (var quest in story.Quests.Where(q => !q.NotTaken))
                     {
-                        storyNode.Children.Add(new Node { Kind = StoryTreeRowKind.Quest, Key = "quest:" + quest.Id, Quest = quest, Parent = storyNode, Order = order++ });
+                        questParent.Children.Add(new Node { Kind = StoryTreeRowKind.Quest, Key = "quest:" + quest.Id, Quest = quest, Parent = questParent, Order = order++ });
                     }
 
                     if (story.NotTakenCount > 0)
                     {
-                        var group = new Node { Kind = StoryTreeRowKind.PathGroup, Key = "paths:" + story.Id, Story = story, Parent = storyNode, Order = order++ };
+                        var group = new Node { Kind = StoryTreeRowKind.PathGroup, Key = "paths:" + story.Id, Story = story, Parent = questParent, Order = order++ };
                         foreach (var quest in story.Quests.Where(q => q.NotTaken))
                         {
                             group.Children.Add(new Node { Kind = StoryTreeRowKind.Quest, Key = "quest:" + quest.Id, Quest = quest, Parent = group, Order = order++ });
                         }
 
-                        storyNode.Children.Add(group);
+                        questParent.Children.Add(group);
                     }
 
                     seasonNode.Children.Add(storyNode);
@@ -556,6 +586,8 @@ namespace Wisp.UserInterface.Views
                 row.Toggled -= this.Row_Toggled;
                 row.PinClicked -= this.Row_PinClicked;
                 row.AchievementClicked -= this.Row_AchievementClicked;
+                row.EyeClicked -= this.Row_EyeClicked;
+                row.TrackUnfinishedClicked -= this.Row_TrackUnfinishedClicked;
                 row.Dispose();
             }
 
@@ -568,8 +600,8 @@ namespace Wisp.UserInterface.Views
 
         private static IEnumerable<Node> Descendants(Node node) => new[] { node }.Concat(node.Children.SelectMany(Descendants));
 
-        // A story's quest nodes, those in its "Other paths" group included.
-        private static IEnumerable<Node> QuestNodes(Node story) => story.Children.Where(c => c.Kind != StoryTreeRowKind.AchievementGroup).SelectMany(c => c.Kind == StoryTreeRowKind.PathGroup ? c.Children : new List<Node> { c });
+        // A story's quest nodes, those in its "Quests" and "Other paths" groups included.
+        private static IEnumerable<Node> QuestNodes(Node story) => Descendants(story).Where(n => n.Kind == StoryTreeRowKind.Quest);
 
         // Walks the model and shows exactly the rows that should show, making any missing ones.
         private void ApplyVisibility()
@@ -624,23 +656,7 @@ namespace Wisp.UserInterface.Views
                                 continue;
                             }
 
-                            if (child.Kind == StoryTreeRowKind.PathGroup)
-                            {
-                                var groupMatch = questMatchOnly && child.Children.Any(quests.Contains);
-                                var groupVisible = storyOpen && (!questMatchOnly || groupMatch);
-                                var groupOpen = groupVisible && this.IsExpanded(child, groupMatch);
-                                created |= this.Show(child, groupVisible, groupOpen, canExpand: child.Children.Count > 0);
-
-                                foreach (var quest in child.Children)
-                                {
-                                    created |= this.Show(quest, groupOpen && (!questMatchOnly || quests.Contains(quest)), false, canExpand: false);
-                                }
-
-                                continue;
-                            }
-
-                            var questVisible = storyOpen && (!questMatchOnly || quests.Contains(child));
-                            created |= this.Show(child, questVisible, false, canExpand: false);
+                            created |= this.ShowQuests(child, storyOpen, questMatchOnly, quests);
                         }
                     }
                 }
@@ -656,6 +672,28 @@ namespace Wisp.UserInterface.Views
             }
 
             this.listPanel.RecalculateLayout();
+        }
+
+        // A quest row, or a "Quests" / "Other paths" group with what's under it. Under a filter that
+        // only matched quests, just the matches show, and the groups holding them open.
+        private bool ShowQuests(Node node, bool parentOpen, bool questMatchOnly, List<Node> matches)
+        {
+            if (node.Kind == StoryTreeRowKind.Quest)
+            {
+                return this.Show(node, parentOpen && (!questMatchOnly || matches.Contains(node)), false, canExpand: false);
+            }
+
+            var groupMatch = questMatchOnly && Descendants(node).Any(matches.Contains);
+            var visible = parentOpen && (!questMatchOnly || groupMatch);
+            var open = visible && this.IsExpanded(node, groupMatch);
+            var created = this.Show(node, visible, open, canExpand: node.Children.Count > 0);
+
+            foreach (var child in node.Children)
+            {
+                created |= this.ShowQuests(child, open, questMatchOnly, matches);
+            }
+
+            return created;
         }
 
         // Returns true when a row had to be made.
@@ -674,10 +712,12 @@ namespace Wisp.UserInterface.Views
             var created = false;
             if (node.Row is null)
             {
-                var depth = node.Kind == StoryTreeRowKind.Season ? 0
-                    : node.Kind == StoryTreeRowKind.Story ? 1
-                    : node.Parent?.Kind == StoryTreeRowKind.PathGroup || node.Parent?.Kind == StoryTreeRowKind.AchievementGroup ? 3
-                    : 2;
+                var depth = 0;
+                for (var parent = node.Parent; parent != null; parent = parent.Parent)
+                {
+                    depth++;
+                }
+
                 node.Row = new StoryTreeRow(this.context, node.Kind, depth)
                 {
                     Width = this.rowWidth,
@@ -689,11 +729,14 @@ namespace Wisp.UserInterface.Views
                     AchievementId = node.AchievementId,
                     RelatedAchievementIds = node.AchievementIds,
                     BasicTooltipText = Tooltip(node),
+                    Tracked = node.Kind == StoryTreeRowKind.Achievement && this.achievementTrackerService.IsBeingTracked(node.AchievementId),
                     Parent = this.listPanel,
                 };
                 node.Row.Toggled += this.Row_Toggled;
                 node.Row.PinClicked += this.Row_PinClicked;
                 node.Row.AchievementClicked += this.Row_AchievementClicked;
+                node.Row.EyeClicked += this.Row_EyeClicked;
+                node.Row.TrackUnfinishedClicked += this.Row_TrackUnfinishedClicked;
                 created = true;
             }
 
@@ -778,10 +821,41 @@ namespace Wisp.UserInterface.Views
             }
         }
 
+        // 0.5.0: only asks the tracker; the eye changes when the tracker's event comes back.
+        private void Row_EyeClicked(StoryTreeRow row)
+        {
+            if (this.achievementTrackerService.IsBeingTracked(row.AchievementId))
+            {
+                this.achievementTrackerService.RemoveAchievement(row.AchievementId);
+            }
+            else if (!this.achievementTrackerService.TrackAchievement(row.AchievementId))
+            {
+                ScreenNotification.ShowNotification("You can have a maximum of 15 achievements tracked concurrently.\n Untrack one to add a new one.");
+            }
+        }
+
+        private void Row_TrackUnfinishedClicked(StoryTreeRow row)
+        {
+            if (this.achievementService.ApiStatus != AchievementApiStatus.Ok)
+            {
+                ScreenNotification.ShowNotification("Achievement progress hasn't loaded yet, so nothing was tracked");
+                return;
+            }
+
+            var result = StoryTracking.TrackUnfinished(
+                row.RelatedAchievementIds,
+                id => this.achievementService.AchievementsById.ContainsKey(id) && !this.achievementService.HasFinishedAchievement(id),
+                this.achievementTrackerService);
+
+            Logger.GetLogger<StoryView>().Info($"Story tab: track unfinished for story {row.Story?.Id}: {result.Tracked} tracked, {result.LeftOut} left out by the cap.");
+            ScreenNotification.ShowNotification(StoryTracking.Describe(result));
+        }
+
         private void SetAll(bool open)
         {
             // 0.4.0: related achievement groups are left out: expand all would make close to 2,000 rows.
-            var nodes = this.AllNodes().Where(n => n.Kind != StoryTreeRowKind.Quest && n.Kind != StoryTreeRowKind.Achievement && n.Kind != StoryTreeRowKind.AchievementGroup && n.Children.Count > 0).ToList();
+            // 0.5.0: so are My Story's quest groups, which stay hidden until opened one by one.
+            var nodes = this.AllNodes().Where(n => n.Kind != StoryTreeRowKind.Quest && n.Kind != StoryTreeRowKind.Achievement && n.Kind != StoryTreeRowKind.AchievementGroup && !(open && n.Kind == StoryTreeRowKind.QuestGroup) && n.Children.Count > 0).ToList();
             foreach (var node in nodes)
             {
                 this.storyService.SessionExpandState[node.Key] = open;
@@ -840,11 +914,13 @@ namespace Wisp.UserInterface.Views
 
                     lines.Append(Wrap("Counts are quests on record: the API can't tell finished from in progress."));
                     return lines.ToString();
+                case StoryTreeRowKind.QuestGroup:
+                    return "Click to expand or collapse.\n" + Wrap("This story's quests.");
                 case StoryTreeRowKind.AchievementGroup:
-                    return "Click to expand or collapse.\n" + Wrap("Achievements tied to this story, matched by name to the GW2 API's achievement categories (the API has no direct link). "
+                    return "Click to expand or collapse.\n" + Wrap("\"Track unfinished\" adds the ones you haven't completed to the Target List, in order, as far as there's room.") + "\n" + Wrap("Achievements tied to this story, matched by name to the GW2 API's achievement categories (the API has no direct link). "
                         + "Ticks come from your account's achievement progress.");
                 case StoryTreeRowKind.Achievement:
-                    return "Click to open it in the Inspector.\n" + Wrap("A filled square is done, a half-filled one is in progress (from your account's achievement progress).");
+                    return "Click to open it in the Inspector. Click the eye to track or untrack it.\n" + Wrap("A filled square is done, a half-filled one is in progress (from your account's achievement progress).");
                 case StoryTreeRowKind.PathGroup:
                     return "Click to expand or collapse.\n" + Wrap("Quests on branches this character didn't take: at a choice, a quest on another branch is on record and none on these.");
                 default:
