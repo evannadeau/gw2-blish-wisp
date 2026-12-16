@@ -32,6 +32,8 @@ namespace Wisp.UserInterface.Controls
         private const int EyeSize = 18;
         private const int EyeSlot = EyeSize + 8;
         private const int TrackButtonWidth = 118;
+        private const int QuestSideWidth = 170;
+        private const int QuestButtonTop = 19;
 
         private static readonly Color DoneColor = new Color(120, 200, 120);
 
@@ -49,7 +51,7 @@ namespace Wisp.UserInterface.Controls
             this.Depth = depth;
             this.Height = kind == StoryTreeRowKind.Season ? SeasonHeight
                 : kind == StoryTreeRowKind.Story ? StoryHeight
-                : kind == StoryTreeRowKind.QuestGroup || kind == StoryTreeRowKind.PathGroup || kind == StoryTreeRowKind.AchievementGroup ? GroupHeight
+                : kind == StoryTreeRowKind.DoneGroup || kind == StoryTreeRowKind.QuestGroup || kind == StoryTreeRowKind.PathGroup || kind == StoryTreeRowKind.AchievementGroup ? GroupHeight
                 : kind == StoryTreeRowKind.Achievement ? AchievementHeight
                 : QuestHeight;
             this.MouseEntered += (s, e) => this.hovering = true;
@@ -71,7 +73,7 @@ namespace Wisp.UserInterface.Controls
 
         public StoryTreeRowKind Kind { get; }
 
-        public int Depth { get; }
+        public int Depth { get; set; }
 
         // Position in the flattened tree; the list panel sorts its rows by this.
         public int Order { get; set; }
@@ -84,7 +86,8 @@ namespace Wisp.UserInterface.Controls
 
         public QuestProgress Quest { get; set; }
 
-        // 0.4.0: the achievement an Achievement row shows, and the ids an AchievementGroup row counts.
+        // 0.4.0: the achievement an Achievement row shows, and the ids an AchievementGroup or Done row counts
+        // (the group's in the order shown).
         public int AchievementId { get; set; }
 
         public IReadOnlyList<int> RelatedAchievementIds { get; set; }
@@ -109,7 +112,26 @@ namespace Wisp.UserInterface.Controls
 
         private bool MouseInEyeArea => this.Kind == StoryTreeRowKind.Achievement && this.RelativeMousePosition.X >= this.Width - EyeSlot;
 
-        private bool MouseInTrackArea => this.Kind == StoryTreeRowKind.AchievementGroup && this.RelativeMousePosition.X >= this.Width - TrackButtonWidth;
+        // The group row's button, or a quest row's under its count.
+        private bool MouseInTrackArea => this.RelativeMousePosition.X >= this.Width - TrackButtonWidth
+            && (this.Kind == StoryTreeRowKind.AchievementGroup
+                || (this.Kind == StoryTreeRowKind.Quest && this.RelativeMousePosition.Y >= QuestButtonTop && this.OpenAchievementCount() > 0));
+
+        private bool HasQuestAchievements => this.Kind == StoryTreeRowKind.Quest && this.RelatedAchievementIds?.Count > 0;
+
+        // How many of the row's achievements are still to do; all of them until progress is in.
+        private int OpenAchievementCount()
+        {
+            var service = this.context.AchievementService;
+            var known = service != null && service.ApiStatus == AchievementApiStatus.Ok;
+            var count = 0;
+            foreach (var id in this.RelatedAchievementIds ?? Array.Empty<int>())
+            {
+                count += known && service.HasFinishedAchievement(id) ? 0 : 1;
+            }
+
+            return count;
+        }
 
         // No eye until the achievement is known: the Target List can't make a row without its data.
         private bool HasEye => this.context.AchievementService?.AchievementsById.ContainsKey(this.AchievementId) ?? false;
@@ -168,10 +190,13 @@ namespace Wisp.UserInterface.Controls
                     this.PaintStory(spriteBatch, bounds, x);
                     break;
                 case StoryTreeRowKind.QuestGroup:
-                    this.PaintGroup(spriteBatch, bounds, x, "Quests", this.Story?.Quests.Count ?? 0);
+                    this.PaintGroup(spriteBatch, bounds, x, "Quests (this character)", CountOfQuests(this.Story?.Quests.Count ?? 0));
                     break;
                 case StoryTreeRowKind.PathGroup:
-                    this.PaintGroup(spriteBatch, bounds, x, "Other paths (not taken)", this.Story?.NotTakenCount ?? 0);
+                    this.PaintGroup(spriteBatch, bounds, x, "Other paths (not taken)", CountOfQuests(this.Story?.NotTakenCount ?? 0));
+                    break;
+                case StoryTreeRowKind.DoneGroup:
+                    this.PaintGroup(spriteBatch, bounds, x, $"Done ({this.RelatedAchievementIds?.Count ?? 0})", null);
                     break;
                 case StoryTreeRowKind.AchievementGroup:
                     this.PaintAchievementGroup(spriteBatch, bounds, x);
@@ -262,8 +287,10 @@ namespace Wisp.UserInterface.Controls
         }
 
         // 0.3.3: the folded "Other paths (not taken)" row under a branching story.
-        // 0.5.0: also the folded "Quests" row of a My Story story.
-        private void PaintGroup(SpriteBatch spriteBatch, Rectangle bounds, int x, string label, int count)
+        private static string CountOfQuests(int count) => count == 1 ? "1 quest" : $"{count} quests";
+
+        // 0.5.0: also a story's "Quests" row, and (0.6.0) an achievements group's "Done" row.
+        private void PaintGroup(SpriteBatch spriteBatch, Rectangle bounds, int x, string label, string count)
         {
             var color = UiStyle.TextMuted;
             this.PaintChevron(spriteBatch, x + 4, (bounds.Height - 9) / 2, color);
@@ -271,10 +298,10 @@ namespace Wisp.UserInterface.Controls
             var textX = x + ChevronSlot + 4;
             var nameWidth = Math.Max(40, bounds.Width - textX - CountWidth - 8);
             this.DrawShadowed(spriteBatch, this.Trim(label, nameWidth, UiStyle.BodyFont), UiStyle.BodyFont, new Rectangle(textX, 0, nameWidth, bounds.Height), color);
-            this.DrawShadowed(spriteBatch, count == 1 ? "1 quest" : $"{count} quests", UiStyle.BodyFont, new Rectangle(bounds.Width - CountWidth - 6, 0, CountWidth, bounds.Height), color, HorizontalAlignment.Right);
+            this.DrawShadowed(spriteBatch, count, UiStyle.BodyFont, new Rectangle(bounds.Width - CountWidth - 6, 0, CountWidth, bounds.Height), color, HorizontalAlignment.Right);
         }
 
-        // 0.4.0: "Related achievements (N, M done)". Counted at paint time, so it updates when the
+        // 0.4.0: "Achievements (account)" and its counts. Counted at paint time, so it updates when the
         // account's progress lands without a rebuild.
         private void PaintAchievementGroup(SpriteBatch spriteBatch, Rectangle bounds, int x)
         {
@@ -284,7 +311,7 @@ namespace Wisp.UserInterface.Controls
             var ids = this.RelatedAchievementIds ?? Array.Empty<int>();
             var service = this.context.AchievementService;
             var progressKnown = service != null && service.ApiStatus == AchievementApiStatus.Ok;
-            var label = $"Related achievements ({ids.Count})";
+            var label = $"Achievements (account) · {ids.Count}";
             if (progressKnown)
             {
                 var done = 0;
@@ -293,19 +320,14 @@ namespace Wisp.UserInterface.Controls
                     done += service.HasFinishedAchievement(id) ? 1 : 0;
                 }
 
-                label = $"Related achievements ({ids.Count}, {done} done)";
+                label = $"Achievements (account) · {done} of {ids.Count} done";
             }
 
             var textX = x + ChevronSlot + 4;
             var nameWidth = Math.Max(40, bounds.Width - textX - TrackButtonWidth - 8);
             this.DrawShadowed(spriteBatch, this.Trim(label, nameWidth, UiStyle.BodyFont), UiStyle.BodyFont, new Rectangle(textX, 0, nameWidth, bounds.Height), color);
 
-            // Muted until progress is in: without it, finished ones can't be told from unfinished.
-            var overButton = progressKnown && this.hovering && this.MouseInTrackArea;
-            var buttonColor = !progressKnown ? UiStyle.TextMuted : overButton ? UiStyle.TextPrimary : UiStyle.TextSecondary;
-            var button = new Rectangle(bounds.Width - TrackButtonWidth, 3, TrackButtonWidth - 6, bounds.Height - 6);
-            spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, button, overButton ? UiStyle.CardBackgroundHover : UiStyle.CardBackground);
-            this.DrawShadowed(spriteBatch, "Track unfinished", UiStyle.BodyFont, button, buttonColor, HorizontalAlignment.Center);
+            this.PaintTrackButton(spriteBatch, new Rectangle(bounds.Width - TrackButtonWidth, 3, TrackButtonWidth - 6, bounds.Height - 6), "Track unfinished", progressKnown);
         }
 
         // 0.4.0: one related achievement: done/partial/to-do marker (only once the account's progress is
@@ -392,7 +414,13 @@ namespace Wisp.UserInterface.Controls
             }
 
             var textX = x + ChevronSlot + 4;
-            var width = Math.Max(40, bounds.Width - textX - 8);
+            var sideWidth = this.HasQuestAchievements ? QuestSideWidth : 0;
+            var width = Math.Max(40, bounds.Width - textX - sideWidth - 8);
+            if (this.HasQuestAchievements)
+            {
+                this.PaintQuestAchievements(spriteBatch, bounds, x);
+            }
+
             var title = $"Lv {quest.Level}  {quest.Name}";
             this.DrawShadowed(spriteBatch, this.Trim(title, width, UiStyle.BodyFont), UiStyle.BodyFont, new Rectangle(textX, 0, width, 19), (quest.Done ? UiStyle.TextPrimary : UiStyle.TextSecondary) * dim);
 
@@ -401,6 +429,36 @@ namespace Wisp.UserInterface.Controls
             {
                 this.DrawShadowed(spriteBatch, this.Trim(goal, width, UiStyle.BodyFont), UiStyle.BodyFont, new Rectangle(textX, 18, width, 18), UiStyle.TextMuted * dim);
             }
+        }
+
+        // 0.6.0: a quest with achievements: a chevron in the indent, "N achievements to do" and, while
+        // there are any, "Track these".
+        private void PaintQuestAchievements(SpriteBatch spriteBatch, Rectangle bounds, int x)
+        {
+            this.PaintChevron(spriteBatch, x - 12, 6, UiStyle.Accent);
+
+            var open = this.OpenAchievementCount();
+            var service = this.context.AchievementService;
+            var known = service != null && service.ApiStatus == AchievementApiStatus.Ok;
+            var total = this.RelatedAchievementIds.Count;
+            var label = !known ? (total == 1 ? "1 achievement" : $"{total} achievements")
+                : open == 0 ? "achievements done"
+                : open == 1 ? "1 achievement to do" : $"{open} achievements to do";
+            this.DrawShadowed(spriteBatch, label, UiStyle.BodyFont, new Rectangle(bounds.Width - QuestSideWidth - 6, 0, QuestSideWidth, 19), known && open == 0 ? UiStyle.TextMuted : UiStyle.Accent, HorizontalAlignment.Right);
+
+            if (open > 0)
+            {
+                this.PaintTrackButton(spriteBatch, new Rectangle(bounds.Width - TrackButtonWidth, QuestButtonTop + 1, TrackButtonWidth - 6, bounds.Height - QuestButtonTop - 2), "Track these", known);
+            }
+        }
+
+        // Muted until progress is in: without it, finished ones can't be told from unfinished.
+        private void PaintTrackButton(SpriteBatch spriteBatch, Rectangle button, string text, bool progressKnown)
+        {
+            var over = progressKnown && this.hovering && this.MouseInTrackArea;
+            var color = !progressKnown ? UiStyle.TextMuted : over ? UiStyle.TextPrimary : UiStyle.TextSecondary;
+            spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, button, over ? UiStyle.CardBackgroundHover : UiStyle.CardBackground);
+            this.DrawShadowed(spriteBatch, text, UiStyle.BodyFont, button, color, HorizontalAlignment.Center);
         }
 
         // Right-pointing when collapsed, down when expanded: rows of a 9px-tall triangle.
@@ -486,12 +544,15 @@ namespace Wisp.UserInterface.Controls
         // 0.3.3: groups a branching story's quests on branches the character didn't take.
         PathGroup,
 
-        // 0.4.0: a story's "Related achievements" group and its rows.
+        // 0.4.0: a story's "Achievements (account)" group and its rows.
         AchievementGroup,
         Achievement,
 
-        // 0.5.0: folds a My Story story's quests.
+        // 0.5.0: a story's "Quests (this character)" row.
         QuestGroup,
+
+        // 0.6.0: the completed ones inside an achievements group.
+        DoneGroup,
     }
 
     // Shared by every row of one tree: what's selected right now, read at paint time so a pin change

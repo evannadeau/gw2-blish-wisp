@@ -59,6 +59,8 @@ namespace Wisp.UserInterface.Windows
             IStoryService storyService,
             IInspectorWindowManager inspectorWindowManager,
             Blish_HUD.Settings.SettingEntry<int> hereCap,
+            Blish_HUD.Settings.SettingEntry<Wisp.Models.StorySortOrder> storySort,
+            IBitAlignmentService bitAlignmentService,
             Action openTrackedWindow,
             Blish_HUD.Settings.SettingCollection moduleSettings)
             : base(
@@ -101,7 +103,7 @@ namespace Wisp.UserInterface.Windows
             // suggestions). An open-book glyph in the Unavailable padlock's grey and padding.
             var storyTab = new Tab(
                 contentsManager.GetTexture("story_tab_icon.png"),
-                () => new StoryView(storyService, achievementService, inspectorWindowManager, achievementTrackerService, textureService),
+                () => new StoryView(storyService, achievementService, inspectorWindowManager, achievementTrackerService, textureService, bitAlignmentService, storySort),
                 "Story");
 
             // Settings tab: Blish's own settings view over the module's settings, so every setting
