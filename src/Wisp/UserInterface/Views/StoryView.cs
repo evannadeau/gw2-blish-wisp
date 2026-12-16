@@ -29,6 +29,7 @@ namespace Wisp.UserInterface.Views
 
         private const string SortDefaultText = "Default order";
         private const string SortClosestText = "Closest to done";
+        private const string SortStoryText = "Story order";
 
         // Shorter filters would match most of 2,000 achievements and make a row for each.
         private const int MinAchievementFilter = 3;
@@ -171,6 +172,7 @@ namespace Wisp.UserInterface.Views
             };
             this.sortDropdown.Items.Add(SortDefaultText);
             this.sortDropdown.Items.Add(SortClosestText);
+            this.sortDropdown.Items.Add(SortStoryText);
             this.sortDropdown.SelectedItem = SortText(this.sortOrder.Value);
             this.sortDropdown.ValueChanged += this.SortDropdown_ValueChanged;
 
@@ -271,16 +273,28 @@ namespace Wisp.UserInterface.Views
             }
         }
 
-        private static string SortText(StorySortOrder order) => order == StorySortOrder.ClosestToDone ? SortClosestText : SortDefaultText;
+        private static string SortText(StorySortOrder order)
+            => order == StorySortOrder.ClosestToDone ? SortClosestText : order == StorySortOrder.StoryOrder ? SortStoryText : SortDefaultText;
 
         // Picking from the list only sets the setting; the Settings tab can change it too.
         private void SortDropdown_ValueChanged(object sender, ValueChangedEventArgs e)
-            => this.sortOrder.Value = e.CurrentValue == SortClosestText ? StorySortOrder.ClosestToDone : StorySortOrder.DefaultOrder;
+            => this.sortOrder.Value = e.CurrentValue == SortClosestText ? StorySortOrder.ClosestToDone
+                : e.CurrentValue == SortStoryText ? StorySortOrder.StoryOrder
+                : StorySortOrder.DefaultOrder;
 
         private void SortOrder_SettingChanged(object sender, ValueChangedEventArgs<StorySortOrder> e)
         {
             this.sortDropdown.SelectedItem = SortText(e.NewValue);
-            this.Progress_Changed();
+
+            // Visibility too, even with nothing to move yet: it asks for the text story order goes by.
+            GameService.Overlay.QueueMainThreadUpdate(gameTime =>
+            {
+                this.Rearrange();
+                if (this.listPanel?.Parent != null)
+                {
+                    this.ApplyVisibility();
+                }
+            });
         }
 
         // Progress events arrive off the main thread.
@@ -326,12 +340,11 @@ namespace Wisp.UserInterface.Views
         private bool Arrange(Node owner)
         {
             var known = this.achievementService.ApiStatus == AchievementApiStatus.Ok;
-            var closest = known && this.sortOrder.Value == StorySortOrder.ClosestToDone;
             var (open, done) = StoryNesting.Layout(
                 owner.AchievementIds,
                 this.objectiveHintService.ChildIdsOf,
                 id => known && this.achievementService.HasFinishedAchievement(id),
-                closest ? this.ProgressShare : (Func<int, double>)null);
+                this.SortKey(owner));
 
             var signature = Signature(open) + "/" + Signature(done);
             if (owner.Signature == signature)
@@ -436,6 +449,116 @@ namespace Wisp.UserInterface.Views
             }
 
             return share;
+        }
+
+        // What a list's unfinished rows sort by, highest first; null keeps the default order.
+        private Func<int, double> SortKey(Node owner)
+        {
+            if (this.sortOrder.Value == StorySortOrder.StoryOrder)
+            {
+                return this.StoryShare(owner);
+            }
+
+            return this.sortOrder.Value == StorySortOrder.ClosestToDone && this.achievementService.ApiStatus == AchievementApiStatus.Ok
+                ? this.ProgressShare
+                : (Func<int, double>)null;
+        }
+
+        // Story order: the rank negated. Quests are matched by the API's text; until that is fetched the
+        // wiki's lists alone decide.
+        private Func<int, double> StoryShare(Node owner)
+        {
+            var achievements = new List<(int Id, string Name, string Description, string Requirement)>();
+            foreach (var id in this.WithDescendants(owner.AchievementIds))
+            {
+                if (this.bitAlignmentService.TryGetCachedAchievement(id, out var api))
+                {
+                    achievements.Add((id, api.Name, api.Description, api.Requirement));
+                }
+            }
+
+            // The matching is all regex, so it is redone only when more text has arrived.
+            if (owner.QuestIndex != null && owner.QuestIndexFrom == achievements.Count)
+            {
+                return this.StoryShare(owner, owner.QuestIndex);
+            }
+
+            // Quests are in play order.
+            var quests = owner.Story.Quests.Select(q => (q.Id, q.Name)).ToList();
+            var matches = StoryQuestMatch.Match(quests, achievements);
+            var questIndex = new Dictionary<int, int>();
+            for (var i = 0; i < quests.Count; i++)
+            {
+                if (matches.TryGetValue(quests[i].Id, out var ids))
+                {
+                    foreach (var id in ids.Where(id => !questIndex.ContainsKey(id)))
+                    {
+                        questIndex[id] = i;
+                    }
+                }
+            }
+
+            owner.QuestIndex = questIndex;
+            owner.QuestIndexFrom = achievements.Count;
+            return this.StoryShare(owner, questIndex);
+        }
+
+        private Func<int, double> StoryShare(Node owner, IReadOnlyDictionary<int, int> questIndex)
+        {
+            var ranks = StoryOrdering.StoryRanks(owner.AchievementIds, this.objectiveHintService.ChildIdsOf, id => questIndex.TryGetValue(id, out var index) ? index : (int?)null);
+            return id => ranks.TryGetValue(id, out var rank) ? -rank : double.MinValue;
+        }
+
+        private IReadOnlyList<int> WithDescendants(IReadOnlyList<int> ids)
+        {
+            var all = ids.Distinct().ToList();
+            var seen = new HashSet<int>(all);
+            for (var i = 0; i < all.Count; i++)
+            {
+                all.AddRange((this.objectiveHintService.ChildIdsOf(all[i]) ?? Array.Empty<int>()).Where(seen.Add).ToList());
+            }
+
+            return all;
+        }
+
+        // Story order needs the API's text for an open group, which under the story in effect can show
+        // before anything else has fetched it.
+        private void FetchForStoryOrder(Node group)
+        {
+            if (this.sortOrder.Value != StorySortOrder.StoryOrder || group.FetchRequested)
+            {
+                return;
+            }
+
+            var ids = this.WithDescendants(group.AchievementIds).Where(id => !this.bitAlignmentService.TryGetCachedAchievement(id, out _)).ToList();
+            if (ids.Count == 0)
+            {
+                return;
+            }
+
+            group.FetchRequested = true;
+            _ = Task.Run(async () =>
+            {
+                var fetched = 0;
+                try
+                {
+                    fetched = (await this.bitAlignmentService.GetAchievementsAsync(ids)).Count;
+                }
+                catch (Exception ex)
+                {
+                    Logger.GetLogger<StoryView>().Warn(ex, "Story tab: couldn't fetch achievements to put in story order.");
+                }
+
+                GameService.Overlay.QueueMainThreadUpdate(gameTime =>
+                {
+                    // Nothing came back: the next expand or collapse tries again.
+                    group.FetchRequested = fetched > 0;
+                    if (fetched > 0)
+                    {
+                        this.Rearrange();
+                    }
+                });
+            });
         }
 
         // The list panel shows rows by Order: tree order, top to bottom.
@@ -885,6 +1008,11 @@ namespace Wisp.UserInterface.Views
                                 var achievementsOpen = achievementsVisible && this.IsExpanded(child, hits.Shown.Count > 0);
                                 created |= this.Show(child, achievementsVisible, achievementsOpen, canExpand: true);
                                 created |= this.ShowAchievements(child, achievementsOpen, matchOnly ? hits.Shown : null, hits.Open);
+                                if (achievementsOpen)
+                                {
+                                    this.FetchForStoryOrder(child);
+                                }
+
 
                                 continue;
                             }
@@ -1267,8 +1395,12 @@ namespace Wisp.UserInterface.Views
                 return;
             }
 
-            // A parent stands for its children.
-            var ids = StoryNesting.TrackIds(row.RelatedAchievementIds, this.objectiveHintService.ChildIdsOf, this.achievementService.HasFinishedAchievement);
+            // A parent stands for its children, taken in the order they're shown, so the cap keeps the top ones.
+            var owner = this.AllNodes().FirstOrDefault(n => n.Row == row);
+            var ids = StoryNesting.TrackIds(
+                row.RelatedAchievementIds,
+                StoryNesting.Sorted(this.objectiveHintService.ChildIdsOf, owner is null ? null : this.SortKey(owner)),
+                this.achievementService.HasFinishedAchievement);
 
             var result = StoryTracking.TrackUnfinished(
                 ids,
@@ -1461,9 +1593,15 @@ namespace Wisp.UserInterface.Views
 
             public string Signature { get; set; }
 
+            // 0.7.1: for story order, achievement id -> earliest quest, and how many texts it came from.
+            public Dictionary<int, int> QuestIndex { get; set; }
+
+            public int QuestIndexFrom { get; set; }
+
             public IReadOnlyList<int> ShownIds { get; set; }
 
-            // 0.6.0: on a story node, whether its quests have their achievements yet.
+            // 0.6.0: on a story node, whether its quests have their achievements yet. FetchRequested is
+            // also set on an achievements group while (or once) story order has fetched for it.
             public bool QuestsMatched { get; set; }
 
             public bool FetchRequested { get; set; }

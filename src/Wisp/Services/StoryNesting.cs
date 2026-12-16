@@ -54,6 +54,10 @@ namespace Wisp.Services
             return ids.SelectMany(id => Leaves(id, childIdsOf, isDone, seen)).Distinct().ToList();
         }
 
+        // The children in the order the rows are sorted; with no key, as listed.
+        public static Func<int, IReadOnlyList<int>> Sorted(Func<int, IReadOnlyList<int>> childIdsOf, Func<int, double> key)
+            => key is null ? childIdsOf : id => childIdsOf(id)?.OrderByDescending(key).ToList();
+
         private static (IReadOnlyList<NestedAchievement> Open, IReadOnlyList<NestedAchievement> Done) Level(
             IEnumerable<int> ids, HashSet<int> above, Func<int, IReadOnlyList<int>> childIdsOf, Func<int, bool> isDone, Func<int, double> share)
         {

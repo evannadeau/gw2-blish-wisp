@@ -5,5 +5,6 @@ namespace Wisp.Models
     {
         DefaultOrder,
         ClosestToDone,
+        StoryOrder,
     }
 }
