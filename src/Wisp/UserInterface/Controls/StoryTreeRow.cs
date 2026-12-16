@@ -32,6 +32,8 @@ namespace Wisp.UserInterface.Controls
         private const int EyeSize = 18;
         private const int EyeSlot = EyeSize + 8;
         private const int TrackButtonWidth = 118;
+        private const int QuestSideWidth = 170;
+        private const int QuestButtonTop = 19;
 
         private static readonly Color DoneColor = new Color(120, 200, 120);
 
@@ -110,7 +112,26 @@ namespace Wisp.UserInterface.Controls
 
         private bool MouseInEyeArea => this.Kind == StoryTreeRowKind.Achievement && this.RelativeMousePosition.X >= this.Width - EyeSlot;
 
-        private bool MouseInTrackArea => this.Kind == StoryTreeRowKind.AchievementGroup && this.RelativeMousePosition.X >= this.Width - TrackButtonWidth;
+        // The group row's button, or a quest row's under its count.
+        private bool MouseInTrackArea => this.RelativeMousePosition.X >= this.Width - TrackButtonWidth
+            && (this.Kind == StoryTreeRowKind.AchievementGroup
+                || (this.Kind == StoryTreeRowKind.Quest && this.RelativeMousePosition.Y >= QuestButtonTop && this.OpenAchievementCount() > 0));
+
+        private bool HasQuestAchievements => this.Kind == StoryTreeRowKind.Quest && this.RelatedAchievementIds?.Count > 0;
+
+        // How many of the row's achievements are still to do; all of them until progress is in.
+        private int OpenAchievementCount()
+        {
+            var service = this.context.AchievementService;
+            var known = service != null && service.ApiStatus == AchievementApiStatus.Ok;
+            var count = 0;
+            foreach (var id in this.RelatedAchievementIds ?? Array.Empty<int>())
+            {
+                count += known && service.HasFinishedAchievement(id) ? 0 : 1;
+            }
+
+            return count;
+        }
 
         // No eye until the achievement is known: the Target List can't make a row without its data.
         private bool HasEye => this.context.AchievementService?.AchievementsById.ContainsKey(this.AchievementId) ?? false;
@@ -306,12 +327,7 @@ namespace Wisp.UserInterface.Controls
             var nameWidth = Math.Max(40, bounds.Width - textX - TrackButtonWidth - 8);
             this.DrawShadowed(spriteBatch, this.Trim(label, nameWidth, UiStyle.BodyFont), UiStyle.BodyFont, new Rectangle(textX, 0, nameWidth, bounds.Height), color);
 
-            // Muted until progress is in: without it, finished ones can't be told from unfinished.
-            var overButton = progressKnown && this.hovering && this.MouseInTrackArea;
-            var buttonColor = !progressKnown ? UiStyle.TextMuted : overButton ? UiStyle.TextPrimary : UiStyle.TextSecondary;
-            var button = new Rectangle(bounds.Width - TrackButtonWidth, 3, TrackButtonWidth - 6, bounds.Height - 6);
-            spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, button, overButton ? UiStyle.CardBackgroundHover : UiStyle.CardBackground);
-            this.DrawShadowed(spriteBatch, "Track unfinished", UiStyle.BodyFont, button, buttonColor, HorizontalAlignment.Center);
+            this.PaintTrackButton(spriteBatch, new Rectangle(bounds.Width - TrackButtonWidth, 3, TrackButtonWidth - 6, bounds.Height - 6), "Track unfinished", progressKnown);
         }
 
         // 0.4.0: one related achievement: done/partial/to-do marker (only once the account's progress is
@@ -398,7 +414,13 @@ namespace Wisp.UserInterface.Controls
             }
 
             var textX = x + ChevronSlot + 4;
-            var width = Math.Max(40, bounds.Width - textX - 8);
+            var sideWidth = this.HasQuestAchievements ? QuestSideWidth : 0;
+            var width = Math.Max(40, bounds.Width - textX - sideWidth - 8);
+            if (this.HasQuestAchievements)
+            {
+                this.PaintQuestAchievements(spriteBatch, bounds, x);
+            }
+
             var title = $"Lv {quest.Level}  {quest.Name}";
             this.DrawShadowed(spriteBatch, this.Trim(title, width, UiStyle.BodyFont), UiStyle.BodyFont, new Rectangle(textX, 0, width, 19), (quest.Done ? UiStyle.TextPrimary : UiStyle.TextSecondary) * dim);
 
@@ -407,6 +429,36 @@ namespace Wisp.UserInterface.Controls
             {
                 this.DrawShadowed(spriteBatch, this.Trim(goal, width, UiStyle.BodyFont), UiStyle.BodyFont, new Rectangle(textX, 18, width, 18), UiStyle.TextMuted * dim);
             }
+        }
+
+        // 0.6.0: a quest with achievements: a chevron in the indent, "N achievements to do" and, while
+        // there are any, "Track these".
+        private void PaintQuestAchievements(SpriteBatch spriteBatch, Rectangle bounds, int x)
+        {
+            this.PaintChevron(spriteBatch, x - 12, 6, UiStyle.Accent);
+
+            var open = this.OpenAchievementCount();
+            var service = this.context.AchievementService;
+            var known = service != null && service.ApiStatus == AchievementApiStatus.Ok;
+            var total = this.RelatedAchievementIds.Count;
+            var label = !known ? (total == 1 ? "1 achievement" : $"{total} achievements")
+                : open == 0 ? "achievements done"
+                : open == 1 ? "1 achievement to do" : $"{open} achievements to do";
+            this.DrawShadowed(spriteBatch, label, UiStyle.BodyFont, new Rectangle(bounds.Width - QuestSideWidth - 6, 0, QuestSideWidth, 19), known && open == 0 ? UiStyle.TextMuted : UiStyle.Accent, HorizontalAlignment.Right);
+
+            if (open > 0)
+            {
+                this.PaintTrackButton(spriteBatch, new Rectangle(bounds.Width - TrackButtonWidth, QuestButtonTop + 1, TrackButtonWidth - 6, bounds.Height - QuestButtonTop - 2), "Track these", known);
+            }
+        }
+
+        // Muted until progress is in: without it, finished ones can't be told from unfinished.
+        private void PaintTrackButton(SpriteBatch spriteBatch, Rectangle button, string text, bool progressKnown)
+        {
+            var over = progressKnown && this.hovering && this.MouseInTrackArea;
+            var color = !progressKnown ? UiStyle.TextMuted : over ? UiStyle.TextPrimary : UiStyle.TextSecondary;
+            spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, button, over ? UiStyle.CardBackgroundHover : UiStyle.CardBackground);
+            this.DrawShadowed(spriteBatch, text, UiStyle.BodyFont, button, color, HorizontalAlignment.Center);
         }
 
         // Right-pointing when collapsed, down when expanded: rows of a 9px-tall triangle.
