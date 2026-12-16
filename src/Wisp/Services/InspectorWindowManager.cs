@@ -27,6 +27,8 @@ namespace Wisp.Services
         private readonly IFormattedLabelHtmlService formattedLabelHtmlService;
         private readonly IExternalImageService externalImageService;
         private readonly IAchievementTrackerService achievementTrackerService;
+        private readonly IObjectiveHintService objectiveHintService;
+        private readonly ITextureService textureService;
         private readonly List<InspectorWindow> pinnedWindows = new List<InspectorWindow>();
 
         // ArranPell, 2026-09-13: windows Update() hid for the world-map-open rule, not by the user closing
@@ -49,8 +51,12 @@ namespace Wisp.Services
             ICurrentMapService currentMapService,
             IFormattedLabelHtmlService formattedLabelHtmlService,
             IExternalImageService externalImageService,
-            IAchievementTrackerService achievementTrackerService)
+            IAchievementTrackerService achievementTrackerService,
+            IObjectiveHintService objectiveHintService,
+            ITextureService textureService)
         {
+            this.objectiveHintService = objectiveHintService;
+            this.textureService = textureService;
             this.graphicsService = graphicsService;
             this.contentsManager = contentsManager;
             this.achievementService = achievementService;
@@ -129,6 +135,8 @@ namespace Wisp.Services
                 this.formattedLabelHtmlService,
                 this.externalImageService,
                 this.achievementTrackerService,
+                this.objectiveHintService,
+                this.textureService,
                 this,
                 isDefault: true)
             {

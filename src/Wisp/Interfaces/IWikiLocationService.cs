@@ -24,6 +24,9 @@ namespace Wisp.Interfaces
         // one tier better, through GetRemainingOnMap, and checking again here would double-count it.
         bool HasAreaOnlyRemaining(int achievementId, int mapId);
 
+        // Every unfinished row with a coordinate or a place name, whatever map it's on.
+        IReadOnlyList<(int Bit, Microsoft.Xna.Framework.Vector2? Continent, IReadOnlyList<string> PlaceNames)> GetRemainingEverywhere(int achievementId);
+
         // Sectors on this map named by a wiki row of this achievement whose step is finished (by the API
         // or by a manual tick). Unlabelled pack pins inside one of these belong to a finished step.
         IReadOnlyList<Wisp.Models.MapSector> GetFinishedSectorsOnMap(int achievementId, int mapId);

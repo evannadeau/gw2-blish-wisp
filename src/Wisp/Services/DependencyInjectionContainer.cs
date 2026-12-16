@@ -70,6 +70,9 @@ namespace Wisp.Services
 
         public IWikiLocationService WikiLocationService { get; private set; }
 
+        // 0.7.0: parent achievements and "go to <map>".
+        public IObjectiveHintService ObjectiveHintService { get; private set; }
+
         // 0.2.0: the Story tab's data -- public story data plus the current character's quest ids.
         public IStoryService StoryService { get; private set; }
 
@@ -105,6 +108,9 @@ namespace Wisp.Services
             this.GatheredPinService = new GatheredPinService(this.directoriesManager, this.logger);
             this.NearestObjectiveService = new NearestObjectiveService(this.MarkerPackIndexService, this.AchievementService, this.BitAlignmentService, this.WikiLocationService, this.CurrentMapService, this.DismissedPinService, this.GatheredPinService, this.logger);
 
+            var mapCatalogService = new MapCatalogService(this.gw2ApiManager, this.logger);
+            this.ObjectiveHintService = new ObjectiveHintService(this.AchievementService, this.BitAlignmentService, this.NearestObjectiveService, this.WikiLocationService, this.WikiSubpageDataService, this.MarkerPackIndexService, this.CurrentMapService, mapCatalogService);
+
             // Phase 31: constructed before HereService, which takes it as a dependency.
             var hereExclusionService = new HereExclusionService(this.logger);
             this.HereExclusionService = hereExclusionService;
@@ -127,8 +133,8 @@ namespace Wisp.Services
             var huntService = new HuntService(this.PathingBridge, this.MarkerPackIndexService, this.AchievementTrackerService, this.CurrentMapService, huntMode, this.logger);
             this.HuntService = huntService;
 
-            this.AchievementCardFactory = new AchievementCardFactory(this.AchievementTrackerService, this.AchievementService, this.TextureService, this.HuntService, this.NearestObjectiveService, this.CurrentMapService);
-            this.InspectorWindowManager = new InspectorWindowManager(this.graphicsService, this.contentsManager, this.AchievementService, this.WikiSubpageDataService, this.BitAlignmentService, this.HuntService, this.NearestObjectiveService, this.DismissedPinService, this.CurrentMapService, this.FormattedLabelHtmlService, this.ExternalImageService, this.AchievementTrackerService);
+            this.AchievementCardFactory = new AchievementCardFactory(this.AchievementTrackerService, this.AchievementService, this.TextureService, this.HuntService, this.NearestObjectiveService, this.CurrentMapService, this.ObjectiveHintService);
+            this.InspectorWindowManager = new InspectorWindowManager(this.graphicsService, this.contentsManager, this.AchievementService, this.WikiSubpageDataService, this.BitAlignmentService, this.HuntService, this.NearestObjectiveService, this.DismissedPinService, this.CurrentMapService, this.FormattedLabelHtmlService, this.ExternalImageService, this.AchievementTrackerService, this.ObjectiveHintService, this.TextureService);
             this.AchievementItemOverviewFactory = new AchievementItemOverviewFactory(this.AchievementCardFactory, this.AchievementService, this.BitAlignmentService);
             this.PersistenceService = new PersistenceService(this.directoriesManager, achievementTrackerService, this.logger, achievementService, this.HuntService, this.HereExclusionService, this.DismissedPinService, this.StoryService, autoSave);
 
@@ -141,6 +147,9 @@ namespace Wisp.Services
             // with it so a slow pack parse doesn't compete with achievement data for the module's
             // startup I/O.
             _ = Task.Run(() => this.MarkerPackIndexService.LoadAsync(cancellationToken), cancellationToken);
+
+            // Fetched up front so cards built later can already name other maps.
+            _ = Task.Run(() => mapCatalogService.LoadAsync(cancellationToken), cancellationToken);
 
             // Before the data load so the saved pins and seen quest ids are in place for the first compute.
             this.StoryService.LoadState(this.PersistenceService);

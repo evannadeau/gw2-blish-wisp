@@ -234,6 +234,7 @@ namespace Wisp
                     this.dependencyInjectionContainer.CurrentMapService,
                     this.dependencyInjectionContainer.HereService,
                     this.dependencyInjectionContainer.HereExclusionService,
+                    this.dependencyInjectionContainer.ObjectiveHintService,
                     this.hereCap,
                     this.logger,
                     this.OpenOverview)

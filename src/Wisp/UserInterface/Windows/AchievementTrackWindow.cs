@@ -60,6 +60,7 @@ namespace Wisp.UserInterface.Windows
         private readonly IPersistenceService persistenceService;
         private readonly ISessionSummaryService sessionSummaryService;
         private readonly INearestObjectiveService nearestObjectiveService;
+        private readonly IObjectiveHintService objectiveHintService;
         private readonly IMarkerPackIndexService markerPackIndexService;
         private readonly ICurrentMapService currentMapService;
         private readonly IHereService hereService;
@@ -118,6 +119,7 @@ namespace Wisp.UserInterface.Windows
             ICurrentMapService currentMapService,
             IHereService hereService,
             IHereExclusionService hereExclusionService,
+            IObjectiveHintService objectiveHintService,
             SettingEntry<int> hereCap,
             Logger logger,
             Action openOverview)
@@ -134,6 +136,7 @@ namespace Wisp.UserInterface.Windows
             this.currentMapService = currentMapService;
             this.hereService = hereService;
             this.hereExclusionService = hereExclusionService;
+            this.objectiveHintService = objectiveHintService;
             this.hereCap = hereCap;
             this.logger = logger;
             this.openOverview = openOverview;
@@ -871,13 +874,19 @@ namespace Wisp.UserInterface.Windows
             var player = GameService.Gw2Mumble.PlayerCharacter.Position;
             var nearest = this.nearestObjectiveService.GetRemaining(achievementId, mapId, player);
             var top = nearest.Count > 0 ? nearest[0] : null;
+            ObjectiveHint hint = null;
 
-            if (top is null)
+            if (this.achievementService.AchievementsById.TryGetValue(achievementId, out var entry)
+                && (top is null || this.objectiveHintService.Meta(entry) != null))
             {
-                var guidance = this.nearestObjectiveService.GetGuidance(achievementId, mapId);
-                rowControls.NextLabel.Text = guidance.Tier == GuidanceTier.Area ? "somewhere on this map" : "no route on this map";
+                hint = this.objectiveHintService.Describe(entry, mapId);
+            }
+
+            if (hint != null || top is null)
+            {
+                rowControls.NextLabel.Text = StringUtils.TrimNameToWidth(hint?.Text ?? string.Empty, Math.Max(rowControls.NextLabel.Width - 10, 20));
                 UiStyle.ApplyShadow(rowControls.NextLabel, UiStyle.Rank);
-                rowControls.NextLabel.BasicTooltipText = null;
+                rowControls.NextLabel.BasicTooltipText = hint?.Tooltip ?? hint?.Text;
             }
             else
             {

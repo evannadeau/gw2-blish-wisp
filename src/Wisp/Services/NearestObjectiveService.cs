@@ -109,6 +109,61 @@ namespace Wisp.Services
             return result.OrderBy(r => r.DistanceMetres).ToList();
         }
 
+        public IReadOnlyList<(int MapId, int Bit, bool Strong)> RemainingEverywhere(int achievementId, IReadOnlyList<MapArea> maps)
+        {
+            var result = new List<(int MapId, int Bit, bool Strong)>();
+
+            if (this.achievementService.HasFinishedAchievement(achievementId))
+            {
+                return result;
+            }
+
+            if (this.markerPackIndexService.TryGet(achievementId, out var route))
+            {
+                foreach (var objective in route.Objectives)
+                {
+                    if (objective.Bit >= 0)
+                    {
+                        if (!this.achievementService.HasFinishedBitIndex(achievementId, objective.Bit))
+                        {
+                            result.Add((objective.MapId, objective.Bit, true));
+                        }
+                    }
+                    else if (!this.dismissedPinService.IsDismissed(achievementId, objective) && !this.gatheredPinService.IsGathered(objective.Guid))
+                    {
+                        result.Add((objective.MapId, -1, false));
+                    }
+                }
+            }
+
+            foreach (var row in this.wikiLocationService.GetRemainingEverywhere(achievementId))
+            {
+                if (row.Continent.HasValue)
+                {
+                    var map = MapPoints.Resolve(maps, row.Continent.Value.X, row.Continent.Value.Y);
+
+                    if (map != null)
+                    {
+                        result.Add((map.Id, row.Bit, true));
+                    }
+
+                    continue;
+                }
+
+                // A place name only says which map when it is a map's own name (not a sector's).
+                var named = maps.Where(m => m.IsPublic && row.PlaceNames != null && row.PlaceNames.Contains(m.Name, System.StringComparer.OrdinalIgnoreCase))
+                    .OrderBy(m => m.Id)
+                    .FirstOrDefault();
+
+                if (named != null)
+                {
+                    result.Add((named.Id, row.Bit, true));
+                }
+            }
+
+            return result;
+        }
+
         // Phase 26. Lives here rather than in a service of its own because it answers the same question
         // from the same data as GetRemaining -- "what's left on this map, and how well do we know it" --
         // and splitting them would put the tagged/untagged rule back in two places.

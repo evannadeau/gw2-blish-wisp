@@ -59,6 +59,7 @@ namespace Wisp.UserInterface.Controls
             IHuntService huntService,
             INearestObjectiveService nearestObjectiveService,
             ICurrentMapService currentMapService,
+            IObjectiveHintService objectiveHintService,
             string icon,
             GuidanceInfo guidance,
             IHereCardActions hereCardActions,
@@ -90,9 +91,14 @@ namespace Wisp.UserInterface.Controls
 
             this.progress = AchievementProgress.Get(achievementService, achievement, nearest);
 
-            if (nearest.Count == 0)
+            // A parent achievement says what's left in achievements, not in places on the map.
+            var hint = nearest.Count == 0 || objectiveHintService.Meta(achievement) != null
+                ? objectiveHintService.Describe(achievement, currentMapService.MapId)
+                : null;
+
+            if (hint != null)
             {
-                this.placeText = "no route on this map";
+                this.placeText = hint.Text;
                 this.placeIsBold = false;
             }
             else
@@ -121,7 +127,7 @@ namespace Wisp.UserInterface.Controls
                 this.Click += this.AchievementCard_Click;
             }
 
-            this.BasicTooltipText = this.progress.RemainingText;
+            this.BasicTooltipText = hint != null ? hint.Tooltip ?? (nearest.Count == 0 ? this.progress.RemainingText : null) : this.progress.RemainingText;
 
             this.achievementTrackerService.AchievementTracked += this.Tracker_AchievementTracked;
             this.achievementTrackerService.AchievementUntracked += this.Tracker_AchievementUntracked;
