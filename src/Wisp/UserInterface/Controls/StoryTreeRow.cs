@@ -49,7 +49,7 @@ namespace Wisp.UserInterface.Controls
             this.Depth = depth;
             this.Height = kind == StoryTreeRowKind.Season ? SeasonHeight
                 : kind == StoryTreeRowKind.Story ? StoryHeight
-                : kind == StoryTreeRowKind.QuestGroup || kind == StoryTreeRowKind.PathGroup || kind == StoryTreeRowKind.AchievementGroup ? GroupHeight
+                : kind == StoryTreeRowKind.DoneGroup || kind == StoryTreeRowKind.QuestGroup || kind == StoryTreeRowKind.PathGroup || kind == StoryTreeRowKind.AchievementGroup ? GroupHeight
                 : kind == StoryTreeRowKind.Achievement ? AchievementHeight
                 : QuestHeight;
             this.MouseEntered += (s, e) => this.hovering = true;
@@ -71,7 +71,7 @@ namespace Wisp.UserInterface.Controls
 
         public StoryTreeRowKind Kind { get; }
 
-        public int Depth { get; }
+        public int Depth { get; set; }
 
         // Position in the flattened tree; the list panel sorts its rows by this.
         public int Order { get; set; }
@@ -84,7 +84,8 @@ namespace Wisp.UserInterface.Controls
 
         public QuestProgress Quest { get; set; }
 
-        // 0.4.0: the achievement an Achievement row shows, and the ids an AchievementGroup row counts.
+        // 0.4.0: the achievement an Achievement row shows, and the ids an AchievementGroup or Done row counts
+        // (the group's in the order shown).
         public int AchievementId { get; set; }
 
         public IReadOnlyList<int> RelatedAchievementIds { get; set; }
@@ -168,10 +169,13 @@ namespace Wisp.UserInterface.Controls
                     this.PaintStory(spriteBatch, bounds, x);
                     break;
                 case StoryTreeRowKind.QuestGroup:
-                    this.PaintGroup(spriteBatch, bounds, x, "Quests", this.Story?.Quests.Count ?? 0);
+                    this.PaintGroup(spriteBatch, bounds, x, "Quests (this character)", CountOfQuests(this.Story?.Quests.Count ?? 0));
                     break;
                 case StoryTreeRowKind.PathGroup:
-                    this.PaintGroup(spriteBatch, bounds, x, "Other paths (not taken)", this.Story?.NotTakenCount ?? 0);
+                    this.PaintGroup(spriteBatch, bounds, x, "Other paths (not taken)", CountOfQuests(this.Story?.NotTakenCount ?? 0));
+                    break;
+                case StoryTreeRowKind.DoneGroup:
+                    this.PaintGroup(spriteBatch, bounds, x, $"Done ({this.RelatedAchievementIds?.Count ?? 0})", null);
                     break;
                 case StoryTreeRowKind.AchievementGroup:
                     this.PaintAchievementGroup(spriteBatch, bounds, x);
@@ -262,8 +266,10 @@ namespace Wisp.UserInterface.Controls
         }
 
         // 0.3.3: the folded "Other paths (not taken)" row under a branching story.
-        // 0.5.0: also the folded "Quests" row of a My Story story.
-        private void PaintGroup(SpriteBatch spriteBatch, Rectangle bounds, int x, string label, int count)
+        private static string CountOfQuests(int count) => count == 1 ? "1 quest" : $"{count} quests";
+
+        // 0.5.0: also a story's "Quests" row, and (0.6.0) an achievements group's "Done" row.
+        private void PaintGroup(SpriteBatch spriteBatch, Rectangle bounds, int x, string label, string count)
         {
             var color = UiStyle.TextMuted;
             this.PaintChevron(spriteBatch, x + 4, (bounds.Height - 9) / 2, color);
@@ -271,10 +277,10 @@ namespace Wisp.UserInterface.Controls
             var textX = x + ChevronSlot + 4;
             var nameWidth = Math.Max(40, bounds.Width - textX - CountWidth - 8);
             this.DrawShadowed(spriteBatch, this.Trim(label, nameWidth, UiStyle.BodyFont), UiStyle.BodyFont, new Rectangle(textX, 0, nameWidth, bounds.Height), color);
-            this.DrawShadowed(spriteBatch, count == 1 ? "1 quest" : $"{count} quests", UiStyle.BodyFont, new Rectangle(bounds.Width - CountWidth - 6, 0, CountWidth, bounds.Height), color, HorizontalAlignment.Right);
+            this.DrawShadowed(spriteBatch, count, UiStyle.BodyFont, new Rectangle(bounds.Width - CountWidth - 6, 0, CountWidth, bounds.Height), color, HorizontalAlignment.Right);
         }
 
-        // 0.4.0: "Related achievements (N, M done)". Counted at paint time, so it updates when the
+        // 0.4.0: "Achievements (account)" and its counts. Counted at paint time, so it updates when the
         // account's progress lands without a rebuild.
         private void PaintAchievementGroup(SpriteBatch spriteBatch, Rectangle bounds, int x)
         {
@@ -284,7 +290,7 @@ namespace Wisp.UserInterface.Controls
             var ids = this.RelatedAchievementIds ?? Array.Empty<int>();
             var service = this.context.AchievementService;
             var progressKnown = service != null && service.ApiStatus == AchievementApiStatus.Ok;
-            var label = $"Related achievements ({ids.Count})";
+            var label = $"Achievements (account) · {ids.Count}";
             if (progressKnown)
             {
                 var done = 0;
@@ -293,7 +299,7 @@ namespace Wisp.UserInterface.Controls
                     done += service.HasFinishedAchievement(id) ? 1 : 0;
                 }
 
-                label = $"Related achievements ({ids.Count}, {done} done)";
+                label = $"Achievements (account) · {done} of {ids.Count} done";
             }
 
             var textX = x + ChevronSlot + 4;
@@ -486,12 +492,15 @@ namespace Wisp.UserInterface.Controls
         // 0.3.3: groups a branching story's quests on branches the character didn't take.
         PathGroup,
 
-        // 0.4.0: a story's "Related achievements" group and its rows.
+        // 0.4.0: a story's "Achievements (account)" group and its rows.
         AchievementGroup,
         Achievement,
 
-        // 0.5.0: folds a My Story story's quests.
+        // 0.5.0: a story's "Quests (this character)" row.
         QuestGroup,
+
+        // 0.6.0: the completed ones inside an achievements group.
+        DoneGroup,
     }
 
     // Shared by every row of one tree: what's selected right now, read at paint time so a pin change
