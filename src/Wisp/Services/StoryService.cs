@@ -93,6 +93,9 @@ namespace Wisp.Services
         private volatile bool demand;
         private volatile bool characterLoading;
         private volatile bool characterFailed;
+        private volatile bool refreshing;
+        private readonly object refreshLock = new object();
+        private Task refreshTask = Task.CompletedTask;
         private bool? lastLoggedPermission;
         private volatile IReadOnlyDictionary<int, QuestOrder> questOrder;
         private volatile IReadOnlyDictionary<int, QuestLinks> questPaths;
@@ -145,6 +148,8 @@ namespace Wisp.Services
         public StoryProgressSnapshot Snapshot { get; private set; }
 
         public event Action Changed;
+
+        public bool IsRefreshing => this.refreshing;
 
         public IReadOnlyDictionary<int, IReadOnlyList<int>> StoryAchievements => this.storyAchievements;
 
@@ -240,6 +245,105 @@ namespace Wisp.Services
             this.subtokenWaitExpired = true;
             this.logger.Info("Story: no API subtoken after the wait; the Story tab will say no API key reached Wisp.");
             this.RaiseChanged();
+        }
+
+        // 0.8.3: the Refresh button. A click while one is running joins it rather than stacking another.
+        public Task RefreshAsync()
+        {
+            lock (this.refreshLock)
+            {
+                if (!this.refreshing)
+                {
+                    this.refreshing = true;
+                    this.refreshTask = Task.Run(this.RunRefreshAsync);
+                }
+
+                return this.refreshTask;
+            }
+        }
+
+        private async Task RunRefreshAsync()
+        {
+            try
+            {
+                this.RaiseChanged();
+                this.logger.Info("Story: Refresh: downloading the data files again, then this character's quests.");
+
+                if (this.data is null)
+                {
+                    // Nothing loaded yet (or the first load failed): the whole load, not just the files.
+                    await this.LoadDataAsync(forceRefresh: true, this.disposeCts.Token);
+                }
+                else
+                {
+                    await this.dataLock.WaitAsync(this.disposeCts.Token);
+                    try
+                    {
+                        await this.LoadDataFilesAsync(forceRefresh: true, this.disposeCts.Token);
+                    }
+                    finally
+                    {
+                        _ = this.dataLock.Release();
+                    }
+
+                    // Before the quest fetch, so the new files show even if that fails or can't run.
+                    await this.RecomputeSnapshotAsync();
+                }
+
+                await this.RequestCharacterProgressAsync(force: true);
+            }
+            catch (OperationCanceledException)
+            {
+                // Module disabled mid-refresh.
+            }
+            catch (Exception ex)
+            {
+                this.logger.Warn(ex, "Story: Refresh failed; keeping what's shown.");
+            }
+            finally
+            {
+                this.refreshing = false;
+                this.RaiseChanged();
+            }
+        }
+
+        // The shown character's snapshot again, from the quest ids already held, under the current data files.
+        private async Task RecomputeSnapshotAsync()
+        {
+            await this.characterLock.WaitAsync(this.disposeCts.Token);
+            try
+            {
+                var name = this.CharacterName;
+                if (name is null || this.Snapshot?.CharacterName != name)
+                {
+                    return;
+                }
+
+                var ids = this.characterCache.TryGetValue(name, out var memory) ? memory.Ids : this.ReadDiskQuests(name)?.Ids;
+                if (ids is null)
+                {
+                    return;
+                }
+
+                var race = GameService.Gw2Mumble.IsAvailable ? GameService.Gw2Mumble.PlayerCharacter.Race.ToString() : null;
+                var snapshot = StoryProgressCalculator.Compute(this.data, ids, name, race, this.questOrder, this.UnownedSeasonIds(), this.questPaths, this.questUnavailable);
+
+                lock (this.snapshotLock)
+                {
+                    if (name != this.CharacterName)
+                    {
+                        return;
+                    }
+
+                    this.Snapshot = snapshot;
+                }
+
+                this.RaiseChanged();
+            }
+            finally
+            {
+                _ = this.characterLock.Release();
+            }
         }
 
         public async Task RequestCharacterProgressAsync(bool force = false)
@@ -696,12 +800,7 @@ namespace Wisp.Services
 
                 if (this.data != null)
                 {
-                    await this.LoadQuestOrderAsync(forceRefresh, cancellationToken);
-                    await this.LoadQuestPathsAsync(forceRefresh, cancellationToken);
-                    await this.LoadQuestUnavailableAsync(forceRefresh, cancellationToken);
-                    await this.LoadStoryAchievementsAsync(forceRefresh, cancellationToken);
-                    await this.LoadWikiOrderAsync(forceRefresh, cancellationToken);
-                    await this.LoadStoryInstancesAsync(forceRefresh, cancellationToken);
+                    await this.LoadDataFilesAsync(forceRefresh, cancellationToken);
                 }
             }
             finally
@@ -721,6 +820,17 @@ namespace Wisp.Services
                 _ = Task.Run(() => this.RequestCharacterProgressAsync());
             }
         }
+
+        // The wisp-data files, all at once: an unreachable server then costs one timeout, not six.
+        // Call with dataLock held. Each keeps its own copy when its download fails.
+        private Task LoadDataFilesAsync(bool forceRefresh, CancellationToken cancellationToken)
+            => Task.WhenAll(
+                this.LoadQuestOrderAsync(forceRefresh, cancellationToken),
+                this.LoadQuestPathsAsync(forceRefresh, cancellationToken),
+                this.LoadQuestUnavailableAsync(forceRefresh, cancellationToken),
+                this.LoadStoryAchievementsAsync(forceRefresh, cancellationToken),
+                this.LoadWikiOrderAsync(forceRefresh, cancellationToken),
+                this.LoadStoryInstancesAsync(forceRefresh, cancellationToken));
 
         private async Task<StoryData> FetchDataAsync(CancellationToken cancellationToken)
         {

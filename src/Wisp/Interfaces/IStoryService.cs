@@ -67,5 +67,11 @@ namespace Wisp.Interfaces
         // this session, also skip Gw2Sharp's HTTP cache). Also marks that someone is looking, so
         // later character changes fetch too.
         Task RequestCharacterProgressAsync(bool force = false);
+
+        // 0.8.3: downloads the data files again, applies them, then fetches the character's quests. A call
+        // while one is running returns that one. A failed or unusable download keeps the copy held.
+        Task RefreshAsync();
+
+        bool IsRefreshing { get; }
     }
 }
