@@ -131,9 +131,9 @@ namespace Wisp.UserInterface.Views
                 Text = "Refresh",
                 Width = 90,
                 Location = new Point(width - 100, 2),
-                BasicTooltipText = "Fetch this character's quests again.",
+                BasicTooltipText = "Download the latest story data and fetch this character's quests again.",
             };
-            this.refreshButton.Click += (s, e) => _ = this.storyService.RequestCharacterProgressAsync(force: true);
+            this.refreshButton.Click += (s, e) => _ = this.storyService.RefreshAsync();
 
             this.selectionLabel = new Label()
             {
@@ -602,7 +602,9 @@ namespace Wisp.UserInterface.Views
             var snapshot = this.storyService.Snapshot;
             var selection = this.storyService.Selection;
 
-            this.refreshButton.Enabled = status == StoryStatus.Ok || status == StoryStatus.CharacterFetchFailed;
+            // The data files can be fetched again without a key or character, so most states allow it.
+            this.refreshButton.Enabled = !this.storyService.IsRefreshing
+                && status != StoryStatus.LoadingData && status != StoryStatus.LoadingCharacter;
             this.headerLabel.Text = name is null ? "Story: no character" : $"Story: {name}";
 
             var stale = snapshot is null || snapshot.CharacterName != name;
