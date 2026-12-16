@@ -451,6 +451,32 @@ namespace Wisp.UserInterface.Views
             return share;
         }
 
+        // An open list is laid out afresh, as its text may have arrived since it was last arranged. True
+        // when rows moved, so the panel needs sorting.
+        private bool LayOutOpened(Node owner)
+        {
+            var moved = this.Arrange(owner);
+            if (moved)
+            {
+                this.Renumber();
+            }
+
+            this.FetchForStoryOrder(owner);
+            return moved;
+        }
+
+        // Each parent's children in the order its rows are laid out, done ones last.
+        private static Dictionary<int, IReadOnlyList<int>> LaidOutChildren(Node owner)
+            => Descendants(owner)
+                .Where(n => n.Kind == StoryTreeRowKind.Achievement && n.Children.Count > 0)
+                .GroupBy(n => n.AchievementId)
+                .ToDictionary(
+                    g => g.Key,
+                    g => (IReadOnlyList<int>)g.First().Children
+                        .SelectMany(c => c.Kind == StoryTreeRowKind.DoneGroup ? c.Children : Enumerable.Repeat(c, 1))
+                        .Select(c => c.AchievementId)
+                        .ToList());
+
         // What a list's unfinished rows sort by, highest first; null keeps the default order.
         private Func<int, double> SortKey(Node owner)
         {
@@ -521,8 +547,8 @@ namespace Wisp.UserInterface.Views
             return all;
         }
 
-        // Story order needs the API's text for an open group, which under the story in effect can show
-        // before anything else has fetched it.
+        // Story order needs the API's text for everything in an open list, parents' children included,
+        // which nothing else may have fetched.
         private void FetchForStoryOrder(Node group)
         {
             if (this.sortOrder.Value != StorySortOrder.StoryOrder || group.FetchRequested)
@@ -1007,12 +1033,8 @@ namespace Wisp.UserInterface.Views
                                 var achievementsVisible = storyVisible && (storyOpen || inEffect) && (!matchOnly || hits.Shown.Count > 0);
                                 var achievementsOpen = achievementsVisible && this.IsExpanded(child, hits.Shown.Count > 0);
                                 created |= this.Show(child, achievementsVisible, achievementsOpen, canExpand: true);
+                                created |= achievementsOpen && this.LayOutOpened(child);
                                 created |= this.ShowAchievements(child, achievementsOpen, matchOnly ? hits.Shown : null, hits.Open);
-                                if (achievementsOpen)
-                                {
-                                    this.FetchForStoryOrder(child);
-                                }
-
 
                                 continue;
                             }
@@ -1211,7 +1233,9 @@ namespace Wisp.UserInterface.Views
                 var questVisible = parentOpen && (!questMatchOnly || matches.Contains(node));
                 var expandable = node.Children.Count > 0;
                 var questOpen = questVisible && expandable && this.IsExpanded(node, false);
-                return this.Show(node, questVisible, questOpen, canExpand: expandable)
+                var moved = questOpen && this.LayOutOpened(node);
+                return moved
+                    | this.Show(node, questVisible, questOpen, canExpand: expandable)
                     | this.ShowAchievements(node, questOpen);
             }
 
@@ -1395,11 +1419,27 @@ namespace Wisp.UserInterface.Views
                 return;
             }
 
-            // A parent stands for its children, taken in the order they're shown, so the cap keeps the top ones.
             var owner = this.AllNodes().FirstOrDefault(n => n.Row == row);
+            if (owner is null)
+            {
+                return;
+            }
+
+            // A folded list can be out of date: lay it out first, so what's tracked is what opening it shows.
+            if (this.Arrange(owner))
+            {
+                var anchor = this.CaptureScroll(row);
+                this.Renumber();
+                this.ApplyVisibility();
+                this.listPanel.SortChildren<StoryTreeRow>((a, b) => a.Order.CompareTo(b.Order));
+                this.RestoreScroll("track unfinished", anchor);
+            }
+
+            // A parent stands for its children, taken in the order of the rows, so the cap keeps the top ones.
+            var laidOut = LaidOutChildren(owner);
             var ids = StoryNesting.TrackIds(
-                row.RelatedAchievementIds,
-                StoryNesting.Sorted(this.objectiveHintService.ChildIdsOf, owner is null ? null : this.SortKey(owner)),
+                owner.ShownIds,
+                id => laidOut.TryGetValue(id, out var children) ? children : this.objectiveHintService.ChildIdsOf(id),
                 this.achievementService.HasFinishedAchievement);
 
             var result = StoryTracking.TrackUnfinished(
@@ -1601,7 +1641,7 @@ namespace Wisp.UserInterface.Views
             public IReadOnlyList<int> ShownIds { get; set; }
 
             // 0.6.0: on a story node, whether its quests have their achievements yet. FetchRequested is
-            // also set on an achievements group while (or once) story order has fetched for it.
+            // also set on an achievements list while (or once) story order has fetched for it.
             public bool QuestsMatched { get; set; }
 
             public bool FetchRequested { get; set; }
