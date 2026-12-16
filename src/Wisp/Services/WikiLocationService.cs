@@ -189,6 +189,23 @@ namespace Wisp.Services
             return false;
         }
 
+        public IReadOnlyList<(int Bit, Vector2? Continent, IReadOnlyList<string> PlaceNames)> GetRemainingEverywhere(int achievementId)
+        {
+            var result = new List<(int, Vector2?, IReadOnlyList<string>)>();
+
+            foreach (var row in this.GetRows(achievementId))
+            {
+                var bit = this.bitAlignmentService.MapRowToBit(achievementId, row.Row);
+
+                if (bit >= 0 && !this.achievementService.HasFinishedBitIndex(achievementId, bit))
+                {
+                    result.Add((bit, row.HasCoordinate ? new Vector2(row.ContinentX, row.ContinentY) : (Vector2?)null, row.PlaceNames));
+                }
+            }
+
+            return result;
+        }
+
         public IReadOnlyList<MapSector> GetFinishedSectorsOnMap(int achievementId, int mapId)
         {
             IReadOnlyList<MapSector> sectors = null;

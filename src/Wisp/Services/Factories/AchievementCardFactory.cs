@@ -15,14 +15,18 @@ namespace Wisp.Services.Factories
         private readonly INearestObjectiveService nearestObjectiveService;
         private readonly ICurrentMapService currentMapService;
 
+        private readonly IObjectiveHintService objectiveHintService;
+
         public AchievementCardFactory(
             IAchievementTrackerService achievementTrackerService,
             IAchievementService achievementService,
             ITextureService textureService,
             IHuntService huntService,
             INearestObjectiveService nearestObjectiveService,
-            ICurrentMapService currentMapService)
+            ICurrentMapService currentMapService,
+            IObjectiveHintService objectiveHintService)
         {
+            this.objectiveHintService = objectiveHintService;
             this.achievementTrackerService = achievementTrackerService;
             this.achievementService = achievementService;
             this.textureService = textureService;
@@ -40,6 +44,7 @@ namespace Wisp.Services.Factories
                 this.huntService,
                 this.nearestObjectiveService,
                 this.currentMapService,
+                this.objectiveHintService,
                 icon,
                 guidance,
                 hereCardActions,

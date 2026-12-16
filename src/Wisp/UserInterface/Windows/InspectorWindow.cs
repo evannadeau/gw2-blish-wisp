@@ -48,6 +48,10 @@ namespace Wisp.UserInterface.Windows
         private readonly IExternalImageService externalImageService;
         private readonly IAchievementTrackerService achievementTrackerService;
         private readonly IInspectorWindowManager manager;
+        private readonly IObjectiveHintService objectiveHintService;
+        private readonly ITextureService textureService;
+        // The child list's eyes, set from the tracker's events only.
+        private readonly Dictionary<int, Image> childEyes = new Dictionary<int, Image>();
 
         private AchievementTableEntry achievement;
         private int? objectiveIndex;
@@ -78,6 +82,8 @@ namespace Wisp.UserInterface.Windows
             IFormattedLabelHtmlService formattedLabelHtmlService,
             IExternalImageService externalImageService,
             IAchievementTrackerService achievementTrackerService,
+            IObjectiveHintService objectiveHintService,
+            ITextureService textureService,
             IInspectorWindowManager manager,
             bool isDefault)
         {
@@ -92,6 +98,8 @@ namespace Wisp.UserInterface.Windows
             this.externalImageService = externalImageService;
             this.achievementTrackerService = achievementTrackerService;
             this.manager = manager;
+            this.objectiveHintService = objectiveHintService;
+            this.textureService = textureService;
 
             var texture = contentsManager.GetTexture("window_blank.png");
             this.ConstructWindow(texture, new Rectangle(0, 0, WindowWidth, WindowHeight), new Rectangle(0, 30, WindowWidth, WindowHeight - 30));
@@ -133,6 +141,8 @@ namespace Wisp.UserInterface.Windows
 
             this.achievementService.PlayerAchievementsLoaded += this.AchievementService_DataOrStatusChanged;
             this.achievementService.ApiStatusChanged += this.AchievementService_DataOrStatusChanged;
+            this.achievementTrackerService.AchievementTracked += this.Tracker_Changed;
+            this.achievementTrackerService.AchievementUntracked += this.Tracker_Changed;
         }
 
         public override void PaintBeforeChildren(SpriteBatch spriteBatch, Rectangle bounds)
@@ -181,7 +191,7 @@ namespace Wisp.UserInterface.Windows
                     return;
                 }
 
-                if (this.achievementService.ApiStatus == this.builtApiStatus && this.chipSignature == this.ComputeChipSignature())
+                if (this.achievementService.ApiStatus == this.builtApiStatus && this.chipSignature == this.ComputeSignature())
                 {
                     return;
                 }
@@ -189,6 +199,40 @@ namespace Wisp.UserInterface.Windows
                 this.RebuildContent();
             });
         }
+
+        private void Tracker_Changed(int achievementId)
+            => GameService.Overlay.QueueMainThreadUpdate(gameTime => this.SyncChildEye(achievementId));
+
+        private void SyncChildEye(int achievementId)
+        {
+            if (this.disposed || !this.childEyes.TryGetValue(achievementId, out var eye))
+            {
+                return;
+            }
+
+            var tracked = this.achievementTrackerService.IsBeingTracked(achievementId);
+            eye.Texture = this.textureService.GetRefTexture(tracked ? "track_enabled.png" : "track_disabled.png");
+            eye.BasicTooltipText = tracked ? "Drop this" : "Target this";
+        }
+
+        // Everything a progress poll can change in the built content.
+        private string ComputeSignature()
+        {
+            if (this.achievement is null)
+            {
+                return string.Empty;
+            }
+
+            var meta = this.objectiveIndex.HasValue ? null : this.objectiveHintService.Meta(this.achievement);
+            var children = meta is null
+                ? string.Empty
+                : string.Join(",", meta.Children.Select(c => $"{c.Achievement.Id}:{c.Done}:{this.ChildProgressText(c.Achievement, c.Done)}"));
+
+            return this.ComputeChipSignature() + "|" + children;
+        }
+
+        private string ChildProgressText(AchievementTableEntry child, bool done)
+            => done ? "Done" : AchievementProgress.Get(this.achievementService, child).Text ?? string.Empty;
 
         private string ComputeChipSignature()
         {
@@ -205,12 +249,15 @@ namespace Wisp.UserInterface.Windows
             this.disposed = true;
             this.achievementService.PlayerAchievementsLoaded -= this.AchievementService_DataOrStatusChanged;
             this.achievementService.ApiStatusChanged -= this.AchievementService_DataOrStatusChanged;
+            this.achievementTrackerService.AchievementTracked -= this.Tracker_Changed;
+            this.achievementTrackerService.AchievementUntracked -= this.Tracker_Changed;
             base.DisposeControl();
         }
 
         private void RebuildContent()
         {
-            this.chipSignature = this.ComputeChipSignature();
+            this.chipSignature = this.ComputeSignature();
+            this.childEyes.Clear();
             this.contentPanel?.Dispose();
             this.builtApiStatus = this.achievementService.ApiStatus;
 
@@ -269,6 +316,7 @@ namespace Wisp.UserInterface.Windows
             }
 
             this.BuildNextLine(bitIndex: null);
+            this.BuildChildList(contentWidth);
             this.BuildActions(entryLink: null);
         }
 
@@ -774,13 +822,15 @@ namespace Wisp.UserInterface.Windows
             this.nextLineBitIndex = bitIndex;
             this.nextRefreshAccumulator = 0;
 
-            if (this.achievementService.PlayerAchievements is null || !this.nearestObjectiveService.HasAnyObjectives(this.achievement.Id))
+            if (this.achievementService.PlayerAchievements is null
+                || this.achievementService.HasFinishedAchievement(this.achievement.Id)
+                || (bitIndex.HasValue && this.objectiveHintService.Meta(this.achievement) != null))
             {
                 return;
             }
 
             var contentWidth = (this.contentPanel.ContentRegion.Width - ContentScrollbarAllowance);
-            var (text, hasTarget) = this.ComputeNextLine(bitIndex);
+            var (text, hasTarget, tooltip) = this.ComputeNextLine(bitIndex);
 
             this.nextLabel = new Label
             {
@@ -790,13 +840,14 @@ namespace Wisp.UserInterface.Windows
                 WrapText = true,
                 AutoSizeHeight = true,
                 Width = contentWidth,
+                BasicTooltipText = tooltip,
             };
 
             UiStyle.ApplyShadow(this.nextLabel, hasTarget ? UiStyle.TextPrimary : UiStyle.Rank);
         }
 
         // Sets nextLineIsUntaggedPin as a side effect; the text and whether there is a target come back.
-        private (string Text, bool HasTarget) ComputeNextLine(int? bitIndex)
+        private (string Text, bool HasTarget, string Tooltip) ComputeNextLine(int? bitIndex)
         {
             var mapId = this.currentMapService.MapId;
             var player = GameService.Gw2Mumble.PlayerCharacter.Position;
@@ -815,11 +866,20 @@ namespace Wisp.UserInterface.Windows
 
             this.nextLineIsUntaggedPin = !bitIndex.HasValue && target != null && target.Bit < 0;
 
-            var text = unresolved
-                ? "step not identified — this wiki row couldn't be matched to an API step"
-                : target is null ? "no route on this map" : $"{target.Name} · {target.DistanceMetres:F0} m{(target.GroundDistanceOnly ? " (ground)" : string.Empty)}";
+            if (unresolved)
+            {
+                return ("step not identified — this wiki row couldn't be matched to an API step", false, null);
+            }
 
-            return (text, target != null);
+            // A parent achievement says what's left in achievements, whatever pins it has.
+            if (target is null || (!bitIndex.HasValue && this.objectiveHintService.Meta(this.achievement) != null))
+            {
+                this.nextLineIsUntaggedPin = false;
+                var hint = this.objectiveHintService.Describe(this.achievement, mapId, bitIndex);
+                return (hint.Text, false, hint.Tooltip);
+            }
+
+            return ($"{target.Name} · {target.DistanceMetres:F0} m{(target.GroundDistanceOnly ? " (ground)" : string.Empty)}", true, null);
         }
 
         // The Next line is a live distance: refresh it in place about once a second. A change in whether
@@ -843,7 +903,7 @@ namespace Wisp.UserInterface.Windows
             this.nextRefreshAccumulator = 0;
 
             var wasUntagged = this.nextLineIsUntaggedPin;
-            var (text, _) = this.ComputeNextLine(this.nextLineBitIndex);
+            var (text, _, tooltip) = this.ComputeNextLine(this.nextLineBitIndex);
 
             if (wasUntagged != this.nextLineIsUntaggedPin)
             {
@@ -855,6 +915,122 @@ namespace Wisp.UserInterface.Windows
             {
                 this.nextLabel.Text = text;
             }
+
+            this.nextLabel.BasicTooltipText = tooltip;
+        }
+
+        // A parent achievement's children: unfinished first, each with its progress and an eye; a click on
+        // the name opens it here.
+        private void BuildChildList(int contentWidth)
+        {
+            var meta = this.objectiveHintService.Meta(this.achievement);
+
+            if (meta is null)
+            {
+                return;
+            }
+
+            var list = new FlowPanel
+            {
+                Parent = this.contentPanel,
+                Width = contentWidth,
+                HeightSizingMode = SizingMode.AutoSize,
+                FlowDirection = ControlFlowDirection.SingleTopToBottom,
+                ControlPadding = new Vector2(0, 2),
+            };
+
+            foreach (var (child, done) in meta.Children)
+            {
+                const int eyeSize = 18;
+                const int progressWidth = 80;
+                var name = child.Name.Trim();
+                var nameWidth = contentWidth - progressWidth - eyeSize - 12;
+
+                var row = new Panel { Parent = list, Width = contentWidth, Height = 20 };
+
+                var nameLabel = new Label
+                {
+                    Parent = row,
+                    Text = StringUtils.TrimNameToWidth(name, nameWidth - 4, UiStyle.BodyFont),
+                    Font = UiStyle.BodyFont,
+                    Width = nameWidth,
+                    Height = 20,
+                    BasicTooltipText = $"{name}\nClick to open",
+                };
+
+                UiStyle.ApplyShadow(nameLabel, done ? UiStyle.Rank : UiStyle.TextPrimary);
+                nameLabel.Click += (s, e) => this.SetAchievement(child);
+
+                var progressLabel = new Label
+                {
+                    Parent = row,
+                    Text = this.ChildProgressText(child, done),
+                    Font = UiStyle.BodyFont,
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    Location = new Point(nameWidth + 4, 0),
+                    Width = progressWidth,
+                    Height = 20,
+                };
+
+                UiStyle.ApplyShadow(progressLabel, UiStyle.TextSecondary);
+
+                // A finished achievement has nothing to target unless it is still on the list.
+                if (done && !this.achievementTrackerService.IsBeingTracked(child.Id))
+                {
+                    continue;
+                }
+
+                var eye = new Image
+                {
+                    Parent = row,
+                    Location = new Point(contentWidth - eyeSize - 2, 1),
+                    Size = new Point(eyeSize, eyeSize),
+                };
+
+                this.childEyes[child.Id] = eye;
+                this.SyncChildEye(child.Id);
+
+                eye.Click += (s, e) =>
+                {
+                    if (this.achievementTrackerService.IsBeingTracked(child.Id))
+                    {
+                        this.achievementTrackerService.RemoveAchievement(child.Id);
+                    }
+                    else if (!this.achievementTrackerService.TrackAchievement(child.Id))
+                    {
+                        ScreenNotification.ShowNotification("You can have a maximum of 15 achievements tracked concurrently.\n Untrack one to add a new one.");
+                    }
+                };
+            }
+
+            if (meta.Children.All(c => c.Done))
+            {
+                return;
+            }
+
+            var trackButton = new StandardButton
+            {
+                Parent = this.contentPanel,
+                Text = "Track unfinished",
+                Width = 130,
+                Height = 26,
+            };
+
+            trackButton.Click += (s, e) =>
+            {
+                if (this.achievementService.ApiStatus != AchievementApiStatus.Ok)
+                {
+                    ScreenNotification.ShowNotification("Achievement progress hasn't loaded yet, so nothing was tracked");
+                    return;
+                }
+
+                var result = StoryTracking.TrackUnfinished(
+                    meta.Children.Select(c => c.Achievement.Id),
+                    id => !this.achievementService.HasFinishedAchievement(id),
+                    this.achievementTrackerService);
+
+                ScreenNotification.ShowNotification(StoryTracking.Describe(result));
+            };
         }
 
         private void BuildTickToggle(int rowIndex, int bitIndex)
