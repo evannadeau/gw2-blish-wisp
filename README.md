@@ -18,6 +18,18 @@ The window also has tabs for all achievements, ones unavailable without an expan
 - An API key in Blish HUD with `account` and `progression`, plus `characters` for the Story tab.
 - Optional: the [Pathing](https://blishhud.com/modules/?module=bh.community.pathing) module and marker packs, for better guidance.
 
+## Recommended marker packs
+
+Wisp's routes come from the marker packs you have installed. In a comparison in December 2026, these three together gave routes for 1,750 achievements:
+
+| Pack | Achievements with a route | What it adds in this order |
+| --- | --- | --- |
+| Lady Elyssa's AP Guides | 906 | 906 |
+| Tekkit's Guides | 898 | 497 more |
+| ReActif Pack | 806 | 347 more |
+
+Install all three if you can. The Pathing module can download marker packs in game.
+
 ## Install
 
 In Blish HUD, open Manage Modules, find Wisp in the module repository and enable it.
