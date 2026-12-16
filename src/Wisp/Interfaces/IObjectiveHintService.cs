@@ -20,5 +20,8 @@ namespace Wisp.Interfaces
 
         // bit narrows the answer to one step (the Inspector's objective view).
         ObjectiveHint Describe(AchievementTableEntry achievement, int mapId, int? bit = null);
+
+        // 0.8.2: "Go to <instance>" for a story instance's achievement, unless this map is that instance.
+        string InstanceHint(int achievementId, int mapId);
     }
 }

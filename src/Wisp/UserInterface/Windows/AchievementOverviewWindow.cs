@@ -91,7 +91,7 @@ namespace Wisp.UserInterface.Windows
             // Asset 157123: the icon Pathing uses for its own Map Settings tab.
             var hereTab = new Tab(
                 AsyncTexture2D.FromAssetId(157123),
-                () => new HereView(hereService, currentMapService, achievementCardFactory, hereExclusionService, achievementTrackerService, hereCap, openTrackedWindow),
+                () => new HereView(hereService, currentMapService, achievementCardFactory, hereExclusionService, achievementTrackerService, hereCap, openTrackedWindow, objectiveHintService),
                 "Here");
 
             // Asset 156027 (unchecked which icon it renders as): achievements hidden for an unowned expansion.

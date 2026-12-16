@@ -20,6 +20,7 @@ namespace Wisp.Services
         private readonly IMarkerPackIndexService markerPackIndexService;
         private readonly ICurrentMapService currentMapService;
         private readonly MapCatalogService mapCatalogService;
+        private readonly IStoryService storyService;
 
         // Which achievements are parents doesn't change while the achievement list and categories don't,
         // so it is worked out once each. Main thread only.
@@ -29,7 +30,7 @@ namespace Wisp.Services
         private IReadOnlyDictionary<string, List<int>> idsByName;
         private Dictionary<int, int> categoryByAchievementId;
 
-        public ObjectiveHintService(IAchievementService achievementService, IBitAlignmentService bitAlignmentService, INearestObjectiveService nearestObjectiveService, IWikiLocationService wikiLocationService, IWikiSubpageDataService wikiSubpageDataService, IMarkerPackIndexService markerPackIndexService, ICurrentMapService currentMapService, MapCatalogService mapCatalogService)
+        public ObjectiveHintService(IAchievementService achievementService, IBitAlignmentService bitAlignmentService, INearestObjectiveService nearestObjectiveService, IWikiLocationService wikiLocationService, IWikiSubpageDataService wikiSubpageDataService, IMarkerPackIndexService markerPackIndexService, ICurrentMapService currentMapService, MapCatalogService mapCatalogService, IStoryService storyService)
         {
             this.achievementService = achievementService;
             this.bitAlignmentService = bitAlignmentService;
@@ -39,6 +40,7 @@ namespace Wisp.Services
             this.markerPackIndexService = markerPackIndexService;
             this.currentMapService = currentMapService;
             this.mapCatalogService = mapCatalogService;
+            this.storyService = storyService;
 
             // How many a parent needs comes from the API when the account has no record of it: fetched once
             // for all parents, so cards built later have the number.
@@ -184,6 +186,14 @@ namespace Wisp.Services
                     names.Length == 0 ? null : names);
             }
 
+            // 0.8.2: a story instance's achievement is got in the instance, whatever places the wiki names.
+            var instanceHint = this.InstanceHint(achievement.Id, mapId);
+
+            if (instanceHint != null)
+            {
+                return new ObjectiveHint(instanceHint);
+            }
+
             if (bit is null && this.nearestObjectiveService.GetGuidance(achievement.Id, mapId).Tier == GuidanceTier.Area)
             {
                 return new ObjectiveHint("somewhere on this map");
@@ -229,6 +239,12 @@ namespace Wisp.Services
             }
 
             return new ObjectiveHint("no map points known");
+        }
+
+        public string InstanceHint(int achievementId, int mapId)
+        {
+            this.currentMapService.TryGetMapName(mapId, out var mapName);
+            return StoryInstances.GoTo(this.storyService.Instances, achievementId, mapName);
         }
 
         private int[] ChildIds(AchievementTableEntry achievement)

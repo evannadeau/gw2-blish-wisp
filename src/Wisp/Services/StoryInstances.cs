@@ -34,6 +34,14 @@ namespace Wisp.Services
     // 0.8.0: each achievement in one place. Free of Blish types so it can be exercised outside Blish.
     public static class StoryInstances
     {
+        // 0.8.2: where to go for an achievement a story instance gives: null when it has none, or this
+        // map already is it.
+        public static string GoTo(IReadOnlyDictionary<int, StoryInstance> instances, int achievementId, string currentMapName)
+            => instances.TryGetValue(achievementId, out var instance) && !string.IsNullOrWhiteSpace(instance.Name)
+                    && !string.Equals(instance.Name, currentMapName, StringComparison.OrdinalIgnoreCase)
+                ? $"Go to {instance.Name}"
+                : null;
+
         // Stories and their quests are in the order shown: where two could take an achievement, the first
         // does. childIdsOf returns null for an achievement that isn't a parent.
         public static Dictionary<int, StoryPlacement> Place(

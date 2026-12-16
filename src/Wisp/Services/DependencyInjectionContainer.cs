@@ -109,7 +109,9 @@ namespace Wisp.Services
             this.NearestObjectiveService = new NearestObjectiveService(this.MarkerPackIndexService, this.AchievementService, this.BitAlignmentService, this.WikiLocationService, this.CurrentMapService, this.DismissedPinService, this.GatheredPinService, this.logger);
 
             var mapCatalogService = new MapCatalogService(this.gw2ApiManager, this.logger);
-            this.ObjectiveHintService = new ObjectiveHintService(this.AchievementService, this.BitAlignmentService, this.NearestObjectiveService, this.WikiLocationService, this.WikiSubpageDataService, this.MarkerPackIndexService, this.CurrentMapService, mapCatalogService);
+            // Before ObjectiveHintService, which reads its story instances.
+            this.StoryService = new StoryService(this.gw2ApiManager, this.directoriesManager, this.logger);
+            this.ObjectiveHintService = new ObjectiveHintService(this.AchievementService, this.BitAlignmentService, this.NearestObjectiveService, this.WikiLocationService, this.WikiSubpageDataService, this.MarkerPackIndexService, this.CurrentMapService, mapCatalogService, this.StoryService);
 
             // Phase 31: constructed before HereService, which takes it as a dependency.
             var hereExclusionService = new HereExclusionService(this.logger);
@@ -118,7 +120,6 @@ namespace Wisp.Services
             this.HereService = new HereService(this.AchievementService, this.CurrentMapService, this.gw2ApiManager, this.BitAlignmentService, this.MarkerPackIndexService, this.NearestObjectiveService, this.HereExclusionService, hereGuidanceFilter, this.logger, this.contentsManager);
             this.HereCap = hereCap;
             this.PathingBridge = new PathingBridge(this.logger);
-            this.StoryService = new StoryService(this.gw2ApiManager, this.directoriesManager, this.logger);
 
             this.FormattedLabelHtmlService = new FormattedLabelHtmlService(this.contentsManager, this.ExternalImageService);
             var achievementTrackerService = new AchievementTrackerService(this.logger, limitAchievement);
@@ -154,7 +155,7 @@ namespace Wisp.Services
             // Before the data load so the saved pins and seen quest ids are in place for the first compute.
             this.StoryService.LoadState(this.PersistenceService);
 
-            // Not awaited either: only the Story tab needs it, and it shows "loading" until it lands.
+            // Not awaited either: the Story tab shows "loading" until it lands, and instance hints appear once it has.
             _ = Task.Run(() => this.StoryService.LoadAsync(cancellationToken), cancellationToken);
 
             achievementTrackerService.Load(this.PersistenceService);

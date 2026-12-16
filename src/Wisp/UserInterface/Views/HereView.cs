@@ -36,6 +36,7 @@ namespace Wisp.UserInterface.Views
         private readonly IHereService hereService;
         private readonly ICurrentMapService currentMapService;
         private readonly IAchievementCardFactory achievementCardFactory;
+        private readonly IObjectiveHintService objectiveHintService;
         private readonly IHereExclusionService hereExclusionService;
         private readonly IAchievementTrackerService achievementTrackerService;
         private readonly SettingEntry<int> hereCap;
@@ -65,7 +66,7 @@ namespace Wisp.UserInterface.Views
         // Here always opens on this map alone. Expanding sticks for the life of the view.
         private bool anywhereExpanded;
 
-        public HereView(IHereService hereService, ICurrentMapService currentMapService, IAchievementCardFactory achievementCardFactory, IHereExclusionService hereExclusionService, IAchievementTrackerService achievementTrackerService, SettingEntry<int> hereCap, System.Action openTargetList)
+        public HereView(IHereService hereService, ICurrentMapService currentMapService, IAchievementCardFactory achievementCardFactory, IHereExclusionService hereExclusionService, IAchievementTrackerService achievementTrackerService, SettingEntry<int> hereCap, System.Action openTargetList, IObjectiveHintService objectiveHintService)
         {
             this.hereService = hereService;
             this.currentMapService = currentMapService;
@@ -74,6 +75,7 @@ namespace Wisp.UserInterface.Views
             this.achievementTrackerService = achievementTrackerService;
             this.hereCap = hereCap;
             this.openTargetList = openTargetList;
+            this.objectiveHintService = objectiveHintService;
         }
 
         #region IHereCardActions
@@ -533,7 +535,11 @@ namespace Wisp.UserInterface.Views
             label.Font = UiStyle.BodyFont;
             UiStyle.ApplyShadow(label, UiStyle.TextSecondary);
             label.BasicTooltipText = "On this map, but nothing can place them — no checklist steps to tick off, and no marker-pack route or wiki location. Still trackable from the All tab.\n\n"
-                + string.Join("\n", opportunistic.Select(c => $"{c.Achievement.Name.Trim()}  {c.Current}/{c.Max}"));
+                + string.Join("\n", opportunistic.Select(c =>
+                {
+                    var goTo = this.objectiveHintService.InstanceHint(c.Achievement.Id, this.currentMapService.MapId);
+                    return $"{c.Achievement.Name.Trim()}  {c.Current}/{c.Max}{(goTo is null ? string.Empty : $"  · {goTo}")}";
+                }));
 
         }
 
