@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Wisp.Models;
 using Wisp.Models.Persistence;
+using Wisp.Services;
 
 namespace Wisp.Interfaces
 {
@@ -28,6 +29,9 @@ namespace Wisp.Interfaces
 
         // 0.7.2: achievement id -> place in wiki order, lower first (from wiki_order.json). Same rules.
         IReadOnlyDictionary<int, int> WikiRanks { get; }
+
+        // 0.8.0: achievement id -> the story quest it belongs to (story_instances.json). Same rules.
+        IReadOnlyDictionary<int, StoryInstance> Instances { get; }
 
         // 0.3.0: the story the tab treats as current for the snapshot's character: a pin beats a detected
         // move, which beats the heuristic guess.

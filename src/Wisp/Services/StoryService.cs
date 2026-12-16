@@ -53,6 +53,9 @@ namespace Wisp.Services
         private const string WikiOrderUrl = "https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp-data/main/data/wiki_order.json";
         private const string WikiOrderFileName = "wiki_order.json";
 
+        private const string StoryInstancesUrl = "https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp-data/main/data/story_instances.json";
+        private const string StoryInstancesFileName = "story_instances.json";
+
         // 0.3.3: the last quest id list fetched per character, so a restart shows the Story tab at once.
         private const string CharacterQuestsFileName = "character_quests.json";
 
@@ -98,6 +101,8 @@ namespace Wisp.Services
         private bool storyAchievementsLoaded;
         private volatile IReadOnlyDictionary<int, int> wikiRanks = new Dictionary<int, int>();
         private bool wikiOrderLoaded;
+        private volatile IReadOnlyDictionary<int, StoryInstance> storyInstances = new Dictionary<int, StoryInstance>();
+        private bool storyInstancesLoaded;
 
         // 0.3.3: character_quests.json in memory (null until first read), guarded by diskLock. snapshotLock
         // keeps a disk-copy snapshot from landing on top of a fresh one.
@@ -144,6 +149,8 @@ namespace Wisp.Services
         public IReadOnlyDictionary<int, IReadOnlyList<int>> StoryAchievements => this.storyAchievements;
 
         public IReadOnlyDictionary<int, int> WikiRanks => this.wikiRanks;
+
+        public IReadOnlyDictionary<int, StoryInstance> Instances => this.storyInstances;
 
         public event Action StateChanged;
 
@@ -694,6 +701,7 @@ namespace Wisp.Services
                     await this.LoadQuestUnavailableAsync(forceRefresh, cancellationToken);
                     await this.LoadStoryAchievementsAsync(forceRefresh, cancellationToken);
                     await this.LoadWikiOrderAsync(forceRefresh, cancellationToken);
+                    await this.LoadStoryInstancesAsync(forceRefresh, cancellationToken);
                 }
             }
             finally
@@ -860,6 +868,53 @@ namespace Wisp.Services
             this.wikiOrderLoaded = true;
             this.wikiRanks = StoryOrdering.WikiRanks(loaded.Select(kv => (kv.Key, kv.Value.CategoryOrder, kv.Value.CategoryId, kv.Value.Row)));
             this.logger.Info($"Story: wiki achievement order from {source}: {loaded.Count} achievements.");
+        }
+
+        // 0.8.0: same rules as the play order. Without it, no achievement shows under a quest.
+        private async Task LoadStoryInstancesAsync(bool forceRefresh, CancellationToken cancellationToken)
+        {
+            if (this.storyInstancesLoaded && !forceRefresh)
+            {
+                return;
+            }
+
+            var (loaded, source) = await this.LoadDataFileAsync(StoryInstancesUrl, StoryInstancesFileName, ParseStoryInstances, "the story instances", "no achievement shows under a quest", forceRefresh, cancellationToken);
+            if (loaded is null)
+            {
+                return;
+            }
+
+            this.storyInstancesLoaded = true;
+            this.storyInstances = loaded;
+            this.logger.Info($"Story: story instances from {source}: {loaded.Count} achievements, {loaded.Values.Count(v => v.FinishOnly)} finish only.");
+        }
+
+        // story_instances.json: {"817": ["Scarlet's Playhouse", 0], ...}. Entries that aren't that shape are skipped.
+        private static Dictionary<int, StoryInstance> ParseStoryInstances(string json)
+        {
+            var result = new Dictionary<int, StoryInstance>();
+            using (var document = JsonDocument.Parse(json))
+            {
+                if (document.RootElement.ValueKind != JsonValueKind.Object)
+                {
+                    return result;
+                }
+
+                foreach (var property in document.RootElement.EnumerateObject())
+                {
+                    var value = property.Value;
+                    if (int.TryParse(property.Name, out var id)
+                        && value.ValueKind == JsonValueKind.Array
+                        && value.GetArrayLength() == 2
+                        && value[0].ValueKind == JsonValueKind.String
+                        && value[1].ValueKind == JsonValueKind.Number && value[1].TryGetInt32(out var finishOnly))
+                    {
+                        result[id] = new StoryInstance(value[0].GetString(), finishOnly != 0);
+                    }
+                }
+            }
+
+            return result;
         }
 
         // wiki_order.json: {"4093": [-602, 203, 0], ...}. Entries that aren't that shape are skipped.
