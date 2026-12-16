@@ -22,6 +22,21 @@ namespace Wisp.Services
             return (open.ToList(), done);
         }
 
+        // 0.7.2: each achievement's place in wiki order, lower first. A story's categories go in release
+        // order (the wiki numbers story categories downwards from -101 to list the newest first, hence the
+        // absolute value), and a category's achievements by their row on its page.
+        public static IReadOnlyDictionary<int, int> WikiRanks(IEnumerable<(int Id, double CategoryOrder, int CategoryId, int Row)> places)
+            => places
+                .OrderBy(p => Math.Abs(p.CategoryOrder))
+                .ThenBy(p => p.CategoryId)
+                .ThenBy(p => p.Row)
+                .Select((p, rank) => (p.Id, rank))
+                .ToDictionary(x => x.Id, x => x.rank);
+
+        // Wiki order as Arrange's share. Achievements the wiki data lacks go last, in the default order.
+        public static Func<int, double> WikiShare(IReadOnlyDictionary<int, int> ranks)
+            => id => ranks.TryGetValue(id, out var rank) ? -rank : double.MinValue;
+
         // 0.7.1: where each achievement, and everything under the listed ones, comes in story order: the
         // earliest quest it matches, then its place in its parent's wiki list, then the order listed. No
         // quest comes after any quest, and no parent's list after that. A parent takes its earliest child's
