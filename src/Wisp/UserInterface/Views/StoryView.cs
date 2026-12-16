@@ -30,6 +30,7 @@ namespace Wisp.UserInterface.Views
         private const string SortDefaultText = "Default order";
         private const string SortClosestText = "Closest to done";
         private const string SortStoryText = "Story order";
+        private const string SortWikiText = "Wiki order";
 
         // Shorter filters would match most of 2,000 achievements and make a row for each.
         private const int MinAchievementFilter = 3;
@@ -173,6 +174,7 @@ namespace Wisp.UserInterface.Views
             this.sortDropdown.Items.Add(SortDefaultText);
             this.sortDropdown.Items.Add(SortClosestText);
             this.sortDropdown.Items.Add(SortStoryText);
+            this.sortDropdown.Items.Add(SortWikiText);
             this.sortDropdown.SelectedItem = SortText(this.sortOrder.Value);
             this.sortDropdown.ValueChanged += this.SortDropdown_ValueChanged;
 
@@ -274,12 +276,16 @@ namespace Wisp.UserInterface.Views
         }
 
         private static string SortText(StorySortOrder order)
-            => order == StorySortOrder.ClosestToDone ? SortClosestText : order == StorySortOrder.StoryOrder ? SortStoryText : SortDefaultText;
+            => order == StorySortOrder.ClosestToDone ? SortClosestText
+                : order == StorySortOrder.StoryOrder ? SortStoryText
+                : order == StorySortOrder.WikiOrder ? SortWikiText
+                : SortDefaultText;
 
         // Picking from the list only sets the setting; the Settings tab can change it too.
         private void SortDropdown_ValueChanged(object sender, ValueChangedEventArgs e)
             => this.sortOrder.Value = e.CurrentValue == SortClosestText ? StorySortOrder.ClosestToDone
                 : e.CurrentValue == SortStoryText ? StorySortOrder.StoryOrder
+                : e.CurrentValue == SortWikiText ? StorySortOrder.WikiOrder
                 : StorySortOrder.DefaultOrder;
 
         private void SortOrder_SettingChanged(object sender, ValueChangedEventArgs<StorySortOrder> e)
@@ -483,6 +489,11 @@ namespace Wisp.UserInterface.Views
             if (this.sortOrder.Value == StorySortOrder.StoryOrder)
             {
                 return this.StoryShare(owner);
+            }
+
+            if (this.sortOrder.Value == StorySortOrder.WikiOrder)
+            {
+                return StoryOrdering.WikiShare(this.storyService.WikiRanks);
             }
 
             return this.sortOrder.Value == StorySortOrder.ClosestToDone && this.achievementService.ApiStatus == AchievementApiStatus.Ok

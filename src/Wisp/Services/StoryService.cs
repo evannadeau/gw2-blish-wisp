@@ -48,6 +48,11 @@ namespace Wisp.Services
         private const string StoryAchievementsUrl = "https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp-data/main/data/story_achievements.json";
         private const string StoryAchievementsFileName = "story_achievements.json";
 
+        // 0.7.2: achievement id -> [category order, category id, row on the wiki's category page]. Same
+        // repo, same freshness. Optional: without it "Wiki order" shows the default order.
+        private const string WikiOrderUrl = "https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp-data/main/data/wiki_order.json";
+        private const string WikiOrderFileName = "wiki_order.json";
+
         // 0.3.3: the last quest id list fetched per character, so a restart shows the Story tab at once.
         private const string CharacterQuestsFileName = "character_quests.json";
 
@@ -91,6 +96,8 @@ namespace Wisp.Services
         private volatile ISet<int> questUnavailable;
         private volatile IReadOnlyDictionary<int, IReadOnlyList<int>> storyAchievements = new Dictionary<int, IReadOnlyList<int>>();
         private bool storyAchievementsLoaded;
+        private volatile IReadOnlyDictionary<int, int> wikiRanks = new Dictionary<int, int>();
+        private bool wikiOrderLoaded;
 
         // 0.3.3: character_quests.json in memory (null until first read), guarded by diskLock. snapshotLock
         // keeps a disk-copy snapshot from landing on top of a fresh one.
@@ -135,6 +142,8 @@ namespace Wisp.Services
         public event Action Changed;
 
         public IReadOnlyDictionary<int, IReadOnlyList<int>> StoryAchievements => this.storyAchievements;
+
+        public IReadOnlyDictionary<int, int> WikiRanks => this.wikiRanks;
 
         public event Action StateChanged;
 
@@ -684,6 +693,7 @@ namespace Wisp.Services
                     await this.LoadQuestPathsAsync(forceRefresh, cancellationToken);
                     await this.LoadQuestUnavailableAsync(forceRefresh, cancellationToken);
                     await this.LoadStoryAchievementsAsync(forceRefresh, cancellationToken);
+                    await this.LoadWikiOrderAsync(forceRefresh, cancellationToken);
                 }
             }
             finally
@@ -831,6 +841,54 @@ namespace Wisp.Services
             var storyCount = this.data?.Stories?.Count ?? 0;
             var linked = this.data?.Stories?.Count(s => loaded.ContainsKey(s.Id)) ?? 0;
             this.logger.Info($"Story: story achievement links from {source}: {linked} of {storyCount} stories have related achievements ({loaded.Values.Sum(v => v.Count)} links).");
+        }
+
+        // 0.7.2: same rules as the play order. Without it, "Wiki order" shows the default order.
+        private async Task LoadWikiOrderAsync(bool forceRefresh, CancellationToken cancellationToken)
+        {
+            if (this.wikiOrderLoaded && !forceRefresh)
+            {
+                return;
+            }
+
+            var (loaded, source) = await this.LoadDataFileAsync(WikiOrderUrl, WikiOrderFileName, ParseWikiOrder, "the wiki achievement order", "\"Wiki order\" shows the default order", forceRefresh, cancellationToken);
+            if (loaded is null)
+            {
+                return;
+            }
+
+            this.wikiOrderLoaded = true;
+            this.wikiRanks = StoryOrdering.WikiRanks(loaded.Select(kv => (kv.Key, kv.Value.CategoryOrder, kv.Value.CategoryId, kv.Value.Row)));
+            this.logger.Info($"Story: wiki achievement order from {source}: {loaded.Count} achievements.");
+        }
+
+        // wiki_order.json: {"4093": [-602, 203, 0], ...}. Entries that aren't that shape are skipped.
+        private static Dictionary<int, (double CategoryOrder, int CategoryId, int Row)> ParseWikiOrder(string json)
+        {
+            var result = new Dictionary<int, (double CategoryOrder, int CategoryId, int Row)>();
+            using (var document = JsonDocument.Parse(json))
+            {
+                if (document.RootElement.ValueKind != JsonValueKind.Object)
+                {
+                    return result;
+                }
+
+                foreach (var property in document.RootElement.EnumerateObject())
+                {
+                    var value = property.Value;
+                    if (int.TryParse(property.Name, out var id)
+                        && value.ValueKind == JsonValueKind.Array
+                        && value.GetArrayLength() == 3
+                        && value[0].ValueKind == JsonValueKind.Number
+                        && value[1].ValueKind == JsonValueKind.Number && value[1].TryGetInt32(out var category)
+                        && value[2].ValueKind == JsonValueKind.Number && value[2].TryGetInt32(out var row))
+                    {
+                        result[id] = (value[0].GetDouble(), category, row);
+                    }
+                }
+            }
+
+            return result;
         }
 
         // story_achievements.json: {"11": [2391, 2427, ...], ...}. Non-numeric entries are skipped.

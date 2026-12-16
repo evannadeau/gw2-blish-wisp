@@ -26,6 +26,9 @@ namespace Wisp.Interfaces
         // Empty until loaded, and stays empty if the file can't be fetched. Replaced, never mutated.
         IReadOnlyDictionary<int, IReadOnlyList<int>> StoryAchievements { get; }
 
+        // 0.7.2: achievement id -> place in wiki order, lower first (from wiki_order.json). Same rules.
+        IReadOnlyDictionary<int, int> WikiRanks { get; }
+
         // 0.3.0: the story the tab treats as current for the snapshot's character: a pin beats a detected
         // move, which beats the heuristic guess.
         StorySelection Selection { get; }
