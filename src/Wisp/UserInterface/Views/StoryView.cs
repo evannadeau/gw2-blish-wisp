@@ -1420,15 +1420,64 @@ namespace Wisp.UserInterface.Views
             }
 
             var owner = this.AllNodes().FirstOrDefault(n => n.Row == row);
-            if (owner is null)
+            if (owner is null || owner.TrackPending)
             {
                 return;
             }
 
+            // Story order goes by the API's text: fetched first where it's missing, as the order without it
+            // isn't the one the list will show.
+            var missing = this.sortOrder.Value == StorySortOrder.StoryOrder && !owner.TrackAsShown
+                ? this.WithDescendants(owner.AchievementIds).Where(id => !this.bitAlignmentService.TryGetCachedAchievement(id, out _)).ToList()
+                : new List<int>();
+            if (missing.Count == 0)
+            {
+                this.TrackList(owner);
+                return;
+            }
+
+            owner.TrackPending = true;
+            _ = Task.Run(async () =>
+            {
+                var fetched = 0;
+                try
+                {
+                    fetched = (await this.bitAlignmentService.GetAchievementsAsync(missing)).Count;
+                }
+                catch (Exception ex)
+                {
+                    Logger.GetLogger<StoryView>().Warn(ex, "Story tab: couldn't fetch achievements before tracking.");
+                }
+
+                GameService.Overlay.QueueMainThreadUpdate(gameTime =>
+                {
+                    owner.TrackPending = false;
+
+                    // The tab was closed or the tree rebuilt while the fetch ran.
+                    if (this.listPanel?.Parent is null || !this.AllNodes().Contains(owner))
+                    {
+                        return;
+                    }
+
+                    if (fetched == 0)
+                    {
+                        // Not held back for good: some of it may never come.
+                        owner.TrackAsShown = true;
+                        ScreenNotification.ShowNotification("Couldn't load the story order, so nothing was tracked.\nClick again to track in the order shown.");
+                        return;
+                    }
+
+                    this.TrackList(owner);
+                });
+            });
+        }
+
+        private void TrackList(Node owner)
+        {
             // A folded list can be out of date: lay it out first, so what's tracked is what opening it shows.
             if (this.Arrange(owner))
             {
-                var anchor = this.CaptureScroll(row);
+                var anchor = this.CaptureScroll(owner.Row);
                 this.Renumber();
                 this.ApplyVisibility();
                 this.listPanel.SortChildren<StoryTreeRow>((a, b) => a.Order.CompareTo(b.Order));
@@ -1447,7 +1496,7 @@ namespace Wisp.UserInterface.Views
                 id => this.achievementService.AchievementsById.ContainsKey(id) && !this.achievementService.HasFinishedAchievement(id),
                 this.achievementTrackerService);
 
-            Logger.GetLogger<StoryView>().Info($"Story tab: track unfinished for {row.Key}: {result.Tracked} tracked, {result.LeftOut} left out by the cap.");
+            Logger.GetLogger<StoryView>().Info($"Story tab: track unfinished for {owner.Key}: {result.Tracked} tracked, {result.LeftOut} left out by the cap.");
             ScreenNotification.ShowNotification(StoryTracking.Describe(result));
         }
 
@@ -1637,6 +1686,11 @@ namespace Wisp.UserInterface.Views
             public Dictionary<int, int> QuestIndex { get; set; }
 
             public int QuestIndexFrom { get; set; }
+
+            // 0.7.1: on a list, "Track unfinished" waiting on a fetch, and one that came back empty.
+            public bool TrackPending { get; set; }
+
+            public bool TrackAsShown { get; set; }
 
             public IReadOnlyList<int> ShownIds { get; set; }
 
