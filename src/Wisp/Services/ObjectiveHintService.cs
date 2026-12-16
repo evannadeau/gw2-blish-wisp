@@ -2,6 +2,7 @@ using Blish_HUD;
 using Wisp.Interfaces;
 using Wisp.Models;
 using Wisp.WikiData.Achievement;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -44,13 +45,40 @@ namespace Wisp.Services
             this.achievementService.ApiAchievementsLoaded += () => GameService.Overlay.QueueMainThreadUpdate(_ => this.PrefetchParents());
         }
 
-        private void PrefetchParents()
+        public event Action ParentsLoaded;
+
+        public IReadOnlyList<int> ChildIdsOf(int achievementId)
+        {
+            if (!this.achievementService.AchievementsById.TryGetValue(achievementId, out var achievement))
+            {
+                return null;
+            }
+
+            var childIds = this.ChildIds(achievement);
+
+            if (childIds is null || !this.TryGetRequired(achievementId, childIds.Length, out _))
+            {
+                return null;
+            }
+
+            return childIds.Where(id => id >= 0 && this.achievementService.AchievementsById.ContainsKey(id)).Distinct().ToList();
+        }
+
+        private async void PrefetchParents()
         {
             var parents = this.achievementService.Achievements?.Where(a => this.ChildIds(a) != null).Select(a => a.Id).ToList();
 
             if (parents != null)
             {
-                _ = this.bitAlignmentService.GetAchievementsAsync(parents);
+                try
+                {
+                    _ = await this.bitAlignmentService.GetAchievementsAsync(parents);
+                    this.ParentsLoaded?.Invoke();
+                }
+                catch (OperationCanceledException)
+                {
+                    // Module was disabled while the fetch was in flight.
+                }
             }
         }
 
@@ -90,16 +118,29 @@ namespace Wisp.Services
                 }
             }
 
-            // The parent may need fewer than all of them ("any 20 of 30"): only its own count says so.
-            this.achievementService.PlayerAchievementsById.TryGetValue(achievement.Id, out var record);
-            var required = record?.Max ?? 0;
+            if (!this.TryGetRequired(achievement.Id, childIds.Length, out var required))
+            {
+                return null;
+            }
 
-            if (this.bitAlignmentService.TryGetCachedAchievement(achievement.Id, out var api))
+            this.achievementService.PlayerAchievementsById.TryGetValue(achievement.Id, out var record);
+            var remaining = required > 0 ? MetaAchievements.Remaining(required, record?.Current ?? 0, doneRows) : (int?)null;
+            return new MetaInfo(children.OrderBy(c => c.Done).ToList(), remaining);
+        }
+
+        // How many children the parent needs (0 while unknown). False when what it counts isn't its rows.
+        private bool TryGetRequired(int achievementId, int rowCount, out int required)
+        {
+            // The parent may need fewer than all of them ("any 20 of 30"): only its own count says so.
+            this.achievementService.PlayerAchievementsById.TryGetValue(achievementId, out var record);
+            required = record?.Max ?? 0;
+
+            if (this.bitAlignmentService.TryGetCachedAchievement(achievementId, out var api))
             {
                 // Item bits mean it counts items that happen to share achievements' names.
                 if (api.Bits != null && api.Bits.Any(b => !(b is Gw2Sharp.WebApi.V2.Models.AchievementTextBit)))
                 {
-                    return null;
+                    return false;
                 }
 
                 if (required <= 0)
@@ -109,13 +150,7 @@ namespace Wisp.Services
             }
 
             // Needing more than it lists means it is counting something else.
-            if (required > childIds.Length)
-            {
-                return null;
-            }
-
-            var remaining = required > 0 ? MetaAchievements.Remaining(required, record?.Current ?? 0, doneRows) : (int?)null;
-            return new MetaInfo(children.OrderBy(c => c.Done).ToList(), remaining);
+            return required <= rowCount;
         }
 
         public ObjectiveHint Describe(AchievementTableEntry achievement, int mapId, int? bit = null)

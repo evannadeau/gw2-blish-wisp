@@ -119,7 +119,7 @@ namespace Wisp
 
             this.hereGuidanceFilter = settings.DefineSetting("HereGuidanceFilter", HereGuidanceFilter.Everything, () => "Here: minimum guidance", () => "Only list achievements this well guided on the current map. TaggedOnly = marker-pack objectives that disappear as you finish them; CoordinatesOrBetter = those plus wiki coordinates; AnyGuidance = anything with a route or an area; Everything = no filter.");
 
-            this.storySort = settings.DefineSetting("StorySort", StorySortOrder.DefaultOrder, () => "Story: achievement order", () => "How the Story tab orders a story's unfinished achievements. Closest to done puts the ones in progress first.");
+            this.storySort = settings.DefineSetting("StorySort", StorySortOrder.DefaultOrder, () => "Story: achievement order", () => "How the Story tab orders a story's unfinished achievements. Closest to done puts the ones in progress first; Story order follows the story's quests.");
 
             this.hereCap = settings.DefineSetting("HereCap", 10, () => "Here: how many to list", () => "How many achievements Here lists for the current map. Smaller is the point.");
             this.hereCap.SetRange(5, 15);
@@ -563,6 +563,7 @@ namespace Wisp
                 this.hereCap,
                 this.storySort,
                 this.dependencyInjectionContainer.BitAlignmentService,
+                this.dependencyInjectionContainer.ObjectiveHintService,
                 this.ToggleTrackWindow,
                 this.SettingsManager.ModuleSettings)
             {
