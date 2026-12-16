@@ -18,7 +18,7 @@ namespace Wisp.Models
 
     public sealed class MetaInfo
     {
-        public MetaInfo(IReadOnlyList<(AchievementTableEntry Achievement, bool Done)> children, int remaining)
+        public MetaInfo(IReadOnlyList<(AchievementTableEntry Achievement, bool Done)> children, int? remaining)
         {
             this.Children = children;
             this.Remaining = remaining;
@@ -27,7 +27,7 @@ namespace Wisp.Models
         // Unfinished first, otherwise in the parent's own order.
         public IReadOnlyList<(AchievementTableEntry Achievement, bool Done)> Children { get; }
 
-        // How many more the parent needs.
-        public int Remaining { get; }
+        // How many more the parent needs; null until the required count is known.
+        public int? Remaining { get; }
     }
 }

@@ -18,10 +18,12 @@ namespace Wisp.Services
         public static IReadOnlyDictionary<string, List<int>> IndexNames(IEnumerable<(int Id, string Name)> achievements)
             => achievements.GroupBy(a => Normalize(a.Name), a => a.Id).ToDictionary(g => g.Key, g => g.ToList());
 
-        // The child achievement id for each row (-1 where none), or null when this isn't a parent. To keep
-        // false positives out: at least two rows must match, at most one in five may miss, and a row that
-        // is an item (ItemId set) rules the whole list out, since items often share an achievement's name.
-        public static int[] Match(int parentId, IReadOnlyList<(string Name, int ItemId)> rows, IReadOnlyDictionary<string, List<int>> idsByName, Func<int, int?> categoryOf)
+        // The child achievement id for each row (-1 where none), or null when this isn't a parent. A row's
+        // own wiki link ("...#achievement461") names its child exactly and wins over the name. Without one, a
+        // name shared by several achievements counts only if exactly one sits in the parent's category:
+        // no child is better than the wrong one. To keep false positives out: at least two rows must match,
+        // at most one in five may miss, and a row that is an item (ItemId set) rules the whole list out.
+        public static int[] Match(int parentId, IReadOnlyList<(string Name, int ItemId, string Link)> rows, IReadOnlyDictionary<string, List<int>> idsByName, Func<int, bool> exists, Func<int, int?> categoryOf)
         {
             var result = new int[rows.Count];
             var named = 0;
@@ -44,27 +46,35 @@ namespace Wisp.Services
                 }
 
                 named++;
+                var linked = LinkedId(rows[i].Link);
 
-                if (!idsByName.TryGetValue(name, out var ids))
+                if (linked != parentId && exists(linked))
                 {
-                    continue;
+                    result[i] = linked;
+                }
+                else if (idsByName.TryGetValue(name, out var ids))
+                {
+                    var candidates = ids.Where(id => id != parentId).ToList();
+
+                    if (candidates.Count > 1)
+                    {
+                        candidates = candidates.Where(id => category != null && categoryOf(id) == category).ToList();
+                    }
+
+                    result[i] = candidates.Count == 1 ? candidates[0] : -1;
                 }
 
-                var candidates = ids.Where(id => id != parentId).ToList();
-
-                if (candidates.Count == 0)
-                {
-                    continue;
-                }
-
-                var sameCategory = candidates.Where(id => category != null && categoryOf(id) == category).ToList();
-                // Failing that, a listed achievement beats one the game no longer categorises.
-                result[i] = sameCategory.Count > 0 ? sameCategory[0]
-                    : candidates.Where(id => categoryOf(id) != null).DefaultIfEmpty(candidates[0]).First();
-                matched++;
+                matched += result[i] >= 0 ? 1 : 0;
             }
 
             return matched >= 2 && named - matched <= named / 5 ? result : null;
+        }
+
+        private static int LinkedId(string link)
+        {
+            const string Anchor = "#achievement";
+            var at = link?.IndexOf(Anchor, StringComparison.Ordinal) ?? -1;
+            return at >= 0 && int.TryParse(link.Substring(at + Anchor.Length), out var id) ? id : -1;
         }
 
         // The parent's own count can lag behind its children, so whichever is further along wins.

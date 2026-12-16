@@ -1,3 +1,4 @@
+using Blish_HUD;
 using Wisp.Interfaces;
 using Wisp.Models;
 using Wisp.WikiData.Achievement;
@@ -37,6 +38,20 @@ namespace Wisp.Services
             this.markerPackIndexService = markerPackIndexService;
             this.currentMapService = currentMapService;
             this.mapCatalogService = mapCatalogService;
+
+            // How many a parent needs comes from the API when the account has no record of it: fetched once
+            // for all parents, so cards built later have the number.
+            this.achievementService.ApiAchievementsLoaded += () => GameService.Overlay.QueueMainThreadUpdate(_ => this.PrefetchParents());
+        }
+
+        private void PrefetchParents()
+        {
+            var parents = this.achievementService.Achievements?.Where(a => this.ChildIds(a) != null).Select(a => a.Id).ToList();
+
+            if (parents != null)
+            {
+                _ = this.bitAlignmentService.GetAchievementsAsync(parents);
+            }
         }
 
         public MetaInfo Meta(AchievementTableEntry achievement)
@@ -48,6 +63,9 @@ namespace Wisp.Services
                 return null;
             }
 
+            // Row -> API bit, so a step the parent has counted lands on the right child.
+            _ = this.bitAlignmentService.PrefetchAsync(achievement.Id, achievement);
+
             var children = new List<(AchievementTableEntry Achievement, bool Done)>();
             var doneRows = 0;
 
@@ -58,7 +76,12 @@ namespace Wisp.Services
                 if (childIds[row] >= 0 && this.achievementService.AchievementsById.TryGetValue(childIds[row], out var child))
                 {
                     done = done || this.achievementService.HasFinishedAchievement(child.Id);
-                    children.Add((child, done));
+
+                    // Two rows can name the same child; list it once.
+                    if (children.All(c => c.Achievement.Id != child.Id))
+                    {
+                        children.Add((child, done));
+                    }
                 }
 
                 if (done)
@@ -67,21 +90,32 @@ namespace Wisp.Services
                 }
             }
 
-            // The parent may need fewer than all of them ("any 20 of 30"): its own count says so.
+            // The parent may need fewer than all of them ("any 20 of 30"): only its own count says so.
             this.achievementService.PlayerAchievementsById.TryGetValue(achievement.Id, out var record);
-            var max = record?.Max ?? 0;
+            var required = record?.Max ?? 0;
 
-            if (max <= 0)
+            if (this.bitAlignmentService.TryGetCachedAchievement(achievement.Id, out var api))
             {
-                max = this.bitAlignmentService.TryGetCachedAchievement(achievement.Id, out var api) ? api.Tiers?.LastOrDefault()?.Count ?? 0 : 0;
+                // Item bits mean it counts items that happen to share achievements' names.
+                if (api.Bits != null && api.Bits.Any(b => !(b is Gw2Sharp.WebApi.V2.Models.AchievementTextBit)))
+                {
+                    return null;
+                }
+
+                if (required <= 0)
+                {
+                    required = api.Tiers?.LastOrDefault()?.Count ?? 0;
+                }
             }
 
-            if (max <= 0)
+            // Needing more than it lists means it is counting something else.
+            if (required > childIds.Length)
             {
-                max = children.Count;
+                return null;
             }
 
-            return new MetaInfo(children.OrderBy(c => c.Done).ToList(), MetaAchievements.Remaining(max, record?.Current ?? 0, doneRows));
+            var remaining = required > 0 ? MetaAchievements.Remaining(required, record?.Current ?? 0, doneRows) : (int?)null;
+            return new MetaInfo(children.OrderBy(c => c.Done).ToList(), remaining);
         }
 
         public ObjectiveHint Describe(AchievementTableEntry achievement, int mapId, int? bit = null)
@@ -109,11 +143,22 @@ namespace Wisp.Services
                 }
 
                 return new ObjectiveHint(
-                    meta.Remaining == 0 ? "All required achievements done" : MetaAchievements.Describe(meta.Remaining),
+                    meta.Remaining is null ? "Complete its achievements"
+                        : meta.Remaining == 0 ? "All required achievements done"
+                        : MetaAchievements.Describe(meta.Remaining.Value),
                     names.Length == 0 ? null : names);
             }
 
             if (bit is null && this.nearestObjectiveService.GetGuidance(achievement.Id, mapId).Tier == GuidanceTier.Area)
+            {
+                return new ObjectiveHint("somewhere on this map");
+            }
+
+            // One step whose only location is this map's own name: the guidance check above covers whole
+            // achievements only.
+            if (bit.HasValue && this.currentMapService.TryGetMapName(mapId, out var here)
+                && this.wikiLocationService.GetRemainingEverywhere(achievement.Id).Any(r => r.Bit == bit.Value && !r.Continent.HasValue
+                    && r.PlaceNames != null && r.PlaceNames.Contains(here, System.StringComparer.OrdinalIgnoreCase)))
             {
                 return new ObjectiveHint("somewhere on this map");
             }
@@ -183,27 +228,21 @@ namespace Wisp.Services
                 return cached;
             }
 
-            List<(string Name, int ItemId)> rows = null;
+            List<(string Name, int ItemId, string Link)> rows = null;
 
             switch (achievement.Description)
             {
                 case CollectionDescription collection:
-                    rows = collection.EntryList.Select(e => (e.DisplayName, e.Id)).ToList();
+                    rows = collection.EntryList.Select(e => (e.DisplayName, e.Id, e.Link)).ToList();
                     break;
                 case ObjectivesDescription objectives:
-                    rows = objectives.EntryList.Select(e => (e.DisplayName, 0)).ToList();
+                    rows = objectives.EntryList.Select(e => (e.DisplayName, 0, e.Link)).ToList();
                     break;
             }
 
             var childIds = rows is null
                 ? null
-                : MetaAchievements.Match(achievement.Id, rows, this.idsByName, id => this.categoryByAchievementId.TryGetValue(id, out var category) ? category : (int?)null);
-
-            if (childIds != null)
-            {
-                // Row -> API bit, so a step the parent has counted lands on the right child.
-                _ = this.bitAlignmentService.PrefetchAsync(achievement.Id, achievement);
-            }
+                : MetaAchievements.Match(achievement.Id, rows, this.idsByName, this.achievementService.AchievementsById.ContainsKey, id => this.categoryByAchievementId.TryGetValue(id, out var category) ? category : (int?)null);
 
             this.childIdsByParent[achievement.Id] = childIds;
             return childIds;
