@@ -186,14 +186,6 @@ namespace Wisp.Services
                     names.Length == 0 ? null : names);
             }
 
-            // 0.8.2: a story instance's achievement is got in the instance, whatever places the wiki names.
-            var instanceHint = this.InstanceHint(achievement.Id, mapId);
-
-            if (instanceHint != null)
-            {
-                return new ObjectiveHint(instanceHint);
-            }
-
             if (bit is null && this.nearestObjectiveService.GetGuidance(achievement.Id, mapId).Tier == GuidanceTier.Area)
             {
                 return new ObjectiveHint("somewhere on this map");
@@ -206,6 +198,14 @@ namespace Wisp.Services
                     && r.PlaceNames != null && r.PlaceNames.Contains(here, System.StringComparer.OrdinalIgnoreCase)))
             {
                 return new ObjectiveHint("somewhere on this map");
+            }
+
+            // 0.8.2: a story instance's achievement is got in the instance, whatever other maps the wiki names.
+            var instanceHint = this.InstanceHint(achievement.Id, mapId);
+
+            if (instanceHint != null)
+            {
+                return new ObjectiveHint(instanceHint);
             }
 
             var maps = this.mapCatalogService.Maps;
