@@ -218,6 +218,10 @@ namespace Wisp.UserInterface.Views
                 CanScroll = true,
             };
 
+            // 0.8.1: Fill only takes effect on the panel's first update, and Render() below makes rows now,
+            // as wide as the panel is now. So it starts at the size Fill will give it.
+            this.listPanel.Size = new Point(width, buildPanel.ContentRegion.Height - this.listPanel.Top);
+
             this.storyService.Changed += this.Changed;
             this.achievementTrackerService.AchievementTracked += this.Tracker_Changed;
             this.achievementTrackerService.AchievementUntracked += this.Tracker_Changed;
