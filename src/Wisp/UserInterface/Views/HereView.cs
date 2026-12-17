@@ -459,6 +459,12 @@ namespace Wisp.UserInterface.Views
                     : $"{mapName}: {result.Candidates.Count} achievement(s) close to done.";
             }
 
+            // 0.8.8: locked ones are listed below but are not "close to done" and not in the count above.
+            if (result.Reason == HereResultReason.Ok && result.Locked.Count > 0)
+            {
+                this.headerLabel.Text += $" · {result.Locked.Count} locked";
+            }
+
             // Phase 31: say what was withheld rather than just showing less. Per-map, unlike the
             // "Show hidden (N)" toggle, which counts everything hidden anywhere.
             if (result.HiddenCount > 0)
@@ -508,6 +514,17 @@ namespace Wisp.UserInterface.Views
                 foreach (var candidate in group)
                 {
                     _ = this.CreateCard(candidate, rankById[candidate.Achievement.Id]);
+                }
+            }
+
+            // 0.8.8: locked ones last, unranked, no category headers of their own.
+            if (result.Reason == HereResultReason.Ok && result.Locked.Count > 0)
+            {
+                _ = this.CreateSectionLabel("Locked: can't start yet");
+
+                foreach (var candidate in result.Locked)
+                {
+                    _ = this.CreateCard(candidate);
                 }
             }
 
@@ -585,7 +602,7 @@ namespace Wisp.UserInterface.Views
 
         private AchievementCard CreateCard(HereCandidate candidate, int? rank = null)
         {
-            var card = this.achievementCardFactory.Create(candidate.Achievement, candidate.Category.Icon, candidate.Guidance, this, rank);
+            var card = this.achievementCardFactory.Create(candidate.Achievement, candidate.Category.Icon, candidate.Guidance, this, rank, candidate.LockReason);
             card.Size = this.flowPanel.CardSize;
             this.flowPanel.Add(card);
             return card;

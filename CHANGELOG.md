@@ -2,6 +2,17 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.8.8: locked achievements move into Here and Anywhere (2026-12-17)
+
+- **Changed:** the Unavailable tab is gone. An achievement you can't start yet now lists at the bottom of
+  the Here list and the Anywhere list, under the ones you can, with a lock in place of its icon and the
+  reason: "<Expansion> required" when you don't own the expansion, "Prerequisites not met", or the
+  achievement's own "To unlock" text.
+- Locked ones are not counted in "N achievements close to done", not in the "nearly done" notification, the
+  Target List suggestions or "Track these", and carry no route badge. They never take a startable one's
+  place in a list of limited length; the header says how many are locked.
+- A finished achievement, or one hidden without an account record, is left out as before.
+
 ## Wisp 0.8.7: locked achievements show a lock (2026-12-17)
 
 - **Added:** an achievement the game shows with a lock (it needs unlocking first, such as Saving

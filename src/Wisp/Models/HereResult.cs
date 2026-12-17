@@ -45,7 +45,10 @@ namespace Wisp.Models
         // exists, even on a run with 0 guided candidates on this particular map.
         public bool IndexReady { get; set; }
 
-        // This map's achievements left out because the account doesn't own their expansion (Unavailable tab).
-        public IReadOnlyList<(int AchievementId, string Name, string Expansion)> Unavailable { get; set; } = Array.Empty<(int, string, string)>();
+        // 0.8.8: this map's achievements that can't be started yet (expansion not owned, prerequisites unmet,
+        // or locked), ranked like the rest and listed below Candidates. Deliberately apart from Candidates and
+        // RankedUncapped, which feed the toast, the Target List strip and "Track these": nothing locked is
+        // counted or suggested there, and these never take one of the capped startable slots.
+        public IReadOnlyList<HereCandidate> Locked { get; set; } = Array.Empty<HereCandidate>();
     }
 }

@@ -8,6 +8,6 @@ namespace Wisp.Interfaces
     // AchievementListItem/AchievementButton, the View/DetailsButton path this supersedes.
     public interface IAchievementCardFactory
     {
-        AchievementCard Create(AchievementTableEntry achievement, string icon, GuidanceInfo guidance = null, IHereCardActions hereCardActions = null, int? rank = null);
+        AchievementCard Create(AchievementTableEntry achievement, string icon, GuidanceInfo guidance = null, IHereCardActions hereCardActions = null, int? rank = null, string lockReason = null);
     }
 }

@@ -57,12 +57,6 @@ namespace Wisp.Interfaces
         // while account access is unknown (no permission, fetch failed): nothing is filtered then.
         string MissingExpansionFor(int achievementId);
 
-        // True once /v2/account's access list is in, so MissingExpansionFor can answer.
-        bool ExpansionAccessKnown { get; }
-
-        // Every achievement MissingExpansionFor would return a name for. Empty while access is unknown.
-        IReadOnlyList<(int AchievementId, string Expansion)> UnavailableAchievements();
-
         // The API's final tier count, from the cache only; 0 while the record isn't in it.
         int TargetCountFor(int achievementId);
 

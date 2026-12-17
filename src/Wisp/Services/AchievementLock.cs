@@ -16,6 +16,28 @@ namespace Wisp.Services
         public static bool IsLocked(bool requiresUnlock, bool? unlocked, bool done)
             => requiresUnlock && unlocked != true && !done;
 
+        // 0.8.8: the one line a locked card shows. Expansion first, then prerequisites, then the achievement's own
+        // locked_text. Null when nothing blocks it.
+        public static string Reason(string missingExpansion, bool unmetPrerequisite, bool lockedByFlag, string lockedText)
+        {
+            if (!string.IsNullOrWhiteSpace(missingExpansion))
+            {
+                return missingExpansion.Trim() + " required";
+            }
+
+            if (unmetPrerequisite)
+            {
+                return "Prerequisites not met";
+            }
+
+            if (lockedByFlag)
+            {
+                return string.IsNullOrWhiteSpace(lockedText) ? "Locked" : "To unlock: " + lockedText.Trim();
+            }
+
+            return null;
+        }
+
         // Blish's basic tooltip doesn't wrap, and locked_text can run to a sentence or two.
         public static string TooltipLine(string lockedText, int maxChars = 60)
         {

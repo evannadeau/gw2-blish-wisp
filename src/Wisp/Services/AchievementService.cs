@@ -110,8 +110,6 @@ namespace Wisp.Services
         // Null until /v2/account answers; normalized product names.
         private HashSet<string> ownedProducts;
 
-        public bool ExpansionAccessKnown => this.ownedProducts != null;
-
         public event Action PlayerAchievementsLoaded;
 
         public event Action ApiAchievementsLoaded;
@@ -803,20 +801,6 @@ namespace Wisp.Services
             }
 
             return owned.Contains(NormalizeProductName(expansion)) ? null : expansion;
-        }
-
-        public IReadOnlyList<(int AchievementId, string Expansion)> UnavailableAchievements()
-        {
-            var owned = this.ownedProducts;
-            if (owned == null)
-            {
-                return Array.Empty<(int, string)>();
-            }
-
-            return this.expansionByAchievement
-                .Where(kv => !owned.Contains(NormalizeProductName(kv.Value)))
-                .Select(kv => (kv.Key, kv.Value))
-                .ToList();
         }
 
         private static readonly TimeSpan TargetRequestDelay = TimeSpan.FromMilliseconds(300);
