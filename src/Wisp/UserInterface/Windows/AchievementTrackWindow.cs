@@ -153,6 +153,7 @@ namespace Wisp.UserInterface.Windows
             });
             this.sessionSummaryService.Changed += this.sessionSummaryChangedHandler;
             this.achievementService.PlayerAchievementsLoaded += this.AchievementService_PlayerAchievementsLoaded;
+            this.achievementService.TargetCountsLoaded += this.AchievementService_PlayerAchievementsLoaded;
             this.achievementService.ApiAchievementsLoaded += this.AchievementService_ApiAchievementsLoaded;
             this.currentMapService.Changed += this.CurrentMapService_Changed;
             this.markerPackIndexService.Changed += this.MarkerPackIndexService_Changed;
@@ -368,6 +369,7 @@ namespace Wisp.UserInterface.Windows
                 return;
             }
 
+            this.achievementService.RequestTargetCounts(new[] { achievementId });
             var progress = AchievementProgress.Get(this.achievementService, achievement);
 
             var row = new Panel()
@@ -1408,6 +1410,7 @@ namespace Wisp.UserInterface.Windows
             this.achievementTrackerService.AchievementUntracked -= this.AchievementTrackerService_AchievementUntracked;
             this.sessionSummaryService.Changed -= this.sessionSummaryChangedHandler;
             this.achievementService.PlayerAchievementsLoaded -= this.AchievementService_PlayerAchievementsLoaded;
+            this.achievementService.TargetCountsLoaded -= this.AchievementService_PlayerAchievementsLoaded;
             this.achievementService.ApiAchievementsLoaded -= this.AchievementService_ApiAchievementsLoaded;
             this.currentMapService.Changed -= this.CurrentMapService_Changed;
             this.markerPackIndexService.Changed -= this.MarkerPackIndexService_Changed;

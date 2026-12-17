@@ -819,10 +819,83 @@ namespace Wisp.Services
                 .ToList();
         }
 
+        private static readonly TimeSpan TargetRequestDelay = TimeSpan.FromMilliseconds(300);
+
         public int TargetCountFor(int achievementId)
             => this.getBitAlignmentService().TryGetCachedAchievement(achievementId, out var apiAchievement)
                 ? apiAchievement.Tiers?.LastOrDefault()?.Count ?? 0
                 : 0;
+
+        public event Action TargetCountsLoaded;
+
+        private readonly object targetRequestLock = new object();
+        private readonly HashSet<int> pendingTargetRequests = new HashSet<int>();
+        private bool targetFlushScheduled;
+
+        public void RequestTargetCounts(IEnumerable<int> achievementIds)
+        {
+            var bitAlignment = this.getBitAlignmentService();
+
+            lock (this.targetRequestLock)
+            {
+                foreach (var id in achievementIds)
+                {
+                    if (!bitAlignment.TryGetCachedAchievement(id, out _))
+                    {
+                        this.pendingTargetRequests.Add(id);
+                    }
+                }
+
+                if (this.pendingTargetRequests.Count == 0 || this.targetFlushScheduled)
+                {
+                    return;
+                }
+
+                this.targetFlushScheduled = true;
+            }
+
+            // A short wait gathers a whole page of cards into one request instead of one each.
+            _ = Task.Run(async () =>
+            {
+                List<int> batch;
+
+                try
+                {
+                    await Task.Delay(TargetRequestDelay, this.apiAchievementsCancellationTokenSource.Token);
+                }
+                catch (Exception)
+                {
+                    // Disposed while waiting.
+                    return;
+                }
+                finally
+                {
+                    lock (this.targetRequestLock)
+                    {
+                        batch = this.pendingTargetRequests.ToList();
+                        this.pendingTargetRequests.Clear();
+                        this.targetFlushScheduled = false;
+                    }
+                }
+
+                try
+                {
+                    var fetched = await bitAlignment.GetAchievementsAsync(batch, this.apiAchievementsCancellationTokenSource.Token);
+
+                    if (fetched.Count > 0)
+                    {
+                        this.TargetCountsLoaded?.Invoke();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    if (!(ex is OperationCanceledException))
+                    {
+                        this.logger.Warn(ex, "Couldn't fetch target counts.");
+                    }
+                }
+            });
+        }
 
         public bool HasFinishedAchievement(int achievementId)
         {

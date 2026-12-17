@@ -377,7 +377,8 @@ namespace Wisp
                     {
                         // Load-test found a 4-line notification (header + 3) clipped at the bottom --
                         // the notification box doesn't grow to fit; dropped to header + 2.
-                        var lines = result.Candidates.Take(2).Select(c => $"{c.Achievement.Name}  {c.Current}/{c.Max}");
+                        // A single task not yet done has no count worth printing ("0/1").
+                        var lines = result.Candidates.Take(2).Select(c => AchievementProgress.ShowsCount(c.Current, c.Max) ? $"{c.Achievement.Name}  {c.Current}/{c.Max}" : c.Achievement.Name);
                         var message = $"{mapName} — {result.Candidates.Count} nearly done\n{string.Join("\n", lines)}";
 
                         // ScreenNotification is a Control and the cooldown dictionary is plain, so both the
@@ -474,6 +475,9 @@ namespace Wisp
         // window control is ever built, since the Track window panel's embedded control needs it too.
         private void PrefetchBitAlignment(int achievementId)
         {
+            // A counter has no parts list to align, but its target count lives in the same API record.
+            this.dependencyInjectionContainer.AchievementService.RequestTargetCounts(new[] { achievementId });
+
             var achievementsById = this.dependencyInjectionContainer.AchievementService.AchievementsById;
 
             if (achievementsById != null && achievementsById.TryGetValue(achievementId, out var achievement))

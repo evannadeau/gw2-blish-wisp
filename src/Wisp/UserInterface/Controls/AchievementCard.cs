@@ -39,7 +39,8 @@ namespace Wisp.UserInterface.Controls
         private readonly AsyncTexture2D icon;
 
         private readonly bool isComplete;
-        private readonly (int Current, int Max, string Text, string RemainingText, double Fraction) progress;
+        private (int Current, int Max, string Text, string RemainingText, double Fraction) progress;
+        private readonly IReadOnlyList<RemainingObjective> nearest;
         private readonly string placeText;
         private readonly bool placeIsBold;
         private readonly string title;
@@ -89,6 +90,7 @@ namespace Wisp.UserInterface.Controls
                 nearest = nearestObjectiveService.GetRemaining(achievement.Id, mapId, player);
             }
 
+            this.nearest = nearest;
             this.progress = AchievementProgress.Get(achievementService, achievement, nearest);
 
             // A parent achievement says what's left in achievements, not in places on the map.
@@ -133,7 +135,24 @@ namespace Wisp.UserInterface.Controls
             this.achievementTrackerService.AchievementUntracked += this.Tracker_AchievementUntracked;
 
             this.BuildChildren();
+
+            // The count of a "kill 100" is in the API record, which may not be in yet. Ask for it (batched
+            // with the other cards') and redo the numbers when it lands.
+            if (!this.isComplete)
+            {
+                this.achievementService.TargetCountsLoaded += this.AchievementService_TargetCountsLoaded;
+                this.achievementService.RequestTargetCounts(new[] { achievement.Id });
+            }
         }
+
+        private void AchievementService_TargetCountsLoaded()
+            => GameService.Overlay.QueueMainThreadUpdate(gameTime =>
+            {
+                if (!this.disposedCard)
+                {
+                    this.progress = AchievementProgress.Get(this.achievementService, this.achievement, this.nearest);
+                }
+            });
 
         private enum BadgeAction
         {
@@ -525,6 +544,7 @@ namespace Wisp.UserInterface.Controls
         protected override void DisposeControl()
         {
             this.disposedCard = true;
+            this.achievementService.TargetCountsLoaded -= this.AchievementService_TargetCountsLoaded;
             this.achievementTrackerService.AchievementTracked -= this.Tracker_AchievementTracked;
             this.achievementTrackerService.AchievementUntracked -= this.Tracker_AchievementUntracked;
 
