@@ -339,7 +339,7 @@ namespace Wisp.Services
                     continue;
                 }
 
-                if (!this.PassesHereRules(apiAchievement, out var wikiAchievement, out var current, out var progressMax))
+                if (!this.PassesHereRules(apiAchievement, out var wikiAchievement, out var current, out var progressMax, out var lockReason))
                 {
                     continue;
                 }
@@ -351,13 +351,20 @@ namespace Wisp.Services
                     Current = current,
                     Max = progressMax,
                     AchievementPoints = apiAchievement.Tiers?.Sum(t => t.Points) ?? 0,
+                    LockReason = lockReason,
                 });
             }
 
-            var ranked = candidates
+            // 0.8.8: startable ones first, each group capped on its own so a locked row can never take a
+            // startable one's slot; locked ones follow in the same order.
+            var ranked = candidates.Where(c => c.LockReason == null)
                 .OrderByDescending(c => (double)c.Current / c.Max)
                 .ThenByDescending(c => c.AchievementPoints)
                 .Take(max)
+                .Concat(candidates.Where(c => c.LockReason != null)
+                    .OrderByDescending(c => (double)c.Current / c.Max)
+                    .ThenByDescending(c => c.AchievementPoints)
+                    .Take(max))
                 .ToList();
 
             this.logger.Debug($"HereService: Anywhere list built from {startedIds.Count} started achievement(s) -> {candidates.Count} eligible, showing {ranked.Count}.");
@@ -476,7 +483,7 @@ namespace Wisp.Services
             var (apiAchievements, partial) = await this.FetchAchievementsAsync(candidateIds.ToList(), cancellationToken);
 
             var candidates = new List<HereCandidate>();
-            var unavailable = new List<(int AchievementId, string Name, string Expansion)>();
+            var lockedCandidates = new List<HereCandidate>();
 
             foreach (var id in candidateIds)
             {
@@ -486,18 +493,7 @@ namespace Wisp.Services
                     continue;
                 }
 
-                var missingExpansion = this.achievementService.MissingExpansionFor(id);
-                if (missingExpansion != null)
-                {
-                    if (!this.achievementService.HasFinishedAchievement(id))
-                    {
-                        unavailable.Add((id, apiAchievement.Name, missingExpansion));
-                    }
-
-                    continue;
-                }
-
-                if (!this.PassesHereRules(apiAchievement, out var wikiAchievement, out var current, out var progressMax))
+                if (!this.PassesHereRules(apiAchievement, out var wikiAchievement, out var current, out var progressMax, out var lockReason))
                 {
                     continue;
                 }
@@ -511,6 +507,23 @@ namespace Wisp.Services
                 // A category-linked one stays: the category says it belongs here whatever the index says.
                 if (!categoryLinkedIds.Contains(id) && guidance.Tier == GuidanceTier.None)
                 {
+                    continue;
+                }
+
+                // 0.8.8: a locked one is listed apart: no guidance badge or route (nothing here is startable),
+                // never opportunistic, never counted, and outside the guidance filter and the cap.
+                if (lockReason != null)
+                {
+                    lockedCandidates.Add(new HereCandidate
+                    {
+                        Achievement = wikiAchievement,
+                        Category = categoryByAchievementId[id],
+                        Current = current,
+                        Max = progressMax,
+                        AchievementPoints = apiAchievement.Tiers?.Sum(t => t.Points) ?? 0,
+                        LockReason = lockReason,
+                    });
+
                     continue;
                 }
 
@@ -541,6 +554,7 @@ namespace Wisp.Services
             // how many were withheld.
             var nowUtc = DateTime.UtcNow;
             var excludedCandidates = candidates.Where(c => this.hereExclusionService.IsExcluded(c.Achievement.Id, nowUtc)).ToList();
+            var excludedLockedCount = lockedCandidates.RemoveAll(c => this.hereExclusionService.IsExcluded(c.Achievement.Id, nowUtc));
 
             if (excludedCandidates.Count > 0)
             {
@@ -584,8 +598,8 @@ namespace Wisp.Services
                 Partial = partial,
                 CategorySupported = categorySupported,
                 FilteredByGuidance = beforeFilter - candidates.Count,
-                HiddenCount = excludedCandidates.Count,
-                Unavailable = unavailable.OrderBy(u => u.Name, StringComparer.CurrentCultureIgnoreCase).ToList(),
+                HiddenCount = excludedCandidates.Count + excludedLockedCount,
+                Locked = Rank(lockedCandidates).Take(max).ToList(),
                 Opportunistic = opportunistic.OrderByDescending(c => (double)c.Current / c.Max).ToList(),
             };
         }
@@ -598,8 +612,12 @@ namespace Wisp.Services
 
         // Phase 33b: the "would I ever suggest this at all" rules, extracted so the map list and the
         // Anywhere list can't drift apart. Everything here is map-independent by construction.
-        private bool PassesHereRules(Achievement apiAchievement, out AchievementTableEntry wikiAchievement, out int current, out int progressMax)
+        // 0.8.8: an achievement the account can't start yet (expansion not owned, prerequisites unmet, or
+        // RequiresUnlock and not unlocked) no longer fails here: it passes with lockReason set, and the callers
+        // list it below the startable ones. Every other rule still excludes.
+        private bool PassesHereRules(Achievement apiAchievement, out AchievementTableEntry wikiAchievement, out int current, out int progressMax, out string lockReason)
         {
+            lockReason = null;
             wikiAchievement = null;
             current = 0;
             progressMax = 0;
@@ -617,11 +635,8 @@ namespace Wisp.Services
                 return false;
             }
 
-            // An expansion the account doesn't own can't be played at all; these list in the Unavailable tab.
-            if (this.achievementService.MissingExpansionFor(id) != null)
-            {
-                return false;
-            }
+            // An expansion the account doesn't own can't be played at all; it lists locked ("<Expansion> required").
+            var missingExpansion = this.achievementService.MissingExpansionFor(id);
 
             this.achievementService.PlayerAchievementsById.TryGetValue(id, out var playerAchievement);
 
@@ -645,15 +660,9 @@ namespace Wisp.Services
             // 2026-09-09 over the 1,112 table achievements: 244 are RequiresUnlock and 137 carry
             // prerequisites. Bounded lists make a wasted slot expensive, and being sent to a map for
             // something that turns out to be locked is worse than not being told about it.
-            if (flags.Contains(AchievementFlag.RequiresUnlock) && playerAchievement?.Unlocked != true)
-            {
-                return false;
-            }
-
-            if (this.HasUnmetPrerequisite(apiAchievement))
-            {
-                return false;
-            }
+            // 0.8.8: kept, not dropped -- flagged and listed last. Reason priority: expansion, prerequisites, locked_text.
+            var lockedByFlag = flags.Contains(AchievementFlag.RequiresUnlock) && playerAchievement?.Unlocked != true;
+            lockReason = AchievementLock.Reason(missingExpansion, this.HasUnmetPrerequisite(apiAchievement), lockedByFlag, apiAchievement.LockedText);
 
             if (!this.achievementService.AchievementsById.TryGetValue(id, out wikiAchievement))
             {

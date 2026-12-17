@@ -35,7 +35,7 @@ namespace Wisp.Services.Factories
             this.currentMapService = currentMapService;
         }
 
-        public AchievementCard Create(AchievementTableEntry achievement, string icon, GuidanceInfo guidance = null, IHereCardActions hereCardActions = null, int? rank = null)
+        public AchievementCard Create(AchievementTableEntry achievement, string icon, GuidanceInfo guidance = null, IHereCardActions hereCardActions = null, int? rank = null, string lockReason = null)
             => new AchievementCard(
                 achievement,
                 this.achievementTrackerService,
@@ -48,6 +48,7 @@ namespace Wisp.Services.Factories
                 icon,
                 guidance,
                 hereCardActions,
-                rank);
+                rank,
+                lockReason);
     }
 }

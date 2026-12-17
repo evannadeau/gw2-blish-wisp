@@ -36,6 +36,8 @@ namespace Wisp.UserInterface.Controls
         private readonly GuidanceInfo guidance;
         private readonly IHereCardActions hereCardActions;
         private readonly int? rank;
+        // 0.8.8: set when Here or Anywhere lists this as locked: shown in place of the place row.
+        private readonly string lockReason;
         private readonly AsyncTexture2D icon;
 
         private readonly bool isComplete;
@@ -64,7 +66,8 @@ namespace Wisp.UserInterface.Controls
             string icon,
             GuidanceInfo guidance,
             IHereCardActions hereCardActions,
-            int? rank)
+            int? rank,
+            string lockReason = null)
         {
             this.achievement = achievement;
             this.achievementTrackerService = achievementTrackerService;
@@ -74,6 +77,7 @@ namespace Wisp.UserInterface.Controls
             this.guidance = guidance ?? GuidanceInfo.None;
             this.hereCardActions = hereCardActions;
             this.rank = rank;
+            this.lockReason = lockReason;
             this.icon = this.textureService.GetTexture(icon);
 
             this.isComplete = this.achievementService.HasFinishedAchievement(achievement.Id);
@@ -98,7 +102,13 @@ namespace Wisp.UserInterface.Controls
                 ? objectiveHintService.Describe(achievement, currentMapService.MapId)
                 : null;
 
-            if (hint != null)
+            if (this.lockReason != null && !this.isComplete)
+            {
+                // A locked card says why, not where: nothing on it is startable, so no place or route.
+                this.placeText = this.lockReason;
+                this.placeIsBold = false;
+            }
+            else if (hint != null)
             {
                 this.placeText = hint.Text;
                 this.placeIsBold = false;
@@ -162,8 +172,22 @@ namespace Wisp.UserInterface.Controls
                 this.baseTooltipSet = true;
             }
 
-            this.BasicTooltipText = !this.isComplete && this.achievementService.IsLocked(this.achievement.Id, out var lockedText)
-                ? AchievementLock.TooltipLine(lockedText) + (string.IsNullOrEmpty(this.baseTooltip) ? string.Empty : "\n\n" + this.baseTooltip)
+            string lockLine = null;
+
+            if (!this.isComplete)
+            {
+                if (this.achievementService.IsLocked(this.achievement.Id, out var lockedText))
+                {
+                    lockLine = AchievementLock.TooltipLine(lockedText);
+                }
+                else if (this.lockReason != null)
+                {
+                    lockLine = this.lockReason;
+                }
+            }
+
+            this.BasicTooltipText = lockLine != null
+                ? lockLine + (string.IsNullOrEmpty(this.baseTooltip) ? string.Empty : "\n\n" + this.baseTooltip)
                 : this.baseTooltip;
         }
 
@@ -448,7 +472,7 @@ namespace Wisp.UserInterface.Controls
 
             // Icon, 56px, never upscaled from the render service's 64px source.
             // 0.8.7: a locked achievement shows the game's lock in place of its icon.
-            if (!this.isComplete && this.achievementService.IsLocked(this.achievement.Id, out _))
+            if (!this.isComplete && (this.lockReason != null || this.achievementService.IsLocked(this.achievement.Id, out _)))
             {
                 spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(Pad, Pad, IconSize, IconSize), UiStyle.CardBackground);
                 AchievementLock.Draw(spriteBatch, this, new Rectangle(Pad + 4, Pad + 2, IconSize - 8, IconSize - 4), UiStyle.TextSecondary, UiStyle.CardBackground);
@@ -477,7 +501,8 @@ namespace Wisp.UserInterface.Controls
             // Place row.
             var placeColor = this.placeIsBold ? UiStyle.TextSecondary : UiStyle.Rank;
             var placeWidth = bounds.Width - textX - Pad;
-            DrawShadowed(spriteBatch, this.placeText, UiStyle.BodyFont, new Rectangle(textX, Pad + 20, placeWidth, 18), placeColor);
+            var placeShown = this.lockReason != null && !this.isComplete ? StringUtils.TrimNameToWidth(this.placeText, placeWidth, UiStyle.BodyFont) : this.placeText;
+            DrawShadowed(spriteBatch, placeShown, UiStyle.BodyFont, new Rectangle(textX, Pad + 20, placeWidth, 18), placeColor);
 
             // Numerals / Complete, bottom-left.
             var numeralY = bounds.Height - Pad - 18;

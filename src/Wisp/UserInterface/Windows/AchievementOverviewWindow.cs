@@ -94,14 +94,8 @@ namespace Wisp.UserInterface.Windows
                 () => new HereView(hereService, currentMapService, achievementCardFactory, hereExclusionService, achievementTrackerService, hereCap, openTrackedWindow, objectiveHintService),
                 "Here");
 
-            // Asset 156027 (unchecked which icon it renders as): achievements hidden for an unowned expansion.
-            var unavailableTab = new Tab(
-                contentsManager.GetTexture("unavailable_tab_icon.png"),
-                () => new UnavailableView(hereService, currentMapService, achievementService, hereCap),
-                "Unavailable");
-
             // 0.2.0: the current character's story progress (read-only groundwork for story-aware
-            // suggestions). An open-book glyph in the Unavailable padlock's grey and padding.
+            // suggestions). An open-book glyph.
             var storyTab = new Tab(
                 contentsManager.GetTexture("story_tab_icon.png"),
                 () => new StoryView(storyService, achievementService, inspectorWindowManager, achievementTrackerService, textureService, bitAlignmentService, objectiveHintService, storySort),
@@ -115,7 +109,6 @@ namespace Wisp.UserInterface.Windows
                 "Settings");
 
             this.Tabs.Add(hereTab);
-            this.Tabs.Add(unavailableTab);
             this.Tabs.Add(achievementsTab);
             this.Tabs.Add(storyTab);
             this.Tabs.Add(settingsTab);

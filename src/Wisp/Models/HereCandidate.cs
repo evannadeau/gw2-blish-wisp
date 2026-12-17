@@ -28,5 +28,11 @@ namespace Wisp.Models
         // up every single-objective achievement, marker-pack routes and all. Still structural, not a
         // keyword guess: keyword matching catches collections that merely mention defeating something.
         public bool Opportunistic { get; set; }
+
+        // 0.8.8: why this can't be started yet ("End of Dragons required", "Prerequisites not met", or the
+        // achievement's own "To unlock: ..."), or null for a startable one. Locked candidates list below
+        // the startable ones in Here and Anywhere, and are never counted, toasted, tracked as a suggestion
+        // or routed to.
+        public string LockReason { get; set; }
     }
 }
