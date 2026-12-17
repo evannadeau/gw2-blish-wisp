@@ -1,13 +1,14 @@
-// The pure part of the in-world wisp: where it sits and when it hops. No Blish or MonoGame types (plain
-// floats), so the test project compiles this file directly. The bearing to the target comes from
-// DirectionMath, the same code the Target List arrow uses, so the wisp and the arrow cannot disagree.
+// The pure part of the in-world wisp: where it sits relative to the player. No Blish or MonoGame types
+// (plain floats), so the test project compiles this file directly. The bearing to the target is plain ground
+// geometry (the same bearing DirectionMath gives the Target List arrow).
 //
-// 0.11.0: the wisp no longer follows the player. Per-frame following was jittery because Mumble delivers the
-// player's position in steps, and no amount of smoothing hid it. Instead the wisp sits still at a fixed
-// world point (an anchor) toward the target, like a pathing marker, and only bobs. When the player nears the
-// anchor, or the direction to the target changes, it hops to a new anchor.
+// 0.11.1: the wisp is pinned rigidly to the player, like the world entities of other Blish modules
+// (PlayerMarker, DistanceRings): each frame its position is PlayerCharacter.Position plus a fixed offset
+// toward the target, with no follower, no prediction and no anchor. Following (0.10.0), extrapolating
+// (0.10.1) and a hopping anchor (0.11.0) were all tried and rejected: the player's position only moves with
+// the game's ticks, so anything that chases it or ignores it shows that stepping. An offset from the same
+// position the camera is paired with (Blish's own smoothing) moves exactly as smoothly as the player does.
 using System;
-using Wisp.Services;
 
 namespace Wisp.Guide
 {
@@ -28,67 +29,49 @@ namespace Wisp.Guide
         public float Z { get; }
     }
 
-    // Why the wisp hopped (None: it did not).
-    public enum HopReason
-    {
-        None,
-        First,
-        TargetChanged,
-        Proximity,
-        Bearing,
-        TooFar,
-        Vertical,
-        Teleport,
-    }
-
     public static class GuideMath
     {
-        // How far from the player, toward the target, an anchor sits. Clamped to the target's distance, so an
-        // anchor never overshoots; a target within this distance gets the hover point over it instead.
-        public const float HopMetres = 40f;
+        // On foot: this far ahead of the player (toward the target, along the ground) and this far above
+        // their feet (PlayerCharacter.Position is feet-based). 5 m clears the character and keeps the wisp
+        // in view; 3 m puts it above a tall character's head without pushing it off the top of the screen.
+        public const float AheadMetres = 5f;
+        public const float HeightMetres = 3f;
 
-        // The player getting this close (ground) to a non-final anchor makes the wisp hop on.
-        public const float HopTriggerMetres = 10f;
+        // Mounted (PlayerCharacter.CurrentMount != MountType.None): the character sits higher and the mount
+        // is long, so lead further and higher.
+        public const float MountedAheadMetres = 7f;
+        public const float MountedHeightMetres = 4f;
 
-        // An anchor further than this from the player (ground) is replaced: the player walked away from it.
-        public const float MaxAnchorMetres = 60f;
+        // Within AheadMetres + this much of the target the wisp blends from the lead point into the hover
+        // point over the target. The blend is by distance (smoothstep), so there is no switch to pop at.
+        public const float HoverBlendMetres = 3f;
 
-        // An anchor more than this many radians off the bearing to the target (seen from the player) is
-        // replaced: the player has circled round, or the route turned.
-        public const float MaxBearingDriftRadians = 60f * (float)Math.PI / 180f;
+        // Closer than this (ground) to the target the bearing is meaningless: hold the last direction.
+        public const float DirectionGuardMetres = 0.5f;
 
-        // A non-final anchor more than this above or below the player is replaced (climbing, flying mounts).
-        // Measured from where ChooseAnchor puts an anchor at the extremes (AnchorHeight plus or minus
-        // MaxHeightBias), so a freshly chosen anchor never trips it; the player then has to move 12 m
-        // vertically beyond that.
-        public const float MaxVerticalGapMetres = AnchorHeight + MaxHeightBias + 12f;
-
-        // A target that moved more than this since the anchor was chosen is a new target.
-        public const float TargetMovedMetres = 1f;
-
-        // An anchor floats this far above the player's feet: clear of tall characters and of mounts (a raptor
-        // or a griffon rider's head is 3 m or more up), and in the line of sight rather than at the horizon.
-        public const float AnchorHeight = 4f;
-
-        // Where the target's own height tilts the anchor: a share of the height difference equal to the share
-        // of the way to the target the anchor sits (a straight line to it), limited to this many metres each way.
-        public const float MaxHeightBias = 15f;
-
-        // Above a target of known height while hovering over it (the final anchor).
+        // Above a target of known height while hovering over it. Unchanged since 0.10.0.
         public const float HoverHeightAboveTarget = 1.2f;
+
+        // Above the player's feet while hovering over a target of unknown height.
+        public const float HoverHeightUnknownTarget = 4f;
 
         // The gentle vertical bob: amplitude in metres, speed in radians per second. Unchanged since 0.10.0.
         public const float BobAmplitude = 0.08f;
         public const float BobRadiansPerSecond = 2.4f;
 
-        // The quad's half-width is BaseHalfSize at close range, and grows with distance so the wisp stays
-        // readable at 40 m: half-size = BaseHalfSize * clamp(distance / FullSizeWithinMetres, 1, MaxQuadScale).
-        // At 40 m that is 1.25 m (about 3.5 degrees of view across), so it reads as a small light, not a beacon.
+        // The quad's half-width is BaseHalfSize (0.25 m, the 0.10.0 size) up to FullSizeWithinMetres from the
+        // camera, then grows with distance so the wisp reads at its 5 m lead: half-size = BaseHalfSize *
+        // clamp(distance / FullSizeWithinMetres, 1, MaxQuadScale). At 5 m that is about 0.36 m (a 0.7 m quad,
+        // about 8 degrees of view across); the cap keeps it from becoming a beacon when the camera is far off.
         public const float BaseHalfSize = 0.25f;
-        public const float FullSizeWithinMetres = 8f;
-        public const float MaxQuadScale = 5f;
+        public const float FullSizeWithinMetres = 3.5f;
+        public const float MaxQuadScale = 3f;
 
         public static float Bob(float bobPhase) => BobAmplitude * (float)Math.Sin(bobPhase);
+
+        public static float Ahead(bool mounted) => mounted ? MountedAheadMetres : AheadMetres;
+
+        public static float Height(bool mounted) => mounted ? MountedHeightMetres : HeightMetres;
 
         public static float QuadHalfSize(float distanceToCamera)
         {
@@ -112,90 +95,11 @@ namespace Wisp.Guide
             return (float)Math.Sqrt((dx * dx) + (dy * dy));
         }
 
-        // The anchor for this player and target, without the bob. final is true when it is the hover point over
-        // the target itself (the target is within HopMetres), false for a point HopMetres along the bearing.
-        public static GuidePoint ChooseAnchor(GuidePoint player, GuidePoint target, bool heightKnown, out bool final)
+        // 0 at or beyond ahead + HoverBlendMetres from the target, 1 at or inside ahead, smoothstep between.
+        // At ahead the lead point is horizontally over the target, so the blend only has to move it vertically.
+        public static float HoverWeight(float groundToTarget, float ahead)
         {
-            var dx = target.X - player.X;
-            var dy = target.Y - player.Y;
-            var ground = (float)Math.Sqrt((dx * dx) + (dy * dy));
-
-            if (ground <= HopMetres)
-            {
-                final = true;
-                var z = heightKnown ? target.Z + HoverHeightAboveTarget : player.Z + AnchorHeight;
-                return new GuidePoint(target.X, target.Y, z);
-            }
-
-            final = false;
-            var share = HopMetres / ground;
-            var bias = 0f;
-            if (heightKnown)
-            {
-                bias = (target.Z - player.Z) * share;
-                if (bias > MaxHeightBias)
-                {
-                    bias = MaxHeightBias;
-                }
-                else if (bias < -MaxHeightBias)
-                {
-                    bias = -MaxHeightBias;
-                }
-            }
-
-            return new GuidePoint(player.X + (dx * share), player.Y + (dy * share), player.Z + AnchorHeight + bias);
-        }
-
-        // Whether the current anchor still serves. anchoredTarget is the target it was chosen for.
-        public static HopReason DecideHop(GuidePoint player, GuidePoint anchor, bool anchorFinal, GuidePoint anchoredTarget, bool anchoredHeightKnown, GuidePoint target, bool heightKnown)
-        {
-            if (heightKnown != anchoredHeightKnown
-                || GroundDistance(target, anchoredTarget) > TargetMovedMetres
-                || (heightKnown && Math.Abs(target.Z - anchoredTarget.Z) > TargetMovedMetres))
-            {
-                return HopReason.TargetChanged;
-            }
-
-            var anchorGround = GroundDistance(player, anchor);
-
-            if (!anchorFinal && anchorGround <= HopTriggerMetres)
-            {
-                return HopReason.Proximity;
-            }
-
-            if (anchorGround > MaxAnchorMetres)
-            {
-                return HopReason.TooFar;
-            }
-
-            if (!anchorFinal && Math.Abs(anchor.Z - player.Z) > MaxVerticalGapMetres)
-            {
-                return HopReason.Vertical;
-            }
-
-            // Angle between the ground directions to the anchor and to the target. Undefined when either is
-            // (nearly) the player's own spot; then there is no direction to disagree about.
-            var ax = anchor.X - player.X;
-            var ay = anchor.Y - player.Y;
-            var tx = target.X - player.X;
-            var ty = target.Y - player.Y;
-            var al = (float)Math.Sqrt((ax * ax) + (ay * ay));
-            var tl = (float)Math.Sqrt((tx * tx) + (ty * ty));
-            if (al > 1f && tl > 1f)
-            {
-                var cos = ((ax * tx) + (ay * ty)) / (al * tl);
-                if (cos < (float)Math.Cos(MaxBearingDriftRadians))
-                {
-                    return HopReason.Bearing;
-                }
-            }
-
-            return HopReason.None;
-        }
-
-        // Smoothstep: 0 to 1 with zero slope at both ends, so a hop starts and lands softly.
-        public static float Ease(float t)
-        {
+            var t = (ahead + HoverBlendMetres - groundToTarget) / HoverBlendMetres;
             if (t <= 0f)
             {
                 return 0f;
@@ -208,137 +112,66 @@ namespace Wisp.Guide
 
             return t * t * (3f - (2f * t));
         }
-    }
 
-    // Holds the wisp's anchor and the hop between anchors. Step it once per frame; it returns where the wisp
-    // is (without the bob), which is the anchor, identical frame to frame, except during a hop.
-    public sealed class WispAnchor
-    {
-        // A hop is a short eased flight to the new anchor, not an instant pop.
-        public const float HopSeconds = 0.4f;
-
-        // One frame is never treated as longer than this.
-        public const float MaxStepSeconds = 0.25f;
-
-        // Hysteresis: after a hop, no proximity / bearing / distance / vertical trigger fires for this long, so
-        // no combination of triggers can hop on consecutive frames. A changed target, a teleport and the first
-        // placement are exempt (they are real changes).
-        public const float MinHopIntervalSeconds = 1f;
-
-        // A player move bigger than this between two frames is a teleport (waypoint, map change): snap.
-        public const float TeleportMetres = 15f;
-
-        private GuidePoint anchor;
-        private GuidePoint anchoredTarget;
-        private bool anchoredHeightKnown;
-        private bool anchorFinal;
-        private bool have;
-        private GuidePoint lastPlayer;
-        private bool havePlayer;
-        private GuidePoint from;
-        private float progress = 1f;
-        private float sinceHop = float.MaxValue;
-        private GuidePoint position;
-
-        public int HopCount { get; private set; }
-
-        public HopReason LastReason { get; private set; }
-
-        public GuidePoint Anchor => this.anchor;
-
-        public bool IsHopping => this.progress < 1f;
-
-        public GuidePoint Position => this.position;
-
-        // Forget everything: the next Step places the wisp at its anchor at once (map change, wisp out of sight).
-        public void Reset()
+        // The wisp's world position this frame, bob included. player is PlayerCharacter.Position (feet),
+        // dirX / dirY the unit ground direction toward the target (LeadDirection.Update).
+        public static GuidePoint Position(GuidePoint player, GuidePoint target, bool heightKnown, bool mounted, float dirX, float dirY, float bobPhase)
         {
-            this.have = false;
-            this.havePlayer = false;
-            this.progress = 1f;
-            this.sinceHop = float.MaxValue;
-        }
+            var ahead = Ahead(mounted);
+            var height = Height(mounted);
+            var bob = Bob(bobPhase);
 
-        // How far (ground) the wisp's anchor is from the player, for the log.
-        public float AnchorDistance(GuidePoint player) => GuideMath.GroundDistance(player, this.anchor);
+            var leadX = player.X + (dirX * ahead);
+            var leadY = player.Y + (dirY * ahead);
+            var leadZ = player.Z + height;
 
-        public GuidePoint Step(float dt, GuidePoint player, GuidePoint target, bool heightKnown)
-        {
-            if (dt > MaxStepSeconds)
+            var w = HoverWeight(GroundDistance(player, target), ahead);
+            if (w <= 0f)
             {
-                dt = MaxStepSeconds;
+                return new GuidePoint(leadX, leadY, leadZ + bob);
             }
 
-            var reason = HopReason.None;
-            var snap = false;
+            var hoverZ = heightKnown ? target.Z + HoverHeightAboveTarget : player.Z + HoverHeightUnknownTarget;
+            return new GuidePoint(
+                leadX + ((target.X - leadX) * w),
+                leadY + ((target.Y - leadY) * w),
+                leadZ + ((hoverZ - leadZ) * w) + bob);
+        }
+    }
 
-            if (this.havePlayer && GuideMath.GroundDistance(player, this.lastPlayer) > TeleportMetres)
+    // The unit ground direction from the player toward the target. Within DirectionGuardMetres of the target
+    // the bearing is not defined (and flips wildly with tiny moves), so the last good direction is held.
+    public sealed class LeadDirection
+    {
+        private float x;
+        private float y = 1f; // north until a real bearing is seen
+        private bool have;
+
+        public float X => this.x;
+
+        public float Y => this.y;
+
+        public void Reset() => this.have = false;
+
+        public void Update(GuidePoint player, GuidePoint target, out float dirX, out float dirY)
+        {
+            var dx = target.X - player.X;
+            var dy = target.Y - player.Y;
+            var len = (float)Math.Sqrt((dx * dx) + (dy * dy));
+            if (len >= GuideMath.DirectionGuardMetres)
             {
-                reason = HopReason.Teleport;
-                snap = true;
+                this.x = dx / len;
+                this.y = dy / len;
+                this.have = true;
             }
             else if (!this.have)
             {
-                reason = HopReason.First;
-                snap = true;
-            }
-            else
-            {
-                reason = GuideMath.DecideHop(player, this.anchor, this.anchorFinal, this.anchoredTarget, this.anchoredHeightKnown, target, heightKnown);
-                if (reason != HopReason.None && reason != HopReason.TargetChanged && this.sinceHop < MinHopIntervalSeconds)
-                {
-                    reason = HopReason.None;
-                }
+                this.x = 0f;
+                this.y = 1f;
             }
 
-            if (this.sinceHop < float.MaxValue)
-            {
-                this.sinceHop += dt;
-            }
-
-            this.lastPlayer = player;
-            this.havePlayer = true;
-
-            if (reason != HopReason.None)
-            {
-                this.anchor = GuideMath.ChooseAnchor(player, target, heightKnown, out this.anchorFinal);
-                this.anchoredTarget = target;
-                this.anchoredHeightKnown = heightKnown;
-                this.LastReason = reason;
-                this.HopCount++;
-                this.have = true;
-                this.sinceHop = 0f;
-
-                if (snap)
-                {
-                    this.position = this.anchor;
-                    this.progress = 1f;
-                    return this.position;
-                }
-
-                this.from = this.position; // a hop interrupted mid-flight continues from where the wisp is
-                this.progress = 0f;
-            }
-
-            if (this.progress < 1f)
-            {
-                this.progress += dt / HopSeconds;
-                if (this.progress >= 1f)
-                {
-                    this.progress = 1f;
-                    this.position = this.anchor;
-                }
-                else
-                {
-                    var e = GuideMath.Ease(this.progress);
-                    this.position = new GuidePoint(
-                        this.from.X + ((this.anchor.X - this.from.X) * e),
-                        this.from.Y + ((this.anchor.Y - this.from.Y) * e),
-                        this.from.Z + ((this.anchor.Z - this.from.Z) * e));
-                }
-            }
-
-            return this.position;
+            dirX = this.x;
+            dirY = this.y;
         }
     }
 

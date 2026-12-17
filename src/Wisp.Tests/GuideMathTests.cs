@@ -9,398 +9,199 @@ namespace Wisp.Tests
     {
         private static GuidePoint P(float x, float y, float z = 0f) => new GuidePoint(x, y, z);
 
-        private static float Ground(GuidePoint a, GuidePoint b) => GuideMath.GroundDistance(a, b);
-
-        // ---- anchor selection ----
-
-        [Fact]
-        public void FarTarget_AnchorIsHopMetresAlongTheBearing()
+        private static GuidePoint Place(GuidePoint player, GuidePoint target, bool heightKnown = false, bool mounted = false, float bobPhase = 0f)
         {
-            var a = GuideMath.ChooseAnchor(P(10, 10, 5), P(10, 210, 5), false, out var final);
+            var d = new LeadDirection();
+            d.Update(player, target, out var dx, out var dy);
+            return GuideMath.Position(player, target, heightKnown, mounted, dx, dy, bobPhase);
+        }
 
-            Assert.False(final);
-            Assert.Equal(10f, a.X, 3);
-            Assert.Equal(10f + GuideMath.HopMetres, a.Y, 3);
+        // ---- lead point ----
+
+        [Theory]
+        [InlineData(0f, 1f)]
+        [InlineData(1f, 0f)]
+        [InlineData(0f, -1f)]
+        [InlineData(-1f, 0f)]
+        [InlineData(0.6f, 0.8f)]
+        [InlineData(-0.8f, -0.6f)]
+        public void FarTarget_WispIsAheadMetresAlongTheBearing_AndHeightMetresUp(float ux, float uy)
+        {
+            var player = P(100, -50, 20);
+            var target = P(100 + (ux * 300), -50 + (uy * 300), 20);
+            var p = Place(player, target);
+
+            Assert.Equal(player.X + (ux * GuideMath.AheadMetres), p.X, 3);
+            Assert.Equal(player.Y + (uy * GuideMath.AheadMetres), p.Y, 3);
+            Assert.Equal(player.Z + GuideMath.HeightMetres, p.Z, 3);
         }
 
         [Fact]
-        public void FarTarget_AnchorWithinTheClampAndOnTheLine()
+        public void FarTarget_TargetHeightDoesNotTiltTheLeadPoint()
         {
-            var player = P(-30, 12, 3);
-            var target = P(170, 140, 3);
-            var a = GuideMath.ChooseAnchor(player, target, false, out _);
+            var player = P(0, 0, 0);
+            var low = Place(player, P(0, 200, -50), true);
+            var high = Place(player, P(0, 200, 80), true);
 
-            Assert.Equal(GuideMath.HopMetres, Ground(player, a), 3);
-            // Collinear with player->target: same direction.
-            var cross = ((a.X - player.X) * (target.Y - player.Y)) - ((a.Y - player.Y) * (target.X - player.X));
-            Assert.Equal(0f, cross, 1);
+            Assert.Equal(low.Z, high.Z, 3);
+        }
+
+        [Fact]
+        public void LeadPoint_IsPurelyPlayerPlusOffset_SoItMovesRigidlyWithThePlayer()
+        {
+            var target = P(0, 500, 0);
+            var d = new LeadDirection();
+            d.Update(P(0, 0, 0), target, out var dx, out var dy);
+            var a = GuideMath.Position(P(0, 0, 0), target, false, false, dx, dy, 0f);
+            var b = GuideMath.Position(P(0, 7.5f, 2f), target, false, false, dx, dy, 0f);
+
+            Assert.Equal(0f, b.X - a.X, 4);
+            Assert.Equal(7.5f, b.Y - a.Y, 4);
+            Assert.Equal(2f, b.Z - a.Z, 4);
+        }
+
+        // ---- mounts ----
+
+        [Fact]
+        public void Mounted_UsesTheMountConstants()
+        {
+            var player = P(0, 0, 0);
+            var p = Place(player, P(0, 300, 0), false, true);
+
+            Assert.Equal(GuideMath.MountedAheadMetres, p.Y, 3);
+            Assert.Equal(GuideMath.MountedHeightMetres, p.Z, 3);
+            Assert.True(GuideMath.MountedAheadMetres > GuideMath.AheadMetres);
+            Assert.True(GuideMath.MountedHeightMetres > GuideMath.HeightMetres);
+            Assert.Equal(GuideMath.AheadMetres, GuideMath.Ahead(false), 3);
+            Assert.Equal(GuideMath.HeightMetres, GuideMath.Height(false), 3);
+        }
+
+        // ---- hover blend ----
+
+        [Fact]
+        public void WithinAhead_HoversOverTheTarget_AtKnownHeight()
+        {
+            var target = P(3, 2, 10);
+            var p = Place(P(0, 0, 0), target, true);
+
+            Assert.Equal(target.X, p.X, 3);
+            Assert.Equal(target.Y, p.Y, 3);
+            Assert.Equal(10f + GuideMath.HoverHeightAboveTarget, p.Z, 3);
+        }
+
+        [Fact]
+        public void WithinAhead_UnknownHeight_HoversFourMetresAbovePlayer()
+        {
+            var p = Place(P(0, 0, 7), P(0, 2, 0), false);
+
+            Assert.Equal(7f + GuideMath.HoverHeightUnknownTarget, p.Z, 3);
+        }
+
+        [Fact]
+        public void BeyondTheBlendBand_NoHoverInfluence()
+        {
+            Assert.Equal(0f, GuideMath.HoverWeight(GuideMath.AheadMetres + GuideMath.HoverBlendMetres + 0.01f, GuideMath.AheadMetres), 5);
+            Assert.Equal(1f, GuideMath.HoverWeight(GuideMath.AheadMetres, GuideMath.AheadMetres), 5);
+            Assert.Equal(1f, GuideMath.HoverWeight(0f, GuideMath.AheadMetres), 5);
         }
 
         [Theory]
-        [InlineData(39.9f)]
-        [InlineData(20f)]
-        [InlineData(3f)]
-        [InlineData(0f)]
-        public void TargetWithinHop_AnchorIsTheHoverOverTheTarget_NeverOvershoots(float distance)
+        [InlineData(false, true)]
+        [InlineData(false, false)]
+        [InlineData(true, true)]
+        public void WalkingTowardATarget_WispPathIsContinuous_NoJumpLargerThanThePlayerStep(bool mounted, bool heightKnown)
         {
-            var target = P(0, distance, 0);
-            var a = GuideMath.ChooseAnchor(P(0, 0, 0), target, true, out var final);
-
-            Assert.True(final);
-            Assert.Equal(target.X, a.X, 3);
-            Assert.Equal(target.Y, a.Y, 3);
-            Assert.Equal(target.Z + GuideMath.HoverHeightAboveTarget, a.Z, 3);
-        }
-
-        [Fact]
-        public void NeverBeyondTheTarget_AtAnyDistance()
-        {
-            for (var d = 1f; d < 300f; d += 7.3f)
+            var target = P(0, 60, 6);
+            const float step = 0.05f;
+            var prev = Place(P(0, 0, 0), target, heightKnown, mounted);
+            var worst = 0f;
+            var d = new LeadDirection();
+            for (var y = step; y < 62f; y += step)
             {
-                var player = P(5, -3, 0);
-                var target = P(5 + (d * 0.6f), -3 + (d * 0.8f), 0);
-                var a = GuideMath.ChooseAnchor(player, target, false, out _);
-
-                Assert.True(Ground(player, a) <= Ground(player, target) + 1e-3f);
-                Assert.True(Ground(player, a) <= GuideMath.HopMetres + 1e-3f);
-            }
-        }
-
-        [Fact]
-        public void FarAnchor_SitsAboveTheHeadOfATallCharacterOrMount()
-        {
-            var a = GuideMath.ChooseAnchor(P(0, 0, 40), P(0, 200, 40), false, out _);
-
-            Assert.Equal(40f + GuideMath.AnchorHeight, a.Z, 3);
-        }
-
-        [Fact]
-        public void FarAnchor_HeightTiltsTowardAHigherTarget_ButIsClamped()
-        {
-            var level = GuideMath.ChooseAnchor(P(0, 0, 0), P(0, 80, 0), true, out _);
-            var up = GuideMath.ChooseAnchor(P(0, 0, 0), P(0, 80, 20), true, out _);
-            var wayUp = GuideMath.ChooseAnchor(P(0, 0, 0), P(0, 80, 500), true, out _);
-
-            Assert.Equal(GuideMath.AnchorHeight, level.Z, 3);
-            Assert.Equal(GuideMath.AnchorHeight + 10f, up.Z, 3); // half way there, half the 20 m
-            Assert.Equal(GuideMath.AnchorHeight + GuideMath.MaxHeightBias, wayUp.Z, 3);
-        }
-
-        [Fact]
-        public void UnknownHeight_IgnoresTheTargetZ()
-        {
-            var a = GuideMath.ChooseAnchor(P(0, 0, 0), P(0, 80, 500), false, out _);
-
-            Assert.Equal(GuideMath.AnchorHeight, a.Z, 3);
-        }
-
-        // ---- hop decision ----
-
-        private static HopReason Decide(GuidePoint player, GuidePoint target, GuidePoint anchor, bool final, GuidePoint? anchoredTarget = null, bool known = false)
-            => GuideMath.DecideHop(player, anchor, final, anchoredTarget ?? target, known, target, known);
-
-        [Fact]
-        public void NoHop_WhenStationaryFarFromTheAnchor()
-        {
-            var target = P(0, 300, 0);
-            var anchor = P(0, 40, 4);
-
-            Assert.Equal(HopReason.None, Decide(P(0, 0, 0), target, anchor, false));
-        }
-
-        [Theory]
-        [InlineData(10f)]
-        [InlineData(6f)]
-        [InlineData(0.5f)]
-        public void Hops_WhenThePlayerIsWithinTenMetresOfTheAnchor(float gap)
-        {
-            var target = P(0, 300, 0);
-            var anchor = P(0, 40, 4);
-
-            Assert.Equal(HopReason.Proximity, Decide(P(0, 40 - gap, 0), target, anchor, false));
-        }
-
-        [Fact]
-        public void NoHop_JustBeyondTheTriggerDistance()
-        {
-            Assert.Equal(HopReason.None, Decide(P(0, 40 - 10.5f, 0), P(0, 300, 0), P(0, 40, 4), false));
-        }
-
-        [Fact]
-        public void FinalAnchor_DoesNotHopOnProximity()
-        {
-            var target = P(0, 20, 0);
-            var anchor = P(0, 20, 1.2f);
-
-            Assert.Equal(HopReason.None, Decide(P(0, 15, 0), target, anchor, true));
-            Assert.Equal(HopReason.None, Decide(P(0, 20, 0), target, anchor, true));
-        }
-
-        [Fact]
-        public void Hops_WhenTheTargetSwitches()
-        {
-            var r = GuideMath.DecideHop(P(0, 0, 0), P(0, 40, 4), false, P(0, 300, 0), false, P(200, 0, 0), false);
-
-            Assert.Equal(HopReason.TargetChanged, r);
-        }
-
-        [Fact]
-        public void NoHop_ForATargetThatMovedLessThanAMetre()
-        {
-            var r = GuideMath.DecideHop(P(0, 0, 0), P(0, 40, 4), false, P(0, 300, 0), false, P(0.5f, 300.4f, 0), false);
-
-            Assert.Equal(HopReason.None, r);
-        }
-
-        [Fact]
-        public void Hops_WhenTheBearingDrifts_PastSixtyDegrees()
-        {
-            var anchor = P(0, 40, 4);            // chosen when the target was due north
-            var target = P(0, 300, 0);
-            // Player has moved so the anchor is now 90 degrees off the bearing.
-            Assert.Equal(HopReason.Bearing, Decide(P(0, 40, 0).Shift(-30, 0), target, anchor, false));
-        }
-
-        [Fact]
-        public void NoHop_ForAModerateBearingDrift()
-        {
-            var anchor = P(0, 40, 4);
-            var target = P(0, 300, 0);
-            // Player at x=-20, y=0: anchor is ~63 deg east of north of the player; target ~4.4 deg. Drift ~58.
-            var player = P(-20, 10, 0);
-            var drift = Math.Acos(((20 * 20) + (30 * 290f)) / (Math.Sqrt((20 * 20) + (30 * 30)) * Math.Sqrt((20 * 20) + (290 * 290))));
-            Assert.True(drift < GuideMath.MaxBearingDriftRadians);
-            Assert.Equal(HopReason.None, Decide(player, target, anchor, false));
-        }
-
-        [Fact]
-        public void Hops_WhenThePlayerWalksAwayFromTheAnchor()
-        {
-            var anchor = P(0, 40, 4);
-            var target = P(0, 300, 0);
-
-            Assert.Equal(HopReason.TooFar, Decide(P(0, -25, 0), target, anchor, false));
-        }
-
-        [Fact]
-        public void Hops_WhenThePlayerClimbsFarAboveTheAnchor()
-        {
-            Assert.Equal(HopReason.Vertical, Decide(P(0, 0, 60), P(0, 300, 0), P(0, 40, 4), false));
-        }
-
-        // ---- the anchor over time ----
-
-        [Theory]
-        [InlineData(12f)]
-        [InlineData(5f)]
-        [InlineData(-5f)]
-        [InlineData(30f)]
-        [InlineData(-20f)]
-        [InlineData(500f)]
-        [InlineData(-500f)]
-        public void StillPlayer_AnyTargetHeight_HopsAtMostOnceIn200Frames(float targetZ)
-        {
-            var a = new WispAnchor();
-            var target = P(0, 45, targetZ);
-            for (var i = 0; i < 200; i++)
-            {
-                a.Step(0.016f, P(0, 0, 0), target, true);
+                var player = P(0, y, 0);
+                d.Update(player, target, out var dx, out var dy);
+                var cur = GuideMath.Position(player, target, heightKnown, mounted, dx, dy, 0f);
+                var jump = (float)Math.Sqrt(Math.Pow(cur.X - prev.X, 2) + Math.Pow(cur.Y - prev.Y, 2) + Math.Pow(cur.Z - prev.Z, 2));
+                worst = Math.Max(worst, jump);
+                prev = cur;
             }
 
-            Assert.True(a.HopCount <= 1, "hops: " + a.HopCount);
+            // The wisp may move faster than the player while it settles onto the hover point (the blend
+            // spans 3 m of walking and a few metres of lift), but never by a jump: a small multiple of the step.
+            Assert.True(worst < step * 4f, "worst jump " + worst);
         }
 
         [Fact]
-        public void FreshlyChosenAnchor_NeverTripsTheVerticalTrigger()
+        public void CirclingAtTheEdgeOfTheBand_WispPathIsContinuous()
         {
-            foreach (var z in new[] { -500f, -20f, 0f, 12f, 500f })
+            var target = P(0, 0, 0);
+            var radius = GuideMath.AheadMetres + 1.5f;
+            var d = new LeadDirection();
+            GuidePoint? prev = null;
+            for (var a = 0f; a < 6.4f; a += 0.002f)
             {
-                var player = P(0, 0, 0);
-                var target = P(0, 45, z);
-                var anchor = GuideMath.ChooseAnchor(player, target, true, out var final);
-                Assert.NotEqual(HopReason.Vertical, GuideMath.DecideHop(player, anchor, final, target, true, target, true));
-            }
-        }
-
-        [Fact]
-        public void NoTwoProximityStyleHops_WithinTheMinimumInterval()
-        {
-            var a = new WispAnchor();
-            var target = P(0, 400, 0);
-            var last = 0;
-            var lastFrame = -1000;
-            var y = 0f;
-            for (var i = 0; i < 2000; i++)
-            {
-                y += 0.4f; // running fast
-                a.Step(0.016f, P(0, y, 0), target, false);
-                if (a.HopCount != last)
+                var player = P(radius * (float)Math.Sin(a), radius * (float)Math.Cos(a), 0);
+                d.Update(player, target, out var dx, out var dy);
+                var cur = GuideMath.Position(player, target, true, false, dx, dy, 0f);
+                if (prev is GuidePoint pv)
                 {
-                    Assert.True((i - lastFrame) * 0.016f >= WispAnchor.MinHopIntervalSeconds - 0.02f || last == 0);
-                    last = a.HopCount;
-                    lastFrame = i;
+                    var jump = (float)Math.Sqrt(Math.Pow(cur.X - pv.X, 2) + Math.Pow(cur.Y - pv.Y, 2) + Math.Pow(cur.Z - pv.Z, 2));
+                    Assert.True(jump < 0.2f, "jump " + jump);
                 }
+
+                prev = cur;
             }
         }
 
-        [Fact]
-        public void Anchor_IsIdenticalFrameToFrame_WhileNotHopping()
-        {
-            var a = new WispAnchor();
-            var target = P(0, 400, 0);
-            var first = a.Step(0.016f, P(0, 0, 0), target, false);
-            var y = 0f;
-            for (var i = 0; i < 200; i++)
-            {
-                y += 0.1f; // walking north, still far from the anchor at y = 40
-                var p = a.Step(0.016f, P(0, y, 0), target, false);
-                Assert.Equal(first.X, p.X);
-                Assert.Equal(first.Y, p.Y);
-                Assert.Equal(first.Z, p.Z);
-            }
-
-            Assert.Equal(1, a.HopCount);
-        }
+        // ---- singularity guard ----
 
         [Fact]
-        public void FirstStep_PlacesTheWispAtItsAnchorAtOnce()
+        public void Direction_HoldsTheLastBearing_WithinHalfAMetreOfTheTarget()
         {
-            var a = new WispAnchor();
-            var p = a.Step(0.016f, P(0, 0, 0), P(0, 400, 0), false);
+            var d = new LeadDirection();
+            var target = P(10, 0, 0);
+            d.Update(P(0, 0, 0), target, out var x0, out var y0);
+            Assert.Equal(1f, x0, 4);
 
-            Assert.Equal(GuideMath.HopMetres, p.Y, 3);
-            Assert.False(a.IsHopping);
-        }
+            d.Update(P(9.8f, 0.3f, 0), target, out var x1, out var y1);
+            Assert.Equal(1f, x1, 4);
+            Assert.Equal(0f, y1, 4);
 
-        // Walks north in 1 m steps (no teleport) until y, returning the player's position.
-        private static GuidePoint WalkTo(WispAnchor a, float y, GuidePoint target, float dt = 0.016f)
-        {
-            var p = P(0, 0, 0);
-            for (var i = 0; i < 6; i++)
-            {
-                a.Step(0.25f, p, target, false); // stand a while first: past the minimum hop interval
-            }
-
-            for (var cy = 1f; cy <= y; cy += 1f)
-            {
-                p = P(0, cy, 0);
-                a.Step(dt, p, target, false);
-            }
-
-            return p;
+            d.Update(P(10f, 0f, 0), target, out var x2, out var y2); // exactly on it
+            Assert.Equal(1f, x2, 4);
+            Assert.Equal(0f, y2, 4);
         }
 
         [Fact]
-        public void Hop_IsContinuousAndMonotonic_AndLandsOnTheNewAnchor()
+        public void Direction_UpdatesAgainOnceBeyondTheGuard()
         {
-            var a = new WispAnchor();
-            var target = P(0, 400, 0);
-            a.Step(0.016f, P(0, 0, 0), target, false);
-            var oldAnchor = a.Anchor;
+            var d = new LeadDirection();
+            var target = P(0, 0, 0);
+            d.Update(P(-10, 0, 0), target, out _, out _);
+            d.Update(P(0.1f, 0f, 0), target, out _, out _);
+            d.Update(P(0f, -2f, 0), target, out var x, out var y);
 
-            // Player reaches 8 m from the anchor: it hops.
-            var player = WalkTo(a, 30f, target);
-            var prev = a.Position;
-            Assert.True(a.IsHopping);
-            Assert.Equal(2, a.HopCount);
-            Assert.Equal(HopReason.Proximity, a.LastReason);
-            var newAnchor = a.Anchor;
-            Assert.Equal(70f, newAnchor.Y, 2);
-
-            var maxStep = 0f;
-            for (var i = 0; i < 60 && a.IsHopping; i++)
-            {
-                var p = a.Step(0.016f, player, target, false);
-                Assert.True(p.Y >= prev.Y - 1e-4f);
-                maxStep = Math.Max(maxStep, p.Y - prev.Y);
-                prev = p;
-            }
-
-            Assert.False(a.IsHopping);
-            Assert.Equal(newAnchor.Y, a.Position.Y, 3);
-            // Eased: no frame jumps the whole 40 m, and the first frame barely moves (soft start).
-            Assert.True(maxStep < 0.2f * (newAnchor.Y - oldAnchor.Y));
+            Assert.Equal(0f, x, 4);
+            Assert.Equal(1f, y, 4);
         }
 
         [Fact]
-        public void Hop_TakesTheSameTimeAtAnyFrameRate()
+        public void Direction_DefaultsNorth_WhenNeverSeenABearing()
         {
-            Assert.InRange(TimeToLand(0.004f), WispAnchor.HopSeconds - 0.01f, WispAnchor.HopSeconds + 0.01f);
-            Assert.InRange(TimeToLand(0.033f), WispAnchor.HopSeconds - 0.04f, WispAnchor.HopSeconds + 0.04f);
-        }
+            var d = new LeadDirection();
+            d.Update(P(1, 1, 0), P(1, 1, 0), out var x, out var y);
 
-        private static float TimeToLand(float dt)
-        {
-            var a = new WispAnchor();
-            var target = P(0, 400, 0);
-            a.Step(dt, P(0, 0, 0), target, false);
-            var player = WalkTo(a, 30f, target, dt);
-            var t = dt; // the step that started the hop already advanced it
-            while (a.IsHopping && t < 2f)
-            {
-                a.Step(dt, player, target, false);
-                t += dt;
-            }
-
-            return t;
+            Assert.Equal(0f, x, 4);
+            Assert.Equal(1f, y, 4);
         }
 
         [Fact]
-        public void Hop_InterruptedMidFlight_StartsFromWhereTheWispIs()
+        public void Direction_IsAUnitVector()
         {
-            var a = new WispAnchor();
-            var target = P(0, 400, 0);
-            a.Step(0.016f, P(0, 0, 0), target, false);
-            WalkTo(a, 30f, target);
-            var mid = a.Step(0.1f, P(0, 30, 0), target, false);
-            Assert.True(a.IsHopping);
+            var d = new LeadDirection();
+            d.Update(P(3, 4, 0), P(-20, 90, 0), out var x, out var y);
 
-            // Target switches mid-hop: next position is near mid, not snapped to either anchor.
-            var next = a.Step(0.001f, P(0, 30, 0), P(400, 32, 0), false);
-            Assert.True(Math.Abs(next.Y - mid.Y) < 1f);
-            Assert.True(Math.Abs(next.X - mid.X) < 1f);
-        }
-
-        [Fact]
-        public void Teleport_SnapsAtOnce()
-        {
-            var a = new WispAnchor();
-            var target = P(0, 400, 0);
-            a.Step(0.016f, P(0, 0, 0), target, false);
-            var p = a.Step(0.016f, P(1000, 1000, 0), P(1000, 1400, 0), false);
-
-            Assert.False(a.IsHopping);
-            Assert.Equal(HopReason.Teleport, a.LastReason);
-            Assert.Equal(1040f, p.Y, 2);
-        }
-
-        [Fact]
-        public void Reset_PlacesTheWispAtItsAnchorOnTheNextStep()
-        {
-            var a = new WispAnchor();
-            a.Step(0.016f, P(0, 0, 0), P(0, 400, 0), false);
-            a.Reset();
-            a.Step(0.016f, P(500, 500, 0), P(500, 900, 0), false);
-
-            Assert.False(a.IsHopping);
-            Assert.Equal(540f, a.Position.Y, 2);
-        }
-
-        [Fact]
-        public void ApproachingATarget_EndsHoveringOverIt_WithoutEndlessHops()
-        {
-            var a = new WispAnchor();
-            var target = P(0, 200, 0);
-            var y = 0f;
-            for (var i = 0; i < 4000; i++)
-            {
-                a.Step(0.016f, P(0, y, 0), target, false);
-                y = Math.Min(y + 0.15f, 200f);
-            }
-
-            Assert.False(a.IsHopping);
-            Assert.Equal(200f, a.Position.Y, 2);
-            Assert.True(a.HopCount <= 8, "hops: " + a.HopCount);
+            Assert.Equal(1f, (x * x) + (y * y), 4);
         }
 
         // ---- bob and size ----
@@ -414,12 +215,23 @@ namespace Wisp.Tests
         }
 
         [Fact]
+        public void Bob_IsAddedVertically_InBothLeadAndHover()
+        {
+            var phase = (float)(Math.PI / 2.0);
+            var far = Place(P(0, 0, 0), P(0, 300, 0), false, false, phase);
+            var near = Place(P(0, 0, 0), P(0, 1, 0), true, false, phase);
+
+            Assert.Equal(GuideMath.HeightMetres + 0.08f, far.Z, 4);
+            Assert.Equal(GuideMath.HoverHeightAboveTarget + 0.08f, near.Z, 4);
+        }
+
+        [Fact]
         public void QuadSize_GrowsWithDistance_ButIsClamped()
         {
-            Assert.Equal(GuideMath.BaseHalfSize, GuideMath.QuadHalfSize(2f), 4);
-            Assert.Equal(GuideMath.BaseHalfSize * 5f, GuideMath.QuadHalfSize(40f), 4);
+            Assert.Equal(GuideMath.BaseHalfSize, GuideMath.QuadHalfSize(1.75f), 4);
+            Assert.True(GuideMath.QuadHalfSize(5f) > GuideMath.BaseHalfSize);
+            Assert.True(GuideMath.QuadHalfSize(5f) < GuideMath.QuadHalfSize(8f));
             Assert.Equal(GuideMath.BaseHalfSize * GuideMath.MaxQuadScale, GuideMath.QuadHalfSize(500f), 4);
-            Assert.True(GuideMath.QuadHalfSize(20f) < GuideMath.QuadHalfSize(30f));
         }
 
         [Fact]

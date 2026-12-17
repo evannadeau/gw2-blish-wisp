@@ -1,10 +1,11 @@
-// The promoted 0.10.0 form of the chore/wisp-guide-spike entity (f4cfed6). 0.11.0: the wisp sits at a fixed
-// world anchor and hops (WispAnchor); it no longer follows the player per frame.
+// The promoted 0.10.0 form of the chore/wisp-guide-spike entity (f4cfed6). 0.11.1: the wisp is pinned rigidly
+// to PlayerCharacter.Position each frame (see GuideMath), the pattern other Blish modules use.
 using System;
 using System.Diagnostics;
 using Blish_HUD;
 using Blish_HUD.Content;
 using Blish_HUD.Entities;
+using Gw2Sharp.Models;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Wisp.UserInterface;
@@ -14,21 +15,20 @@ namespace Wisp.Guide
     /// <summary>
     /// The in-world wisp: one camera-facing quad drawn in Blish's 3D world. Blish 1.x core ships only the
     /// IEntity interface (no Billboard class), so it draws its own quad with BasicEffect. Where it floats and
-    /// where it sits and when it hops is GuideMath / WispAnchor (pure, tested); this class only reads Mumble, builds the quad
-    /// and draws it. Blish world space: metres, X/Y horizontal, Z up.
+    /// where it sits is GuideMath (pure, tested); this class only reads Mumble, builds the quad and draws it. Blish world space: metres, X/Y horizontal, Z up.
     /// </summary>
     internal sealed class WispGuideEntity : IEntity
     {
         private static readonly Logger Logger = Logger.GetLogger<WispGuideEntity>();
 
-        // Diagnostics: the tick-interval stats and anchor line go to the log at most this often while guiding.
+        // Diagnostics: the tick-interval stats and guide line goes to the log at most this often while guiding.
         private const double LogEverySeconds = 30.0;
 
         private static readonly short[] Indices = { 0, 1, 2, 2, 1, 3 };
 
         private readonly AsyncTexture2D texture;
         private readonly VertexPositionTexture[] verts = new VertexPositionTexture[4];
-        private readonly WispAnchor anchor = new WispAnchor();
+        private readonly LeadDirection direction = new LeadDirection();
         private readonly TickIntervalStats tickStats = new TickIntervalStats();
         private readonly Stopwatch stopwatch = Stopwatch.StartNew();
 
@@ -64,10 +64,10 @@ namespace Wisp.Guide
             this.hasTarget = false;
         }
 
-        // The map changed: the old anchor is meaningless, place the wisp afresh.
+        // The map changed: the held direction is meaningless.
         public void NotifyMapChanged()
         {
-            this.anchor.Reset();
+            this.direction.Reset();
         }
 
         /// <summary>
@@ -98,8 +98,8 @@ namespace Wisp.Guide
                 || !GameService.GameIntegration.Gw2Instance.IsInGame
                 || mumble.UI.IsMapOpen)
             {
-                // Out of sight: the next appearance starts at its place, not gliding in from where it was.
-                this.anchor.Reset();
+                // Out of sight: forget the held direction and the stats window.
+                this.direction.Reset();
                 this.tickStats.Reset();
                 this.lastRenderSeconds = -1;
                 this.logGate.Reset();
@@ -139,16 +139,16 @@ namespace Wisp.Guide
 
             this.tickStats.Observe(now, (int)mumble.RawClient.Tick);
 
-            // The player's position only feeds the hop decision (is the anchor still ahead?), which is
-            // coarse, so the smoothed Blish position is fine. The wisp itself does not follow it.
+            // The wisp is pinned to Blish's own smoothed player position (the one the camera is paired with in
+            // Blish's own modules): no follower, no prediction. It moves exactly as smoothly as the player.
             var pp = mumble.PlayerCharacter.Position;
             var player = new GuidePoint(pp.X, pp.Y, pp.Z);
+            var mounted = mumble.PlayerCharacter.CurrentMount != MountType.None;
 
-            var p = this.anchor.Step(dt, player, this.target, this.heightKnown);
-            this.LogDiagnostics(now, player);
-
-            // The anchor is static; only the bob moves it, vertically.
-            var position = new Vector3(p.X, p.Y, p.Z + GuideMath.Bob((float)(this.clock * GuideMath.BobRadiansPerSecond)));
+            this.direction.Update(player, this.target, out var dirX, out var dirY);
+            var p = GuideMath.Position(player, this.target, this.heightKnown, mounted, dirX, dirY, (float)(this.clock * GuideMath.BobRadiansPerSecond));
+            var position = new Vector3(p.X, p.Y, p.Z);
+            this.LogDiagnostics(now, mounted);
 
             // Camera-facing quad axes: right = Cross(fwd, Z), up = Cross(right, fwd) (same as Blish's own camera up).
             Vector3 cr = Vector3.Cross(camFwd, Vector3.Backward);
@@ -161,7 +161,7 @@ namespace Wisp.Guide
             Vector3 cu = Vector3.Cross(cr, camFwd);
             cu.Normalize();
 
-            // Grows with distance so the wisp stays readable at anchor range.
+            // Grows with distance so the wisp stays readable at its lead distance.
             var half = GuideMath.QuadHalfSize(Vector3.Distance(position, camPos));
             Vector3 r = cr * half;
             Vector3 u = cu * half;
@@ -198,16 +198,15 @@ namespace Wisp.Guide
 
         // "Wisp guide:" line: on the first frame and then at most every LogEverySeconds, with the Mumble tick
         // interval stats, so the log shows whether jitter is bound by the game's tick rate.
-        private void LogDiagnostics(double now, GuidePoint player)
+        private void LogDiagnostics(double now, bool mounted)
         {
-            // Never more than one line per LogEverySeconds, hops included (the line names the last hop's reason).
             if (!this.logGate.TryPass(now))
             {
                 return;
             }
 
-            var line = "Wisp guide: anchor " + this.anchor.AnchorDistance(player).ToString("F0") + " m, hops " + this.anchor.HopCount
-                + " (last: " + this.anchor.LastReason + ")";
+            var line = "Wisp guide: mounted " + mounted + ", ahead " + GuideMath.Ahead(mounted).ToString("F0") + " m, height "
+                + GuideMath.Height(mounted).ToString("F0") + " m";
             if (this.tickStats.TryGet(now, out var min, out var mean, out var max))
             {
                 line += ", Mumble tick interval ms min/mean/max " + min.ToString("F1") + "/" + mean.ToString("F1") + "/" + max.ToString("F1") + " over " + TickIntervalStats.WindowSeconds.ToString("F0") + " s";

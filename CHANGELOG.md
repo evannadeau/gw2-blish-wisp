@@ -2,6 +2,20 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.11.1: the guide wisp rides rigidly with you (2026-12-17)
+
+- **Changed:** the in-world wisp is pinned to your position each frame, like the markers in other Blish
+  modules: 5 m ahead toward the target (along the ground) and 3 m above your feet, plus the gentle bob. On a
+  mount it leads 7 m ahead and 4 m up. It has no follower, no prediction and no anchor, so it moves exactly as
+  smoothly as your character does. Within 8 m of the target it blends (by distance, no pop) into hovering over
+  the target, as in 0.10.x. Its quad is the 0.10.0 size up close and grows a little with distance (about
+  0.7 m wide at 5 m).
+- **Why:** the follower (0.10.0), the extrapolation (0.10.1) and the 40 m hopping anchor (0.11.0) were all
+  tested in game and rejected as jittery or not working well. Other modules (PlayerMarker, DistanceRings)
+  draw from `PlayerCharacter.Position` directly with the camera's view and projection, and move smoothly.
+- **Removed:** the anchor and hop code (`WispAnchor`) and its tests. The "Wisp guide:" log line stays (mount
+  state, lead distance and height, Mumble tick interval stats, at most every 30 s). Not yet confirmed in game.
+
 ## Wisp 0.11.0: the guide wisp hops between fixed points (2026-12-17)
 
 - **Changed:** the in-world wisp no longer follows you. It sits at a fixed point in the world, about 40 m
