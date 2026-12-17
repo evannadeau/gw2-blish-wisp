@@ -2,6 +2,15 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.8.7: locked achievements show a lock (2026-12-17)
+
+- **Added:** an achievement the game shows with a lock (it needs unlocking first, such as Saving
+  Skyscales) now shows one in Wisp too: a small lock beside its name on the Story tab, a lock in place of
+  its icon on its card, and "Locked" in the Target List when it has no count. Hover for the game's
+  "To unlock" text. A finished achievement is never shown locked.
+- Wisp reads this from the achievement's API record (already fetched for counts), so there are no extra
+  requests. Until that record is in, the achievement shows as before.
+
 ## Wisp 0.8.6: counters show their target (2026-12-16)
 
 - **Added:** an achievement with a count to reach but no list of parts (such as "kill 100") now reads

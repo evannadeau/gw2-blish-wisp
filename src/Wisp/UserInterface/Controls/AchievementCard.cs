@@ -121,7 +121,11 @@ namespace Wisp.UserInterface.Controls
             this.Height = CardGrid.CardHeight;
             this.title = achievement.Name.Trim();
 
-            this.MouseEntered += (s, e) => this.hovering = true;
+            this.MouseEntered += (s, e) =>
+            {
+                this.hovering = true;
+                this.AddLockToTooltip();
+            };
             this.MouseLeft += (s, e) => this.hovering = false;
 
             if (!this.isComplete)
@@ -143,6 +147,24 @@ namespace Wisp.UserInterface.Controls
                 this.achievementService.TargetCountsLoaded += this.AchievementService_TargetCountsLoaded;
                 this.achievementService.RequestTargetCounts(new[] { achievement.Id });
             }
+        }
+
+        // 0.8.7: a locked achievement says what unlocks it ahead of the usual tooltip. Read on each hover:
+        // the API record behind it may arrive after the card is built.
+        private string baseTooltip;
+        private bool baseTooltipSet;
+
+        private void AddLockToTooltip()
+        {
+            if (!this.baseTooltipSet)
+            {
+                this.baseTooltip = this.BasicTooltipText;
+                this.baseTooltipSet = true;
+            }
+
+            this.BasicTooltipText = !this.isComplete && this.achievementService.IsLocked(this.achievement.Id, out var lockedText)
+                ? AchievementLock.TooltipLine(lockedText) + (string.IsNullOrEmpty(this.baseTooltip) ? string.Empty : "\n\n" + this.baseTooltip)
+                : this.baseTooltip;
         }
 
         private void AchievementService_TargetCountsLoaded()
@@ -425,7 +447,13 @@ namespace Wisp.UserInterface.Controls
             spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(0, bounds.Height - 1, bounds.Width, 1), UiStyle.CardBorder);
 
             // Icon, 56px, never upscaled from the render service's 64px source.
-            if (this.icon != null && this.icon.HasTexture)
+            // 0.8.7: a locked achievement shows the game's lock in place of its icon.
+            if (!this.isComplete && this.achievementService.IsLocked(this.achievement.Id, out _))
+            {
+                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(Pad, Pad, IconSize, IconSize), UiStyle.CardBackground);
+                AchievementLock.Draw(spriteBatch, this, new Rectangle(Pad + 4, Pad + 2, IconSize - 8, IconSize - 4), UiStyle.TextSecondary, UiStyle.CardBackground);
+            }
+            else if (this.icon != null && this.icon.HasTexture)
             {
                 spriteBatch.DrawOnCtrl(this, this.icon, new Rectangle(Pad, Pad, IconSize, IconSize));
             }

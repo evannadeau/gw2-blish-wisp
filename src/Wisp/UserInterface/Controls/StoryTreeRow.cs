@@ -57,7 +57,11 @@ namespace Wisp.UserInterface.Controls
                 : kind == StoryTreeRowKind.Achievement ? AchievementHeight
                 : kind == StoryTreeRowKind.AchievementItem ? ItemHeight
                 : QuestHeight;
-            this.MouseEntered += (s, e) => this.hovering = true;
+            this.MouseEntered += (s, e) =>
+            {
+                this.hovering = true;
+                this.AddLockToTooltip();
+            };
             this.MouseLeft += (s, e) => this.hovering = false;
         }
 
@@ -368,6 +372,24 @@ namespace Wisp.UserInterface.Controls
             this.PaintTrackButton(spriteBatch, new Rectangle(bounds.Width - TrackButtonWidth, 3, TrackButtonWidth - 6, bounds.Height - 6), "Track unfinished", progressKnown);
         }
 
+        // 0.8.7: a locked achievement says so in its tooltip, with the game's "To unlock" text. Read on
+        // each hover from the cached API record, over the tooltip the view set, so a record that arrives
+        // later (or an unlock) is picked up.
+        private string baseTooltip;
+
+        private void AddLockToTooltip()
+        {
+            if (this.Kind != StoryTreeRowKind.Achievement || this.context.AchievementService is null)
+            {
+                return;
+            }
+
+            this.baseTooltip = this.baseTooltip ?? this.BasicTooltipText;
+            this.BasicTooltipText = this.context.AchievementService.IsLocked(this.AchievementId, out var lockedText)
+                ? AchievementLock.TooltipLine(lockedText) + "\n" + this.baseTooltip
+                : this.baseTooltip;
+        }
+
         // 0.4.0: one related achievement: done/partial/to-do marker (only once the account's progress is
         // in), name, and "current / max" for one in progress. Read at paint time, like the group count.
         private void PaintAchievement(SpriteBatch spriteBatch, Rectangle bounds, int x)
@@ -413,6 +435,13 @@ namespace Wisp.UserInterface.Controls
                 : this.Items?.ContainsKey(this.AchievementId) == true ? this.ItemProgress(progressKnown)
                 : partial && record.Max > 0 ? $"{record.Current} / {record.Max}" : null;
             var textX = x + ChevronSlot + 4;
+            var locked = service != null && service.IsLocked(this.AchievementId, out _);
+            if (locked)
+            {
+                AchievementLock.Draw(spriteBatch, this, new Rectangle(textX, (bounds.Height - AchievementLock.GridHeight) / 2, AchievementLock.GridWidth, AchievementLock.GridHeight), UiStyle.TextSecondary, UiStyle.CardBackground);
+                textX += AchievementLock.GridWidth + 4;
+            }
+
             var progressWidth = progressText is null ? 0 : 90;
             var width = Math.Max(40, bounds.Width - textX - progressWidth - EyeSlot - 8);
             var color = name is null ? UiStyle.TextMuted : done ? UiStyle.TextSecondary : UiStyle.TextPrimary;

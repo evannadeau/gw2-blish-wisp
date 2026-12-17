@@ -74,6 +74,12 @@ namespace Wisp.Interfaces
 
         event Action TargetCountsLoaded;
 
+        // 0.8.7: true when the game would show this achievement with a lock: it is flagged RequiresUnlock,
+        // the account's record doesn't say Unlocked, and it isn't done. Read from the cached API record, so
+        // false while that record isn't in. lockedText is the API's locked_text ("Unlocks a short time
+        // after ..."), or null when it has none.
+        bool IsLocked(int achievementId, out string lockedText);
+
         bool HasFinishedAchievement(int achievementId);
 
         bool HasFinishedAchievementBit(int achievementId, int positionIndex);

@@ -417,6 +417,7 @@ namespace Wisp.UserInterface.Windows
             };
 
             UiStyle.ApplyTextPrimary(nameLabel);
+            this.ApplyLock(achievementId, nameLabel, progressLabel, progress.Text);
 
             var nextLabel = new Label()
             {
@@ -571,6 +572,22 @@ namespace Wisp.UserInterface.Windows
                 var progress = AchievementProgress.Get(this.achievementService, achievement);
                 rowControls.ProgressLabel.Text = progress.Text ?? string.Empty;
                 UiStyle.ApplyShadow(rowControls.ProgressLabel, progress.Fraction >= 0.75 ? UiStyle.NearDone : UiStyle.TextPrimary);
+                this.ApplyLock(achievementId, rowControls.NameLabel, rowControls.ProgressLabel, progress.Text);
+            }
+        }
+
+        // 0.8.7: a locked achievement reads "Locked" where the count would be (when it has none), and its
+        // name's tooltip says what unlocks it. The API record that says so may arrive after the row.
+        private void ApplyLock(int achievementId, Label nameLabel, Label progressLabel, string progressText)
+        {
+            if (this.achievementService.IsLocked(achievementId, out var lockedText))
+            {
+                nameLabel.BasicTooltipText = AchievementLock.TooltipLine(lockedText);
+                progressLabel.Text = progressText ?? "Locked";
+            }
+            else
+            {
+                nameLabel.BasicTooltipText = null;
             }
         }
 
