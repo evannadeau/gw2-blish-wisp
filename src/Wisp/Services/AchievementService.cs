@@ -830,6 +830,13 @@ namespace Wisp.Services
         {
             lockedText = null;
 
+            // No account data yet (loading, no key, no progression permission, failed load): Unlocked would
+            // read as null for everything, so nothing can be called locked.
+            if (this.PlayerAchievements == null)
+            {
+                return false;
+            }
+
             if (!this.getBitAlignmentService().TryGetCachedAchievement(achievementId, out var apiAchievement))
             {
                 return false;
