@@ -811,10 +811,8 @@ namespace Wisp.UserInterface.Windows
             UiStyle.ApplyShadow(label, UiStyle.NearDone);
         }
 
-        // No bearing arrow: Blish 1.3.0 does expose the avatar's facing vector (GameService.Gw2Mumble.
-        // PlayerCharacter.Forward, confirmed against source), but RemainingObjective/NearestObjectiveService
-        // carry only a distance, not a world position to compute a bearing from -- adding one is a
-        // NearestObjectiveService change, and Batch F rules those out. Distance alone still works.
+        // Text only, no arrow here yet: the Next line is a wrapping label rebuilt once a second, and the
+        // Target List is where a live arrow earns its place first. Distance text is shared (DistanceText).
         private void BuildNextLine(int? bitIndex)
         {
             this.nextLineIsUntaggedPin = false;
@@ -879,7 +877,7 @@ namespace Wisp.UserInterface.Windows
                 return (hint.Text, false, hint.Tooltip);
             }
 
-            return ($"{target.Name} · {target.DistanceMetres:F0} m{(target.GroundDistanceOnly ? " (ground)" : string.Empty)}", true, null);
+            return ($"{target.Name} · {DistanceText.Format(target, player.Z)}", true, null);
         }
 
         // The Next line is a live distance: refresh it in place about once a second. A change in whether

@@ -1,4 +1,5 @@
-﻿using Wisp.Models.Markers;
+﻿using Wisp.Models;
+using Wisp.Models.Markers;
 using Microsoft.Xna.Framework;
 
 namespace Wisp.Services
@@ -12,6 +13,13 @@ namespace Wisp.Services
     {
         public static Vector3 ToWorld(AchievementObjective objective)
             => new Vector3(objective.X, objective.Z, objective.Y);
+
+        // A sector centroid is an area, not a point (no arrow); a wiki coordinate has no height; a pack
+        // marker is exact.
+        public static ObjectivePrecision PrecisionOf(AchievementObjective objective)
+            => objective.SectorName != null
+                ? ObjectivePrecision.Area
+                : objective.HeightUnknown ? ObjectivePrecision.GroundOnly : ObjectivePrecision.Exact;
 
         public static float DistanceMetres(Vector3 player, AchievementObjective objective)
         {

@@ -2,6 +2,19 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.9.0: direction arrow in the Target List (2026-12-17)
+
+- **Added:** a small arrow beside the nearest-objective line in the Target List (each row, and the Nearest
+  strip) showing which way to go, relative to where your camera looks. It snaps to eight directions, turns
+  into a dot within 3 m, and is dimmer when the position comes from the wiki (ground position only). An
+  objective that is only an area gets no arrow. A setting, "Show direction arrows", turns it off.
+- **Changed:** distance reads the same everywhere (Target List, Nearest strip, Inspector, cards, tooltips):
+  "12 m", or "~12 m" when only the ground position is known (it used to say "(ground)" in some places), plus
+  "8 m up" or "8 m down" for a marker 5 m or more above or below you.
+- **Changed:** the Target List's nearest-objective lines refresh four times a second while you move and every
+  two seconds when you stand still (they refreshed every two seconds before).
+- Direction code is adapted from Quarry PR #8 by Matsadura (MIT); see the README credits.
+
 ## Wisp 0.8.10: lock from the game's art, notification delay label (2026-12-17)
 
 - **Changed:** the lock on cards and the Story tab is now drawn from the game's own art when it loads, and

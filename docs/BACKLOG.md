@@ -81,11 +81,13 @@ Batch F, Batch E) are in COMPLETED.md.*
     Blish's or GW2's own continent↔world conversion is the canonical one to use. Checking that
     `Gw2Mumble.PlayerCharacter.Forward` exists (it appears to) isn't enough.
   - Snap to eight directions either way. A free-rotating arrow at 14 px reads as jitter.
-  - Still unresolved from the earlier framing: `RemainingObjective`/`INearestObjectiveService` only expose
-    a distance, never a world position, so there's nothing to compute a bearing from without a service
-    change. Batch F ruled that change out, and the Inspector's place line and the Target List's rows
-    shipped distance-only. Adding a `Vector3`/`Vector2` position to `RemainingObjective` is the
-    prerequisite, however the precision question resolves.
+  - **Status (0.9.0):** the arrow shipped in the Target List (rows and the Nearest strip): `DirectionMath`
+    (tested), `RemainingObjective.Position` and `Precision`, camera facing, no arrow for area objectives, wiki
+    positions dimmed. Still to do: the in-game checks (stand on a known objective and compare Mumble position
+    with the objective's; turn in place to confirm the camera convention and the eight octants; walk a
+    square), the wiki-versus-pack gap (logged once per bit as "Wisp wiki-vs-pack" in the Blish log; if it is
+    typically over about 10 m, drop the arrow for wiki positions), and the Inspector's Next line and the
+    cards, which show the shared distance text but no arrow yet.
 
 - **Auto-size the Wisp window to its content (deferred out of Phase 42, 2026-09-13).** The brief asked
   for `CardGrid.ContentHeight`-driven sizing, so a short Here list opens without a dead band below it.

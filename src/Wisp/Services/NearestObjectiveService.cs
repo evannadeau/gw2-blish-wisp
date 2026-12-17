@@ -67,6 +67,8 @@ namespace Wisp.Services
                             Waypoint = objective.Waypoint,
                             GroundDistanceOnly = objective.HeightUnknown,
                             AreaHint = objective.SectorName,
+                            Position = ObjectiveGeometry.ToWorld(objective),
+                            Precision = ObjectiveGeometry.PrecisionOf(objective),
                         };
                     }
 
@@ -97,6 +99,8 @@ namespace Wisp.Services
                     Waypoint = objective.Waypoint,
                     GroundDistanceOnly = objective.HeightUnknown,
                     AreaHint = objective.SectorName,
+                    Position = ObjectiveGeometry.ToWorld(objective),
+                    Precision = ObjectiveGeometry.PrecisionOf(objective),
                 };
             }
 
@@ -422,6 +426,10 @@ namespace Wisp.Services
                 {
                     remaining.Add(wikiObjective);
                 }
+                else
+                {
+                    this.LogWikiVersusPack(achievementId, wikiObjective, tagged);
+                }
             }
 
             // Last resort only. Note this is per *remaining* work, not per map: once everything tagged
@@ -445,6 +453,36 @@ namespace Wisp.Services
             }
 
             return remaining;
+        }
+
+        // Measurement, not a gate (direction-guidance design, "Precision plan" step 2): where a bit has both a
+        // pack marker and a wiki coordinate, log how far apart they are on the ground, once per bit per
+        // session. That gap is the real error bar for a wiki-only (GroundOnly) arrow; a typical gap over
+        // about 10 m would argue for dropping the arrow for wiki positions. Nothing here changes what is shown.
+        private readonly HashSet<(int AchievementId, int Bit)> loggedWikiGaps = new HashSet<(int, int)>();
+
+        private void LogWikiVersusPack(int achievementId, AchievementObjective wikiObjective, List<AchievementObjective> tagged)
+        {
+            lock (this.loggedWikiGaps)
+            {
+                if (!this.loggedWikiGaps.Add((achievementId, wikiObjective.Bit)))
+                {
+                    return;
+                }
+            }
+
+            var wiki = ObjectiveGeometry.ToWorld(wikiObjective);
+            var nearestGap = float.MaxValue;
+
+            foreach (var pack in tagged)
+            {
+                if (pack.Bit == wikiObjective.Bit)
+                {
+                    nearestGap = System.Math.Min(nearestGap, GroundDistance(wiki, pack));
+                }
+            }
+
+            this.logger.Info($"Wisp wiki-vs-pack: achievement {achievementId} bit {wikiObjective.Bit}: wiki coordinate is {nearestGap:F1} m (ground) from the nearest pack marker");
         }
 
         private Vector3? NearestRemainingPosition(AchievementRoute route, int achievementId, int mapId, Vector3 player)

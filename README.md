@@ -6,7 +6,7 @@ A [Blish HUD](https://blishhud.com/) module for Guild Wars 2 that shows which ac
 
 - **Here:** a short list of achievements you can progress on the current map, closest to done first.
 - **Story:** your character's story quests with the achievements that go with them, ready to track.
-- **Target List:** a small window showing what's left on each tracked achievement, the nearest objective and a waypoint when porting beats walking.
+- **Target List:** a small window showing what's left on each tracked achievement, the nearest objective with an arrow pointing the way, and a waypoint when porting beats walking.
 - **Inspector:** objectives, completion state, wiki notes, image and location for one achievement.
 - **Hunt mode** (off by default): turns on a marker pack's routes in the Pathing module for what you're tracking.
 
@@ -38,7 +38,7 @@ Wisp keeps tracked achievements, window positions and downloaded data in `addons
 
 ## Credits and licence
 
-Wisp is built on [Quarry](https://github.com/ArranPell/Quarry) by ArranPell, which grew out of [Achievement Tracker](https://github.com/Denrage/AchievementTrackerModule) by Denrage and Atzie. Thanks also to the marker pack authors and the Guild Wars 2 Wiki.
+Wisp is built on [Quarry](https://github.com/ArranPell/Quarry) by ArranPell, which grew out of [Achievement Tracker](https://github.com/Denrage/AchievementTrackerModule) by Denrage and Atzie. The direction arrow is adapted from the design in [Quarry PR #8](https://github.com/ArranPell/Quarry/pull/8) by Matsadura. Thanks also to the marker pack authors and the Guild Wars 2 Wiki.
 
 MIT, see [`LICENSE`](LICENSE).
 
