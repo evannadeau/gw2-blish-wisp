@@ -1,0 +1,108 @@
+// Adapted from Quarry PR #8 by Matsadura (MIT), https://github.com/ArranPell/Quarry/pull/8
+// The signed-angle bearing formula and the "closer than 3 m is arrived" rule come from that PR's
+// ObjectiveGeometry.ScreenBearing and BearingArrow; this is a fresh, allocation-free implementation that
+// takes plain floats so a test project can compile this one file with no Blish or MonoGame reference.
+using System;
+
+namespace Wisp.Services
+{
+    // The shared direction code: the Target List arrow calls this, and so will any later in-world guide,
+    // so the two can never disagree on convention. World space is Blish's (Mumble transposed): X east,
+    // Y north, Z up -- the same space as PlayerCharacter.Position and ObjectiveGeometry.ToWorld.
+    public static class DirectionMath
+    {
+        // Closer than this on the ground and the target counts as reached (an arrow would only spin).
+        public const float ArrivedGroundMetres = 3f;
+
+        // A facing vector shorter than this (ground plane) has no usable direction -- looking straight
+        // up or down, or a Mumble read that hasn't landed yet.
+        private const float MinFacingLength = 1e-3f;
+
+        private const float TwoPi = (float)(Math.PI * 2.0);
+
+        public static Bearing Compute(
+            float playerX, float playerY, float playerZ,
+            float facingX, float facingY,
+            float targetX, float targetY, float targetZ,
+            bool heightKnown)
+        {
+            var dx = targetX - playerX;
+            var dy = targetY - playerY;
+            var ground = (float)Math.Sqrt((dx * dx) + (dy * dy));
+
+            float? heightDelta = null;
+            var distance = ground;
+
+            if (heightKnown)
+            {
+                var dz = targetZ - playerZ;
+                heightDelta = dz;
+                distance = (float)Math.Sqrt((dx * dx) + (dy * dy) + (dz * dz));
+            }
+
+            var compass = ground > 0f ? NormaliseTwoPi((float)Math.Atan2(dx, dy)) : 0f;
+
+            var facingLength = (float)Math.Sqrt((facingX * facingX) + (facingY * facingY));
+            var facingUsable = facingLength >= MinFacingLength;
+            var arrived = ground < ArrivedGroundMetres || !facingUsable;
+
+            var relative = 0f;
+            if (facingUsable && ground > 0f)
+            {
+                // Signed angle from facing to target, counter-clockwise positive on a map with north up
+                // (cross and dot of the two ground vectors). Negated, because the arrow turns clockwise
+                // on screen: target to the right of where you look gives a positive result.
+                var cross = (facingX * dy) - (facingY * dx);
+                var dot = (facingX * dx) + (facingY * dy);
+                relative = -(float)Math.Atan2(cross, dot);
+            }
+
+            return new Bearing(relative, compass, ground, distance, heightDelta, arrived);
+        }
+
+        // Which of eight 45-degree sectors a relative angle falls in: 0 = ahead, then clockwise (1 = ahead
+        // right, 2 = right, ... 7 = ahead left). Each sector is half-open, [-22.5, +22.5) around its
+        // centre, so an exact boundary goes to the clockwise neighbour, consistently.
+        public static int Octant(float relativeRadians)
+        {
+            var sector = (int)Math.Floor((relativeRadians + (Math.PI / 8.0)) / (Math.PI / 4.0));
+            return ((sector % 8) + 8) % 8;
+        }
+
+        private static float NormaliseTwoPi(float radians)
+        {
+            var r = radians % TwoPi;
+            return r < 0f ? r + TwoPi : r;
+        }
+    }
+
+    public readonly struct Bearing
+    {
+        public Bearing(float relativeRadians, float compassRadians, float groundMetres, float distanceMetres, float? heightDelta, bool arrived)
+        {
+            this.RelativeRadians = relativeRadians;
+            this.CompassRadians = compassRadians;
+            this.GroundMetres = groundMetres;
+            this.DistanceMetres = distanceMetres;
+            this.HeightDelta = heightDelta;
+            this.Arrived = arrived;
+        }
+
+        // 0 = straight ahead, positive = turn right (clockwise on screen), in (-pi, pi].
+        public float RelativeRadians { get; }
+
+        // 0 = north, clockwise, in [0, 2 pi). For a world-fixed or compass display.
+        public float CompassRadians { get; }
+
+        public float GroundMetres { get; }
+
+        // 3-D when the height is known, else the ground distance.
+        public float DistanceMetres { get; }
+
+        // Target Z minus player Z; null when the target has no known height.
+        public float? HeightDelta { get; }
+
+        // Ground distance under ArrivedGroundMetres, or no usable facing: the arrow has nothing to say.
+        public bool Arrived { get; }
+    }
+}

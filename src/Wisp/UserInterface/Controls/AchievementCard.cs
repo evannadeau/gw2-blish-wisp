@@ -116,7 +116,7 @@ namespace Wisp.UserInterface.Controls
             else
             {
                 var top = nearest[0];
-                var distance = $"{top.DistanceMetres:F0} m{(top.GroundDistanceOnly ? " (ground)" : string.Empty)}";
+                var distance = DistanceText.Format(top, GameService.Gw2Mumble.PlayerCharacter.Position.Z);
 
                 // AreaHint (Phase 29 tier-2) is the only source of an actual sector/area name on a
                 // RemainingObjective -- everything else only carries a distance, not a place. Falling back

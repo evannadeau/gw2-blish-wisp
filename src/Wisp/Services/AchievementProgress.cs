@@ -74,8 +74,8 @@ namespace Wisp.Services
             // is an area, not a point, so the metre count needs a sentence rather than one word or it
             // implies precision the wiki row never had.
             var lines = nearest.Take(MaxNearestShown).Select(o => o.AreaHint != null
-                ? $"{o.Name} — {o.DistanceMetres:F0} m (ground). Distance to the centre of {o.AreaHint}; the objective is somewhere in that area."
-                : $"{o.Name} — {o.DistanceMetres:F0} m{(o.GroundDistanceOnly ? " (ground)" : string.Empty)}");
+                ? $"{o.Name} — {DistanceText.Metres(o)}. Distance to the centre of {o.AreaHint}; the objective is somewhere in that area."
+                : $"{o.Name} — {DistanceText.Metres(o)}");
             var text = string.Join("\n", lines);
 
             if (nearest.Count > MaxNearestShown)
