@@ -2,6 +2,20 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.10.0: an in-world wisp that guides you (2026-12-17)
+
+- **Added:** each Target List row has a small wisp icon. Click it and a blue wisp floats ahead of you in the
+  world and leads to that item's nearest remaining objective; it hovers over the spot when you are within 3 m.
+  Click another row's icon to switch, the same one to stop. Locked items and objectives with no exact spot
+  (areas) have no icon.
+- **Added:** a setting, "Wisp guides to nearest tracked objective" (off by default), makes the wisp follow the
+  nearest remaining objective across everything you track. A row's icon wins while it is on.
+- **Removed:** the NEAREST strip at the top of the Target List (the waypoint-copy icon stays in the title bar),
+  and the arrow on Here cards. Arrows stay on tracked items: Target List rows and the Inspector's Next line.
+- **Fixed:** the Inspector's Next line no longer leaves a blank gap when direction arrows are off, and its
+  arrow lines up with the first line of text.
+- Direction code is adapted from Quarry PR #8 by Matsadura (MIT); see the README credits.
+
 ## Wisp 0.9.1: smooth direction arrow, arrow in the Inspector and cards, height only when it helps (2026-12-17)
 
 - **Changed:** the direction arrow now turns freely and follows your camera every frame instead of snapping to

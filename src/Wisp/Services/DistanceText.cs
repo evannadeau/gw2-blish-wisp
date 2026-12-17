@@ -27,9 +27,7 @@ namespace Wisp.Services
             var dy = objective.Position.Y - player.Y;
             var ground = (float)System.Math.Sqrt((dx * dx) + (dy * dy));
 
-            return DirectionMath.ShowHeight(ground, delta)
-                ? System.Math.Abs(delta).ToString("F0") + " m " + (delta > 0f ? "up" : "down")
-                : null;
+            return DirectionMath.HeightHint(ground, delta);
         }
 
         // The distance as shown beside an objective's name: "12 m", "~12 m", or "12 m, 8 m up".

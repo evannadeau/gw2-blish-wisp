@@ -66,7 +66,7 @@ namespace Wisp.UserInterface.Windows
         // case where "Stop guiding" hides what the line shows.
         private bool nextLineIsUntaggedPin;
         private Label nextLabel;
-        private FlowPanel nextRow;
+        private Panel nextRow;
         private BearingArrow nextArrow;
         private int? nextLineBitIndex;
         private double nextRefreshAccumulator;
@@ -835,14 +835,13 @@ namespace Wisp.UserInterface.Windows
             var contentWidth = (this.contentPanel.ContentRegion.Width - ContentScrollbarAllowance);
             var (text, hasTarget, tooltip) = this.ComputeNextLine(bitIndex);
 
-            // A flow row (arrow, then label) so the row grows with the wrapped label; Blish's flow skips the
-            // arrow while it is hidden, and the label takes the full width.
-            this.nextRow = new FlowPanel
+            // A plain panel laid out by hand (SetNextArrow): it grows with the wrapped label, and with the
+            // arrow hidden the label sits at the left edge with nothing reserved (a flow row left a blank gap
+            // there). The arrow is centred on the label's first line.
+            this.nextRow = new Panel
             {
                 Parent = this.contentPanel,
                 Width = contentWidth,
-                FlowDirection = ControlFlowDirection.SingleLeftToRight,
-                ControlPadding = new Vector2(4, 0),
                 CanScroll = false,
                 HeightSizingMode = SizingMode.AutoSize,
             };
@@ -850,12 +849,14 @@ namespace Wisp.UserInterface.Windows
             this.nextArrow = new BearingArrow
             {
                 Parent = this.nextRow,
+                Location = new Point(0, ArrowTop()),
                 Visible = false,
             };
 
             this.nextLabel = new Label
             {
                 Parent = this.nextRow,
+                Location = new Point(0, 0),
                 Text = text,
                 Font = UiStyle.BodyFont,
                 WrapText = true,
@@ -891,13 +892,19 @@ namespace Wisp.UserInterface.Windows
             }
 
             this.nextArrow.Visible = show;
-            var width = this.nextRow.Width - (show ? BearingArrow.Side + 4 : 0);
+            var indent = show ? BearingArrow.Side + 4 : 0;
+            var width = this.nextRow.Width - indent;
+
+            this.nextLabel.Location = new Point(indent, 0);
 
             if (this.nextLabel.Width != width)
             {
                 this.nextLabel.Width = width;
             }
         }
+
+        // Top of the arrow so it is vertically centred on the label's first line.
+        private static int ArrowTop() => System.Math.Max((UiStyle.BodyFont.LineHeight - BearingArrow.Side) / 2, 0);
 
         // Sets nextLineIsUntaggedPin as a side effect; the text and whether there is a target come back.
         private (string Text, bool HasTarget, string Tooltip) ComputeNextLine(int? bitIndex)

@@ -69,6 +69,12 @@ namespace Wisp.Services
         public static bool ShowHeight(float groundMetres, float heightDelta)
             => groundMetres <= HeightShownWithinGroundMetres && Math.Abs(heightDelta) >= HeightShownMinDeltaMetres;
 
+        // "8 m up" / "8 m down" when ShowHeight says it helps; null otherwise.
+        public static string HeightHint(float groundMetres, float heightDelta)
+            => ShowHeight(groundMetres, heightDelta)
+                ? Math.Abs(heightDelta).ToString("F0") + " m " + (heightDelta > 0f ? "up" : "down")
+                : null;
+
         private static float NormaliseTwoPi(float radians)
         {
             var r = radians % TwoPi;

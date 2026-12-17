@@ -25,9 +25,13 @@ namespace Wisp.UserInterface.Windows
     {
         private const int RowHeight = 40;
         // Phase 35: 22 -> 28, to give the now-20px icons (was 16) room to re-centre at y=4.
-        private const int NearestStripHeight = 22;
-        // The strip only earns its height while the NEAREST label shows; the icons live in the title bar.
-        private int StripHeight => this.nearestStripLabel != null && this.nearestStripLabel.Visible ? NearestStripHeight : 4;
+        // 0.10.0: the NEAREST strip is gone; the menu glyph keeps its band, the list starts just under it.
+        private const int MenuGlyphHeight = 22;
+        private const int StripHeight = 4;
+        // 0.10.0: the row's wisp icon (click to have the in-world wisp guide to this item), at the row's right
+        // edge on the Next line; the Next label leaves room for it.
+        private const int GuideIconSize = 16;
+        private const int GuideIconReserve = GuideIconSize + 4;
         private const int SummaryRowHeight = 18;
         private const int CompactMinRows = 3;
         // Phase 33c: the session line's tooltip lists what was completed; capped so a long session
@@ -36,7 +40,7 @@ namespace Wisp.UserInterface.Windows
         private const int DefaultWindowWidth = 300;
         private const int DropEyeSize = 14;
         private const int WaypointIconSize = 20;
-        // Refresh cadence of the Next lines and the Nearest strip: four times a second while the player
+        // Refresh cadence of the Next lines and the nearest-waypoint icon: four times a second while the player
         // is moving (more than half a metre since the last refresh), every two seconds while standing still.
         private const double NearestRefreshMovingSeconds = 0.25;
         private const double NearestRefreshIdleSeconds = 2.0;
@@ -68,6 +72,7 @@ namespace Wisp.UserInterface.Windows
         private readonly ISessionSummaryService sessionSummaryService;
         private readonly INearestObjectiveService nearestObjectiveService;
         private readonly IObjectiveHintService objectiveHintService;
+        private readonly IWispGuideService guideService;
         private readonly IMarkerPackIndexService markerPackIndexService;
         private readonly ICurrentMapService currentMapService;
         private readonly IHereService hereService;
@@ -88,7 +93,8 @@ namespace Wisp.UserInterface.Windows
         private int waypointAchievementId;
         private int waypointMapId;
         private readonly Dictionary<int, BearingArrow> rowArrows = new Dictionary<int, BearingArrow>();
-        private BearingArrow stripArrow;
+        private readonly Dictionary<int, Image> guideIcons = new Dictionary<int, Image>();
+        private readonly Action guideChangedHandler;
         private SettingEntry<bool> showArrows;
         private int hereStripRequestSequence;
         private int hereStripDividerY;
@@ -97,7 +103,6 @@ namespace Wisp.UserInterface.Windows
         private FlowPanel flowPanel;
         private Label noAchievementsLabel;
         private Label sessionSummaryLabel;
-        private Label nearestStripLabel;
         private Image nearestWaypointIcon;
         private Image openWispIcon;
         private Label menuGlyph;
@@ -136,6 +141,7 @@ namespace Wisp.UserInterface.Windows
             IHereService hereService,
             IHereExclusionService hereExclusionService,
             IObjectiveHintService objectiveHintService,
+            IWispGuideService guideService,
             SettingEntry<int> hereCap,
             Logger logger,
             Action openOverview)
@@ -153,6 +159,7 @@ namespace Wisp.UserInterface.Windows
             this.hereService = hereService;
             this.hereExclusionService = hereExclusionService;
             this.objectiveHintService = objectiveHintService;
+            this.guideService = guideService;
             this.hereCap = hereCap;
             this.logger = logger;
             this.openOverview = openOverview;
@@ -168,6 +175,8 @@ namespace Wisp.UserInterface.Windows
                 this.RelayoutChildren();
             });
             this.sessionSummaryService.Changed += this.sessionSummaryChangedHandler;
+            this.guideChangedHandler = () => GameService.Overlay.QueueMainThreadUpdate(gameTime => this.RefreshNearestObjectives());
+            this.guideService.Changed += this.guideChangedHandler;
             this.achievementService.PlayerAchievementsLoaded += this.AchievementService_PlayerAchievementsLoaded;
             this.achievementService.TargetCountsLoaded += this.AchievementService_PlayerAchievementsLoaded;
             this.achievementService.ApiAchievementsLoaded += this.AchievementService_ApiAchievementsLoaded;
@@ -458,6 +467,19 @@ namespace Wisp.UserInterface.Windows
             };
 
             this.rowArrows[achievementId] = arrow;
+
+            var guideIcon = new Image()
+            {
+                Parent = row,
+                Width = GuideIconSize,
+                Height = GuideIconSize,
+                Location = GuideIconLocation(row),
+                Texture = this.contentsManager.GetTexture("corner_icon_active.png"),
+                Visible = false,
+            };
+
+            guideIcon.Click += (s, e) => this.guideService.Toggle(achievementId);
+            this.guideIcons[achievementId] = guideIcon;
 
             var menu = this.BuildRowMenu(achievementId);
             row.Menu = menu;
@@ -889,8 +911,9 @@ namespace Wisp.UserInterface.Windows
             this.RefreshNearestObjectives();
         }
 
-        // Also finds the single closest remaining objective across every target for the Nearest strip --
-        // the same GetRemaining calls each row already needs, so this reuses them rather than asking twice.
+        // Also finds the single closest remaining objective across every target, for the title bar's
+        // nearest-waypoint icon -- the same GetRemaining calls each row already needs, so this reuses them
+        // rather than asking twice.
         private void RefreshNearestObjectives()
         {
             RemainingObjective bestObjective = null;
@@ -907,7 +930,7 @@ namespace Wisp.UserInterface.Windows
                 }
             }
 
-            this.UpdateNearestStrip(bestObjective, bestAchievementId);
+            this.UpdateNearestWaypoint(bestObjective, bestAchievementId);
         }
 
         // Returns the top remaining objective (or null) so RefreshNearestObjectives can track the
@@ -930,6 +953,7 @@ namespace Wisp.UserInterface.Windows
                     : string.Empty;
                 rowControls.NextLabel.BasicTooltipText = null;
                 this.SetRowArrow(achievementId, rowControls.Row, rowControls.NextLabel, null);
+                this.SetRowGuide(achievementId, false);
                 return null;
             }
 
@@ -948,6 +972,7 @@ namespace Wisp.UserInterface.Windows
             if (hint != null || top is null)
             {
                 this.SetRowArrow(achievementId, rowControls.Row, rowControls.NextLabel, null);
+                this.SetRowGuide(achievementId, false);
                 rowControls.NextLabel.Text = StringUtils.TrimNameToWidth(hint?.Text ?? string.Empty, Math.Max(rowControls.NextLabel.Width - 10, 20));
                 UiStyle.ApplyShadow(rowControls.NextLabel, UiStyle.Rank);
                 rowControls.NextLabel.BasicTooltipText = hint?.Tooltip ?? hint?.Text;
@@ -955,6 +980,7 @@ namespace Wisp.UserInterface.Windows
             else
             {
                 this.SetRowArrow(achievementId, rowControls.Row, rowControls.NextLabel, top);
+                this.SetRowGuide(achievementId, top.Precision != ObjectivePrecision.Area && !this.achievementService.IsLocked(achievementId, out _));
                 var suffix = $" · {DistanceText.Format(top, player)}";
                 var nameWidth = Math.Max(rowControls.NextLabel.Width - (int)UiStyle.BodyFont.MeasureString(suffix).Width - 10, 20);
                 rowControls.NextLabel.Text = $"{StringUtils.TrimNameToWidth(top.Name, nameWidth)}{suffix}";
@@ -995,58 +1021,42 @@ namespace Wisp.UserInterface.Windows
         {
             var indent = arrowShown ? NextArrowIndent : 4;
             nextLabel.Location = new Point(indent, 20);
-            nextLabel.Width = row.ContentRegion.Width - 4 - indent;
+            nextLabel.Width = row.ContentRegion.Width - 4 - indent - GuideIconReserve;
         }
 
-        private int lastStripHeight = -1;
+        private static Point GuideIconLocation(Panel row)
+            => new Point(row.ContentRegion.Width - GuideIconSize - 2, 20);
 
-        private void UpdateNearestStrip(RemainingObjective objective, int achievementId)
+        // The wisp icon shows when the row has something to lead to (a spot, not an area; unlocked), or while it
+        // is the active one (so it can always be turned off). Lit blue while active, dim grey otherwise.
+        private void SetRowGuide(int achievementId, bool guidable)
         {
-            this.UpdateNearestStripCore(objective, achievementId);
-
-            if (this.StripHeight != this.lastStripHeight)
+            if (!this.guideIcons.TryGetValue(achievementId, out var icon))
             {
-                this.lastStripHeight = this.StripHeight;
-                this.RelayoutChildren();
+                return;
             }
+
+            var active = this.guideService.IsActive(achievementId);
+            icon.Visible = guidable || active;
+            icon.Tint = active ? UiStyle.ProgressFill : new Color(120, 120, 120);
+            icon.BasicTooltipText = active
+                ? "The wisp is guiding you here. Click to stop."
+                : "Click to have the wisp guide you to the nearest objective";
         }
 
-        private void UpdateNearestStripCore(RemainingObjective objective, int achievementId)
+        // 0.10.0: the NEAREST strip is gone, but the title bar's waypoint icon still follows the closest
+        // objective across everything tracked.
+        private void UpdateNearestWaypoint(RemainingObjective objective, int achievementId)
         {
             if (objective is null)
             {
-                this.nearestStripLabel.Visible = false;
                 this.nearestWaypointIcon.Visible = false;
-                this.stripArrow.ClearTarget();
-                this.stripArrow.Visible = false;
                 this.waypointRefreshAccumulator = NearestRefreshIdleSeconds;
                 return;
             }
 
             var mapId = this.currentMapService.MapId;
             var player = GameService.Gw2Mumble.PlayerCharacter.Position;
-
-            this.nearestStripLabel.Visible = true;
-            var arrowShown = this.ArrowFor(objective);
-
-            if (arrowShown)
-            {
-                this.stripArrow.SetTarget(objective.Position, objective.Precision == ObjectivePrecision.Exact, objective.Precision != ObjectivePrecision.Exact);
-            }
-            else
-            {
-                this.stripArrow.ClearTarget();
-            }
-
-            this.stripArrow.Visible = arrowShown;
-            this.LayoutNearestStripLabel(arrowShown);
-
-            // The name gives way (ellipsis) before the distance, which is the part worth reading.
-            const string stripPrefix = "NEAREST  ";
-            var stripSuffix = $" · {DistanceText.Format(objective, player)}";
-            var stripFont = UiStyle.SectionFont;
-            var stripNameWidth = Math.Max(this.nearestStripLabel.Width - (int)stripFont.MeasureString(stripPrefix + stripSuffix).Width - 6, 20);
-            this.nearestStripLabel.Text = stripPrefix + StringUtils.TrimNameToWidth(objective.Name, stripNameWidth, stripFont) + stripSuffix;
 
             // Looking up the waypoint walks every waypoint on the map; at four refreshes a second that is
             // too much for an icon that only changes when the target does, so it keeps the idle cadence
@@ -1081,14 +1091,6 @@ namespace Wisp.UserInterface.Windows
             }
         }
 
-        private void LayoutNearestStripLabel(bool arrowShown)
-        {
-            var indent = arrowShown ? NextArrowIndent : 4;
-            this.nearestStripLabel.Location = new Point(indent, 0);
-            // Right edge at Width - 44: only the menu glyph shares this row (the other icons are in the title bar).
-            this.nearestStripLabel.Width = this.ContentRegion.Width - 48 - (indent - 4);
-        }
-
         private void AchievementTrackerService_AchievementUntracked(int achievement)
         {
             if (this.trackedAchievements.TryGetValue(achievement, out var panel))
@@ -1104,6 +1106,7 @@ namespace Wisp.UserInterface.Windows
 
             _ = this.rowControlsById.Remove(achievement);
             _ = this.rowArrows.Remove(achievement);
+            _ = this.guideIcons.Remove(achievement);
 
             if (this.trackedAchievements.Count == 0)
             {
@@ -1165,25 +1168,6 @@ namespace Wisp.UserInterface.Windows
 
             this.Size = new Point(this.windowSize.X, this.windowSize.Y + WindowTitleBarHeight);
 
-            this.nearestStripLabel = new Label()
-            {
-                Parent = this,
-                Location = new Point(4, 0),
-                Width = this.ContentRegion.Width - 48,
-                Height = NearestStripHeight,
-                Font = UiStyle.SectionFont,
-                Visible = false,
-            };
-
-            UiStyle.ApplyShadow(this.nearestStripLabel, UiStyle.Accent);
-
-            this.stripArrow = new BearingArrow()
-            {
-                Parent = this,
-                Location = new Point(4, 4),
-                Visible = false,
-            };
-
             this.nearestWaypointIcon = new Image()
             {
                 Parent = this,
@@ -1219,7 +1203,7 @@ namespace Wisp.UserInterface.Windows
                 Text = "⋯",
                 Font = UiStyle.SectionFont,
                 Width = 20,
-                Height = NearestStripHeight,
+                Height = MenuGlyphHeight,
                 Location = new Point(this.ContentRegion.Width - 20, 0),
                 HorizontalAlignment = HorizontalAlignment.Center,
             };
@@ -1291,9 +1275,9 @@ namespace Wisp.UserInterface.Windows
                 CanScroll = true,
                 FlowDirection = ControlFlowDirection.SingleTopToBottom,
                 ControlPadding = new Vector2(0, 4),
-                Location = new Point(0, NearestStripHeight),
+                Location = new Point(0, StripHeight),
                 Width = this.ContentRegion.Width,
-                Height = this.ContentRegion.Height - NearestStripHeight - SummaryRowHeight,
+                Height = this.ContentRegion.Height - StripHeight - SummaryRowHeight,
             };
 
             // Parented to the window, not flowPanel: FlowPanel.SortChildren<Panel>() casts every child of
@@ -1343,7 +1327,7 @@ namespace Wisp.UserInterface.Windows
             var hereStripHeight = this.HereStripContentHeight();
             var summaryHeight = this.sessionSummaryService.GetSummaryLine() != null ? SummaryRowHeight : 0;
 
-            return this.StripHeight + rowsHeight + hereStripHeight + summaryHeight;
+            return StripHeight + rowsHeight + hereStripHeight + summaryHeight;
         }
 
         // Everything in BuildWindow that depends on ContentRegion, re-run whenever the window's Size
@@ -1376,7 +1360,6 @@ namespace Wisp.UserInterface.Windows
                 return;
             }
 
-            this.LayoutNearestStripLabel(this.stripArrow != null && this.stripArrow.Visible);
             this.nearestWaypointIcon.Location = new Point(this.ContentRegion.Width - 108, -28);
             this.openWispIcon.Location = new Point(this.ContentRegion.Width - 86, -28);
             this.menuGlyph.Location = new Point(this.ContentRegion.Width - 40, 0);
@@ -1434,9 +1417,9 @@ namespace Wisp.UserInterface.Windows
                 this.hereStripDividerVisible = false;
             }
 
-            this.flowPanel.Location = new Point(0, this.StripHeight);
+            this.flowPanel.Location = new Point(0, StripHeight);
             this.flowPanel.Width = this.ContentRegion.Width;
-            this.flowPanel.Height = Math.Max(bottomY - this.StripHeight, 0);
+            this.flowPanel.Height = Math.Max(bottomY - StripHeight, 0);
 
             this.noAchievementsLabel.Location = this.flowPanel.Location;
             this.noAchievementsLabel.Width = this.flowPanel.Width;
@@ -1456,6 +1439,11 @@ namespace Wisp.UserInterface.Windows
                 var nameWidth = Math.Max(controls.ProgressLabel.Location.X - 8, 20);
                 controls.NameLabel.Width = nameWidth;
                 LayoutNextLabel(controls.Row, controls.NextLabel, this.rowArrows.TryGetValue(entry.Key, out var rowArrow) && rowArrow.Visible);
+
+                if (this.guideIcons.TryGetValue(entry.Key, out var guideIcon))
+                {
+                    guideIcon.Location = GuideIconLocation(controls.Row);
+                }
             }
         }
 
@@ -1478,6 +1466,7 @@ namespace Wisp.UserInterface.Windows
             this.trackedAchievements.Clear();
             this.rowControlsById.Clear();
             this.rowArrows.Clear();
+            this.guideIcons.Clear();
 
             return trackedIds;
         }
@@ -1556,6 +1545,7 @@ namespace Wisp.UserInterface.Windows
             this.achievementTrackerService.AchievementTracked -= this.AchievementTrackerService_AchievementTracked;
             this.achievementTrackerService.AchievementUntracked -= this.AchievementTrackerService_AchievementUntracked;
             this.sessionSummaryService.Changed -= this.sessionSummaryChangedHandler;
+            this.guideService.Changed -= this.guideChangedHandler;
             this.achievementService.PlayerAchievementsLoaded -= this.AchievementService_PlayerAchievementsLoaded;
             this.achievementService.TargetCountsLoaded -= this.AchievementService_PlayerAchievementsLoaded;
             this.achievementService.ApiAchievementsLoaded -= this.AchievementService_ApiAchievementsLoaded;
