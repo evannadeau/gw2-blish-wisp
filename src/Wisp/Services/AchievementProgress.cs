@@ -28,13 +28,14 @@ namespace Wisp.Services
             {
                 current = 0;
                 max = 0;
-                text = "Not started";
+                // 0.8.5: only something with steps to count can be "not started"; a single task says nothing.
+                text = HasSteps(achievementService, achievement) ? "Not started" : null;
             }
             else
             {
                 current = playerAchievement.Current;
                 max = playerAchievement.Max;
-                text = max > 0 ? $"{current} / {max}" : null;
+                text = max > 1 || (max == 1 && current > 0) ? $"{current} / {max}" : null;
             }
 
             var fraction = max > 0 ? (double)current / max : 0;
@@ -44,6 +45,13 @@ namespace Wisp.Services
 
             return (current, max, text, remainingText, fraction);
         }
+
+        // More than one listed entry, or an API target above 1. A counter ("kill 100") has no entry list, so
+        // it needs the API record; until that is cached the achievement is treated as a single task.
+        private static bool HasSteps(IAchievementService achievementService, AchievementTableEntry achievement)
+            => (achievement.Description is CollectionDescription collection && collection.EntryList.Count > 1)
+                || (achievement.Description is ObjectivesDescription objectives && objectives.EntryList.Count > 1)
+                || achievementService.TargetCountFor(achievement.Id) > 1;
 
         // "<name> — 123 m" per remaining objective, nearest first, at most 8, then "(+n more)". Shared by
         // the compact-row tooltip above (via Get's nearest parameter) and the Track window's full-panel

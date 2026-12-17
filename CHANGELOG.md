@@ -2,6 +2,11 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.8.5: no status on single tasks (2026-12-16)
+
+- **Changed:** an achievement that is one single task (such as Soft Lander) no longer says "Not started"
+  or "0 / 1". Achievements with a count or a list of parts read as before.
+
 ## Wisp 0.8.4: achievements spread over story instances (2026-12-16)
 
 - **Added:** on the Story tab, an achievement whose items are found in several story instances (such as

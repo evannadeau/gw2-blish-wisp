@@ -1,6 +1,6 @@
 {
   "name": "Wisp",
-  "version": "0.8.4",
+  "version": "0.8.5",
   "namespace": "schmevn.wisp",
   "package": "Wisp.dll",
   "manifest_version": 1,

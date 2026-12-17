@@ -819,6 +819,11 @@ namespace Wisp.Services
                 .ToList();
         }
 
+        public int TargetCountFor(int achievementId)
+            => this.getBitAlignmentService().TryGetCachedAchievement(achievementId, out var apiAchievement)
+                ? apiAchievement.Tiers?.LastOrDefault()?.Count ?? 0
+                : 0;
+
         public bool HasFinishedAchievement(int achievementId)
         {
             if (this.PlayerAchievementsById.TryGetValue(achievementId, out var achievement) && achievement.Done)
