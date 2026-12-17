@@ -1,14 +1,14 @@
 name: Data error
-description: Quarry is showing wrong or missing achievement/objective data.
+description: Wisp is showing wrong or missing achievement/objective data.
 title: "[Data]: "
 labels: ["data-error"]
 body:
   - type: markdown
     attributes:
       value: |
-        Quarry's achievement data comes from the Guild Wars 2 Wiki. Some errors, such as a wrong objective
+        Wisp's achievement data comes from the Guild Wars 2 Wiki. Some errors, such as a wrong objective
         order or a stale location, are wiki errors and get fixed on the wiki. Report them here anyway: this
-        template helps tell wiki errors from Quarry bugs.
+        template helps tell wiki errors from Wisp bugs.
   - type: input
     id: achievement
     attributes:
@@ -25,9 +25,9 @@ body:
     validations:
       required: true
   - type: textarea
-    id: quarry-shows
+    id: wisp-shows
     attributes:
-      label: What Quarry shows
+      label: What Wisp shows
     validations:
       required: true
   - type: textarea
