@@ -56,6 +56,13 @@ in shipped code either.
 *Visual items leave this section when they become phases. The ones that shipped (UI arc Phases 18–22,
 Batch F, Batch E) are in COMPLETED.md.*
 
+- **Match the game's own padlock for locked achievements (2026-12-17).** Locked rows and cards show asset
+  733265 (a padlock from another Blish module) and fall back to our drawn `ref/lock.png`. Neither matches the
+  padlock the game draws in the achievement panel. The id is a single switch point,
+  `AchievementLock.GameAssetId`. A search.gw2dat.com screenshot match found nothing (the crop included the
+  tile behind the lock), and the game may draw it from a larger sheet with no single id. Retry later with a
+  padlock-only crop; matching is the operator's preference over a cut-out.
+
 - **Ship our own font once Blish releases TTF loading (2026-09-12).** `ContentsManager.
   GetBitmapFont(ttfPath, size, ranges, lineHeight, textureSize)` exists on Blish's dev branch. It
   rasterises a bundled `.ttf` at any size at runtime. In 1.2.0 and 1.3.0 the method throws
