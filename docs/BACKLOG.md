@@ -80,7 +80,7 @@ Batch F, Batch E) are in COMPLETED.md.*
     shipped distance-only. Adding a `Vector3`/`Vector2` position to `RemainingObjective` is the
     prerequisite, however the precision question resolves.
 
-- **Auto-size the Quarry window to its content (deferred out of Phase 42, 2026-09-13).** The brief asked
+- **Auto-size the Wisp window to its content (deferred out of Phase 42, 2026-09-13).** The brief asked
   for `CardGrid.ContentHeight`-driven sizing, so a short Here list opens without a dead band below it.
   What landed instead: `CanResize`, a persisted size and Fill-sized `CardGrid`s, so drag-resize reflows
   columns. That's useful, but it doesn't cover "no dead band on open". Doing that properly needs a hook for
@@ -100,10 +100,10 @@ Batch F, Batch E) are in COMPLETED.md.*
 
 - **The flat window body reads as blank, not as GW2 (2026-09-14, Batch E load-test).** Phase 41
   (`docs/UI-DESIGN.md` §4) dropped the stretched `background.png` for a flat `WindowBody` fill, a 1 px
-  border, a `fade-down-46` gradient under the title bar, and (on the Quarry window only) the `605025`
+  border, a `fade-down-46` gradient under the title bar, and (on the Wisp window only) the `605025`
   left-side accent. At the time that was what my own BACKLOG note asked for. It wasn't a 9-slice GW2
   texture, because the asset ids were never verified. After living with it through Batch F and Batch E, it
-  reads as empty sections rather than a GW2 panel (see the 2026-09-14 Target List/Quarry screenshot). I've
+  reads as empty sections rather than a GW2 panel (see the 2026-09-14 Target List/Wisp screenshot). I've
   left it as-is for now, to decide later with a proper look at the options instead of rushing it
   mid-batch. The options: lighten or texture the flat fill without a new asset, or verify Blish's
   window-edge and background texture ids and bring back a textured, possibly 9-sliced, body. Both windows
@@ -247,7 +247,7 @@ build and CHANGELOG shipped with 2.0.0. The four NuGet warnings are tracked priv
 - **A pack's category-level `achievementId` can put an achievement on maps it doesn't cover (2026-09-24).**
   Lady Elyssa's AP pack tags its parent `goggles` category with Dive Master (335), so every diving goggle
   inherits it and Dive Master shows in Here on Dragon's End, Verdant Brink and the rest. Being reported to the
-  pack. A Quarry guard ("ignore inherited ids") would also drop her real core markers; the clean check
+  pack. A Wisp guard ("ignore inherited ids") would also drop her real core markers; the clean check
   is 2.1's per-row maps: distrust an untagged pack objective on a map where none of the achievement's
   rows are. Players can hide the card meanwhile.
 - **Noted by the Phase 54 review but outside its lens; all core-path and rare (2026-09-14).**
@@ -267,7 +267,7 @@ build and CHANGELOG shipped with 2.0.0. The four NuGet warnings are tracked priv
   then `RemoveDir`s that copy. The folder survives on this machine, though, so the next build copies over
   it without deleting what's gone, and the zip still carries every asset ever built. Five deleted PNGs
   showed up in a fresh `.bhm` until `bin/` and `obj/` were wiped. **After removing anything from `ref/`,
-  delete `src/Quarry/bin` before trusting the `.bhm`.** Every Release build should start from a clean tree
+  delete `src/Wisp/bin` before trusting the `.bhm`.** Every Release build should start from a clean tree
   for the same reason.
 
 - **A Blish HUD engine bug (found 2026-09-15, the cold-install crash).** It's filed as a note here, not
@@ -275,7 +275,7 @@ build and CHANGELOG shipped with 2.0.0. The four NuGet warnings are tracked priv
   `Label { WrapText = true, HorizontalAlignment != Left }` overflows the stack every time Blish draws it.
   `SpriteBatchExtensions.DrawStringOnCtrl`'s per-line recursive call (Blish HUD source, commit `8aa65ba1`)
   passes `wrap` and the alignment through unchanged, against a rectangle that never shrinks, so it never
-  terminates. Quarry's fix, in `AchievementTrackWindow`'s empty-state label, hard-wraps the text with a
+  terminates. Wisp's fix, in `AchievementTrackWindow`'s empty-state label, hard-wraps the text with a
   literal `\n` and sets `WrapText = false`. It's worth reporting against `blish-hud/Blish-HUD` at
   some point, since any module hits it the same way. That's a different repo and maintainer from
   Denrage's, so it doesn't fit the upstream-PR workflow above.
@@ -298,7 +298,7 @@ build and CHANGELOG shipped with 2.0.0. The four NuGet warnings are tracked priv
   state (Phase 15 design, re-surfaced 2026-09-11).** `MarkerPackIndexService` opens every `.taco`/`.zip`
   in `Documents\Guild Wars 2\addons\blishhud\markers\` itself, via TmfLib. It doesn't ask Pathing what's
   loaded or enabled. So turning off a pack's categories in Pathing's UI, or even disabling or uninstalling
-  the Pathing module, changes nothing about what Quarry sees. The files are still in the shared folder, so
+  the Pathing module, changes nothing about what Wisp sees. The files are still in the shared folder, so
   the next load (cache-keyed on file name, length and mtime) finds them again. I hit this while trying to
   get a pack-free test for Phase 29. Restarting Blish didn't help, because the packs were only toggled off
   in Pathing, never removed from disk. To exclude a pack from our index, move its file out of that folder

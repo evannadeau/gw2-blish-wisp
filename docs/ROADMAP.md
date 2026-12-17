@@ -146,7 +146,7 @@ is in COMPLETED.md:
 5. Phase 38, `CardGrid` (built). Phase 39, `UiStyle` tokens and a text pass (was Phase 37, pulled forward).
    Phase 40, `AchievementCard`, which replaces `DetailsButton` and shows rank, place and distance, objective
    pips and a tier edge. Phase 41, `WindowBodyPainter`, a flat body under the native title bar and tabs,
-   plus the Quarry / Target List window copy. The stretched background it replaced was the "low-res texture"
+   plus the Wisp / Target List window copy. The stretched background it replaced was the "low-res texture"
    complaint. Phase 45, the Inspector: one detail pane replacing the detach and subpage pop-outs, with
    objective chips that show API-confirmed vs ticked-by-you states. Phase 43, the Target List: compact rows
    only, with the nearest objective and its distance, and full mode retired. The bearing arrow the brief
@@ -157,11 +157,11 @@ is in COMPLETED.md:
 **Batch E, Phase 35: the Here strip in the Target List. Done, confirmed in-game 2026-09-14** (in
 COMPLETED.md):
 
-6. **Phase 35, the Here strip, one derived height, and a top bar that carries the Quarry shortcut.**
-   Three pieces, one build. The strip lets you pick up a new target without opening Quarry, which RC3's
+6. **Phase 35, the Here strip, one derived height, and a top bar that carries the Wisp shortcut.**
+   Three pieces, one build. The strip lets you pick up a new target without opening Wisp, which RC3's
    exit criterion requires. The height function makes the window's height follow what's visible. Before
    it, an 18 px summary band was reserved whether or not there was a summary. The top bar grows from 22
-   to 28 px and tints the Quarry shortcut, so the way back to the full list is easy to find.
+   to 28 px and tints the Wisp shortcut, so the way back to the full list is easy to find.
 7. Phase 36, compact row toggles with one height function. Retired 2026-09-14. Batch F's Phase 43 left
    four of its six toggles with nothing to toggle, and the user-resizable window from Phases 42/43 was the
    fix the height function was after. I decided no toggles ship (DECISIONS 2026-09-14).
@@ -178,7 +178,7 @@ Two items stayed on RC3's list without joining a batch, and on 2026-09-14 I kept
 Both stay in BACKLOG as the first candidates after RC3.
 
 RC3 closes when I play a session using only the Target List, the Inspector and toasts, and don't miss the
-Quarry window. It closed 2026-09-14 on Batch E's confirmation.
+Wisp window. It closed 2026-09-14 on Batch E's confirmation.
 
 ## 2.1 — Fresh data and polish (planned 2026-09-24)
 
@@ -215,7 +215,7 @@ the product rule asks for. The gap grows with every game release.
      `achievement_data.json` (8.8 MB, with unused `Reward`/`Cite`/`HasLink`), `achievement_tables.json`
      (20.7 MB, downloaded for 0.22 MB of Notes) and the embedded `derived_subpages.json` (6.8 MB, built
      from Denrage's 70 MB `subPages.json`). The same file, embedded in the `.bhm`, is the offline
-     fallback. `Gw2WikiDownloader`, `DerivedSubpageGenerator` and very likely `Quarry.WikiData` retire.
+     fallback. `Gw2WikiDownloader`, `DerivedSubpageGenerator` and very likely `Wisp.WikiData` retire.
    - **Hard parts at build time:** each row's API bit index written out (the runtime matcher becomes a
      fallback; `specialSnowflakeCompletedHandling` becomes a tested overrides file), and each row's
      map(s), from coordinates, `point of interest` names, sectors and zone names.
@@ -248,7 +248,7 @@ the product rule asks for. The gap grows with every game release.
    fix that doesn't wait for 2.1 (BACKLOG).
 
 **Polish** rides along, picked from BACKLOG at batch boundaries. The first candidates: the flat window
-body that reads as blank (one file, `WindowBodyPainter`), auto-sizing the Quarry window to its content,
+body that reads as blank (one file, `WindowBodyPainter`), auto-sizing the Wisp window to its content,
 the "some remaining steps are wiki-only" marker on the guidance badge, and buyable-item marking (useful on
 ~4 % of item bits, so a rider, not a headline). Not in 2.1: the bearing arrow until
 `TryContinentToWorld`'s precision is measured, and our own font until Blish ships TTF loading.
@@ -277,7 +277,7 @@ matters, because each one feeds the next.
 
 ## Standing decision — no-overlay mode
 
-Some people will run Quarry without Pathing by choice, so pack-less should be a supported mode, not a
+Some people will run Wisp without Pathing by choice, so pack-less should be a supported mode, not a
 degraded one. That argues permanently against making Pathing a hard dependency.
 
 ## Resize — resolved (worked around) by Batch F, 2026-09-13
@@ -285,7 +285,7 @@ degraded one. That argues permanently against making Pathing a hard dependency.
 This was "the resize mystery". Resize handles were blocked on an unexplained failure: `CanResize`
 reflowed a window's height but not its width. Batch F's `CardGrid` (Phase 38) and its `Fill`-sizing
 children (Phase 42) avoid the failing code path. Width is computed from `ContentRegion` on every layout
-pass instead of being assigned once. I confirmed drag-resize "works perfectly" on both the Quarry and
+pass instead of being assigned once. I confirmed drag-resize "works perfectly" on both the Wisp and
 Target List windows. The root cause is still unexplained, since nobody attached a debugger, but nothing
 depends on it any more. The full story is in COMPLETED.md's "Resolved backlog items". The intermittent
 corner-reset-on-restart bug this was paired with is still open, as `ArranPell/Quarry#3`.
@@ -377,7 +377,7 @@ forces.
    find their Pathing categories changing under them (DECISIONS 2026-09-09). The README and the setting's
    description both say how to turn it on.
 4. Divergence housekeeping (Batch H Phases 49, 50 and 53). Done (2026-09-14). `Gw2WikiDownloader` stays
-   in-tree, because it's the only route to regenerating the hosted files. `Quarry.WikiData` stays a
+   in-tree, because it's the only route to regenerating the hosted files. `Wisp.WikiData` stays a
    separate project because `Gw2WikiDownloader` references it. Phase 48 did *not* extend
    `Gw2WikiDownloader`; `DerivedSubpageGenerator` is standalone. `Persistance` → `Persistence` was done
    in Phase 53.
@@ -422,7 +422,7 @@ forces.
    twice a year. Archiving a local copy is cheap insurance if that dependency ever matters.
 7. Release build and `CHANGELOG.md`, keyed by manifest version. Done (2026-09-15): 2.0.0. `CHANGELOG.md`
    is at the repo root, keyed by the manifest version. `dotnet build -c Release` writes
-   `src\Quarry\bin\Release\net4.7.2\Quarry.bhm` (2.2 MB, pdb included so Blish crash reports keep line
+   `src\Wisp\bin\Release\net4.7.2\Wisp.bhm` (2.2 MB, pdb included so Blish crash reports keep line
    numbers). It was dev-loaded before release, and GitHub release `v2.0.0` on the public repo carries it.
 8. Public-readiness code review (Batch H Phase 54), with its findings as Phase 56. Done (2026-09-14): a
    six-lens review, 69 confirmed findings and 41 fix items, all landed except the manifest `url` (item
@@ -464,10 +464,10 @@ This private repo is the working repo. The public repo, `ArranPell/Quarry`, hold
 Each is a `git archive` snapshot of this tree, so the `.gitattributes` `export-ignore` set never ships.
 The steps, from this repo on `fork` with a clean tree:
 
-1. Bump `version` in `src/Quarry/manifest.json`. Check that `contributors` is still there, because
+1. Bump `version` in `src/Wisp/manifest.json`. Check that `contributors` is still there, because
    Blish's repo downloader requires it (DECISIONS 2026-09-21). Add the release's section to
    `CHANGELOG.md` and commit.
-2. `dotnet build src/Quarry/Quarry.csproj -c Release`; dev-load `bin\Release\net4.7.2\Quarry.bhm` once.
+2. `dotnet build src/Wisp/Wisp.csproj -c Release`; dev-load `bin\Release\net4.7.2\Wisp.bhm` once.
    This checks the source, not the file users get: SSRD builds its own `.bhm` from the public repo
    (step 5).
 3. Snapshot into a clone of the public repo and push:
@@ -485,7 +485,7 @@ The steps, from this repo on `fork` with a clean tree:
    `Co-Authored-By`, no session links. An AI session's default attribution lines put a private session
    URL into public history. 2.0.4's `cbc3bb8` went out with both (2026-09-23). Author it as
    `ArranPell <35847740+ArranPell@users.noreply.github.com>` (DECISIONS 2026-09-20).
-4. **Optional.** `gh release create v<version> src\Quarry\bin\Release\net4.7.2\Quarry.bhm --repo ArranPell/Quarry --title "Quarry <version>" --notes-file <the CHANGELOG section>`.
+4. **Optional.** `gh release create v<version> src\Wisp\bin\Release\net4.7.2\Wisp.bhm --repo ArranPell/Quarry --title "Quarry <version>" --notes-file <the CHANGELOG section>`.
    The GitHub release is for people browsing the repo. Nothing in the install path reads it (step 5).
    From a cloud session: the git proxy refuses tag pushes (2.0.4, 2026-09-23), so the tag gets created
    along with the release, targeting the snapshot commit.
