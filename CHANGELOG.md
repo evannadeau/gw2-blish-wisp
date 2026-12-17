@@ -2,6 +2,16 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.8.6: counters show their target (2026-12-16)
+
+- **Added:** an achievement with a count to reach but no list of parts (such as "kill 100") now reads
+  "0 / 100" before you have started it, instead of "Not started". The game's panel hides that number. A
+  single task still shows nothing.
+- **Fixed:** the count was blank until Wisp happened to have the achievement's record. It now asks for it
+  when the achievement is shown or tracked, one request for a whole page of them, and the card and the Track
+  window update when it arrives.
+- **Fixed:** the "nearly done" notification no longer prints "0/1" for a single task.
+
 ## Wisp 0.8.5: no status on single tasks (2026-12-16)
 
 - **Changed:** an achievement that is one single task (such as Soft Lander) no longer says "Not started"

@@ -66,6 +66,14 @@ namespace Wisp.Interfaces
         // The API's final tier count, from the cache only; 0 while the record isn't in it.
         int TargetCountFor(int achievementId);
 
+        // Asks for these achievements' API records (which hold the target count), batched and cached, so a
+        // counter's target is known once it is shown or tracked. Cheap to call again: an id already cached,
+        // or recently failed, costs no request. TargetCountsLoaded follows a fetch that brought records in,
+        // on a background thread: marshal before touching controls.
+        void RequestTargetCounts(IEnumerable<int> achievementIds);
+
+        event Action TargetCountsLoaded;
+
         bool HasFinishedAchievement(int achievementId);
 
         bool HasFinishedAchievementBit(int achievementId, int positionIndex);
