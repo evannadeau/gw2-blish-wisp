@@ -67,9 +67,30 @@ namespace Wisp.Services
             return result.ToString();
         }
 
-        // 0.8.9: the lock is ref/lock.png, a 64 x 64 padlock drawn to match the game's own locked-achievement
-        // padlock (the game's asset isn't on the public render service). Set once by the module at load.
+        // 0.8.10: the lock is drawn from the game's own art when it has loaded: GameAssetId below, fetched through
+        // Blish's asset cache. That id is UNVERIFIED as the padlock the game draws on locked achievements; changing
+        // it later is this one line. Until that texture has data (or if it never loads) the embedded ref/lock.png,
+        // a 64 x 64 padlock drawn to match, is used. Both are set by the module at load.
+        public const int GameAssetId = 733265;
+
+        public static AsyncTexture2D GameIcon { get; set; }
+
         public static AsyncTexture2D Icon { get; set; }
+
+        // The texture to draw right now, or null when neither has loaded. Checked at paint time, so the game's art
+        // takes over on the first repaint after it arrives.
+        public static AsyncTexture2D Current()
+        {
+            var game = GameIcon;
+
+            if (game != null && game.HasTexture && game.Texture != null)
+            {
+                return game;
+            }
+
+            var fallback = Icon;
+            return fallback != null && fallback.HasTexture ? fallback : null;
+        }
 
         // Side of the square the lock is drawn in on a one-line row.
         public const int RowSize = 16;
@@ -77,9 +98,9 @@ namespace Wisp.Services
         // Draws the lock centred in box, kept square. Nothing is drawn until the texture has loaded.
         public static void Draw(SpriteBatch spriteBatch, Control control, Rectangle box)
         {
-            var icon = Icon;
+            var icon = Current();
 
-            if (icon == null || !icon.HasTexture)
+            if (icon == null)
             {
                 return;
             }
