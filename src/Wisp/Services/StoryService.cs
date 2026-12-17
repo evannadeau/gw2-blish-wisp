@@ -55,6 +55,8 @@ namespace Wisp.Services
 
         private const string StoryInstancesUrl = "https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp-data/main/data/story_instances.json";
         private const string StoryInstancesFileName = "story_instances.json";
+        private const string StoryInstanceItemsUrl = "https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp-data/main/data/story_instance_items.json";
+        private const string StoryInstanceItemsFileName = "story_instance_items.json";
 
         // 0.3.3: the last quest id list fetched per character, so a restart shows the Story tab at once.
         private const string CharacterQuestsFileName = "character_quests.json";
@@ -106,6 +108,8 @@ namespace Wisp.Services
         private bool wikiOrderLoaded;
         private volatile IReadOnlyDictionary<int, StoryInstance> storyInstances = new Dictionary<int, StoryInstance>();
         private bool storyInstancesLoaded;
+        private volatile IReadOnlyDictionary<int, IReadOnlyList<StoryItem>> instanceItems = new Dictionary<int, IReadOnlyList<StoryItem>>();
+        private bool instanceItemsLoaded;
 
         // 0.3.3: character_quests.json in memory (null until first read), guarded by diskLock. snapshotLock
         // keeps a disk-copy snapshot from landing on top of a fresh one.
@@ -156,6 +160,8 @@ namespace Wisp.Services
         public IReadOnlyDictionary<int, int> WikiRanks => this.wikiRanks;
 
         public IReadOnlyDictionary<int, StoryInstance> Instances => this.storyInstances;
+
+        public IReadOnlyDictionary<int, IReadOnlyList<StoryItem>> InstanceItems => this.instanceItems;
 
         public event Action StateChanged;
 
@@ -830,7 +836,8 @@ namespace Wisp.Services
                 this.LoadQuestUnavailableAsync(forceRefresh, cancellationToken),
                 this.LoadStoryAchievementsAsync(forceRefresh, cancellationToken),
                 this.LoadWikiOrderAsync(forceRefresh, cancellationToken),
-                this.LoadStoryInstancesAsync(forceRefresh, cancellationToken));
+                this.LoadStoryInstancesAsync(forceRefresh, cancellationToken),
+                this.LoadInstanceItemsAsync(forceRefresh, cancellationToken));
 
         private async Task<StoryData> FetchDataAsync(CancellationToken cancellationToken)
         {
@@ -1020,6 +1027,55 @@ namespace Wisp.Services
                         && value[1].ValueKind == JsonValueKind.Number && value[1].TryGetInt32(out var finishOnly))
                     {
                         result[id] = new StoryInstance(value[0].GetString(), finishOnly != 0);
+                    }
+                }
+            }
+
+            return result;
+        }
+
+        // 0.8.4: same rules as the play order. Without it, an achievement spread over instances stays outside them.
+        private async Task LoadInstanceItemsAsync(bool forceRefresh, CancellationToken cancellationToken)
+        {
+            if (this.instanceItemsLoaded && !forceRefresh)
+            {
+                return;
+            }
+
+            var (loaded, source) = await this.LoadDataFileAsync(StoryInstanceItemsUrl, StoryInstanceItemsFileName, ParseInstanceItems, "the story instance items", "no achievement shows items under a quest", forceRefresh, cancellationToken);
+            if (loaded is null)
+            {
+                return;
+            }
+
+            this.instanceItemsLoaded = true;
+            this.instanceItems = loaded;
+            this.logger.Info($"Story: story instance items from {source}: {loaded.Count} achievements.");
+        }
+
+        // story_instance_items.json: {"6760": [["The Tower of Nightmares", "Recording 1"], ...], ...}, one pair
+        // per API bit in bit order. An entry with a pair of another shape is skipped.
+        private static Dictionary<int, IReadOnlyList<StoryItem>> ParseInstanceItems(string json)
+        {
+            var result = new Dictionary<int, IReadOnlyList<StoryItem>>();
+            using (var document = JsonDocument.Parse(json))
+            {
+                if (document.RootElement.ValueKind != JsonValueKind.Object)
+                {
+                    return result;
+                }
+
+                foreach (var property in document.RootElement.EnumerateObject())
+                {
+                    var value = property.Value;
+                    if (int.TryParse(property.Name, out var id)
+                        && value.ValueKind == JsonValueKind.Array
+                        && value.EnumerateArray().All(pair => pair.ValueKind == JsonValueKind.Array
+                            && pair.GetArrayLength() == 2
+                            && pair[0].ValueKind == JsonValueKind.String
+                            && pair[1].ValueKind == JsonValueKind.String))
+                    {
+                        result[id] = value.EnumerateArray().Select((pair, bit) => new StoryItem(bit, pair[0].GetString(), pair[1].GetString())).ToList();
                     }
                 }
             }

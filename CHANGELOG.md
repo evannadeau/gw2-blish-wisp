@@ -2,6 +2,12 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.8.4: achievements spread over story instances (2026-12-16)
+
+- **Added:** on the Story tab, an achievement whose items are found in several story instances (such as
+  Investigative Study 3) now shows under each of those instances, with that instance's items and which
+  ones you have. It was listed only under "Outside instances" before.
+
 ## 2.0.7 — works alongside Pathing 2.0 (2026-12-09)
 
 - **Fixed:** Quarry and Pathing 2.0 or later couldn't run together. Both modules use the TmfLib
