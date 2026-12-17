@@ -445,7 +445,8 @@ namespace Wisp.UserInterface.Controls
                 var numeralText = this.progress.Text ?? string.Empty;
                 DrawShadowed(spriteBatch, numeralText, UiStyle.NumeralFont, new Rectangle(textX, numeralY, 70, 20), numeralColor);
 
-                if (this.progress.Max > 0)
+                // No numerals, no pips: a single task not yet done shows nothing.
+                if (this.progress.Text != null && this.progress.Max > 0)
                 {
                     var numeralWidth = (int)UiStyle.NumeralFont.MeasureString(numeralText).Width + 10;
                     var badgeReserve = this.badgeLabel != null ? this.badgeLabel.Width + 6 : 0;

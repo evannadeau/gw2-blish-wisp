@@ -749,7 +749,7 @@ namespace Wisp.UserInterface.Windows
             var progressLabel = new Label()
             {
                 Parent = row,
-                Text = $"{candidate.Current}/{candidate.Max}",
+                Text = candidate.Max == 1 && candidate.Current == 0 ? string.Empty : $"{candidate.Current}/{candidate.Max}",
                 Width = 60,
                 Height = HereRowHeight,
                 Location = new Point(addLabel.Location.X - 64, 0),

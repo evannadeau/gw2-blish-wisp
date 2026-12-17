@@ -538,7 +538,7 @@ namespace Wisp.UserInterface.Views
                 + string.Join("\n", opportunistic.Select(c =>
                 {
                     var goTo = this.objectiveHintService.InstanceHint(c.Achievement.Id, this.currentMapService.MapId);
-                    return $"{c.Achievement.Name.Trim()}  {c.Current}/{c.Max}{(goTo is null ? string.Empty : $"  · {goTo}")}";
+                    return $"{c.Achievement.Name.Trim()}{(c.Max == 1 && c.Current == 0 ? string.Empty : $"  {c.Current}/{c.Max}")}{(goTo is null ? string.Empty : $"  · {goTo}")}";
                 }));
 
         }
