@@ -1,5 +1,7 @@
 # Direction guidance: design
 
+> 0.9.1 note: the "8-way snap" decision below was reversed on the operator's feedback; the arrow now rotates freely like #8's, and `Octant` was removed.
+
 Status: proposal for the operator's review. No product code in this PR.
 Source: [Quarry PR #8](https://github.com/ArranPell/Quarry/pull/8) by Matsadura (open, unmerged, MIT).
 Backlog item this answers: "Bearing arrow: the risk is vector precision" (docs/BACKLOG.md).

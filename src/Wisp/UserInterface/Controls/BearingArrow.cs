@@ -1,7 +1,8 @@
 // Adapted from Quarry PR #8 by Matsadura (MIT), https://github.com/ArranPell/Quarry/pull/8
-// The idea (a small control that reads the camera and the player's position from Mumble every frame and
-// shows a dot when you are close) is theirs. Differences: this arrow snaps to eight directions instead of
-// rotating freely (a free arrow reads as jitter at this size), and the angle comes from DirectionMath.
+// The idea and the drawing (a free-rotating line arrow, a tail-to-tip shaft and two head strokes at +-0.55
+// rad, redrawn every frame from Mumble, a dot when you are close) are theirs. The angle comes from
+// DirectionMath, which Wisp shares with any later in-world guide.
+using System;
 using Blish_HUD;
 using Blish_HUD.Controls;
 using Microsoft.Xna.Framework;
@@ -10,16 +11,23 @@ using Wisp.Services;
 
 namespace Wisp.UserInterface.Controls
 {
-    // Which way the target is, relative to where the camera looks. Painted each frame from cached numbers
-    // (the target, set by the window at its refresh rate) and two Mumble reads, so it follows camera turns
-    // smoothly without waiting for the window's refresh. Nothing in Paint allocates.
+    // Which way the target is, relative to where the camera looks. Paint runs every frame (nothing here is
+    // cached into a texture) and reads the camera and player from Mumble, so the arrow turns with the camera
+    // on the very frame it moves. The Target only changes at the owner's refresh rate. Nothing in Paint
+    // allocates, and the angle is never quantised.
     public class BearingArrow : Control
     {
         public const int Side = 14;
 
+        // The "Show direction arrows" setting, mirrored here so the Inspector and the cards need no setting
+        // plumbing. The Target List also keeps its own reference to the setting.
+        public static bool Enabled { get; set; } = true;
+
+        private const float Thickness = 2f;
+        private const float HeadAngle = 0.55f;
+
         private static readonly Color Ink = UiStyle.Accent;
         private static readonly Color Shadow = Color.Black * 0.7f;
-        private static readonly Vector2 PixelOrigin = new Vector2(0.5f, 0.5f);
 
         private Vector3 target;
         private bool heightKnown;
@@ -46,7 +54,7 @@ namespace Wisp.UserInterface.Controls
 
         protected override void Paint(SpriteBatch spriteBatch, Rectangle bounds)
         {
-            if (!this.hasTarget || !GameService.Gw2Mumble.IsAvailable)
+            if (!Enabled || !this.hasTarget || !GameService.Gw2Mumble.IsAvailable)
             {
                 return;
             }
@@ -55,42 +63,50 @@ namespace Wisp.UserInterface.Controls
             var facing = GameService.Gw2Mumble.PlayerCamera.Forward;
             var bearing = DirectionMath.Compute(player.X, player.Y, player.Z, facing.X, facing.Y, this.target.X, this.target.Y, this.target.Z, this.heightKnown);
 
-            var cx = bounds.Width * 0.5f;
-            var cy = bounds.Height * 0.5f;
+            var abs = this.AbsoluteBounds;
+            var centre = new Vector2(abs.X + (abs.Width * 0.5f), abs.Y + (abs.Height * 0.5f));
+            var radius = (Math.Min(abs.Width, abs.Height) * 0.5f) - 1f;
+            var opacity = this.AbsoluteOpacity() * this.strength;
+            var ink = Ink * opacity;
+            var shadow = Shadow * opacity;
 
             if (bearing.Arrived)
             {
-                Part(spriteBatch, this, cx + 1f, cy + 1f, 5f, 5f, 0f, Shadow * this.strength);
-                Part(spriteBatch, this, cx, cy, 5f, 5f, 0f, Ink * this.strength);
+                Line(spriteBatch, centre + Vector2.One - new Vector2(2.5f, 0f), centre + Vector2.One + new Vector2(2.5f, 0f), shadow, 5f);
+                Line(spriteBatch, centre - new Vector2(2.5f, 0f), centre + new Vector2(2.5f, 0f), ink, 5f);
                 return;
             }
 
-            var theta = DirectionMath.Octant(bearing.RelativeRadians) * ((float)System.Math.PI / 4f);
-            this.DrawArrow(spriteBatch, cx + 1f, cy + 1f, theta, Shadow * this.strength);
-            this.DrawArrow(spriteBatch, cx, cy, theta, Ink * this.strength);
+            DrawArrow(spriteBatch, centre + Vector2.One, radius, bearing.RelativeRadians, shadow);
+            DrawArrow(spriteBatch, centre, radius, bearing.RelativeRadians, ink);
         }
 
-        // Three rectangles (shaft and two head strokes), laid out for an arrow pointing up and rotated
-        // about the centre by theta (clockwise on screen).
-        private void DrawArrow(SpriteBatch spriteBatch, float cx, float cy, float theta, Color color)
+        // theta: 0 = up, positive = clockwise on screen.
+        private static void DrawArrow(SpriteBatch spriteBatch, Vector2 centre, float radius, float theta, Color color)
         {
-            Offset(spriteBatch, cx, cy, theta, 0f, 0.5f, 2f, 11f, 0f, color);
-            Offset(spriteBatch, cx, cy, theta, 2.1f, -3.9f, 2f, 6f, -(float)(System.Math.PI / 4.0), color);
-            Offset(spriteBatch, cx, cy, theta, -2.1f, -3.9f, 2f, 6f, (float)(System.Math.PI / 4.0), color);
+            var dir = new Vector2((float)Math.Sin(theta), -(float)Math.Cos(theta));
+            var tip = centre + (dir * radius);
+            var tail = centre - (dir * radius);
+            var head = radius * 0.6f;
+
+            Line(spriteBatch, tail, tip, color, Thickness);
+            Line(spriteBatch, tip, tip + (Rotate(-dir, HeadAngle) * head), color, Thickness);
+            Line(spriteBatch, tip, tip + (Rotate(-dir, -HeadAngle) * head), color, Thickness);
         }
 
-        private void Offset(SpriteBatch spriteBatch, float cx, float cy, float theta, float ox, float oy, float width, float height, float partRotation, Color color)
+        private static Vector2 Rotate(Vector2 v, float radians)
         {
-            var sin = (float)System.Math.Sin(theta);
-            var cos = (float)System.Math.Cos(theta);
-            var x = cx + (ox * cos) - (oy * sin);
-            var y = cy + (ox * sin) + (oy * cos);
-            Part(spriteBatch, this, x, y, width, height, theta + partRotation, color);
+            var cos = (float)Math.Cos(radians);
+            var sin = (float)Math.Sin(radians);
+            return new Vector2((v.X * cos) - (v.Y * sin), (v.X * sin) + (v.Y * cos));
         }
 
-        private static void Part(SpriteBatch spriteBatch, Control control, float x, float y, float width, float height, float rotation, Color color)
+        // A 1x1 pixel stretched and rotated: float position, so a slow camera turn moves it sub-pixel.
+        private static void Line(SpriteBatch spriteBatch, Vector2 from, Vector2 to, Color color, float thickness)
         {
-            spriteBatch.DrawOnCtrl(control, ContentService.Textures.Pixel, new Rectangle((int)(x + 0.5f), (int)(y + 0.5f), (int)(width + 0.5f), (int)(height + 0.5f)), null, color, rotation, PixelOrigin);
+            var delta = to - from;
+            var angle = (float)Math.Atan2(delta.Y, delta.X);
+            spriteBatch.Draw(ContentService.Textures.Pixel, from, null, color, angle, new Vector2(0f, 0.5f), new Vector2(delta.Length(), thickness), SpriteEffects.None, 0f);
         }
     }
 }

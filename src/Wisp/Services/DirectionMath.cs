@@ -60,14 +60,14 @@ namespace Wisp.Services
             return new Bearing(relative, compass, ground, distance, heightDelta, arrived);
         }
 
-        // Which of eight 45-degree sectors a relative angle falls in: 0 = ahead, then clockwise (1 = ahead
-        // right, 2 = right, ... 7 = ahead left). Each sector is half-open, [-22.5, +22.5) around its
-        // centre, so an exact boundary goes to the clockwise neighbour, consistently.
-        public static int Octant(float relativeRadians)
-        {
-            var sector = (int)Math.Floor((relativeRadians + (Math.PI / 8.0)) / (Math.PI / 4.0));
-            return ((sector % 8) + 8) % 8;
-        }
+        // The height ("8 m up") is only worth saying when it helps find the spot: the player is close (ground
+        // distance within HeightShownWithinGroundMetres) and not on the same level (a gap of at least
+        // HeightShownMinDeltaMetres). Far away, the height says nothing the walk will not reveal.
+        public const float HeightShownWithinGroundMetres = 30f;
+        public const float HeightShownMinDeltaMetres = 5f;
+
+        public static bool ShowHeight(float groundMetres, float heightDelta)
+            => groundMetres <= HeightShownWithinGroundMetres && Math.Abs(heightDelta) >= HeightShownMinDeltaMetres;
 
         private static float NormaliseTwoPi(float radians)
         {

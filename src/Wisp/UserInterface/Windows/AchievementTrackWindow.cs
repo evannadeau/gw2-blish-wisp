@@ -955,7 +955,7 @@ namespace Wisp.UserInterface.Windows
             else
             {
                 this.SetRowArrow(achievementId, rowControls.Row, rowControls.NextLabel, top);
-                var suffix = $" · {DistanceText.Format(top, player.Z)}";
+                var suffix = $" · {DistanceText.Format(top, player)}";
                 var nameWidth = Math.Max(rowControls.NextLabel.Width - (int)UiStyle.BodyFont.MeasureString(suffix).Width - 10, 20);
                 rowControls.NextLabel.Text = $"{StringUtils.TrimNameToWidth(top.Name, nameWidth)}{suffix}";
                 UiStyle.ApplyTextPrimary(rowControls.NextLabel);
@@ -1040,7 +1040,13 @@ namespace Wisp.UserInterface.Windows
 
             this.stripArrow.Visible = arrowShown;
             this.LayoutNearestStripLabel(arrowShown);
-            this.nearestStripLabel.Text = $"NEAREST  {objective.Name} · {DistanceText.Format(objective, player.Z)}";
+
+            // The name gives way (ellipsis) before the distance, which is the part worth reading.
+            const string stripPrefix = "NEAREST  ";
+            var stripSuffix = $" · {DistanceText.Format(objective, player)}";
+            var stripFont = UiStyle.SectionFont;
+            var stripNameWidth = Math.Max(this.nearestStripLabel.Width - (int)stripFont.MeasureString(stripPrefix + stripSuffix).Width - 6, 20);
+            this.nearestStripLabel.Text = stripPrefix + StringUtils.TrimNameToWidth(objective.Name, stripNameWidth, stripFont) + stripSuffix;
 
             // Looking up the waypoint walks every waypoint on the map; at four refreshes a second that is
             // too much for an icon that only changes when the target does, so it keeps the idle cadence
@@ -1079,7 +1085,8 @@ namespace Wisp.UserInterface.Windows
         {
             var indent = arrowShown ? NextArrowIndent : 4;
             this.nearestStripLabel.Location = new Point(indent, 0);
-            this.nearestStripLabel.Width = this.ContentRegion.Width - 116 - (indent - 4);
+            // Right edge at Width - 44: only the menu glyph shares this row (the other icons are in the title bar).
+            this.nearestStripLabel.Width = this.ContentRegion.Width - 48 - (indent - 4);
         }
 
         private void AchievementTrackerService_AchievementUntracked(int achievement)
@@ -1162,7 +1169,7 @@ namespace Wisp.UserInterface.Windows
             {
                 Parent = this,
                 Location = new Point(4, 0),
-                Width = this.ContentRegion.Width - 96,
+                Width = this.ContentRegion.Width - 48,
                 Height = NearestStripHeight,
                 Font = UiStyle.SectionFont,
                 Visible = false,

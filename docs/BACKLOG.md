@@ -80,7 +80,7 @@ Batch F, Batch E) are in COMPLETED.md.*
   - Before promising it, measure `TryContinentToWorld` against a few known points, and check whether
     Blish's or GW2's own continent↔world conversion is the canonical one to use. Checking that
     `Gw2Mumble.PlayerCharacter.Forward` exists (it appears to) isn't enough.
-  - Snap to eight directions either way. A free-rotating arrow at 14 px reads as jitter.
+  - ~~Snap to eight directions either way.~~ Reversed in 0.9.1: the operator preferred the free-rotating arrow (redrawn every frame, as in #8).
   - **Status (0.9.0):** the arrow shipped in the Target List (rows and the Nearest strip): `DirectionMath`
     (tested), `RemainingObjective.Position` and `Precision`, camera facing, no arrow for area objectives, wiki
     positions dimmed. Still to do: the in-game checks (stand on a known objective and compare Mumble position
