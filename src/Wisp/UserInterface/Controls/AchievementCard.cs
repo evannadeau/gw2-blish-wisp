@@ -44,9 +44,6 @@ namespace Wisp.UserInterface.Controls
         private (int Current, int Max, string Text, string RemainingText, double Fraction) progress;
         private readonly IReadOnlyList<RemainingObjective> nearest;
         private readonly string placeText;
-        // 0.9.1: the arrow beside the place text, aimed at the objective the text names (set once, like the text).
-        private readonly BearingArrow placeArrow;
-        private readonly int placeIndent;
         private readonly bool placeIsBold;
         private readonly string title;
 
@@ -129,13 +126,6 @@ namespace Wisp.UserInterface.Controls
 
                 this.placeText = $"{place} · {distance}";
                 this.placeIsBold = true;
-
-                if (BearingArrow.Enabled && top.Precision != ObjectivePrecision.Area)
-                {
-                    this.placeIndent = BearingArrow.Side + 4;
-                    this.placeArrow = new BearingArrow { Parent = this, Location = new Point(Pad + IconSize + 10, Pad + 22) };
-                    this.placeArrow.SetTarget(top.Position, top.Precision == ObjectivePrecision.Exact, top.Precision != ObjectivePrecision.Exact);
-                }
             }
 
             this.Height = CardGrid.CardHeight;
@@ -510,9 +500,9 @@ namespace Wisp.UserInterface.Controls
 
             // Place row.
             var placeColor = this.placeIsBold ? UiStyle.TextSecondary : UiStyle.Rank;
-            var placeWidth = bounds.Width - textX - Pad - this.placeIndent;
+            var placeWidth = bounds.Width - textX - Pad;
             var placeShown = this.lockReason != null && !this.isComplete ? StringUtils.TrimNameToWidth(this.placeText, placeWidth, UiStyle.BodyFont) : this.placeText;
-            DrawShadowed(spriteBatch, placeShown, UiStyle.BodyFont, new Rectangle(textX + this.placeIndent, Pad + 20, placeWidth, 18), placeColor);
+            DrawShadowed(spriteBatch, placeShown, UiStyle.BodyFont, new Rectangle(textX, Pad + 20, placeWidth, 18), placeColor);
 
 
             // Numerals / Complete, bottom-left.

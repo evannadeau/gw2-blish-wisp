@@ -88,6 +88,11 @@ Batch F, Batch E) are in COMPLETED.md.*
     square), the wiki-versus-pack gap (logged once per bit as "Wisp wiki-vs-pack" in the Blish log; if it is
     typically over about 10 m, drop the arrow for wiki positions), and the Inspector's Next line and the
     cards, which show the shared distance text but no arrow yet.
+  - **Status (0.10.0):** the Nearest strip and the Here-card arrow are gone; arrows stay on tracked items
+    (Target List rows, the Inspector's Next line). A row's wisp icon, or the setting "Wisp guides to nearest
+    tracked objective", makes an in-world wisp lead to the objective (`src/Wisp/Guide`). Still to check in
+    game: the wisp's position and facing in world space, and how the smoothing feels while running, riding
+    and gliding. Later: an animated wavy tail on the wisp.
 
 - **Auto-size the Wisp window to its content (deferred out of Phase 42, 2026-09-13).** The brief asked
   for `CardGrid.ContentHeight`-driven sizing, so a short Here list opens without a dead band below it.

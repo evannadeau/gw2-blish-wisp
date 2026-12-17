@@ -153,8 +153,8 @@ achievement's shape (its bits) are all on the card. Two columns.
   `Arborstone · 172 m`. When nothing can place the achievement, it shows `no route on this map` in `Rank`
   colour. This is the line that makes it a hunter card. It costs one `INearestObjectiveService` lookup per
   candidate (ten, cached). Measure the first paint on a 10-card map before it becomes the default; BACKLOG
-  has the note. The bearing arrow is not on the card. It's on the Target List rows (§6), where you're
-  walking.
+  has the note. There is no bearing arrow on the card (0.10.0 removed the one 0.9.1 added). Arrows are on tracked items
+  only: the Target List rows (§6) and the Inspector's Next line.
 - **Numerals:** `NumeralFont`, `x / y`, in `NearDone` colour at 75 %+ and `TextPrimary` otherwise. When
   the achievement is done, "Complete" in `Complete`-green text replaces the numerals.
 - **Pips:** one per bit, 4 px tall with a 2 px gap, filling the space between the numerals and the badge.
@@ -245,11 +245,10 @@ the two places.
 
 ```
 ┌ Target List ──────────────────────────────────── ✕ ┐  300 wide (Storage.TrackWindowCompactWidth), native title bar
-│ NEAREST  ↗ Lost Lore record            172 m  ⧉  ⋯ │  22 px strip, then the rows
 │ Lost Lore                          8 / 11   👁     │  40 px row, line 1: name · x/y · drop
-│   ↗ Lost Lore record                       172 m   │           line 2: bearing · nearest objective · distance
+│   ↗ Lost Lore record                  172 m  (wisp)│           line 2: bearing · nearest objective · distance · guide icon
 │ Character Growth                  11 / 16   👁     │
-│   ↘ Character Growth                       150 m   │
+│   ↘ Character Growth                  150 m  (wisp)│
 │ …                                                  │
 │               Done this session: 2                 │  18 px, TextMuted
 └────────────────────────────────────────────────────┘
@@ -264,20 +263,30 @@ the two places.
   objective shows `no route on this map` in `Rank` colour as line two, with no arrow.
   `ApplyNearestToRow` already exists in `AchievementTrackWindow.cs`, so the row shape is catching up with
   the plumbing. The 3 px bar is gone, and the numerals carry progress.
-- **Bearing arrow:** the objective's direction relative to where the character faces, snapped to eight
-  directions, and drawn as one small stroked arrow, rotated (never emoji). It needs Mumble's avatar-facing
-  vector. Verify that `GameService.Gw2Mumble.PlayerCharacter.Forward` (or an equivalent) exists in Blish
-  1.3.0 before promising it. **If it doesn't, ship without the arrow.** The distance alone still works.
-- **Nearest strip:** one 22 px line at the top. It shows `NEAREST` in `SectionFont`, then the single
-  closest remaining objective across all targets with its bearing, name and distance. The waypoint-copy
-  icon copies the waypoint nearest that objective (`NearestObjectiveService.NearestWaypoint`). It
-  refreshes on the same 2 s accumulator the Next lines use, and hides when nothing is placeable.
-- **Menu (`⋯`):** at the right of the Nearest strip, a `ContextMenuStrip` with *Open Wisp*, *Reload
+- **Bearing arrow:** the objective's direction relative to where the camera looks, drawn as one small
+  stroked arrow that rotates freely (never emoji) and is redrawn every frame (0.9.1; the earlier eight-way
+  snap was dropped as jittery). Arrows are on tracked items only: the Target List rows and the Inspector's
+  Next line. The Here cards carry none (0.10.0).
+- **Guide icon (0.10.0):** at the right of line two, a small `corner_icon_active.png` (Wisp's icon). Click it
+  and the in-world wisp (below) leads to that item's nearest remaining objective; click another row's to
+  switch, the same one to stop. Lit blue while active, dim grey otherwise. Hidden for a locked item, for an
+  area objective (no spot to lead to) and for a parent whose line is a hint.
+- **In-world wisp (0.10.0):** one camera-facing quad in Blish's world (`WispGuideEntity`, drawn with
+  `BasicEffect` through `GameService.Graphics.World.AddEntity`). It floats about 1.75 m ahead of the player
+  toward the target, at chest height, bobbing gently, and hovers at the target once within 3 m. Its position
+  is smoothed with a frame-rate-independent exponential follow plus a lag-cancelling velocity estimate
+  (`WispFollower`, tested); the bearing is `DirectionMath`'s. The setting "Wisp guides to nearest tracked
+  objective" (off by default) does the same for the nearest remaining objective across every tracked,
+  unlocked item; a row icon wins while active. The entity exists only while guiding.
+- **Nearest strip: removed in 0.10.0.** It used to show the closest objective across all targets. The
+  waypoint-copy icon survives in the title bar and still copies the waypoint nearest that objective
+  (`NearestObjectiveService.NearestWaypoint`), refreshed on the same accumulator as the Next lines.
+- **Menu (`⋯`):** at the right of the title bar, a `ContextMenuStrip` with *Open Wisp*, *Reload
   from file* and *Save now*. That's what's left of the five buttons once panels and subpages are gone.
 - **Row click:** left-click a row and the Inspector shows that achievement (§7). Right-click a row for the
   same menu the Here card has, where it applies (Drop, Show route in Pathing). The Inspector's pin
   replaces the old "detach into own window".
-- **Height:** rows × 40 + strip + summary, from the row count, capped at the screen clamp. That's the
+- **Height:** rows × 40 + a 4 px gap + summary, from the row count, capped at the screen clamp. That's the
   `GetDefaultCompactHeight` shape with the new constants. Phase 36's toggle-derived height function
   replaces it later, and nothing here gets ahead of that. Width stays `Storage.TrackWindowCompactWidth`.
 - **Storage:** `TrackWindowCompact` goes dead. Leave the field and stop reading it; Phase 44 deletes it.

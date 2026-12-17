@@ -49,6 +49,8 @@ namespace Wisp
         private SettingEntry<bool> targetListHideInCombat;
         private SettingEntry<bool> hereInTargetList;
         private SettingEntry<bool> showDirectionArrows;
+        private SettingEntry<bool> guideToNearest;
+        private Wisp.Guide.WispGuideService guideService;
         private SettingEntry<bool> escClosesInspector;
         private SettingEntry<HereGuidanceFilter> hereGuidanceFilter;
         private SettingEntry<int> hereCap;
@@ -129,6 +131,8 @@ namespace Wisp
 
             BearingArrow.Enabled = this.showDirectionArrows.Value;
             this.showDirectionArrows.SettingChanged += (s, e) => BearingArrow.Enabled = this.showDirectionArrows.Value;
+
+            this.guideToNearest = settings.DefineSetting("GuideToNearest", false, () => "Wisp guides to nearest tracked objective", () => "A small blue wisp floats ahead of you in the world and leads the way to the nearest remaining objective across everything you track (locked items and objectives with no exact spot are skipped). Off by default. A Target List row's wisp icon overrides this while it is on.");
 
             this.hereGuidanceFilter = settings.DefineSetting("HereGuidanceFilter", HereGuidanceFilter.Everything, () => "Here: minimum guidance", () => "Only list achievements this well guided on the current map. TaggedOnly = marker-pack objectives that disappear as you finish them; CoordinatesOrBetter = those plus wiki coordinates; AnyGuidance = anything with a route or an area; Everything = no filter.");
 
@@ -248,6 +252,7 @@ namespace Wisp
                     this.dependencyInjectionContainer.HereService,
                     this.dependencyInjectionContainer.HereExclusionService,
                     this.dependencyInjectionContainer.ObjectiveHintService,
+                    this.guideService,
                     this.hereCap,
                     this.logger,
                     this.OpenOverview)
@@ -579,6 +584,16 @@ namespace Wisp
                 return;
             }
 
+            this.guideService = new Wisp.Guide.WispGuideService(
+                this.dependencyInjectionContainer.NearestObjectiveService,
+                this.dependencyInjectionContainer.AchievementTrackerService,
+                this.dependencyInjectionContainer.AchievementService,
+                this.dependencyInjectionContainer.CurrentMapService,
+                this.dependencyInjectionContainer.ObjectiveHintService,
+                this.dependencyInjectionContainer.TextureService,
+                this.guideToNearest,
+                this.logger);
+
             Wisp.Services.AchievementLock.Icon = this.dependencyInjectionContainer.TextureService.GetRefTexture("lock.png");
             Wisp.Services.AchievementLock.GameIcon = Blish_HUD.Content.AsyncTexture2D.FromAssetId(Wisp.Services.AchievementLock.GameAssetId);
 
@@ -638,6 +653,7 @@ namespace Wisp
         {
             this.dependencyInjectionContainer?.InspectorWindowManager?.Update();
             this.escapeForwardingService?.Update();
+            this.guideService?.Update(gameTime);
             this.window?.ApplyCombatVisibility(this.targetListHideInCombat.Value, GameService.Gw2Mumble.PlayerCharacter.IsInCombat);
 
             if (this.subtokenWaitStopwatch != null && this.subtokenWaitStopwatch.Elapsed >= SubtokenWaitTimeout)
@@ -688,6 +704,9 @@ namespace Wisp
             {
                 this.dependencyInjectionContainer.SessionSummaryService.AchievementCompleted -= this.SessionSummaryService_AchievementCompleted;
             }
+
+            this.guideService?.Dispose();
+            this.guideService = null;
 
             this.logger.Info(this.dependencyInjectionContainer.SessionSummaryService?.GetSummaryLine() ?? "This session: nothing completed");
             this.SavePersistentInformation();
