@@ -32,9 +32,12 @@ namespace Wisp.UserInterface.Windows
         private readonly Tab settingsTab;
         private readonly Tab achievementsTabRef;
         private readonly Tab hereTabRef;
+        private readonly Tab storyTabRef;
 
         // Opened from Blish's Module Settings panel ("Open Settings").
         public void ShowAchievementsTab() { this.SelectedTab = this.achievementsTabRef; this.Show(); this.BringWindowToFront(); }
+
+        public void ShowStoryTab() { this.SelectedTab = this.storyTabRef; this.Show(); this.BringWindowToFront(); }
 
         public void ShowHereTab() { this.SelectedTab = this.hereTabRef; this.Show(); this.BringWindowToFront(); }
 
@@ -94,6 +97,12 @@ namespace Wisp.UserInterface.Windows
                 () => new HereView(hereService, currentMapService, achievementCardFactory, hereExclusionService, achievementTrackerService, hereCap, openTrackedWindow, objectiveHintService),
                 "Here");
 
+            // 0.8.9: the old "Anywhere" block of Here, as a tab of its own.
+            var closestTab = new Tab(
+                contentsManager.GetTexture("achievement_icon.png"),
+                () => new HereView(hereService, currentMapService, achievementCardFactory, hereExclusionService, achievementTrackerService, hereCap, openTrackedWindow, objectiveHintService, closestToDone: true),
+                "Closest to done");
+
             // 0.2.0: the current character's story progress (read-only groundwork for story-aware
             // suggestions). An open-book glyph.
             var storyTab = new Tab(
@@ -108,10 +117,13 @@ namespace Wisp.UserInterface.Windows
                 () => new Blish_HUD.Settings.UI.Views.SettingsView(moduleSettings),
                 "Settings");
 
-            this.Tabs.Add(hereTab);
-            this.Tabs.Add(achievementsTab);
             this.Tabs.Add(storyTab);
+            this.Tabs.Add(hereTab);
+            this.Tabs.Add(closestTab);
+            this.Tabs.Add(achievementsTab);
             this.Tabs.Add(settingsTab);
+            this.SelectedTab = storyTab;
+            this.storyTabRef = storyTab;
             this.settingsTab = settingsTab;
             this.achievementsTabRef = achievementsTab;
             this.hereTabRef = hereTab;

@@ -475,7 +475,7 @@ namespace Wisp.UserInterface.Controls
             if (!this.isComplete && (this.lockReason != null || this.achievementService.IsLocked(this.achievement.Id, out _)))
             {
                 spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(Pad, Pad, IconSize, IconSize), UiStyle.CardBackground);
-                AchievementLock.Draw(spriteBatch, this, new Rectangle(Pad + 4, Pad + 2, IconSize - 8, IconSize - 4), UiStyle.TextSecondary, UiStyle.CardBackground);
+                AchievementLock.Draw(spriteBatch, this, new Rectangle(Pad, Pad, IconSize, IconSize));
             }
             else if (this.icon != null && this.icon.HasTexture)
             {

@@ -62,12 +62,13 @@ namespace Wisp.UserInterface.Views
         // Shown in the header for exactly one refresh after a "Track these" click.
         private string pendingTrackFeedback;
 
-        // Phase 33b, revised after the load-test: the Anywhere block starts collapsed every time, so
-        // Here always opens on this map alone. Expanding sticks for the life of the view.
-        private bool anywhereExpanded;
+        // 0.8.9: the same view serves two tabs. Here is this map alone; Closest to done is the old
+        // "Anywhere" block (the account-wide list, locked ones last) as a tab of its own.
+        private readonly bool closestToDone;
 
-        public HereView(IHereService hereService, ICurrentMapService currentMapService, IAchievementCardFactory achievementCardFactory, IHereExclusionService hereExclusionService, IAchievementTrackerService achievementTrackerService, SettingEntry<int> hereCap, System.Action openTargetList, IObjectiveHintService objectiveHintService)
+        public HereView(IHereService hereService, ICurrentMapService currentMapService, IAchievementCardFactory achievementCardFactory, IHereExclusionService hereExclusionService, IAchievementTrackerService achievementTrackerService, SettingEntry<int> hereCap, System.Action openTargetList, IObjectiveHintService objectiveHintService, bool closestToDone = false)
         {
+            this.closestToDone = closestToDone;
             this.hereService = hereService;
             this.currentMapService = currentMapService;
             this.achievementCardFactory = achievementCardFactory;
@@ -99,7 +100,7 @@ namespace Wisp.UserInterface.Views
         {
             this.headerLabel = new Label()
             {
-                Text = $"Loading achievements for {this.currentMapService.MapName ?? "the current map"}...",
+                Text = this.closestToDone ? "Loading your closest-to-done achievements..." : $"Loading achievements for {this.currentMapService.MapName ?? "the current map"}...",
                 Parent = buildPanel,
                 Font = UiStyle.HeaderFont,
                 // Leaves room for the Phase 32 button and the Phase 31 toggle at the right of the row.
@@ -162,7 +163,11 @@ namespace Wisp.UserInterface.Views
             this.achievementTrackerService.AchievementTracked += this.AchievementTracker_Changed;
             this.achievementTrackerService.AchievementUntracked += this.AchievementTracker_Changed;
 
-            this.currentMapService.Changed += this.CurrentMapService_Changed;
+            if (!this.closestToDone)
+            {
+                this.currentMapService.Changed += this.CurrentMapService_Changed;
+            }
+
             this.hereExclusionService.Changed += this.HereExclusionService_Changed;
             // Phase 56 (review item 11): a poll, a manual tick, the API categories arriving, an
             // alignment landing or the pack index finishing all change the answer; the view used to
@@ -177,7 +182,11 @@ namespace Wisp.UserInterface.Views
 
         protected override void Unload()
         {
-            this.currentMapService.Changed -= this.CurrentMapService_Changed;
+            if (!this.closestToDone)
+            {
+                this.currentMapService.Changed -= this.CurrentMapService_Changed;
+            }
+
             this.hereExclusionService.Changed -= this.HereExclusionService_Changed;
             this.hereService.CandidatesInvalidated -= this.HereService_CandidatesInvalidated;
             this.hereCap.SettingChanged -= this.HereCap_SettingChanged;
@@ -325,9 +334,9 @@ namespace Wisp.UserInterface.Views
                     ? await this.hereService.GetHiddenAsync(HiddenListCap)
                     : System.Array.Empty<HereCandidate>();
 
-                result = this.showHidden ? null : await this.hereService.GetCandidatesAsync(this.hereCap.Value);
+                result = this.showHidden || this.closestToDone ? null : await this.hereService.GetCandidatesAsync(this.hereCap.Value);
 
-                anywhere = this.showHidden || !this.anywhereExpanded
+                anywhere = this.showHidden || !this.closestToDone
                     ? System.Array.Empty<HereCandidate>()
                     : await this.hereService.GetNearlyDoneAnywhereAsync(this.hereCap.Value);
             }
@@ -382,14 +391,20 @@ namespace Wisp.UserInterface.Views
                     return;
                 }
 
-                this.RenderLiveList(result, anywhere);
+                if (this.closestToDone)
+                {
+                    this.RenderClosestToDone(anywhere);
+                    return;
+                }
+
+                this.RenderLiveList(result);
             });
         }
 
         private bool IsStale(int requestId, int mapIdAtRequest, CancellationToken cancellationToken)
             => cancellationToken.IsCancellationRequested
                 || requestId != this.requestSequence
-                || this.currentMapService.MapId != mapIdAtRequest;
+                || (!this.closestToDone && this.currentMapService.MapId != mapIdAtRequest);
 
         // The whole panel, not a block under the live list: hidden things are reachable at the top with
         // no scrolling, and the set is account-wide so an Anywhere-hidden achievement can be recovered.
@@ -409,7 +424,7 @@ namespace Wisp.UserInterface.Views
             }
         }
 
-        private void RenderLiveList(HereResult result, IReadOnlyList<HereCandidate> anywhere)
+        private void RenderLiveList(HereResult result)
         {
             var mapName = this.currentMapService.MapName ?? "This map";
             this.headerLabel.BasicTooltipText = null;
@@ -527,11 +542,6 @@ namespace Wisp.UserInterface.Views
                     _ = this.CreateCard(candidate);
                 }
             }
-
-            if (result.Reason == HereResultReason.Ok || this.anywhereExpanded)
-            {
-                this.RenderAnywhereBlock(anywhere);
-            }
         }
 
         // Phase 34: one line, never a card. These complete while you do other things, so they get a
@@ -577,26 +587,33 @@ namespace Wisp.UserInterface.Views
             return label;
         }
 
-        // Collapsed by default every time the view is built, so Here always opens on this map alone
-        // (settled with ArranPell after the 2026-09-11 load-test). Expanding sticks for the life of the view.
-        private void RenderAnywhereBlock(IReadOnlyList<HereCandidate> anywhere)
+        // 0.8.9: the account-wide list, closest to done first and locked ones last, wherever they are.
+        private void RenderClosestToDone(IReadOnlyList<HereCandidate> anywhere)
         {
-            var header = this.CreateSectionLabel(this.anywhereExpanded
-                ? "Anywhere: closest to done   (click to hide)"
-                : "Anywhere: closest to done   (click to show)");
+            var startable = anywhere.Where(c => c.LockReason == null).ToList();
+            var locked = anywhere.Where(c => c.LockReason != null).ToList();
 
-            header.BasicTooltipText = "Closest to done across your whole account, wherever they are. Click to show or hide.";
+            this.headerLabel.BasicTooltipText = "Closest to done across your whole account, wherever they are.";
+            this.headerLabel.Text = anywhere.Count == 0
+                ? "Closest to done: nothing in progress right now."
+                : $"Closest to done: {startable.Count} achievement(s), anywhere" + (locked.Count > 0 ? $" · {locked.Count} locked" : string.Empty);
 
-            header.Click += (s, e) =>
-            {
-                this.anywhereExpanded = !this.anywhereExpanded;
-                this.StartLoadCandidates();
-            };
+            this.lastCandidates = startable;
+            this.UpdateTrackTheseButton();
 
-
-            foreach (var candidate in anywhere)
+            foreach (var candidate in startable)
             {
                 _ = this.CreateCard(candidate);
+            }
+
+            if (locked.Count > 0)
+            {
+                _ = this.CreateSectionLabel("Locked: can't start yet");
+
+                foreach (var candidate in locked)
+                {
+                    _ = this.CreateCard(candidate);
+                }
             }
         }
 

@@ -438,8 +438,8 @@ namespace Wisp.UserInterface.Controls
             var locked = service != null && service.IsLocked(this.AchievementId, out _);
             if (locked)
             {
-                AchievementLock.Draw(spriteBatch, this, new Rectangle(textX, (bounds.Height - AchievementLock.GridHeight) / 2, AchievementLock.GridWidth, AchievementLock.GridHeight), UiStyle.TextSecondary, UiStyle.CardBackground);
-                textX += AchievementLock.GridWidth + 4;
+                AchievementLock.Draw(spriteBatch, this, new Rectangle(textX, (bounds.Height - AchievementLock.RowSize) / 2, AchievementLock.RowSize, AchievementLock.RowSize));
+                textX += AchievementLock.RowSize + 4;
             }
 
             var progressWidth = progressText is null ? 0 : 90;

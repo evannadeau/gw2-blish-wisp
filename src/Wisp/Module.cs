@@ -35,6 +35,7 @@ namespace Wisp
         private SettingEntry<bool> autoSave;
         private SettingEntry<bool> limitAchievements;
         private SettingEntry<bool> hereToast;
+        private SettingEntry<int> hereToastDelay;
         private SettingEntry<bool> showCornerIcon;
         private SettingEntry<bool> bitAlignmentValidation;
         private SettingEntry<bool> huntMode;
@@ -52,6 +53,8 @@ namespace Wisp
         private SettingEntry<StorySortOrder> storySort;
         private SettingEntry<KeyBinding> toggleTrackWindowKeyBind;
         private bool suppressNextHereToast = true;
+        // Bumped on every map change; a delayed toast only fires if it is still the latest one.
+        private int hereToastSerial;
         // Set by the first SubtokenUpdated, which can land before LoadAsync has built AchievementService.
         private volatile bool subtokenReceived;
         // A fully invalid key never gets a subtoken (no "Subtoken updated" at all), so after this long
@@ -113,6 +116,9 @@ namespace Wisp
             this.targetListHideInCombat = settings.DefineSetting("TargetListHideInCombat", false, () => "Hide the Target List in combat", () => "Hide the Target List while in combat and bring it back afterwards.");
 
             this.hereToast = settings.DefineSetting("HereToast", true, () => "Notify on map change", () => "Show a short notification when the current map has nearly-complete achievements");
+
+            this.hereToastDelay = settings.DefineSetting("HereToastDelaySeconds", 5, () => "Map-change notification delay (seconds)", () => "How long to wait after you arrive on a map before the notification shows, so it doesn't land on top of the game's map-name text. 0 shows it straight away. If you change map again before it shows, it is dropped.");
+            this.hereToastDelay.SetRange(0, 30);
 
             this.hereInTargetList = settings.DefineSetting("HereInTargetList", true, () => "Show Here in the Target List", () => "Show the Here section at the bottom of the Target List. Turn off to keep it out of the way; Here is still in the main window's Here tab.");
 
@@ -343,6 +349,7 @@ namespace Wisp
 
         private void CurrentMapService_Changed()
         {
+            var changeSerial = System.Threading.Interlocked.Increment(ref this.hereToastSerial);
             var suppressToast = this.suppressNextHereToast;
             this.suppressNextHereToast = false;
             var token = this.cts?.Token ?? new CancellationToken(canceled: true);
@@ -375,6 +382,20 @@ namespace Wisp
                     // above is enough; a toast at that moment would just be noise on every startup.
                     if (!suppressToast && this.hereToast.Value && result.Reason == HereResultReason.Ok && result.Candidates.Count > 0)
                     {
+                        // 0.8.9: wait out the game's own map-name text. A newer map change, the toast being turned
+                        // off, or the module being disabled during the wait drops this one (no stale toast).
+                        var delaySeconds = this.hereToastDelay.Value;
+
+                        if (delaySeconds > 0)
+                        {
+                            await Task.Delay(TimeSpan.FromSeconds(delaySeconds), token);
+                        }
+
+                        if (token.IsCancellationRequested || this.hereToastSerial != changeSerial || mapService.MapId != mapId || !this.hereToast.Value)
+                        {
+                            return;
+                        }
+
                         // Load-test found a 4-line notification (header + 3) clipped at the bottom --
                         // the notification box doesn't grow to fit; dropped to header + 2.
                         // A single task not yet done has no count worth printing ("0/1").
@@ -386,7 +407,7 @@ namespace Wisp
                         // the dictionary from the pool).
                         GameService.Overlay.QueueMainThreadUpdate(gameTime =>
                         {
-                            if (token.IsCancellationRequested)
+                            if (token.IsCancellationRequested || this.hereToastSerial != changeSerial || !this.hereToast.Value)
                             {
                                 return;
                             }
@@ -551,6 +572,8 @@ namespace Wisp
                 return;
             }
 
+            Wisp.Services.AchievementLock.Icon = this.dependencyInjectionContainer.TextureService.GetRefTexture("lock.png");
+
             this.overviewWindow = new AchievementOverviewWindow(
                 this.ContentsManager,
                 this.dependencyInjectionContainer.AchievementItemOverviewFactory,
@@ -698,6 +721,7 @@ namespace Wisp
             this.dependencyInjectionContainer.AchievementService?.Dispose();
             this.dependencyInjectionContainer.StoryService?.Dispose();
             this.dependencyInjectionContainer.PersistenceService?.Dispose();
+            Wisp.Services.AchievementLock.Icon = null;
             this.dependencyInjectionContainer.TextureService?.Dispose();
 
             // Last, after every task that reads these tokens has been told to stop.

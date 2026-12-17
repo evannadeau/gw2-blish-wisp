@@ -3,7 +3,6 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Blish_HUD;
 using Blish_HUD.Content;
-using System.Collections.Generic;
 
 namespace Wisp.Services
 {
@@ -68,34 +67,25 @@ namespace Wisp.Services
             return result.ToString();
         }
 
-        // The lock is painted from rectangles (Wisp has no lock image, and the module's art isn't ours to
-        // pull from the game): a shackle over a body with a keyhole. Pure so the shape can be checked.
-        // Rectangles are in a 12 x 14 grid; scaled to the target size by Draw.
-        public static IReadOnlyList<(Rectangle Rect, bool Hole)> Shape { get; } = new[]
+        // 0.8.9: the lock is ref/lock.png, a 64 x 64 padlock drawn to match the game's own locked-achievement
+        // padlock (the game's asset isn't on the public render service). Set once by the module at load.
+        public static AsyncTexture2D Icon { get; set; }
+
+        // Side of the square the lock is drawn in on a one-line row.
+        public const int RowSize = 16;
+
+        // Draws the lock centred in box, kept square. Nothing is drawn until the texture has loaded.
+        public static void Draw(SpriteBatch spriteBatch, Control control, Rectangle box)
         {
-            (new Rectangle(3, 0, 6, 2), false),   // shackle top
-            (new Rectangle(3, 2, 2, 4), false),   // shackle left
-            (new Rectangle(7, 2, 2, 4), false),   // shackle right
-            (new Rectangle(0, 6, 12, 8), false),  // body
-            (new Rectangle(5, 8, 2, 3), true),    // keyhole
-        };
+            var icon = Icon;
 
-        public const int GridWidth = 12;
-        public const int GridHeight = 14;
-
-        // Draws the lock inside box (kept to its aspect, centred), body in color and keyhole in hole.
-        public static void Draw(SpriteBatch spriteBatch, Control control, Rectangle box, Color color, Color hole)
-        {
-            var scale = System.Math.Max(1, System.Math.Min(box.Width / GridWidth, box.Height / GridHeight));
-            var left = box.X + ((box.Width - (GridWidth * scale)) / 2);
-            var top = box.Y + ((box.Height - (GridHeight * scale)) / 2);
-
-            foreach (var (rect, isHole) in Shape)
+            if (icon == null || !icon.HasTexture)
             {
-                spriteBatch.DrawOnCtrl(control, ContentService.Textures.Pixel,
-                    new Rectangle(left + (rect.X * scale), top + (rect.Y * scale), rect.Width * scale, rect.Height * scale),
-                    isHole ? hole : color);
+                return;
             }
+
+            var side = System.Math.Min(box.Width, box.Height);
+            spriteBatch.DrawOnCtrl(control, icon, new Rectangle(box.X + ((box.Width - side) / 2), box.Y + ((box.Height - side) / 2), side, side));
         }
     }
 }
