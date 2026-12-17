@@ -203,6 +203,13 @@ auto-click then clicks it once per keypress). Start with the low-risk step: copy
 Any click automation waits until the operator has checked ArenaNet's rules on automated input, and stays one
 action per keypress, never a loop. Fold into the Pathing integration discussion.
 
+### Whimsical guide mode: a wisp that stays just out of reach (added 2026-12-17)
+
+If smoothing (0.10.1) still leaves the in-world wisp jittery in game, an alternative guide mode: the wisp
+jumps about 50 m ahead toward the objective and stays just out of reach, instead of floating 1.75 m in front
+of you. At that distance small per-frame errors are far less visible, and it reads as playful rather than as
+a precise marker. Operator's idea. Could be a setting next to "Wisp guides to nearest tracked objective".
+
 ## Performance / robustness
 
 - **Disk-persisted API cache, a follow-up from the Phase 23 session cache** (done; see

@@ -10,6 +10,7 @@
   <ItemGroup>
     <Compile Include="..\Wisp\Services\DirectionMath.cs" Link="DirectionMath.cs" />
     <Compile Include="..\Wisp\Guide\GuideMath.cs" Link="GuideMath.cs" />
+    <Compile Include="..\Wisp\Guide\PlayerMotion.cs" Link="PlayerMotion.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />

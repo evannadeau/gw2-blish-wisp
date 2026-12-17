@@ -274,8 +274,9 @@ the two places.
 - **In-world wisp (0.10.0):** one camera-facing quad in Blish's world (`WispGuideEntity`, drawn with
   `BasicEffect` through `GameService.Graphics.World.AddEntity`). It floats about 1.75 m ahead of the player
   toward the target, at chest height, bobbing gently, and hovers at the target once within 3 m. Its position
-  is smoothed with a frame-rate-independent exponential follow plus a lag-cancelling velocity estimate
-  (`WispFollower`, tested); the bearing is `DirectionMath`'s. The setting "Wisp guides to nearest tracked
+  is computed per frame in Render from the raw Mumble position extrapolated by the last tick-to-tick velocity
+  (`PlayerMotion`, 0.10.1, capped at 0.25 s) and smoothed with a frame-rate-independent exponential follow plus
+  a lag-cancelling velocity estimate (`WispFollower`, tested); the bearing is `DirectionMath`'s. The setting "Wisp guides to nearest tracked
   objective" (off by default) does the same for the nearest remaining objective across every tracked,
   unlocked item; a row icon wins while active. The entity exists only while guiding.
 - **Nearest strip: removed in 0.10.0.** It used to show the closest objective across all targets. The
