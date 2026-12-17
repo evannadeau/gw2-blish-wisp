@@ -28,6 +28,7 @@ namespace Wisp.Guide
         private WispGuideEntity entity;
         private double sinceRefresh = RefreshSeconds;
         private int? activeAchievementId;
+        private int lastMapId = -1;
         private bool disposed;
 
         public WispGuideService(
@@ -110,6 +111,13 @@ namespace Wisp.Guide
             {
                 this.entity?.ClearTarget();
                 return;
+            }
+
+            var mapId = this.currentMapService.MapId;
+            if (mapId != this.lastMapId)
+            {
+                this.lastMapId = mapId;
+                this.entity?.NotifyMapChanged();
             }
 
             if (this.entity is null)

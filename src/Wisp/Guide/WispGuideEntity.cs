@@ -1,4 +1,5 @@
-// The promoted 0.10.0 form of the chore/wisp-guide-spike entity (f4cfed6). 0.10.1: position computed per frame in Render.
+// The promoted 0.10.0 form of the chore/wisp-guide-spike entity (f4cfed6). 0.11.0: the wisp sits at a fixed
+// world anchor and hops (WispAnchor); it no longer follows the player per frame.
 using System;
 using System.Diagnostics;
 using Blish_HUD;
@@ -13,24 +14,22 @@ namespace Wisp.Guide
     /// <summary>
     /// The in-world wisp: one camera-facing quad drawn in Blish's 3D world. Blish 1.x core ships only the
     /// IEntity interface (no Billboard class), so it draws its own quad with BasicEffect. Where it floats and
-    /// how it moves is GuideMath / WispFollower (pure, tested); this class only reads Mumble, builds the quad
+    /// where it sits and when it hops is GuideMath / WispAnchor (pure, tested); this class only reads Mumble, builds the quad
     /// and draws it. Blish world space: metres, X/Y horizontal, Z up.
     /// </summary>
     internal sealed class WispGuideEntity : IEntity
     {
         private static readonly Logger Logger = Logger.GetLogger<WispGuideEntity>();
 
-        private const float HalfSize = 0.25f;     // quad half-width in metres
-
-        // Raw and smoothed player positions further apart than this (metres, ground) are not the same reading.
-        private const float RawSanityMetres = 6f;
+        // Diagnostics: the tick-interval stats and anchor line go to the log at most this often while guiding.
+        private const double LogEverySeconds = 30.0;
 
         private static readonly short[] Indices = { 0, 1, 2, 2, 1, 3 };
 
         private readonly AsyncTexture2D texture;
         private readonly VertexPositionTexture[] verts = new VertexPositionTexture[4];
-        private readonly WispFollower follower = new WispFollower();
-        private readonly PlayerMotion motion = new PlayerMotion();
+        private readonly WispAnchor anchor = new WispAnchor();
+        private readonly TickIntervalStats tickStats = new TickIntervalStats();
         private readonly Stopwatch stopwatch = Stopwatch.StartNew();
 
         private BasicEffect effect;
@@ -41,6 +40,7 @@ namespace Wisp.Guide
         private bool retired;
         private double clock;
         private double lastRenderSeconds = -1;
+        private double lastLogSeconds = double.NegativeInfinity;
         private float drawOrder;
 
         public WispGuideEntity(AsyncTexture2D texture)
@@ -64,6 +64,12 @@ namespace Wisp.Guide
             this.hasTarget = false;
         }
 
+        // The map changed: the old anchor is meaningless, place the wisp afresh.
+        public void NotifyMapChanged()
+        {
+            this.anchor.Reset();
+        }
+
         /// <summary>
         /// Stops drawing and releases the GPU effect. Called from the module's update, which is the game
         /// thread (where GPU resources may be disposed). Remove the entity from the world after this.
@@ -75,9 +81,8 @@ namespace Wisp.Guide
             this.effect = null;
         }
 
-        // Visibility and resets only. The wisp's position is computed in Render, from the same Mumble tick
-        // as the camera it is drawn with (Update and Render are separate passes, and Mumble ticks land between
-        // them).
+        // Visibility and resets only. Everything else happens in Render, from one camera sample (Update and
+        // Render are separate passes, and Mumble ticks land between them).
         public void Update(GameTime gameTime)
         {
             this.active = false;
@@ -94,9 +99,10 @@ namespace Wisp.Guide
                 || mumble.UI.IsMapOpen)
             {
                 // Out of sight: the next appearance starts at its place, not gliding in from where it was.
-                this.follower.Reset();
-                this.motion.Reset();
+                this.anchor.Reset();
+                this.tickStats.Reset();
                 this.lastRenderSeconds = -1;
+                this.lastLogSeconds = double.NegativeInfinity;
                 return;
             }
 
@@ -119,38 +125,33 @@ namespace Wisp.Guide
             var mumble = GameService.Gw2Mumble;
             var cam = mumble.PlayerCamera;
 
+            // One camera sample for everything drawn this frame.
+            Vector3 camPos = cam.Position;
+            Vector3 camFwd = cam.Forward;
+            var view = cam.View;
+            var projection = cam.Projection;
+
             // Frame time from our own steady clock: Render has no GameTime.
             var now = this.stopwatch.Elapsed.TotalSeconds;
             var dt = this.lastRenderSeconds < 0 ? 0f : (float)(now - this.lastRenderSeconds);
             this.lastRenderSeconds = now;
             this.clock += dt;
 
-            // The player's position as the game last wrote it (unsmoothed), moved forward by the velocity
-            // seen between the last two ticks and the time since the tick, so it moves every frame instead
-            // of in game-rate steps. PlayerCharacter.Position is a moving average over several ticks: it
-            // lags the camera, which is not smoothed, and the wisp would wobble against it.
-            var raw = mumble.RawClient.AvatarPosition;
-            var smoothed = mumble.PlayerCharacter.Position;
-            var rawPoint = new GuidePoint((float)raw.X, (float)raw.Y, (float)raw.Z);
+            this.tickStats.Observe(now, (int)mumble.RawClient.Tick);
 
-            // Safety net: if the raw reading is not in the same space as Blish's position (or the player has
-            // just teleported and the average has not caught up), use the smoothed one rather than lead the
-            // wisp somewhere wrong.
-            var rx = rawPoint.X - smoothed.X;
-            var ry = rawPoint.Y - smoothed.Y;
-            if (((rx * rx) + (ry * ry)) > RawSanityMetres * RawSanityMetres)
-            {
-                rawPoint = new GuidePoint(smoothed.X, smoothed.Y, smoothed.Z);
-            }
+            // The player's position only feeds the hop decision (is the anchor still ahead?), which is
+            // coarse, so the smoothed Blish position is fine. The wisp itself does not follow it.
+            var pp = mumble.PlayerCharacter.Position;
+            var player = new GuidePoint(pp.X, pp.Y, pp.Z);
 
-            var player = this.motion.Estimate(now, (int)mumble.RawClient.Tick, rawPoint, (float)mumble.TimeSinceTick.TotalSeconds);
-            var desired = GuideMath.Desired(player, this.target, this.heightKnown, (float)(this.clock * GuideMath.BobRadiansPerSecond), out var anchored);
-            var p = this.follower.Step(dt, player, desired, anchored);
-            var position = new Vector3(p.X, p.Y, p.Z);
+            var hopsBefore = this.anchor.HopCount;
+            var p = this.anchor.Step(dt, player, this.target, this.heightKnown);
+            this.LogDiagnostics(now, player, hopsBefore);
+
+            // The anchor is static; only the bob moves it, vertically.
+            var position = new Vector3(p.X, p.Y, p.Z + GuideMath.Bob((float)(this.clock * GuideMath.BobRadiansPerSecond)));
 
             // Camera-facing quad axes: right = Cross(fwd, Z), up = Cross(right, fwd) (same as Blish's own camera up).
-            Vector3 camPos = cam.Position;
-            Vector3 camFwd = cam.Forward;
             Vector3 cr = Vector3.Cross(camFwd, Vector3.Backward);
             if (cr.LengthSquared() < 1e-6f)
             {
@@ -161,8 +162,10 @@ namespace Wisp.Guide
             Vector3 cu = Vector3.Cross(cr, camFwd);
             cu.Normalize();
 
-            Vector3 r = cr * HalfSize;
-            Vector3 u = cu * HalfSize;
+            // Grows with distance so the wisp stays readable at anchor range.
+            var half = GuideMath.QuadHalfSize(Vector3.Distance(position, camPos));
+            Vector3 r = cr * half;
+            Vector3 u = cu * half;
             this.verts[0] = new VertexPositionTexture(position - r + u, new Vector2(0, 0));
             this.verts[1] = new VertexPositionTexture(position + r + u, new Vector2(1, 0));
             this.verts[2] = new VertexPositionTexture(position - r - u, new Vector2(0, 1));
@@ -183,9 +186,8 @@ namespace Wisp.Guide
                 };
             }
 
-            // View and Projection from the same camera read as the position and axes above.
-            this.effect.View = cam.View;
-            this.effect.Projection = cam.Projection;
+            this.effect.View = view;
+            this.effect.Projection = projection;
             this.effect.Texture = tex;
 
             foreach (EffectPass pass in this.effect.CurrentTechnique.Passes)
@@ -193,6 +195,28 @@ namespace Wisp.Guide
                 pass.Apply();
                 graphicsDevice.DrawUserIndexedPrimitives(PrimitiveType.TriangleList, this.verts, 0, 4, Indices, 0, 2);
             }
+        }
+
+        // "Wisp guide:" line: on the first frame, on each hop, and every LogEverySeconds with the Mumble tick
+        // interval stats, so the log shows whether jitter is bound by the game's tick rate.
+        private void LogDiagnostics(double now, GuidePoint player, int hopsBefore)
+        {
+            var hopped = this.anchor.HopCount != hopsBefore;
+            var due = now - this.lastLogSeconds >= LogEverySeconds;
+            if (!hopped && !due)
+            {
+                return;
+            }
+
+            this.lastLogSeconds = now;
+            var line = "Wisp guide: anchor " + this.anchor.AnchorDistance(player).ToString("F0") + " m, hops " + this.anchor.HopCount
+                + (hopped ? " (" + this.anchor.LastReason + ")" : string.Empty);
+            if (this.tickStats.TryGet(now, out var min, out var mean, out var max))
+            {
+                line += ", Mumble tick interval ms min/mean/max " + min.ToString("F1") + "/" + mean.ToString("F1") + "/" + max.ToString("F1") + " over " + TickIntervalStats.WindowSeconds.ToString("F0") + " s";
+            }
+
+            Logger.Info(line);
         }
     }
 }
