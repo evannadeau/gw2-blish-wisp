@@ -237,6 +237,17 @@ privately since 2026-09-14. The contingency-hooks half shipped in Batch H Phase 
   case. That's still why this matters: those test cases would live here.
 
 ## Housekeeping
+- **Blish HUD is moving modules to .NET 10 (noted 2026-12-17).** The open Module-Template PR
+  (`blish-hud/Module-Template#7`) converts the template to SDK-style `net10.0-windows`, references
+  `BlishHUD` 1.4.0 and sets the manifest dependency to `bh.blishhud >=1.4.0`. As of today 1.4.0 is not
+  released (latest release v1.3.2, NuGet stops at 1.3.0) and Blish's old `feat/dotnet-core` / `feat/net5`
+  branches are from 2020-2021, so there is no beta to test yet. Wisp is `net4.7.2` on `BlishHUD` 1.0.0.
+  When a beta or 1.4.0 appears, try it: retarget `Wisp.csproj` (and `Wisp.WikiData`, `Wisp.Tests`), bump
+  the package and manifest dependency, then recheck `Flurl.Http` 2.4.2, `TmfLib` 3.0.0-preview.1,
+  `System.ComponentModel.Composition`, the Pathing reflection in `PathingBridge.cs` (private members of
+  another module) and anything drawing with System.Drawing or MonoGame. A net10 build won't load on older
+  Blish, so decide whether to keep a net472 line alongside. Watch the Blish releases page and that PR.
+
 
 *Batch H (Phases 49–56) took the README, the rename, `Persistence` and the `data/` purge. The release
 build and CHANGELOG shipped with 2.0.0. The four NuGet warnings are tracked privately.*
