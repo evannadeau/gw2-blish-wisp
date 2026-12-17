@@ -33,6 +33,9 @@ namespace Wisp.Interfaces
         // 0.8.0: achievement id -> the story quest it belongs to (story_instances.json). Same rules.
         IReadOnlyDictionary<int, StoryInstance> Instances { get; }
 
+        // 0.8.4: achievement id -> its items and the instance each is in (story_instance_items.json). Same rules.
+        IReadOnlyDictionary<int, IReadOnlyList<StoryItem>> InstanceItems { get; }
+
         // 0.3.0: the story the tab treats as current for the snapshot's character: a pin beats a detected
         // move, which beats the heuristic guess.
         StorySelection Selection { get; }

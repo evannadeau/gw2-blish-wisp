@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Wisp.Interfaces;
 using Wisp.Models;
+using Wisp.Services;
 
 namespace Wisp.UserInterface.Controls
 {
@@ -23,6 +24,7 @@ namespace Wisp.UserInterface.Controls
         public const int QuestHeight = 38;
         public const int GroupHeight = 26;
         public const int AchievementHeight = 24;
+        public const int ItemHeight = 20;
 
         private const int Indent = 18;
         private const int ChevronSlot = 16;
@@ -53,6 +55,7 @@ namespace Wisp.UserInterface.Controls
                 : kind == StoryTreeRowKind.Story ? StoryHeight
                 : kind == StoryTreeRowKind.DoneGroup || kind == StoryTreeRowKind.QuestGroup || kind == StoryTreeRowKind.PathGroup || kind == StoryTreeRowKind.AchievementGroup ? GroupHeight
                 : kind == StoryTreeRowKind.Achievement ? AchievementHeight
+                : kind == StoryTreeRowKind.AchievementItem ? ItemHeight
                 : QuestHeight;
             this.MouseEntered += (s, e) => this.hovering = true;
             this.MouseLeft += (s, e) => this.hovering = false;
@@ -97,6 +100,12 @@ namespace Wisp.UserInterface.Controls
 
         public bool IsMeta { get; set; }
 
+        // 0.8.4: an AchievementItem row's item; and, on the other rows of a list, achievement id -> the
+        // items found there, where the achievement is spread over instances.
+        public StoryItem Item { get; set; }
+
+        public IReadOnlyDictionary<int, IReadOnlyList<StoryItem>> Items { get; set; }
+
         // 0.5.0: the eye's state. The view sets it from the tracker's events; a click never flips it here.
         public bool Tracked { get; set; }
 
@@ -132,7 +141,7 @@ namespace Wisp.UserInterface.Controls
             var count = 0;
             foreach (var id in this.RelatedAchievementIds ?? Array.Empty<int>())
             {
-                count += known && service.HasFinishedAchievement(id) ? 0 : 1;
+                count += known && this.context.IsDoneIn(id, this.Items) ? 0 : 1;
             }
 
             return count;
@@ -146,7 +155,7 @@ namespace Wisp.UserInterface.Controls
             var count = 0;
             foreach (var id in this.RelatedAchievementIds ?? Array.Empty<int>())
             {
-                count += this.context.IsFinishOnly(id) || (known && service.HasFinishedAchievement(id)) ? 0 : 1;
+                count += this.context.IsFinishOnly(id) || (known && this.context.IsDoneIn(id, this.Items)) ? 0 : 1;
             }
 
             return count;
@@ -165,6 +174,10 @@ namespace Wisp.UserInterface.Controls
             if (this.MouseInPinArea)
             {
                 this.PinClicked?.Invoke(this);
+            }
+            else if (this.Kind == StoryTreeRowKind.AchievementItem)
+            {
+                this.AchievementClicked?.Invoke(this);
             }
             else if (this.Kind == StoryTreeRowKind.Achievement)
             {
@@ -198,7 +211,7 @@ namespace Wisp.UserInterface.Controls
                 spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(x, 0, bounds.Width - x, bounds.Height), UiStyle.InEffect * 0.14f);
                 spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(x, 0, 3, bounds.Height), UiStyle.InEffect);
             }
-            else if (this.hovering && (this.CanExpand || this.Kind == StoryTreeRowKind.Story || this.Kind == StoryTreeRowKind.Achievement))
+            else if (this.hovering && (this.CanExpand || this.Kind == StoryTreeRowKind.Story || this.Kind == StoryTreeRowKind.Achievement || this.Kind == StoryTreeRowKind.AchievementItem))
             {
                 spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(x, 0, bounds.Width - x, bounds.Height), UiStyle.CardBackgroundHover * 0.5f);
             }
@@ -225,6 +238,9 @@ namespace Wisp.UserInterface.Controls
                     break;
                 case StoryTreeRowKind.Achievement:
                     this.PaintAchievement(spriteBatch, bounds, x);
+                    break;
+                case StoryTreeRowKind.AchievementItem:
+                    this.PaintItem(spriteBatch, bounds, x);
                     break;
                 default:
                     this.PaintQuest(spriteBatch, bounds, x);
@@ -339,7 +355,7 @@ namespace Wisp.UserInterface.Controls
                 var done = 0;
                 foreach (var id in ids)
                 {
-                    done += service.HasFinishedAchievement(id) ? 1 : 0;
+                    done += this.context.IsDoneIn(id, this.Items) ? 1 : 0;
                 }
 
                 label = $"{this.Label} · {done} of {ids.Count} done";
@@ -394,6 +410,7 @@ namespace Wisp.UserInterface.Controls
 
             var progressText = this.IsMeta && progressKnown ? this.MetaProgress(done)
                 : this.JustPlayIt ? "just play it"
+                : this.Items?.ContainsKey(this.AchievementId) == true ? this.ItemProgress(progressKnown)
                 : partial && record.Max > 0 ? $"{record.Current} / {record.Max}" : null;
             var textX = x + ChevronSlot + 4;
             var progressWidth = progressText is null ? 0 : 90;
@@ -411,6 +428,41 @@ namespace Wisp.UserInterface.Controls
                 var opacity = this.Tracked || (this.hovering && this.MouseInEyeArea) ? 1f : 0.7f;
                 spriteBatch.DrawOnCtrl(this, icon, new Rectangle(bounds.Width - EyeSlot + 2, (bounds.Height - EyeSize) / 2, EyeSize, EyeSize), Color.White * opacity);
             }
+        }
+
+        // 0.8.4: "1 / 3 here": the items found in this instance, and how many the account has.
+        private string ItemProgress(bool progressKnown)
+        {
+            var items = this.Items[this.AchievementId];
+            return progressKnown ? $"{items.Count(i => this.context.IsItemDone(this.AchievementId, i))} / {items.Count} here"
+                : $"{items.Count} here";
+        }
+
+        // 0.8.4: one item under its achievement: a filled square once the account has it.
+        private void PaintItem(SpriteBatch spriteBatch, Rectangle bounds, int x)
+        {
+            var service = this.context.AchievementService;
+            var progressKnown = service != null && service.ApiStatus == AchievementApiStatus.Ok;
+            var done = progressKnown && this.context.IsItemDone(this.AchievementId, this.Item);
+
+            const int size = 7;
+            var markerX = x + 5;
+            var markerY = (bounds.Height - size) / 2;
+            if (done)
+            {
+                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX, markerY, size, size), DoneColor);
+            }
+            else if (progressKnown)
+            {
+                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX, markerY, size, 1), UiStyle.TextMuted);
+                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX, markerY + size - 1, size, 1), UiStyle.TextMuted);
+                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX, markerY, 1, size), UiStyle.TextMuted);
+                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX + size - 1, markerY, 1, size), UiStyle.TextMuted);
+            }
+
+            var textX = x + ChevronSlot + 4;
+            var width = Math.Max(40, bounds.Width - textX - 8);
+            this.DrawShadowed(spriteBatch, this.Trim(this.Item.Name, width, UiStyle.BodyFont), UiStyle.BodyFont, new Rectangle(textX, 0, width, bounds.Height), done ? UiStyle.TextMuted : UiStyle.TextSecondary);
         }
 
         // "4 / 13" on a meta line: what the account has counted of what the meta asks for.
@@ -585,6 +637,9 @@ namespace Wisp.UserInterface.Controls
 
         // 0.6.0: the completed ones inside an achievements group.
         DoneGroup,
+
+        // 0.8.4: one item of an achievement spread over instances, under that achievement's row.
+        AchievementItem,
     }
 
     // Shared by every row of one tree: what's selected right now, read at paint time so a pin change
@@ -605,5 +660,13 @@ namespace Wisp.UserInterface.Controls
         public Func<int, bool> IsFinishOnly { get; set; }
 
         public Func<int, int> TargetOf { get; set; }
+
+        public bool IsItemDone(int achievementId, StoryItem item)
+            => this.AchievementService.HasFinishedAchievement(achievementId) || this.AchievementService.HasFinishedBitIndex(achievementId, item.Bit);
+
+        // 0.8.4: done as far as one list is concerned: the achievement is, or every item of it found there.
+        public bool IsDoneIn(int achievementId, IReadOnlyDictionary<int, IReadOnlyList<StoryItem>> items)
+            => this.AchievementService.HasFinishedAchievement(achievementId)
+                || (items != null && items.TryGetValue(achievementId, out var here) && here.All(i => this.IsItemDone(achievementId, i)));
     }
 }

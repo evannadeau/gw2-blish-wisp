@@ -62,6 +62,7 @@ namespace Wisp.UserInterface.Views
         private StoryProgressSnapshot renderedSnapshot;
         private IReadOnlyDictionary<int, IReadOnlyList<int>> renderedLinks;
         private IReadOnlyDictionary<int, StoryInstance> renderedInstances;
+        private IReadOnlyDictionary<int, IReadOnlyList<StoryItem>> renderedItems;
 
         // 0.8.0: the parents among the linked achievements when the tree was built. Which they are is known
         // only once their data is in, and a new one moves rows.
@@ -331,7 +332,7 @@ namespace Wisp.UserInterface.Views
             // Held on a row that doesn't move: following an achievement to its new place would jump.
             var offset = this.listPanel.VerticalScrollOffset;
             var steady = this.listPanel.Children.OfType<StoryTreeRow>()
-                .Where(r => r.Visible && r.Bottom > offset && r.Kind != StoryTreeRowKind.Achievement && r.Kind != StoryTreeRowKind.DoneGroup)
+                .Where(r => r.Visible && r.Bottom > offset && r.Kind != StoryTreeRowKind.Achievement && r.Kind != StoryTreeRowKind.AchievementItem && r.Kind != StoryTreeRowKind.DoneGroup)
                 .OrderBy(r => r.Top)
                 .FirstOrDefault();
             var anchor = this.CaptureScroll(steady);
@@ -370,7 +371,7 @@ namespace Wisp.UserInterface.Views
             var known = this.achievementService.ApiStatus == AchievementApiStatus.Ok;
             var (open, done) = StoryOrdering.Arrange(
                 owner.AchievementIds,
-                id => known && this.achievementService.HasFinishedAchievement(id),
+                id => known && this.context.IsDoneIn(id, owner.Items),
                 this.SortKey(owner));
 
             var signature = string.Join(",", open) + "/" + string.Join(",", done);
@@ -399,6 +400,7 @@ namespace Wisp.UserInterface.Views
                 var doneNode = CachedNode(owner, "done:" + owner.Scope, StoryTreeRowKind.DoneGroup, 0);
                 doneNode.Parent = owner;
                 doneNode.ShownIds = done;
+                doneNode.Items = owner.Items;
                 doneNode.Children.Clear();
                 owner.Children.Add(doneNode);
                 if (doneNode.Row != null)
@@ -427,6 +429,20 @@ namespace Wisp.UserInterface.Views
             var node = CachedNode(owner, "achievement:" + owner.Scope + ":" + achievementId, StoryTreeRowKind.Achievement, achievementId);
             node.Parent = holder;
             holder.Children.Add(node);
+
+            // 0.8.4: the items found here sit under it.
+            node.Children.Clear();
+            if (owner.Items != null && owner.Items.TryGetValue(achievementId, out var items))
+            {
+                node.Items = owner.Items;
+                foreach (var item in items)
+                {
+                    var child = CachedNode(owner, "item:" + owner.Scope + ":" + achievementId + ":" + item.Bit, StoryTreeRowKind.AchievementItem, achievementId);
+                    child.Item = item;
+                    child.Parent = node;
+                    node.Children.Add(child);
+                }
+            }
         }
 
         private static Node CachedNode(Node owner, string key, StoryTreeRowKind kind, int achievementId)
@@ -651,7 +667,8 @@ namespace Wisp.UserInterface.Views
             // 0.4.0: the story achievement links can land after the snapshot; a new map rebuilds too.
             var links = this.storyService.StoryAchievements;
             if (!ReferenceEquals(snapshot, this.renderedSnapshot) || !ReferenceEquals(links, this.renderedLinks)
-                || !ReferenceEquals(this.storyService.Instances, this.renderedInstances))
+                || !ReferenceEquals(this.storyService.Instances, this.renderedInstances)
+                || !ReferenceEquals(this.storyService.InstanceItems, this.renderedItems))
             {
                 this.BuildModel(snapshot, links);
             }
@@ -892,6 +909,7 @@ namespace Wisp.UserInterface.Views
             this.renderedSnapshot = snapshot;
             this.renderedLinks = links;
             this.renderedInstances = this.storyService.Instances;
+            this.renderedItems = this.storyService.InstanceItems;
             this.renderedParents = new HashSet<int>(this.Parents(links));
             this.rowWidth = Math.Max(240, this.listPanel.ContentRegion.Width - 24);
 
@@ -904,7 +922,8 @@ namespace Wisp.UserInterface.Views
                     .ToList())).ToList(),
                 links ?? new Dictionary<int, IReadOnlyList<int>>(),
                 this.renderedInstances,
-                this.objectiveHintService.ChildIdsOf);
+                this.objectiveHintService.ChildIdsOf,
+                this.renderedItems);
 
             foreach (var season in snapshot.Seasons)
             {
@@ -961,6 +980,7 @@ namespace Wisp.UserInterface.Views
                             Parent = storyNode,
                         };
                         SetAchievements(group, placement.Outside, story.Id.ToString());
+                        group.Items = placement.OutsideItems;
                         this.Arrange(group);
                         storyNode.Children.Add(group);
                     }
@@ -980,6 +1000,7 @@ namespace Wisp.UserInterface.Views
             if (placement.ByQuest.TryGetValue(quest.Id, out var ids))
             {
                 SetAchievements(node, ids, "q" + quest.Id);
+                node.Items = placement.QuestItems.TryGetValue(quest.Id, out var items) ? items : null;
                 this.Arrange(node);
             }
 
@@ -997,6 +1018,7 @@ namespace Wisp.UserInterface.Views
             this.renderedSnapshot = null;
             this.renderedLinks = null;
             this.renderedInstances = null;
+            this.renderedItems = null;
         }
 
         private void DisposeRow(StoryTreeRow row)
@@ -1123,8 +1145,10 @@ namespace Wisp.UserInterface.Views
             foreach (var item in owner.Children)
             {
                 var visible = open && (only is null || only.Contains(item));
-                var expandable = item.Children.Count > 0;
-                var itemOpen = visible && expandable && this.IsExpanded(item, reveal.Contains(item));
+                // An achievement's items (0.8.4) always show with it: no chevron, and the click stays its own.
+                var alwaysOpen = item.Kind == StoryTreeRowKind.Achievement;
+                var expandable = !alwaysOpen && item.Children.Count > 0;
+                var itemOpen = visible && item.Children.Count > 0 && (alwaysOpen || this.IsExpanded(item, reveal.Contains(item)));
                 created |= itemOpen && item.AchievementIds != null && this.LayOutOpened(item);
                 created |= this.Show(item, visible, itemOpen, canExpand: expandable);
                 created |= this.ShowChildren(item, itemOpen, only, reveal);
@@ -1160,6 +1184,8 @@ namespace Wisp.UserInterface.Views
                     AchievementId = node.AchievementId,
                     Label = node.Label,
                     IsMeta = node.IsMeta,
+                    Item = node.Item,
+                    Items = node.Items,
                     RelatedAchievementIds = node.ShownIds,
                     BasicTooltipText = Tooltip(node),
                     Tracked = node.Kind == StoryTreeRowKind.Achievement && this.achievementTrackerService.IsBeingTracked(node.AchievementId),
@@ -1361,7 +1387,7 @@ namespace Wisp.UserInterface.Views
 
             var result = StoryTracking.TrackUnfinished(
                 ids,
-                id => this.achievementService.AchievementsById.ContainsKey(id) && !this.achievementService.HasFinishedAchievement(id),
+                id => this.achievementService.AchievementsById.ContainsKey(id) && !this.context.IsDoneIn(id, owner.Items),
                 this.achievementTrackerService);
 
             Logger.GetLogger<StoryView>().Info($"Story tab: track unfinished for {owner.Key}: {result.Tracked} tracked, {result.LeftOut} left out by the cap.");
@@ -1447,12 +1473,14 @@ namespace Wisp.UserInterface.Views
                 case StoryTreeRowKind.QuestGroup:
                     return "Click to expand or collapse.\n" + Wrap("This story's quests, with what this character has on record.");
                 case StoryTreeRowKind.DoneGroup:
-                    return "Click to expand or collapse.\n" + Wrap("Achievements your account has completed.");
+                    return "Click to expand or collapse.\n" + Wrap("Achievements your account has completed, or, for one spread over instances, whose items here it has all found.");
                 case StoryTreeRowKind.AchievementGroup:
                     return "Click to expand or collapse.\n" + Wrap("\"Track unfinished\" adds the ones you haven't completed to the Target List, in order, as far as there's room.") + "\n" + Wrap((node.Label == "Outside instances" ? "Achievements of this story that belong to none of its instances. " : "Achievements tied to this story. ") + "Matched by name (the API has no direct link). "
                         + "Ticks come from your account's achievement progress.");
                 case StoryTreeRowKind.Achievement:
                     return "Click to open it in the Inspector. Click the eye to track or untrack it.\n" + Wrap("A filled square is done, a half-filled one is in progress (from your account's achievement progress). \"just play it\" comes with finishing or attending the instance, so it has no eye.");
+                case StoryTreeRowKind.AchievementItem:
+                    return Wrap(node.Item.Name) + "\nClick to open the achievement in the Inspector.";
                 case StoryTreeRowKind.PathGroup:
                     return "Click to expand or collapse.\n" + Wrap("Quests on branches this character didn't take: at a choice, a quest on another branch is on record and none on these.");
                 default:
@@ -1537,6 +1565,12 @@ namespace Wisp.UserInterface.Views
             public QuestProgress Quest { get; set; }
 
             public int AchievementId { get; set; }
+
+            // 0.8.4: on an AchievementItem node, the item; on a list (and its achievements with items),
+            // achievement id -> the items found there.
+            public StoryItem Item { get; set; }
+
+            public IReadOnlyDictionary<int, IReadOnlyList<StoryItem>> Items { get; set; }
 
             public string Label { get; set; }
 
