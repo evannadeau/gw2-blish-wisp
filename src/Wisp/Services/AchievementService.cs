@@ -826,6 +826,35 @@ namespace Wisp.Services
                 ? apiAchievement.Tiers?.LastOrDefault()?.Count ?? 0
                 : 0;
 
+        public bool IsLocked(int achievementId, out string lockedText)
+        {
+            lockedText = null;
+
+            // No account data yet (loading, no key, no progression permission, failed load): Unlocked would
+            // read as null for everything, so nothing can be called locked.
+            if (this.PlayerAchievements == null)
+            {
+                return false;
+            }
+
+            if (!this.getBitAlignmentService().TryGetCachedAchievement(achievementId, out var apiAchievement))
+            {
+                return false;
+            }
+
+            this.PlayerAchievementsById.TryGetValue(achievementId, out var record);
+
+            var requiresUnlock = apiAchievement.Flags?.Any(f => f.Value == AchievementFlag.RequiresUnlock) ?? false;
+
+            if (!AchievementLock.IsLocked(requiresUnlock, record?.Unlocked, this.HasFinishedAchievement(achievementId)))
+            {
+                return false;
+            }
+
+            lockedText = string.IsNullOrWhiteSpace(apiAchievement.LockedText) ? null : apiAchievement.LockedText.Trim();
+            return true;
+        }
+
         public event Action TargetCountsLoaded;
 
         private readonly object targetRequestLock = new object();
