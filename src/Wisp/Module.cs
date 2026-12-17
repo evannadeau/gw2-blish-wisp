@@ -117,7 +117,7 @@ namespace Wisp
 
             this.hereToast = settings.DefineSetting("HereToast", true, () => "Notify on map change", () => "Show a short notification when the current map has nearly-complete achievements");
 
-            this.hereToastDelay = settings.DefineSetting("HereToastDelaySeconds", 5, () => "Map-change notification delay (seconds)", () => "How long to wait after you arrive on a map before the notification shows, so it doesn't land on top of the game's map-name text. 0 shows it straight away. If you change map again before it shows, it is dropped.");
+            this.hereToastDelay = settings.DefineSetting("HereToastDelaySeconds", 5, () => "Notification delay (sec)", () => "How long to wait after you arrive on a map before the notification shows, so it doesn't land on top of the game's map-name text. 0 shows it straight away. If you change map again before it shows, it is dropped.");
             this.hereToastDelay.SetRange(0, 30);
 
             this.hereInTargetList = settings.DefineSetting("HereInTargetList", true, () => "Show Here in the Target List", () => "Show the Here section at the bottom of the Target List. Turn off to keep it out of the way; Here is still in the main window's Here tab.");
@@ -573,6 +573,7 @@ namespace Wisp
             }
 
             Wisp.Services.AchievementLock.Icon = this.dependencyInjectionContainer.TextureService.GetRefTexture("lock.png");
+            Wisp.Services.AchievementLock.GameIcon = Blish_HUD.Content.AsyncTexture2D.FromAssetId(Wisp.Services.AchievementLock.GameAssetId);
 
             this.overviewWindow = new AchievementOverviewWindow(
                 this.ContentsManager,
@@ -722,6 +723,7 @@ namespace Wisp
             this.dependencyInjectionContainer.StoryService?.Dispose();
             this.dependencyInjectionContainer.PersistenceService?.Dispose();
             Wisp.Services.AchievementLock.Icon = null;
+            Wisp.Services.AchievementLock.GameIcon = null;
             this.dependencyInjectionContainer.TextureService?.Dispose();
 
             // Last, after every task that reads these tokens has been told to stop.

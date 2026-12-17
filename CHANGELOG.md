@@ -2,6 +2,12 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.8.10: lock from the game's art, notification delay label (2026-12-17)
+
+- **Changed:** the lock on cards and the Story tab is now drawn from the game's own art when it loads, and
+  falls back to Wisp's own padlock picture if it doesn't.
+- **Fixed:** the notification delay setting's label ran into its value box. It is now "Notification delay (sec)".
+
 ## Wisp 0.8.9: Story first, Closest to done tab, lock art, notification delay (2026-12-17)
 
 - **Changed:** the tabs are now Story, Here, Closest to done, All achievements, Settings, and the window opens
