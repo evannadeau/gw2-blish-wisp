@@ -271,18 +271,17 @@ the two places.
   and the in-world wisp (below) leads to that item's nearest remaining objective; click another row's to
   switch, the same one to stop. Lit blue while active, dim grey otherwise. Hidden for a locked item, for an
   area objective (no spot to lead to) and for a parent whose line is a hint.
-- **In-world wisp (0.10.0, anchored hop 0.11.0):** one camera-facing quad in Blish's world (`WispGuideEntity`,
-  drawn with `BasicEffect` through `GameService.Graphics.World.AddEntity`). It does not follow the player
-  (0.10.0 led 1.75 m ahead and 0.10.1 extrapolated the position per frame; both jittered, because Mumble
-  delivers the player's position in steps). It sits at a fixed world anchor 40 m along the bearing to the target,
-  4 m above the player's feet (tilted toward the target's height, at most 15 m), and only bobs (the 0.10.0
-  bob, unchanged). A target within 40 m gets a hover point 1.2 m over it instead; the anchor never overshoots.
-  It hops (a 0.4 s smoothstep flight, `WispAnchor`, tested) when the player comes within 10 m of the anchor, the
-  target changes, the anchor is more than 60 degrees off the bearing, more than 60 m away or more than 12 m
-  beyond the highest or lowest anchor it would choose (31 m from the player), with at least 1 s between hops (a new target excepted); a teleport or map change places it at once. The quad's size grows with distance
-  (1x within 8 m, up to 5x, so about 1.25 m half-width at 40 m) to stay readable. The bearing is
-  `DirectionMath`'s. The log carries "Wisp guide:" lines with anchor distance, hop count and Mumble tick
-  interval stats. The setting "Wisp guides to nearest tracked
+- **In-world wisp (0.10.0, rigid offset 0.11.1):** one camera-facing quad in Blish's world (`WispGuideEntity`,
+  drawn with `BasicEffect` through `GameService.Graphics.World.AddEntity`). Each frame it is
+  `PlayerCharacter.Position` plus an offset: 5 m along the ground bearing toward the target and 3 m up (7 m and
+  4 m while `CurrentMount` is not `None`), plus the 0.10.0 bob, unchanged. No follower, prediction or anchor
+  (0.10.0 followed, 0.10.1 extrapolated, 0.11.0 hopped between anchors; all were rejected in game), so it moves
+  as smoothly as the player. Within 8 m of the target (lead distance + 3 m) it blends by distance (smoothstep)
+  into the hover point, 1.2 m over a known-height target or 4 m above the player otherwise; the blend is
+  continuous. Within 0.5 m of the target the last bearing is held. The quad is 0.5 m wide up close and grows
+  with distance (1x within 3.5 m, at most 3x), about 0.7 m at 5 m. The bearing is plain ground geometry,
+  the same direction `DirectionMath` gives the arrow. The log carries "Wisp guide:" lines (mount state,
+  lead distance and height, Mumble tick interval stats). The setting "Wisp guides to nearest tracked
   objective" (off by default) does the same for the nearest remaining objective across every tracked,
   unlocked item; a row icon wins while active. The entity exists only while guiding.
 - **Nearest strip: removed in 0.10.0.** It used to show the closest objective across all targets. The

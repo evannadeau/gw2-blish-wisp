@@ -90,9 +90,9 @@ Batch F, Batch E) are in COMPLETED.md.*
     cards, which show the shared distance text but no arrow yet.
   - **Status (0.10.0):** the Nearest strip and the Here-card arrow are gone; arrows stay on tracked items
     (Target List rows, the Inspector's Next line). A row's wisp icon, or the setting "Wisp guides to nearest
-    tracked objective", makes an in-world wisp lead to the objective (`src/Wisp/Guide`). 0.11.0: the wisp hangs at a fixed anchor and hops
-    (see "Wisp that follows the player: dropped" below). Still to check in game: jitter, anchor height on
-    mounts, hop feel. Later: an animated wavy tail on the wisp.
+    tracked objective", makes an in-world wisp lead to the objective (`src/Wisp/Guide`). 0.11.1: the wisp is pinned rigidly to the player's position
+    with a fixed offset (see "Wisp that follows the player: dropped" below). Still to check in game: smoothness,
+    height and lead on mounts and big characters, the hover blend. Later: an animated wavy tail on the wisp.
 
 - **Auto-size the Wisp window to its content (deferred out of Phase 42, 2026-09-13).** The brief asked
   for `CardGrid.ContentHeight`-driven sizing, so a short Here list opens without a dead band below it.
@@ -205,9 +205,14 @@ action per keypress, never a loop. Fold into the Pathing integration discussion.
 
 ### Wisp that follows the player: dropped (2026-12-17)
 
-A guide wisp that floats just ahead of the player was built in 0.10.0 and smoothed in 0.10.1, and still
-jittered in game (Mumble position arrives in tick-rate steps), so 0.11.0 replaced it with a fixed anchor that
-hops (the earlier "whimsical guide mode" idea, made the only mode). Not planned: following the player again.
+Three approaches were built, tested in game by the operator and rejected: a follower (0.10.0, exponential
+smoothing), raw-position extrapolation (0.10.1) and a fixed world anchor hopping 40 m ahead (0.11.0). The
+follow versions were jittery; the anchor "did not work very well". A survey of other Blish modules
+(PlayerMarker, DistanceRings) found the pattern that is smooth in game: the world entity reads
+`PlayerCharacter.Position` directly each frame (Blish's own smoothing) and draws with the camera's view and
+projection, so it is pinned rigidly to the player. 0.11.1 does that, with a fixed offset toward the target
+(5 m ahead, 3 m up; 7 m and 4 m mounted). Not planned: any follower, prediction or anchor again. Open: scaling
+the offset with character size (no easy Mumble API for it; mounts are covered by `CurrentMount`).
 Deferred: a wavy tail for the wisp.
 
 ## Performance / robustness

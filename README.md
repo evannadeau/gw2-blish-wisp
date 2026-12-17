@@ -6,7 +6,7 @@ A [Blish HUD](https://blishhud.com/) module for Guild Wars 2 that shows which ac
 
 - **Here:** a short list of achievements you can progress on the current map, closest to done first.
 - **Story:** your character's story quests with the achievements that go with them, ready to track.
-- **Target List:** a small window showing what's left on each tracked achievement, the nearest objective with an arrow pointing the way, and a waypoint when porting beats walking. Click the small wisp on a row and a blue wisp hangs in the world about 40 m ahead of you, leading to that item's nearest objective, and hops on to a new spot as you reach it (click again to stop). A setting, "Wisp guides to nearest tracked objective" (off by default), makes it follow the nearest objective across everything you track.
+- **Target List:** a small window showing what's left on each tracked achievement, the nearest objective with an arrow pointing the way, and a waypoint when porting beats walking. Click the small wisp on a row and a blue wisp floats in the world 5 m ahead of you and a little above, leading to that item's nearest objective (click again to stop). A setting, "Wisp guides to nearest tracked objective" (off by default), makes it follow the nearest objective across everything you track.
 - **Inspector:** objectives, completion state, wiki notes, image and location for one achievement.
 - **Hunt mode** (off by default): turns on a marker pack's routes in the Pathing module for what you're tracking.
 
