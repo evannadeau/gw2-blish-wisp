@@ -2,7 +2,7 @@
 
 Written 2026-09-12 from my screenshots (the in-game Hero panel next to our overview and Tracked windows),
 the Blish HUD docs, and Blish's v1.3.0 source where the docs are silent. Revised 2026-09-13 after two
-rounds of mockups. I chose direction B (cards, bolder) for the Quarry window, the minimal Target List with
+rounds of mockups. I chose direction B (cards, bolder) for the Wisp window, the minimal Target List with
 an Inspector pane for detail, and the naming in §8. This is the brief Phases 38–45 were built from.
 
 Status: built as Batch F and confirmed in-game 2026-09-13 (phase records in `docs/COMPLETED.md`). It's
@@ -272,7 +272,7 @@ the two places.
   closest remaining objective across all targets with its bearing, name and distance. The waypoint-copy
   icon copies the waypoint nearest that objective (`NearestObjectiveService.NearestWaypoint`). It
   refreshes on the same 2 s accumulator the Next lines use, and hides when nothing is placeable.
-- **Menu (`⋯`):** at the right of the Nearest strip, a `ContextMenuStrip` with *Open Quarry*, *Reload
+- **Menu (`⋯`):** at the right of the Nearest strip, a `ContextMenuStrip` with *Open Wisp*, *Reload
   from file* and *Save now*. That's what's left of the five buttons once panels and subpages are gone.
 - **Row click:** left-click a row and the Inspector shows that achievement (§7). Right-click a row for the
   same menu the Here card has, where it applies (Drop, Show route in Pathing). The Inspector's pin
@@ -282,7 +282,7 @@ the two places.
   replaces it later, and nothing here gets ahead of that. Width stays `Storage.TrackWindowCompactWidth`.
 - **Storage:** `TrackWindowCompact` goes dead. Leave the field and stop reading it; Phase 44 deletes it.
 - **Session summary and empty-state label:** `BodyFont`, `TextMuted`. The empty state reads "No targets
-  yet — open Quarry and target something."
+  yet — open Wisp and target something."
 
 ---
 
@@ -351,7 +351,7 @@ control factories). The Inspector is one control with two shapes over those, wit
   the rename (ROADMAP publish gate item 1). Rejected: *Achievement Hunter* (an existing brand),
   *Pathfinder* (collides with Pathing) and *Compass*. Alternatives if Quarry doesn't sit right: *Hunter's
   Mark*, *Trailhead*, *Nearly There*.
-- **Windows:** the overview window is titled Quarry, the tracked window is Target List, and the detail
+- **Windows:** the overview window is titled Wisp, the tracked window is Target List, and the detail
   pane is Inspector.
 - **Tabs:** *Here* (kept; it's the product's own word) and *All* for the category tree.
 - **Verbs:** the header button is *Target these (N)* / *Target list full*. The eye's tooltips are *Target
