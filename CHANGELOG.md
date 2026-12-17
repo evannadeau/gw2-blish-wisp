@@ -2,6 +2,15 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.10.1: a steadier in-world wisp (2026-12-17)
+
+- **Fixed:** the in-world wisp jittered while you moved. Blish updates your position only when the game
+  writes a new Mumble tick, and the position it exposes is a moving average that lags the camera. The wisp
+  now reads the unsmoothed position every frame, moves it forward by your velocity since the last tick, and is
+  drawn with the camera from the same moment, so its motion is continuous at your frame rate. Extrapolation
+  stops at 0.25 s after a tick, so a stalled game cannot fling it away. Not yet confirmed in game.
+- **Fixed:** tracking an achievement during startup, before the module finished loading, could throw.
+
 ## Wisp 0.10.0: an in-world wisp that guides you (2026-12-17)
 
 - **Added:** each Target List row has a small wisp icon. Click it and a blue wisp floats ahead of you in the

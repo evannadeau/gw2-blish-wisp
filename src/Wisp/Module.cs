@@ -450,6 +450,12 @@ namespace Wisp
 
         private void AchievementTrackerService_AchievementTracked(int achievement)
         {
+            // Can fire before OnModuleLoaded has built the guide service; the window needs it.
+            if (this.guideService is null)
+            {
+                return;
+            }
+
             this.InitializeWindow();
 
             if (!this.window.Visible)

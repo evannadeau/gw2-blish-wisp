@@ -185,7 +185,7 @@ namespace Wisp.Guide
                 return;
             }
 
-            // Retire first: the GPU effect is released on the entity's next render, on the game thread.
+            // Retire first: it stops drawing and disposes the GPU effect now (this runs on the game thread).
             this.entity.Retire();
             GameService.Graphics.World.RemoveEntity(this.entity);
             this.entity = null;
