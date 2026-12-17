@@ -40,7 +40,7 @@ namespace Wisp.Guide
         private bool retired;
         private double clock;
         private double lastRenderSeconds = -1;
-        private double lastLogSeconds = double.NegativeInfinity;
+        private readonly LogGate logGate = new LogGate(LogEverySeconds);
         private float drawOrder;
 
         public WispGuideEntity(AsyncTexture2D texture)
@@ -102,7 +102,7 @@ namespace Wisp.Guide
                 this.anchor.Reset();
                 this.tickStats.Reset();
                 this.lastRenderSeconds = -1;
-                this.lastLogSeconds = double.NegativeInfinity;
+                this.logGate.Reset();
                 return;
             }
 
@@ -144,9 +144,8 @@ namespace Wisp.Guide
             var pp = mumble.PlayerCharacter.Position;
             var player = new GuidePoint(pp.X, pp.Y, pp.Z);
 
-            var hopsBefore = this.anchor.HopCount;
             var p = this.anchor.Step(dt, player, this.target, this.heightKnown);
-            this.LogDiagnostics(now, player, hopsBefore);
+            this.LogDiagnostics(now, player);
 
             // The anchor is static; only the bob moves it, vertically.
             var position = new Vector3(p.X, p.Y, p.Z + GuideMath.Bob((float)(this.clock * GuideMath.BobRadiansPerSecond)));
@@ -197,20 +196,18 @@ namespace Wisp.Guide
             }
         }
 
-        // "Wisp guide:" line: on the first frame, on each hop, and every LogEverySeconds with the Mumble tick
+        // "Wisp guide:" line: on the first frame and then at most every LogEverySeconds, with the Mumble tick
         // interval stats, so the log shows whether jitter is bound by the game's tick rate.
-        private void LogDiagnostics(double now, GuidePoint player, int hopsBefore)
+        private void LogDiagnostics(double now, GuidePoint player)
         {
-            var hopped = this.anchor.HopCount != hopsBefore;
-            var due = now - this.lastLogSeconds >= LogEverySeconds;
-            if (!hopped && !due)
+            // Never more than one line per LogEverySeconds, hops included (the line names the last hop's reason).
+            if (!this.logGate.TryPass(now))
             {
                 return;
             }
 
-            this.lastLogSeconds = now;
             var line = "Wisp guide: anchor " + this.anchor.AnchorDistance(player).ToString("F0") + " m, hops " + this.anchor.HopCount
-                + (hopped ? " (" + this.anchor.LastReason + ")" : string.Empty);
+                + " (last: " + this.anchor.LastReason + ")";
             if (this.tickStats.TryGet(now, out var min, out var mean, out var max))
             {
                 line += ", Mumble tick interval ms min/mean/max " + min.ToString("F1") + "/" + mean.ToString("F1") + "/" + max.ToString("F1") + " over " + TickIntervalStats.WindowSeconds.ToString("F0") + " s";

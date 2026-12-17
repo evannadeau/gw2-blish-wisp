@@ -279,7 +279,7 @@ the two places.
   bob, unchanged). A target within 40 m gets a hover point 1.2 m over it instead; the anchor never overshoots.
   It hops (a 0.4 s smoothstep flight, `WispAnchor`, tested) when the player comes within 10 m of the anchor, the
   target changes, the anchor is more than 60 degrees off the bearing, more than 60 m away or more than 12 m
-  above/below the player; a teleport or map change places it at once. The quad's size grows with distance
+  beyond the highest or lowest anchor it would choose (31 m from the player), with at least 1 s between hops (a new target excepted); a teleport or map change places it at once. The quad's size grows with distance
   (1x within 8 m, up to 5x, so about 1.25 m half-width at 40 m) to stay readable. The bearing is
   `DirectionMath`'s. The log carries "Wisp guide:" lines with anchor distance, hop count and Mumble tick
   interval stats. The setting "Wisp guides to nearest tracked

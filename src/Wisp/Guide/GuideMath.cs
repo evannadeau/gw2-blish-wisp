@@ -58,7 +58,10 @@ namespace Wisp.Guide
         public const float MaxBearingDriftRadians = 60f * (float)Math.PI / 180f;
 
         // A non-final anchor more than this above or below the player is replaced (climbing, flying mounts).
-        public const float MaxVerticalGapMetres = 12f;
+        // Measured from where ChooseAnchor puts an anchor at the extremes (AnchorHeight plus or minus
+        // MaxHeightBias), so a freshly chosen anchor never trips it; the player then has to move 12 m
+        // vertically beyond that.
+        public const float MaxVerticalGapMetres = AnchorHeight + MaxHeightBias + 12f;
 
         // A target that moved more than this since the anchor was chosen is a new target.
         public const float TargetMovedMetres = 1f;
@@ -217,6 +220,11 @@ namespace Wisp.Guide
         // One frame is never treated as longer than this.
         public const float MaxStepSeconds = 0.25f;
 
+        // Hysteresis: after a hop, no proximity / bearing / distance / vertical trigger fires for this long, so
+        // no combination of triggers can hop on consecutive frames. A changed target, a teleport and the first
+        // placement are exempt (they are real changes).
+        public const float MinHopIntervalSeconds = 1f;
+
         // A player move bigger than this between two frames is a teleport (waypoint, map change): snap.
         public const float TeleportMetres = 15f;
 
@@ -229,6 +237,7 @@ namespace Wisp.Guide
         private bool havePlayer;
         private GuidePoint from;
         private float progress = 1f;
+        private float sinceHop = float.MaxValue;
         private GuidePoint position;
 
         public int HopCount { get; private set; }
@@ -247,6 +256,7 @@ namespace Wisp.Guide
             this.have = false;
             this.havePlayer = false;
             this.progress = 1f;
+            this.sinceHop = float.MaxValue;
         }
 
         // How far (ground) the wisp's anchor is from the player, for the log.
@@ -275,6 +285,15 @@ namespace Wisp.Guide
             else
             {
                 reason = GuideMath.DecideHop(player, this.anchor, this.anchorFinal, this.anchoredTarget, this.anchoredHeightKnown, target, heightKnown);
+                if (reason != HopReason.None && reason != HopReason.TargetChanged && this.sinceHop < MinHopIntervalSeconds)
+                {
+                    reason = HopReason.None;
+                }
+            }
+
+            if (this.sinceHop < float.MaxValue)
+            {
+                this.sinceHop += dt;
             }
 
             this.lastPlayer = player;
@@ -288,6 +307,7 @@ namespace Wisp.Guide
                 this.LastReason = reason;
                 this.HopCount++;
                 this.have = true;
+                this.sinceHop = 0f;
 
                 if (snap)
                 {
@@ -319,6 +339,31 @@ namespace Wisp.Guide
             }
 
             return this.position;
+        }
+    }
+
+    // Lets a log line through at most once per interval (the first call passes).
+    public sealed class LogGate
+    {
+        private readonly double intervalSeconds;
+        private double last = double.NegativeInfinity;
+
+        public LogGate(double intervalSeconds)
+        {
+            this.intervalSeconds = intervalSeconds;
+        }
+
+        public void Reset() => this.last = double.NegativeInfinity;
+
+        public bool TryPass(double now)
+        {
+            if (now - this.last < this.intervalSeconds)
+            {
+                return false;
+            }
+
+            this.last = now;
+            return true;
         }
     }
 

@@ -8,7 +8,7 @@ Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
   ahead toward the target and 4 m above your feet (clear of tall characters and mounts), and only bobs, so it
   holds still like a pathing marker. When you get within 10 m of it, or the direction to the target changes
   (new target, you circled round, you went up or down far, you teleported), it hops on to a new point with a
-  short eased flight. Within 40 m of the target it hovers over the target, as before. It grows with distance so
+  short eased flight, never twice within a second. Within 40 m of the target it hovers over the target, as before. It grows with distance so
   it stays readable at 40 m. The gentle bob is unchanged.
 - **Why:** 0.10.1's per-frame extrapolation did not stop the jitter in game; Mumble delivers your position in
   steps, so anything that follows it inherits them. A fixed point has nothing to jitter.

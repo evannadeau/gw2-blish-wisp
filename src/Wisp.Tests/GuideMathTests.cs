@@ -185,10 +185,63 @@ namespace Wisp.Tests
         [Fact]
         public void Hops_WhenThePlayerClimbsFarAboveTheAnchor()
         {
-            Assert.Equal(HopReason.Vertical, Decide(P(0, 0, 30), P(0, 300, 0), P(0, 40, 4), false));
+            Assert.Equal(HopReason.Vertical, Decide(P(0, 0, 60), P(0, 300, 0), P(0, 40, 4), false));
         }
 
         // ---- the anchor over time ----
+
+        [Theory]
+        [InlineData(12f)]
+        [InlineData(5f)]
+        [InlineData(-5f)]
+        [InlineData(30f)]
+        [InlineData(-20f)]
+        [InlineData(500f)]
+        [InlineData(-500f)]
+        public void StillPlayer_AnyTargetHeight_HopsAtMostOnceIn200Frames(float targetZ)
+        {
+            var a = new WispAnchor();
+            var target = P(0, 45, targetZ);
+            for (var i = 0; i < 200; i++)
+            {
+                a.Step(0.016f, P(0, 0, 0), target, true);
+            }
+
+            Assert.True(a.HopCount <= 1, "hops: " + a.HopCount);
+        }
+
+        [Fact]
+        public void FreshlyChosenAnchor_NeverTripsTheVerticalTrigger()
+        {
+            foreach (var z in new[] { -500f, -20f, 0f, 12f, 500f })
+            {
+                var player = P(0, 0, 0);
+                var target = P(0, 45, z);
+                var anchor = GuideMath.ChooseAnchor(player, target, true, out var final);
+                Assert.NotEqual(HopReason.Vertical, GuideMath.DecideHop(player, anchor, final, target, true, target, true));
+            }
+        }
+
+        [Fact]
+        public void NoTwoProximityStyleHops_WithinTheMinimumInterval()
+        {
+            var a = new WispAnchor();
+            var target = P(0, 400, 0);
+            var last = 0;
+            var lastFrame = -1000;
+            var y = 0f;
+            for (var i = 0; i < 2000; i++)
+            {
+                y += 0.4f; // running fast
+                a.Step(0.016f, P(0, y, 0), target, false);
+                if (a.HopCount != last)
+                {
+                    Assert.True((i - lastFrame) * 0.016f >= WispAnchor.MinHopIntervalSeconds - 0.02f || last == 0);
+                    last = a.HopCount;
+                    lastFrame = i;
+                }
+            }
+        }
 
         [Fact]
         public void Anchor_IsIdenticalFrameToFrame_WhileNotHopping()
@@ -223,6 +276,11 @@ namespace Wisp.Tests
         private static GuidePoint WalkTo(WispAnchor a, float y, GuidePoint target, float dt = 0.016f)
         {
             var p = P(0, 0, 0);
+            for (var i = 0; i < 6; i++)
+            {
+                a.Step(0.25f, p, target, false); // stand a while first: past the minimum hop interval
+            }
+
             for (var cy = 1f; cy <= y; cy += 1f)
             {
                 p = P(0, cy, 0);
@@ -362,6 +420,22 @@ namespace Wisp.Tests
             Assert.Equal(GuideMath.BaseHalfSize * 5f, GuideMath.QuadHalfSize(40f), 4);
             Assert.Equal(GuideMath.BaseHalfSize * GuideMath.MaxQuadScale, GuideMath.QuadHalfSize(500f), 4);
             Assert.True(GuideMath.QuadHalfSize(20f) < GuideMath.QuadHalfSize(30f));
+        }
+
+        [Fact]
+        public void LogGate_PassesFirstThenAtMostOncePerInterval()
+        {
+            var g = new LogGate(30.0);
+            var passes = 0;
+            for (var t = 0.0; t < 100.0; t += 0.016)
+            {
+                if (g.TryPass(t))
+                {
+                    passes++;
+                }
+            }
+
+            Assert.Equal(4, passes); // 0, 30, 60, 90
         }
 
         // ---- tick stats ----
