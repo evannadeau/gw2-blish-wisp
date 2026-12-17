@@ -181,6 +181,14 @@ in COMPLETED.md.*
 summarises the first three. The older "Core Tyria, second attempt" and "personal marker pack" entries that
 sat here duplicated the Core Tyria entry above and the marker-pack idea, and were removed 2026-09-21.*
 
+### Waypoint link for a target (added 2026-12-17)
+
+"Go to the nearest waypoint" for a targeted achievement, in the spirit of Bytex's WaypointPaste and
+TyriaSearch Blish modules (their READMEs: a hotkey whispers a waypoint chat link to yourself; an optional
+auto-click then clicks it once per keypress). Start with the low-risk step: copy the link to the clipboard.
+Any click automation waits until the operator has checked ArenaNet's rules on automated input, and stays one
+action per keypress, never a loop. Fold into the Pathing integration discussion.
+
 ## Performance / robustness
 
 - **Disk-persisted API cache, a follow-up from the Phase 23 session cache** (done; see
