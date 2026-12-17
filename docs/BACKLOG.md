@@ -90,9 +90,9 @@ Batch F, Batch E) are in COMPLETED.md.*
     cards, which show the shared distance text but no arrow yet.
   - **Status (0.10.0):** the Nearest strip and the Here-card arrow are gone; arrows stay on tracked items
     (Target List rows, the Inspector's Next line). A row's wisp icon, or the setting "Wisp guides to nearest
-    tracked objective", makes an in-world wisp lead to the objective (`src/Wisp/Guide`). Still to check in
-    game: the wisp's position and facing in world space, and how the smoothing feels while running, riding
-    and gliding. Later: an animated wavy tail on the wisp.
+    tracked objective", makes an in-world wisp lead to the objective (`src/Wisp/Guide`). 0.11.0: the wisp hangs at a fixed anchor and hops
+    (see "Wisp that follows the player: dropped" below). Still to check in game: jitter, anchor height on
+    mounts, hop feel. Later: an animated wavy tail on the wisp.
 
 - **Auto-size the Wisp window to its content (deferred out of Phase 42, 2026-09-13).** The brief asked
   for `CardGrid.ContentHeight`-driven sizing, so a short Here list opens without a dead band below it.
@@ -203,12 +203,12 @@ auto-click then clicks it once per keypress). Start with the low-risk step: copy
 Any click automation waits until the operator has checked ArenaNet's rules on automated input, and stays one
 action per keypress, never a loop. Fold into the Pathing integration discussion.
 
-### Whimsical guide mode: a wisp that stays just out of reach (added 2026-12-17)
+### Wisp that follows the player: dropped (2026-12-17)
 
-If smoothing (0.10.1) still leaves the in-world wisp jittery in game, an alternative guide mode: the wisp
-jumps about 50 m ahead toward the objective and stays just out of reach, instead of floating 1.75 m in front
-of you. At that distance small per-frame errors are far less visible, and it reads as playful rather than as
-a precise marker. Operator's idea. Could be a setting next to "Wisp guides to nearest tracked objective".
+A guide wisp that floats just ahead of the player was built in 0.10.0 and smoothed in 0.10.1, and still
+jittered in game (Mumble position arrives in tick-rate steps), so 0.11.0 replaced it with a fixed anchor that
+hops (the earlier "whimsical guide mode" idea, made the only mode). Not planned: following the player again.
+Deferred: a wavy tail for the wisp.
 
 ## Performance / robustness
 

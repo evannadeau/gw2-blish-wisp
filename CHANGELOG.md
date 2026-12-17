@@ -2,6 +2,22 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.11.0: the guide wisp hops between fixed points (2026-12-17)
+
+- **Changed:** the in-world wisp no longer follows you. It sits at a fixed point in the world, about 40 m
+  ahead toward the target and 4 m above your feet (clear of tall characters and mounts), and only bobs, so it
+  holds still like a pathing marker. When you get within 10 m of it, or the direction to the target changes
+  (new target, you circled round, you went up or down far, you teleported), it hops on to a new point with a
+  short eased flight, never twice within a second. Within 40 m of the target it hovers over the target, as before. It grows with distance so
+  it stays readable at 40 m. The gentle bob is unchanged.
+- **Why:** 0.10.1's per-frame extrapolation did not stop the jitter in game; Mumble delivers your position in
+  steps, so anything that follows it inherits them. A fixed point has nothing to jitter.
+- **Added:** the log gets "Wisp guide:" lines (anchor distance, hop count and reason, and the Mumble tick
+  interval min/mean/max over the last 5 s, at most every 30 s) to show whether any remaining jitter is bound
+  by the game's tick rate.
+- **Removed:** the position-following code (`WispFollower`, `PlayerMotion`) and its tests. Not yet confirmed in
+  game.
+
 ## Wisp 0.10.1: a steadier in-world wisp (2026-12-17)
 
 - **Fixed:** the in-world wisp jittered while you moved. Blish updates your position only when the game

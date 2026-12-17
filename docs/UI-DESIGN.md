@@ -271,12 +271,18 @@ the two places.
   and the in-world wisp (below) leads to that item's nearest remaining objective; click another row's to
   switch, the same one to stop. Lit blue while active, dim grey otherwise. Hidden for a locked item, for an
   area objective (no spot to lead to) and for a parent whose line is a hint.
-- **In-world wisp (0.10.0):** one camera-facing quad in Blish's world (`WispGuideEntity`, drawn with
-  `BasicEffect` through `GameService.Graphics.World.AddEntity`). It floats about 1.75 m ahead of the player
-  toward the target, at chest height, bobbing gently, and hovers at the target once within 3 m. Its position
-  is computed per frame in Render from the raw Mumble position extrapolated by the last tick-to-tick velocity
-  (`PlayerMotion`, 0.10.1, capped at 0.25 s) and smoothed with a frame-rate-independent exponential follow plus
-  a lag-cancelling velocity estimate (`WispFollower`, tested); the bearing is `DirectionMath`'s. The setting "Wisp guides to nearest tracked
+- **In-world wisp (0.10.0, anchored hop 0.11.0):** one camera-facing quad in Blish's world (`WispGuideEntity`,
+  drawn with `BasicEffect` through `GameService.Graphics.World.AddEntity`). It does not follow the player
+  (0.10.0 led 1.75 m ahead and 0.10.1 extrapolated the position per frame; both jittered, because Mumble
+  delivers the player's position in steps). It sits at a fixed world anchor 40 m along the bearing to the target,
+  4 m above the player's feet (tilted toward the target's height, at most 15 m), and only bobs (the 0.10.0
+  bob, unchanged). A target within 40 m gets a hover point 1.2 m over it instead; the anchor never overshoots.
+  It hops (a 0.4 s smoothstep flight, `WispAnchor`, tested) when the player comes within 10 m of the anchor, the
+  target changes, the anchor is more than 60 degrees off the bearing, more than 60 m away or more than 12 m
+  beyond the highest or lowest anchor it would choose (31 m from the player), with at least 1 s between hops (a new target excepted); a teleport or map change places it at once. The quad's size grows with distance
+  (1x within 8 m, up to 5x, so about 1.25 m half-width at 40 m) to stay readable. The bearing is
+  `DirectionMath`'s. The log carries "Wisp guide:" lines with anchor distance, hop count and Mumble tick
+  interval stats. The setting "Wisp guides to nearest tracked
   objective" (off by default) does the same for the nearest remaining objective across every tracked,
   unlocked item; a row icon wins while active. The entity exists only while guiding.
 - **Nearest strip: removed in 0.10.0.** It used to show the closest objective across all targets. The
