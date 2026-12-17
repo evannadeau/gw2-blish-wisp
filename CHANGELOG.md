@@ -2,6 +2,17 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.9.1: smooth direction arrow, arrow in the Inspector and cards, height only when it helps (2026-12-17)
+
+- **Changed:** the direction arrow now turns freely and follows your camera every frame instead of snapping to
+  eight directions (the snap looked jittery). Still a dot within 3 m, dimmer for wiki positions.
+- **Added:** the arrow also appears beside the Inspector's Next line and on Here cards.
+- **Changed:** "8 m up/down" is shown only when you are within 30 m of the objective and at least 5 m above or
+  below it, where it helps you find the spot; otherwise only the distance shows.
+- **Fixed:** the Nearest strip in the Target List no longer cuts off the distance ("Chicken Scramble · 2");
+  a long name is shortened with an ellipsis instead.
+- Direction code is adapted from Quarry PR #8 by Matsadura (MIT); see the README credits.
+
 ## Wisp 0.9.0: direction arrow in the Target List (2026-12-17)
 
 - **Added:** a small arrow beside the nearest-objective line in the Target List (each row, and the Nearest

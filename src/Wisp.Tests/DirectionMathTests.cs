@@ -98,45 +98,53 @@ namespace Wisp.Tests
             Assert.Equal(0f, b.CompassRadians);
         }
 
+        // 0.9.1: the arrow rotates freely, so the angle must come through exact, not snapped to a sector.
         [Theory]
-        [InlineData(0, 0)]
-        [InlineData(45, 1)]
-        [InlineData(90, 2)]
-        [InlineData(135, 3)]
-        [InlineData(180, 4)]
-        [InlineData(-135, 5)]
-        [InlineData(-90, 6)]
-        [InlineData(-45, 7)]
-        [InlineData(22, 0)]
-        [InlineData(23, 1)]
-        [InlineData(-22, 0)]
-        [InlineData(-23, 7)]
-        [InlineData(157, 3)]
-        [InlineData(158, 4)]
-        [InlineData(-157, 5)]
-        [InlineData(-158, 4)]
-        [InlineData(360, 0)]
-        [InlineData(-360, 0)]
-        public void Octant_SnapsToEightDirections(float degrees, int expected)
-            => Assert.Equal(expected, DirectionMath.Octant(degrees * Pi / 180f));
-
-        [Fact]
-        public void Octant_ExactBoundaryGoesClockwise()
+        [InlineData(0)]
+        [InlineData(7)]
+        [InlineData(10)]
+        [InlineData(23)]
+        [InlineData(61)]
+        [InlineData(-33)]
+        [InlineData(-120)]
+        [InlineData(170)]
+        public void RelativeAngle_IsExactNotQuantised(float degrees)
         {
-            Assert.Equal(1, DirectionMath.Octant((float)(Math.PI / 8.0) + 1e-6f));
-            Assert.Equal(0, DirectionMath.Octant(-(float)(Math.PI / 8.0) + 1e-6f));
+            var a = degrees * Pi / 180f;
+            var b = From(0, 1, (float)Math.Sin(a) * 50f, (float)Math.Cos(a) * 50f);
+            Assert.Equal(a, b.RelativeRadians, 4);
         }
 
         [Fact]
-        public void EndToEnd_EightTargetsAroundAPlayerFacingNorth_GiveEightOctants()
+        public void RelativeAngle_VariesSmoothlyAsTheCameraTurns()
         {
-            // Targets at compass 0, 45, 90 ... 315 degrees, 50 m out; player faces north.
-            for (var i = 0; i < 8; i++)
+            // One degree of camera turn moves the angle by one degree: no steps.
+            var previous = float.NaN;
+            for (var deg = 0; deg < 20; deg++)
             {
-                var a = i * Pi / 4f;
-                var b = From(0, 1, (float)Math.Sin(a) * 50f, (float)Math.Cos(a) * 50f);
-                Assert.Equal(i, DirectionMath.Octant(b.RelativeRadians));
+                var f = deg * Pi / 180f;
+                var b = DirectionMath.Compute(0, 0, 0, (float)Math.Sin(f), (float)Math.Cos(f), 0, 50, 0, false);
+
+                if (!float.IsNaN(previous))
+                {
+                    Assert.Equal(Pi / 180f, previous - b.RelativeRadians, 4);
+                }
+
+                previous = b.RelativeRadians;
             }
         }
+
+        [Theory]
+        [InlineData(10f, 8f, true)]
+        [InlineData(10f, -8f, true)]
+        [InlineData(30f, 5f, true)]
+        [InlineData(30f, -5f, true)]
+        [InlineData(30.1f, 8f, false)]
+        [InlineData(200f, 40f, false)]
+        [InlineData(10f, 4.9f, false)]
+        [InlineData(10f, -4.9f, false)]
+        [InlineData(10f, 0f, false)]
+        public void ShowHeight_OnlyWhenCloseAndOnAnotherLevel(float ground, float delta, bool expected)
+            => Assert.Equal(expected, DirectionMath.ShowHeight(ground, delta));
     }
 }

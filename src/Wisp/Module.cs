@@ -8,6 +8,7 @@ using Blish_HUD.Settings;
 using Wisp.Interfaces;
 using Wisp.Models;
 using Wisp.Services;
+using Wisp.UserInterface.Controls;
 using Wisp.UserInterface.Views;
 using Wisp.UserInterface.Windows;
 using Microsoft.Xna.Framework;
@@ -124,7 +125,10 @@ namespace Wisp
             this.hereInTargetList = settings.DefineSetting("HereInTargetList", true, () => "Show Here in the Target List", () => "Show the Here section at the bottom of the Target List. Turn off to keep it out of the way; Here is still in the main window's Here tab.");
 
 
-            this.showDirectionArrows = settings.DefineSetting("ShowDirectionArrows", true, () => "Show direction arrows", () => "Show a small arrow in the Target List pointing the way to the nearest objective, relative to where your camera looks. It snaps to eight directions, becomes a dot within 3 m, and is dimmer for wiki-sourced positions, which are only good to the ground plane. Areas (no exact spot) get no arrow.");
+            this.showDirectionArrows = settings.DefineSetting("ShowDirectionArrows", true, () => "Show direction arrows", () => "Show a small arrow (Target List, Inspector, Here cards) pointing the way to the nearest objective, relative to where your camera looks. It turns smoothly with the camera, becomes a dot within 3 m, and is dimmer for wiki-sourced positions, which are only good to the ground plane. Areas (no exact spot) get no arrow.");
+
+            BearingArrow.Enabled = this.showDirectionArrows.Value;
+            this.showDirectionArrows.SettingChanged += (s, e) => BearingArrow.Enabled = this.showDirectionArrows.Value;
 
             this.hereGuidanceFilter = settings.DefineSetting("HereGuidanceFilter", HereGuidanceFilter.Everything, () => "Here: minimum guidance", () => "Only list achievements this well guided on the current map. TaggedOnly = marker-pack objectives that disappear as you finish them; CoordinatesOrBetter = those plus wiki coordinates; AnyGuidance = anything with a route or an area; Everything = no filter.");
 

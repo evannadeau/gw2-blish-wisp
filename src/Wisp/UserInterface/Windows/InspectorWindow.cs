@@ -66,6 +66,8 @@ namespace Wisp.UserInterface.Windows
         // case where "Stop guiding" hides what the line shows.
         private bool nextLineIsUntaggedPin;
         private Label nextLabel;
+        private FlowPanel nextRow;
+        private BearingArrow nextArrow;
         private int? nextLineBitIndex;
         private double nextRefreshAccumulator;
         private const double NextRefreshIntervalSeconds = 1.0;
@@ -811,12 +813,15 @@ namespace Wisp.UserInterface.Windows
             UiStyle.ApplyShadow(label, UiStyle.NearDone);
         }
 
-        // Text only, no arrow here yet: the Next line is a wrapping label rebuilt once a second, and the
-        // Target List is where a live arrow earns its place first. Distance text is shared (DistanceText).
+        // An arrow beside the line, as in Quarry #8. The text is a wrapping label refreshed once a second; the
+        // arrow is its own control in a row with it, so a text refresh never touches it, and it repaints every
+        // frame (only its target is set at the refresh). Distance text is shared (DistanceText).
         private void BuildNextLine(int? bitIndex)
         {
             this.nextLineIsUntaggedPin = false;
             this.nextLabel = null;
+            this.nextRow = null;
+            this.nextArrow = null;
             this.nextLineBitIndex = bitIndex;
             this.nextRefreshAccumulator = 0;
 
@@ -830,9 +835,27 @@ namespace Wisp.UserInterface.Windows
             var contentWidth = (this.contentPanel.ContentRegion.Width - ContentScrollbarAllowance);
             var (text, hasTarget, tooltip) = this.ComputeNextLine(bitIndex);
 
-            this.nextLabel = new Label
+            // A flow row (arrow, then label) so the row grows with the wrapped label; Blish's flow skips the
+            // arrow while it is hidden, and the label takes the full width.
+            this.nextRow = new FlowPanel
             {
                 Parent = this.contentPanel,
+                Width = contentWidth,
+                FlowDirection = ControlFlowDirection.SingleLeftToRight,
+                ControlPadding = new Vector2(4, 0),
+                CanScroll = false,
+                HeightSizingMode = SizingMode.AutoSize,
+            };
+
+            this.nextArrow = new BearingArrow
+            {
+                Parent = this.nextRow,
+                Visible = false,
+            };
+
+            this.nextLabel = new Label
+            {
+                Parent = this.nextRow,
                 Text = text,
                 Font = UiStyle.BodyFont,
                 WrapText = true,
@@ -841,7 +864,39 @@ namespace Wisp.UserInterface.Windows
                 BasicTooltipText = tooltip,
             };
 
+            this.SetNextArrow(this.lastNextTarget);
+
             UiStyle.ApplyShadow(this.nextLabel, hasTarget ? UiStyle.TextPrimary : UiStyle.Rank);
+        }
+
+        private RemainingObjective lastNextTarget;
+
+        // Shows the arrow (and moves the label out of its way) when the line has a point to aim at.
+        private void SetNextArrow(RemainingObjective target)
+        {
+            if (this.nextArrow is null || this.nextLabel is null)
+            {
+                return;
+            }
+
+            var show = target != null && target.Precision != ObjectivePrecision.Area && BearingArrow.Enabled;
+
+            if (show)
+            {
+                this.nextArrow.SetTarget(target.Position, target.Precision == ObjectivePrecision.Exact, target.Precision != ObjectivePrecision.Exact);
+            }
+            else
+            {
+                this.nextArrow.ClearTarget();
+            }
+
+            this.nextArrow.Visible = show;
+            var width = this.nextRow.Width - (show ? BearingArrow.Side + 4 : 0);
+
+            if (this.nextLabel.Width != width)
+            {
+                this.nextLabel.Width = width;
+            }
         }
 
         // Sets nextLineIsUntaggedPin as a side effect; the text and whether there is a target come back.
@@ -863,6 +918,7 @@ namespace Wisp.UserInterface.Windows
                     : nearest.FirstOrDefault();
 
             this.nextLineIsUntaggedPin = !bitIndex.HasValue && target != null && target.Bit < 0;
+            this.lastNextTarget = null;
 
             if (unresolved)
             {
@@ -877,7 +933,8 @@ namespace Wisp.UserInterface.Windows
                 return (hint.Text, false, hint.Tooltip);
             }
 
-            return ($"{target.Name} · {DistanceText.Format(target, player.Z)}", true, null);
+            this.lastNextTarget = target;
+            return ($"{target.Name} · {DistanceText.Format(target, player)}", true, null);
         }
 
         // The Next line is a live distance: refresh it in place about once a second. A change in whether
@@ -915,6 +972,7 @@ namespace Wisp.UserInterface.Windows
             }
 
             this.nextLabel.BasicTooltipText = tooltip;
+            this.SetNextArrow(this.lastNextTarget);
         }
 
         // A parent achievement's children: unfinished first, each with its progress and an eye; a click on
