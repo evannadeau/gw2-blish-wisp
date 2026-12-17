@@ -2,6 +2,16 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.8.9: Story first, Closest to done tab, lock art, notification delay (2026-12-17)
+
+- **Changed:** the tabs are now Story, Here, Closest to done, All achievements, Settings, and the window opens
+  on Story. "Closest to done" is the old Anywhere list, moved out of Here into its own tab with the same
+  content, locked ones still last. Here now shows this map alone.
+- **Changed:** the lock is now a padlock picture drawn to match the game's own, on cards and on the Story tab.
+- **Added:** a setting, "Map-change notification delay (seconds)", 0 to 30, default 5. The map-change
+  notification waits that long so it doesn't land on top of the game's map-name text; 0 shows it at once. If
+  you change map again before it shows, or turn the notification off, it is dropped.
+
 ## Wisp 0.8.8: locked achievements move into Here and Anywhere (2026-12-17)
 
 - **Changed:** the Unavailable tab is gone. An achievement you can't start yet now lists at the bottom of
