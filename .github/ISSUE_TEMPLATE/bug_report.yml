@@ -1,14 +1,14 @@
 name: Bug report
-description: Something in Quarry isn't working the way it should.
+description: Something in Wisp isn't working the way it should.
 title: "[Bug]: "
 labels: ["bug", "needs-info"]
 body:
   - type: input
     id: module-version
     attributes:
-      label: Quarry version
-      description: Manage Modules → Quarry.
-      placeholder: e.g. 2.0.2
+      label: Wisp version
+      description: Manage Modules → Wisp.
+      placeholder: e.g. 0.8.6
     validations:
       required: true
   - type: input
@@ -29,8 +29,8 @@ body:
   - type: dropdown
     id: restarted
     attributes:
-      label: Did you fully restart Blish HUD after installing or updating Quarry?
-      description: Disabling and re-enabling Quarry in the module panel doesn't reload its code. Only a full restart does.
+      label: Did you fully restart Blish HUD after installing or updating Wisp?
+      description: Disabling and re-enabling Wisp in the module panel doesn't reload its code. Only a full restart does.
       options:
         - "Yes"
         - "No"
