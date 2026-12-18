@@ -2,6 +2,24 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.11.2: guide wisp position source, live A/B test (2026-12-17)
+
+- **Added:** a setting, "Guide wisp position source (test)", to switch live (no reload) which position of your
+  character the wisp is pinned to: `BlishSmoothed` (default, the 0.11.1 behaviour: Blish's moving average of
+  about 8 Mumble ticks), `GameRaw` (the game's position exactly as the last tick wrote it) or
+  `RawPlusPrediction` (raw, moved forward each frame by the speed seen between the last two ticks, capped at
+  0.25 s, speed dropped on a jump over 15 m or a tick gap under 2 ms or over 0.5 s; the `PlayerMotion` class
+  from 0.10.1, restored).
+- **Why:** the 0.11.1 wisp improved but was still jittery. Hypothesis: Blish's averaged position is out of
+  phase with the camera and character, which are not averaged. The raw modes convert the game's position with
+  the same axis swap Blish uses (Mumble Y up to Blish Z up). The 0.10.1 raw attempt skipped that swap, so it
+  never really ran raw.
+- **Log:** the "Wisp guide:" line (at most every 30 s) now names the source and gives the mean and max
+  per-frame change of (wisp - raw player position), in world metres and in screen pixels, over the last 5 s.
+  Smaller is steadier; compare the modes on the same walk.
+- **Diagnostic experiment:** once the steadiest mode is chosen, the others and the setting are removed.
+  Not tried: a camera-relative mode and a screen-locked 2D mode (see BACKLOG).
+
 ## Wisp 0.11.1: the guide wisp rides rigidly with you (2026-12-17)
 
 - **Changed:** the in-world wisp is pinned to your position each frame, like the markers in other Blish
