@@ -2,11 +2,28 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.11.3: camera-relative smoothing, Game raw default (2026-12-17)
+
+- **Changed:** "Guide wisp position source (test)" now defaults to `GameRaw` (the closest in the operator's
+  0.11.2 test). Settings already stored keep their value; only new or unset installs get the new default.
+- **Added:** setting "Guide wisp smoothing (ms)", 0 to 100 (steps of 5), default 35, read live every frame. The
+  wisp's offset from the camera (wisp - camera position, from the same camera sample that draws the frame) is
+  low-pass filtered with a time-based exponential (alpha = 1 - exp(-dt / tau), dt clamped to 0.1 s, so the
+  response is the same at 30, 60 or 144 fps) and the wisp is drawn at camera + filtered offset. The camera and
+  the player both step on Mumble ticks, so when the camera steps the wisp steps with it in the same frame and
+  only relative motion is smoothed. It wraps whichever position source is chosen; 0 bypasses it exactly (the
+  0.11.2 look). The filter snaps on the first frame, a source change, a map change or a player jump over 15 m,
+  and never trails more than 3 m behind. Pure class `CameraRelativeSmoother`, unit tested.
+- **Log:** the "Wisp guide:" line (at most every 30 s) now also gives the smoothing ms.
+- **Fixed (docs):** 0.11.2 said Blish averages about 8 Mumble ticks. It averages about 8 frames (one sample per
+  Update frame in an 8-of-12 ring buffer), and only when Blish's "smooth character position" is on, so
+  BlishSmoothed only differs from GameRaw then. Comments, tooltip and this changelog corrected.
+- **Not changed:** Quarry attribution (ArranPell's Quarry, PR #8 lineage).
+
 ## Wisp 0.11.2: guide wisp position source, live A/B test (2026-12-17)
 
 - **Added:** a setting, "Guide wisp position source (test)", to switch live (no reload) which position of your
-  character the wisp is pinned to: `BlishSmoothed` (default, the 0.11.1 behaviour: Blish's moving average of
-  about 8 Mumble ticks), `GameRaw` (the game's position exactly as the last tick wrote it) or
+  character the wisp is pinned to: `BlishSmoothed` (default in 0.11.2, the 0.11.1 behaviour: Blish's moving average, about 8 frames, see 0.11.3), `GameRaw` (the game's position exactly as the last tick wrote it) or
   `RawPlusPrediction` (raw, moved forward each frame by the speed seen between the last two ticks, capped at
   0.25 s, speed dropped on a jump over 15 m or a tick gap under 2 ms or over 0.5 s; the `PlayerMotion` class
   from 0.10.1, restored).
