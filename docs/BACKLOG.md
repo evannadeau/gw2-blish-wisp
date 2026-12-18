@@ -215,6 +215,12 @@ projection, so it is pinned rigidly to the player. 0.11.1 does that, with a fixe
 the offset with character size (no easy Mumble API for it; mounts are covered by `CurrentMount`).
 Deferred: a wavy tail for the wisp.
 
+0.11.2 is a diagnostic experiment: the setting "Guide wisp position source (test)" (BlishSmoothed, GameRaw,
+RawPlusPrediction) lets the operator A/B the position the wisp pins to in game. Once the steadiest is picked,
+remove the other modes, the setting, `PositionSourceResolver` and (if unused) `PlayerMotion`. Not built: a
+"camera-relative" mode (no clean definition) and a "screen-locked" 2D control mode (needs a new Control
+beside the 3D entity; revisit only if none of the three is steady).
+
 ## Performance / robustness
 
 - **Disk-persisted API cache, a follow-up from the Phase 23 session cache** (done; see

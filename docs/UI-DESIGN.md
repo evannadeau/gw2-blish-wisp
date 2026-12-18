@@ -281,7 +281,7 @@ the two places.
   continuous. Within 0.5 m of the target the last bearing is held. The quad is 0.5 m wide up close and grows
   with distance (1x within 3.5 m, at most 3x), about 0.7 m at 5 m. The bearing is plain ground geometry,
   the same direction `DirectionMath` gives the arrow. The log carries "Wisp guide:" lines (mount state,
-  lead distance and height, Mumble tick interval stats). The setting "Wisp guides to nearest tracked
+  position source, lead distance and height, Mumble tick interval stats, and the wisp's mean/max per-frame step against the raw player position in metres and pixels). The test setting "Guide wisp position source (test)" (0.11.2, an experiment, to be reduced to the winner) picks BlishSmoothed, GameRaw or RawPlusPrediction live. The setting "Wisp guides to nearest tracked
   objective" (off by default) does the same for the nearest remaining objective across every tracked,
   unlocked item; a row icon wins while active. The entity exists only while guiding.
 - **Nearest strip: removed in 0.10.0.** It used to show the closest objective across all targets. The

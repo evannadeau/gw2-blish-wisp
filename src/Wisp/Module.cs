@@ -50,6 +50,7 @@ namespace Wisp
         private SettingEntry<bool> hereInTargetList;
         private SettingEntry<bool> showDirectionArrows;
         private SettingEntry<bool> guideToNearest;
+        private SettingEntry<Wisp.Guide.PositionSource> guidePositionSource;
         private Wisp.Guide.WispGuideService guideService;
         private SettingEntry<bool> escClosesInspector;
         private SettingEntry<HereGuidanceFilter> hereGuidanceFilter;
@@ -133,6 +134,8 @@ namespace Wisp
             this.showDirectionArrows.SettingChanged += (s, e) => BearingArrow.Enabled = this.showDirectionArrows.Value;
 
             this.guideToNearest = settings.DefineSetting("GuideToNearest", false, () => "Wisp guides to nearest tracked objective", () => "A small blue wisp floats ahead of you in the world and leads the way to the nearest remaining objective across everything you track (locked items and objectives with no exact spot are skipped). Off by default. A Target List row's wisp icon overrides this while it is on.");
+
+            this.guidePositionSource = settings.DefineSetting("GuidePositionSource", Wisp.Guide.PositionSource.BlishSmoothed, () => "Guide wisp position source (test)", () => "Which position of your character the guide wisp follows. This is a test: try each while walking and running and see which looks steadiest. BlishSmoothed = Blish's averaged position (the current default). GameRaw = the game's exact position, no averaging. RawPlusPrediction = the game's exact position, moved forward each frame by your speed so it also moves between the game's updates. Changes apply instantly. The game log (Blish's log folder, 'Wisp guide:' lines) records how steady each one was.");
 
             this.hereGuidanceFilter = settings.DefineSetting("HereGuidanceFilter", HereGuidanceFilter.Everything, () => "Here: minimum guidance", () => "Only list achievements this well guided on the current map. TaggedOnly = marker-pack objectives that disappear as you finish them; CoordinatesOrBetter = those plus wiki coordinates; AnyGuidance = anything with a route or an area; Everything = no filter.");
 
@@ -598,6 +601,7 @@ namespace Wisp
                 this.dependencyInjectionContainer.ObjectiveHintService,
                 this.dependencyInjectionContainer.TextureService,
                 this.guideToNearest,
+                this.guidePositionSource,
                 this.logger);
 
             Wisp.Services.AchievementLock.Icon = this.dependencyInjectionContainer.TextureService.GetRefTexture("lock.png");

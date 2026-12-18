@@ -5,6 +5,7 @@ using System.Diagnostics;
 using Blish_HUD;
 using Blish_HUD.Content;
 using Blish_HUD.Entities;
+using Blish_HUD.Settings;
 using Gw2Sharp.Models;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -31,6 +32,11 @@ namespace Wisp.Guide
         private readonly LeadDirection direction = new LeadDirection();
         private readonly TickIntervalStats tickStats = new TickIntervalStats();
         private readonly Stopwatch stopwatch = Stopwatch.StartNew();
+        private readonly SettingEntry<PositionSource> positionSource;
+        private readonly PositionSourceResolver resolver = new PositionSourceResolver();
+        private readonly RelativeStepStats worldSteps = new RelativeStepStats();
+        private readonly RelativeStepStats screenSteps = new RelativeStepStats();
+        private PositionSource lastSource = PositionSource.BlishSmoothed;
 
         private BasicEffect effect;
         private bool hasTarget;
@@ -43,9 +49,10 @@ namespace Wisp.Guide
         private readonly LogGate logGate = new LogGate(LogEverySeconds);
         private float drawOrder;
 
-        public WispGuideEntity(AsyncTexture2D texture)
+        public WispGuideEntity(AsyncTexture2D texture, SettingEntry<PositionSource> positionSource)
         {
             this.texture = texture;
+            this.positionSource = positionSource;
         }
 
         public float DrawOrder => this.drawOrder;
@@ -101,6 +108,9 @@ namespace Wisp.Guide
                 // Out of sight: forget the held direction and the stats window.
                 this.direction.Reset();
                 this.tickStats.Reset();
+                this.resolver.Reset();
+                this.worldSteps.Reset();
+                this.screenSteps.Reset();
                 this.lastRenderSeconds = -1;
                 this.logGate.Reset();
                 return;
@@ -139,16 +149,29 @@ namespace Wisp.Guide
 
             this.tickStats.Observe(now, (int)mumble.RawClient.Tick);
 
-            // The wisp is pinned to Blish's own smoothed player position (the one the camera is paired with in
-            // Blish's own modules): no follower, no prediction. It moves exactly as smoothly as the player.
+            // The wisp is pinned rigidly to one of three player positions (0.11.2 live A/B test, the setting is
+            // read every frame): Blish's smoothed one, the game's raw one, or raw plus per-frame prediction.
+            // The raw one needs the same axis swap Blish applies (MumbleSpace).
+            var source = this.positionSource != null ? this.positionSource.Value : PositionSource.BlishSmoothed;
+            if (source != this.lastSource)
+            {
+                this.lastSource = source;
+                this.worldSteps.Reset();
+                this.screenSteps.Reset();
+            }
+
             var pp = mumble.PlayerCharacter.Position;
-            var player = new GuidePoint(pp.X, pp.Y, pp.Z);
+            var smoothed = new GuidePoint(pp.X, pp.Y, pp.Z);
+            var rawMumble = mumble.RawClient.AvatarPosition;
+            var raw = MumbleSpace.ToWorld(rawMumble.X, rawMumble.Y, rawMumble.Z);
+            var player = this.resolver.Resolve(source, smoothed, raw, now, (int)mumble.RawClient.Tick, (float)mumble.TimeSinceTick.TotalSeconds);
             var mounted = mumble.PlayerCharacter.CurrentMount != MountType.None;
 
             this.direction.Update(player, this.target, out var dirX, out var dirY);
             var p = GuideMath.Position(player, this.target, this.heightKnown, mounted, dirX, dirY, (float)(this.clock * GuideMath.BobRadiansPerSecond));
             var position = new Vector3(p.X, p.Y, p.Z);
-            this.LogDiagnostics(now, mounted);
+            this.ObserveSteps(graphicsDevice, now, position, raw, view, projection);
+            this.LogDiagnostics(now, mounted, source);
 
             // Camera-facing quad axes: right = Cross(fwd, Z), up = Cross(right, fwd) (same as Blish's own camera up).
             Vector3 cr = Vector3.Cross(camFwd, Vector3.Backward);
@@ -196,20 +219,53 @@ namespace Wisp.Guide
             }
         }
 
+        // Smoothness metric, the same for every source so the modes compare. The reference is the game's raw
+        // player position (where the character model is drawn). Each frame we take d = wispPosition - rawPlayer
+        // and record |d - dPreviousFrame|: in world metres, and in screen pixels after projecting both points
+        // with the camera. A wisp that rides rigidly with the character reads ~0 (the bob adds about 0.001 m per
+        // frame); a source out of phase with the character wobbles against it and the step grows.
+        private void ObserveSteps(GraphicsDevice device, double now, Vector3 wisp, GuidePoint raw, Matrix view, Matrix projection)
+        {
+            var rawV = new Vector3(raw.X, raw.Y, raw.Z);
+            var d = wisp - rawV;
+            this.worldSteps.Observe(now, d.X, d.Y, d.Z);
+
+            var vp = device.Viewport;
+            var a = vp.Project(wisp, projection, view, Matrix.Identity);
+            var b = vp.Project(rawV, projection, view, Matrix.Identity);
+            if (a.Z > 1f || a.Z < 0f || b.Z > 1f || b.Z < 0f)
+            {
+                this.screenSteps.Break(); // behind the camera: no meaningful pixel
+                return;
+            }
+
+            this.screenSteps.Observe(now, a.X - b.X, a.Y - b.Y, 0f);
+        }
+
         // "Wisp guide:" line: on the first frame and then at most every LogEverySeconds, with the Mumble tick
         // interval stats, so the log shows whether jitter is bound by the game's tick rate.
-        private void LogDiagnostics(double now, bool mounted)
+        private void LogDiagnostics(double now, bool mounted, PositionSource source)
         {
             if (!this.logGate.TryPass(now))
             {
                 return;
             }
 
-            var line = "Wisp guide: mounted " + mounted + ", ahead " + GuideMath.Ahead(mounted).ToString("F0") + " m, height "
+            var line = "Wisp guide: source " + source + ", mounted " + mounted + ", ahead " + GuideMath.Ahead(mounted).ToString("F0") + " m, height "
                 + GuideMath.Height(mounted).ToString("F0") + " m";
             if (this.tickStats.TryGet(now, out var min, out var mean, out var max))
             {
                 line += ", Mumble tick interval ms min/mean/max " + min.ToString("F1") + "/" + mean.ToString("F1") + "/" + max.ToString("F1") + " over " + TickIntervalStats.WindowSeconds.ToString("F0") + " s";
+            }
+
+            if (this.worldSteps.TryGet(now, out var wMean, out var wMax))
+            {
+                line += ", wisp step vs player per frame (world m) mean/max " + wMean.ToString("F4") + "/" + wMax.ToString("F4");
+            }
+
+            if (this.screenSteps.TryGet(now, out var sMean, out var sMax))
+            {
+                line += ", (screen px) mean/max " + sMean.ToString("F2") + "/" + sMax.ToString("F2");
             }
 
             Logger.Info(line);

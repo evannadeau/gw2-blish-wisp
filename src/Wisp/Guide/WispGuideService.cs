@@ -23,6 +23,7 @@ namespace Wisp.Guide
         private readonly IObjectiveHintService objectiveHintService;
         private readonly ITextureService textureService;
         private readonly SettingEntry<bool> followNearest;
+        private readonly SettingEntry<PositionSource> positionSource;
         private readonly Logger logger;
 
         private WispGuideEntity entity;
@@ -39,6 +40,7 @@ namespace Wisp.Guide
             IObjectiveHintService objectiveHintService,
             ITextureService textureService,
             SettingEntry<bool> followNearest,
+            SettingEntry<PositionSource> positionSource,
             Logger logger)
         {
             this.nearestObjectiveService = nearestObjectiveService;
@@ -48,6 +50,7 @@ namespace Wisp.Guide
             this.objectiveHintService = objectiveHintService;
             this.textureService = textureService;
             this.followNearest = followNearest;
+            this.positionSource = positionSource;
             this.logger = logger;
 
             this.trackerService.AchievementUntracked += this.TrackerService_AchievementUntracked;
@@ -122,7 +125,7 @@ namespace Wisp.Guide
 
             if (this.entity is null)
             {
-                this.entity = new WispGuideEntity(this.textureService.GetRefTexture(IconFile));
+                this.entity = new WispGuideEntity(this.textureService.GetRefTexture(IconFile), this.positionSource);
                 GameService.Graphics.World.AddEntity(this.entity);
                 this.logger.Info("Wisp guide: entity added");
             }
