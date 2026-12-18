@@ -1,14 +1,12 @@
-// The pure part of the screen-space wisp (0.12.0): where it sits inside its box, how big it is, and how it
+// The pure part of the screen-space wisp (0.12.0, radar since 0.12.2): where it sits inside its box, how big it is, and how it
 // is eased toward that every render frame. No Blish or MonoGame types (plain floats), so the test project
 // compiles this file directly.
 //
-// The box is a window onto the target's direction in camera space. Horizontal angle = ground bearing to the
-// target minus camera yaw (DirectionMath.RelativeRadians, the arrows' angle). Vertical angle = elevation from
-// the player to the target (height difference over ground distance) minus camera pitch. The wisp is a compass
-// dot: it sits at the direction of that (horizontal, vertical) pair round the box centre, at a radius that
-// grows with the angle off-axis and pins at the box edge (0.12.1: edge at 20 degrees, so a modest turn swings
-// it far). Looking up moves the wisp down, turning right moves it left, and aiming straight at the target
-// puts it in the centre.
+// The wisp is a radar of the ground bearing relative to the camera (0.12.2). rel = ground bearing to the
+// target minus camera yaw (DirectionMath.RelativeRadians, the arrows' angle), in (-pi, pi]: dead ahead sits in
+// the centre, 90 degrees right/left on the right/left edge, directly behind at the bottom edge. Elevation and
+// camera pitch only add a small secondary nudge, and only for a target whose height is known, so a camera that
+// is normally pitched down cannot bias the dot upward.
 //
 // Why a screen wisp: the world wisp is a 3D object positioned from Mumble data that only changes on the
 // game's ticks, so any residual step shows as jitter in the world. Here the camera input still steps, but the
@@ -56,12 +54,12 @@ namespace Wisp.Guide
         // Within this ground distance the target counts as reached: the wisp sits in the centre and pulses.
         public const float SettleGroundMetres = 3f;
 
-        // The wisp sits on a compass dot: its angle round the box centre is the direction of the target in
-        // camera space, its radius grows with the angle off-axis and reaches the box edge at this many radians
-        // (about 20 degrees); beyond that the wisp
-        // pins at the edge and shrinks (PinnedSizeFactor) to say it is off-axis.
-        public const float HalfWindowRadians = 0.35f;
-        public const float PinnedSizeFactor = 0.75f;
+        // The vertical nudge (elevation minus camera pitch, known heights only) is at most this fraction of
+        // the box half-size, reached at VerticalFullRadians; the wisp shrinks by BehindSizeFactor when the
+        // target is behind (more than 90 degrees off).
+        public const float VerticalNudgeFraction = 0.25f;
+        public const float VerticalFullRadians = 0.7f;
+        public const float BehindSizeFactor = 0.75f;
 
         // Size grows as the target gets nearer, linear in distance between these, as a fraction of the screen height (times the size % setting).
         public const float NearMetres = 5f;
@@ -113,29 +111,41 @@ namespace Wisp.Guide
         }
 
         // Elevation of the target seen from the player: positive = the target is above. 0 when the height is
-        // not known (a wiki ground coordinate): then only the camera pitch moves the wisp vertically.
+        // not known (a wiki ground coordinate); callers pass no vertical term then.
         public static float Elevation(float groundMetres, float? heightDelta)
             => heightDelta.HasValue ? (float)Math.Atan2(heightDelta.Value, Math.Max(groundMetres, 0.001f)) : 0f;
 
-        // The unsmoothed offset from the box centre. horizontalRadians: target bearing minus camera yaw,
-        // positive = target to the right. verticalRadians: target elevation minus camera pitch, positive =
-        // target above where the camera looks. pinned: an axis hit the box edge.
-        public static void DesiredOffset(float horizontalRadians, float verticalRadians, float boxPx, out float x, out float y, out bool pinned)
+        // The unsmoothed offset from the box centre. relativeRadians: ground bearing minus camera yaw,
+        // positive = target to the right. x = sin(rel) (0 ahead, the side edge at 90, back to 0 behind) and
+        // y = max(0, -cos(rel)) down (0 up to 90 degrees, the bottom edge directly behind), so the distance
+        // from the centre only grows with |rel| and reaches the edge at 90 degrees, sweeping round the bottom
+        // to 180. verticalRadians: elevation minus camera pitch, or null when the target's height is unknown
+        // (then no vertical term at all); positive = target above where the camera looks, nudging the dot up.
+        // behind: more than 90 degrees off.
+        public static void DesiredOffset(float relativeRadians, float? verticalRadians, float boxPx, out float x, out float y, out bool behind)
         {
             var half = boxPx * 0.5f;
-            var off = (float)Math.Sqrt((horizontalRadians * horizontalRadians) + (verticalRadians * verticalRadians));
-            pinned = off > HalfWindowRadians;
-            if (off < 1e-6f)
+            var rel = relativeRadians;
+            behind = Math.Abs(rel) > (float)(Math.PI / 2.0);
+            var px = (float)Math.Sin(rel);
+            var py = Math.Max(0f, -(float)Math.Cos(rel));
+
+            if (verticalRadians.HasValue)
             {
-                x = 0f;
-                y = 0f;
-                return;
+                var v = Math.Max(-1f, Math.Min(1f, verticalRadians.Value / VerticalFullRadians));
+                py -= v * VerticalNudgeFraction;
             }
 
-            // Direction round the centre (0 = up, clockwise) at a radius that grows with the angle off-axis.
-            var radius = Math.Min(1f, off / HalfWindowRadians) * half;
-            x = (horizontalRadians / off) * radius;
-            y = -(verticalRadians / off) * radius;
+            // Stay inside the circle of the box.
+            var len = (float)Math.Sqrt((px * px) + (py * py));
+            if (len > 1f)
+            {
+                px /= len;
+                py /= len;
+            }
+
+            x = px * half;
+            y = py * half;
         }
 
         private static float Clamp01(float v) => v < 0f ? 0f : (v > 1f ? 1f : v);
@@ -152,7 +162,7 @@ namespace Wisp.Guide
 
         public void Reset() => this.primed = false;
 
-        public ScreenWispFrame Update(float dt, float smoothingMs, float horizontalRadians, float verticalRadians, float groundMetres, float distanceMetres, bool arrived, float boxPx, float spriteBasisPx)
+        public ScreenWispFrame Update(float dt, float smoothingMs, float relativeRadians, float? verticalRadians, float groundMetres, float distanceMetres, bool arrived, float boxPx, float spriteBasisPx)
         {
             dt = Math.Min(ScreenWispMath.MaxDtSeconds, Math.Max(0f, dt));
             this.clock += dt;
@@ -162,10 +172,10 @@ namespace Wisp.Guide
             var pinned = false;
             if (!arrived)
             {
-                ScreenWispMath.DesiredOffset(horizontalRadians, verticalRadians, boxPx, out tx, out ty, out pinned);
+                ScreenWispMath.DesiredOffset(relativeRadians, verticalRadians, boxPx, out tx, out ty, out pinned);
             }
 
-            var tSize = ScreenWispMath.SizeFor(distanceMetres, spriteBasisPx) * (pinned ? ScreenWispMath.PinnedSizeFactor : 1f);
+            var tSize = ScreenWispMath.SizeFor(distanceMetres, spriteBasisPx) * (pinned ? ScreenWispMath.BehindSizeFactor : 1f);
 
             if (!this.primed || smoothingMs <= 0f)
             {

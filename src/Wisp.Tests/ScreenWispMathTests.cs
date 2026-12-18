@@ -11,15 +11,15 @@ namespace Wisp.Tests
         private const float Box = 200f;
         private const float Basis = 1000f;
 
-        // Steady-state wisp offset for a camera (yaw radians clockwise from north, pitch radians up) and a
-        // target at (tx, ty, tz) seen from the origin, through the same maths the control uses.
+        // Steady-state wisp for a camera (yaw radians clockwise from north, pitch radians up) and a target at
+        // (tx, ty, tz) seen from the origin, through the same maths the control uses.
         private static (float X, float Y, float Size) Settled(double yaw, double pitch, float tx, float ty, float tz, bool heightKnown = true)
         {
             var fx = (float)(Math.Sin(yaw) * Math.Cos(pitch));
             var fy = (float)(Math.Cos(yaw) * Math.Cos(pitch));
             var fz = (float)Math.Sin(pitch);
             var b = DirectionMath.Compute(0f, 0f, 0f, fx, fy, tx, ty, tz, heightKnown);
-            var v = ScreenWispMath.Elevation(b.GroundMetres, b.HeightDelta) - ScreenWispMath.CameraPitch(fx, fy, fz);
+            float? v = b.HeightDelta.HasValue ? ScreenWispMath.Elevation(b.GroundMetres, b.HeightDelta) - ScreenWispMath.CameraPitch(fx, fy, fz) : (float?)null;
             var m = new ScreenWispMotion();
             ScreenWispFrame f = default;
             for (var i = 0; i < 5; i++)
@@ -28,6 +28,12 @@ namespace Wisp.Tests
             }
 
             return (f.OffsetX, f.OffsetY, f.SizePx);
+        }
+
+        private static (float X, float Y) Pos(float relDegrees, float? vertical = null)
+        {
+            ScreenWispMath.DesiredOffset(relDegrees * (float)Math.PI / 180f, vertical, Box, out var x, out var y, out _);
+            return (x, y);
         }
 
         [Fact]
@@ -39,94 +45,120 @@ namespace Wisp.Tests
         }
 
         [Fact]
-        public void AimedStraightAtTarget_SitsCentre()
+        public void Ahead_IsCentre()
         {
-            // Target 40 m north, 20 m up (elevation atan(20/40)); camera yawed 0 and pitched to the same elevation.
-            var elev = Math.Atan2(20.0, 40.0);
-            var s = Settled(0, elev, 0f, 40f, 20f);
-            Assert.Equal(0f, s.X, 2);
-            Assert.True(Math.Abs(s.Y) < Box * 0.04f, "only the bob remains: " + s.Y); // bob is 3% of the box
+            var p = Pos(0f);
+            Assert.Equal(0f, p.X, 3);
+            Assert.Equal(0f, p.Y, 3);
         }
 
         [Fact]
-        public void YawRight_MovesWispLeft()
+        public void Right_And_Left_AreTheSideEdges()
         {
-            var ahead = Settled(0, 0, 0f, 50f, 0f).X;
-            var yawedRight = Settled(0.3, 0, 0f, 50f, 0f).X;
-            Assert.Equal(0f, ahead, 2);
-            Assert.True(yawedRight < ahead - 10f);
+            var r = Pos(90f);
+            var l = Pos(-90f);
+            Assert.Equal(Box * 0.5f, r.X, 2);
+            Assert.Equal(0f, r.Y, 2);
+            Assert.Equal(-Box * 0.5f, l.X, 2);
+            Assert.Equal(0f, l.Y, 2);
         }
 
         [Fact]
-        public void PitchUp_MovesWispDown_PitchDown_MovesItUp()
+        public void Behind_IsBottomEdge()
         {
-            var level = Settled(0, 0, 0f, 50f, 0f).Y;
-            var up = Settled(0, 0.3, 0f, 50f, 0f).Y;
-            var down = Settled(0, -0.3, 0f, 50f, 0f).Y;
-            Assert.True(up > level + 10f); // screen Y grows downward
-            Assert.True(down < level - 10f);
+            foreach (var deg in new[] { 180f, -180f })
+            {
+                var p = Pos(deg);
+                Assert.Equal(0f, p.X, 2);
+                Assert.Equal(Box * 0.5f, p.Y, 2);
+            }
+
+            // Behind-right sits lower right, never above the centre.
+            var br = Pos(135f);
+            Assert.True(br.X > 0f && br.Y > 0f);
         }
 
         [Fact]
-        public void TargetAbove_SitsHigher_ThanTargetBelow()
+        public void Distance_FromCentre_IsMonotonicInOffAxisAngle_ReachingTheEdge()
         {
-            Assert.True(Settled(0, 0, 0f, 40f, 15f).Y < Settled(0, 0, 0f, 40f, -15f).Y);
+            var last = -1f;
+            for (var deg = 0; deg <= 180; deg += 5)
+            {
+                var p = Pos(deg);
+                var r = (float)Math.Sqrt((p.X * p.X) + (p.Y * p.Y));
+                Assert.True(r >= last - 0.001f, "radius fell at " + deg);
+                Assert.True(r <= (Box * 0.5f) + 0.001f);
+                last = r;
+            }
+
+            Assert.Equal(Box * 0.5f, last, 2);
+            Assert.True(Pos(30f).X > Box * 0.2f); // a modest turn swings it clearly
+        }
+
+        [Fact]
+        public void MirrorSymmetry_LeftIsRightMirrored()
+        {
+            for (var deg = 0; deg <= 180; deg += 15)
+            {
+                Assert.Equal(-Pos(deg).X, Pos(-deg).X, 3);
+                Assert.Equal(Pos(deg).Y, Pos(-deg).Y, 3);
+            }
+        }
+
+        [Theory]
+        [InlineData(-0.5)]
+        [InlineData(-0.2)]
+        [InlineData(0.0)]
+        [InlineData(0.4)]
+        public void UnknownHeight_CameraPitch_NeverMovesTheWisp(double pitch)
+        {
+            // Pitched-down cameras must not bias the dot upward: with no known height there is no vertical term.
+            var level = Settled(0.8, 0.0, 30f, 40f, 0f, false);
+            var tilted = Settled(0.8, pitch, 30f, 40f, 0f, false);
+            Assert.Equal(level.X, tilted.X, 2);
+            Assert.Equal(level.Y, tilted.Y, 2);
+            Assert.True(Pos(0f, null).Y >= 0f);
+        }
+
+        [Fact]
+        public void YawRight_MovesWispLeft_TurningAwayFromTarget_MovesItDown()
+        {
+            Assert.True(Settled(0.3, 0, 0f, 50f, 0f, false).X < Settled(0, 0, 0f, 50f, 0f, false).X - 10f);
+            // Target 50 m north: facing south puts it behind, so at the bottom.
+            Assert.True(Settled(Math.PI, 0, 0f, 50f, 0f, false).Y > Box * 0.4f);
         }
 
         [Fact]
         public void TargetToTheRight_IsRight()
-            => Assert.True(Settled(0, 0, 50f, 0f, 0f).X > 10f);
+            => Assert.True(Settled(0, 0, 50f, 0f, 0f, false).X > Box * 0.4f);
 
         [Fact]
-        public void UnknownHeight_PitchStillMovesVertical_YawStillHorizontal()
+        public void KnownHeight_NudgesSmallAndSigned()
         {
-            Assert.True(Settled(0, 0.3, 0f, 50f, 0f, false).Y > Settled(0, 0, 0f, 50f, 0f, false).Y);
+            var level = Pos(0f, 0f);
+            var up = Pos(0f, 0.7f);   // target well above the camera aim
+            var down = Pos(0f, -0.7f);
+            Assert.True(up.Y < level.Y && down.Y > level.Y);
+            Assert.True(Math.Abs(up.Y) <= Box * 0.5f * ScreenWispMath.VerticalNudgeFraction + 0.01f);
+            Assert.True(Math.Abs(down.Y) <= Box * 0.5f * ScreenWispMath.VerticalNudgeFraction + 0.01f);
         }
 
         [Fact]
-        public void Clamp_PinsAtBoxEdge_AndShrinks()
+        public void KnownHeight_AimedStraightAtTarget_SitsCentre()
         {
-            ScreenWispMath.DesiredOffset(0.2f, 0f, Box, out var x0, out _, out var p0);
-            Assert.False(p0);
-            Assert.True(x0 < Box * 0.5f);
-
-            ScreenWispMath.DesiredOffset(3f, 0f, Box, out var x, out var y, out var pinned);
-            Assert.True(pinned);
-            Assert.Equal(Box * 0.5f, x, 3);
-            ScreenWispMath.DesiredOffset(0f, 2f, Box, out _, out y, out _);
-            Assert.Equal(-Box * 0.5f, y, 3);
-            ScreenWispMath.DesiredOffset(0f, -2f, Box, out _, out y, out _);
-            Assert.Equal(Box * 0.5f, y, 3);
-
-            var inside = Settled(0, 0, 0f, 50f, 0f).Size;
-            var pinnedSize = Settled(2.0, 0, 0f, 50f, 0f).Size;
-            Assert.True(pinnedSize < inside);
+            var elev = Math.Atan2(20.0, 40.0);
+            var s = Settled(0, elev, 0f, 40f, 20f);
+            Assert.Equal(0f, s.X, 2);
+            Assert.True(Math.Abs(s.Y) < Box * 0.02f, "only the bob remains: " + s.Y);
         }
 
         [Fact]
-        public void Orbit_AngleFollowsDirection_RadiusGrowsWithOffAxis()
-        {
-            // Target up-right of the camera aim: wisp up-right of centre, on the line between the two angles.
-            ScreenWispMath.DesiredOffset(0.1f, 0.1f, Box, out var x, out var y, out _);
-            Assert.True(x > 0f && y < 0f);
-            Assert.Equal(x, -y, 3);
-            // Same direction, further off-axis: further out, same angle.
-            ScreenWispMath.DesiredOffset(0.2f, 0.2f, Box, out var x2, out var y2, out _);
-            Assert.True(x2 > x);
-            Assert.Equal(x2, -y2, 3);
-            // Never beyond the circle of the box edge.
-            ScreenWispMath.DesiredOffset(2f, 2f, Box, out var x3, out var y3, out var pinned);
-            Assert.True(pinned);
-            Assert.Equal(Box * 0.5f, (float)Math.Sqrt((x3 * x3) + (y3 * y3)), 2);
-        }
+        public void KnownHeight_PitchUp_MovesWispDown()
+            => Assert.True(Settled(0, 0.3, 0f, 40f, 15f).Y > Settled(0, 0, 0f, 40f, 15f).Y);
 
         [Fact]
-        public void ModestTurn_SwingsFar()
-        {
-            // 10 degrees off-axis moves it about half way to the edge.
-            ScreenWispMath.DesiredOffset(0.1745f, 0f, 500f, out var x, out _, out _);
-            Assert.True(x > 100f);
-        }
+        public void Behind_ShrinksTheWisp()
+            => Assert.True(Settled(Math.PI, 0, 0f, 50f, 0f, false).Size < Settled(0, 0, 0f, 50f, 0f, false).Size);
 
         [Fact]
         public void NeverLeavesTheBox()
@@ -136,8 +168,7 @@ namespace Wisp.Tests
                 for (var pitch = -1.4; pitch <= 1.4; pitch += 0.35)
                 {
                     var s = Settled(yaw, pitch, 30f, 20f, 40f);
-                    Assert.True(Math.Abs(s.X) <= Box * 0.5f + 0.01f);
-                    Assert.True(Math.Abs(s.Y) <= (Box * 0.5f) + (Box * ScreenWispMath.BobAmplitudeFraction) + 0.01f);
+                    Assert.True(Math.Sqrt((s.X * s.X) + (s.Y * s.Y)) <= (Box * 0.5f) + (Box * ScreenWispMath.BobAmplitudeFraction) + 0.01f);
                 }
             }
         }
@@ -186,13 +217,13 @@ namespace Wisp.Tests
     public class ScreenWispMotionTests
     {
         private static ScreenWispFrame Step(ScreenWispMotion m, float dt, float h, float smoothMs = 140f)
-            => m.Update(dt, smoothMs, h, 0f, 50f, 50f, false, 200f, 1000f);
+            => m.Update(dt, smoothMs, h, null, 50f, 50f, false, 200f, 1000f);
 
         [Fact]
         public void FirstFrame_SnapsToTarget()
         {
             var m = new ScreenWispMotion();
-            ScreenWispMath.DesiredOffset(0.3f, 0f, 200f, out var x, out _, out _);
+            ScreenWispMath.DesiredOffset(0.3f, null, 200f, out var x, out _, out _);
             Assert.Equal(x, Step(m, 0.016f, 0.3f).OffsetX, 3);
         }
 
@@ -201,7 +232,7 @@ namespace Wisp.Tests
         {
             var m = new ScreenWispMotion();
             Step(m, 0.016f, 0f);
-            ScreenWispMath.DesiredOffset(0.5f, 0f, 200f, out var goal, out _, out _);
+            ScreenWispMath.DesiredOffset(0.5f, null, 200f, out var goal, out _, out _);
             var first = Step(m, 0.016f, 0.5f).OffsetX;
             Assert.True(first > 0f && first < goal * 0.5f);
             ScreenWispFrame last = default;
@@ -218,7 +249,7 @@ namespace Wisp.Tests
         {
             var m = new ScreenWispMotion();
             Step(m, 0.016f, 0f, 0f);
-            ScreenWispMath.DesiredOffset(0.5f, 0f, 200f, out var goal, out _, out _);
+            ScreenWispMath.DesiredOffset(0.5f, null, 200f, out var goal, out _, out _);
             Assert.Equal(goal, Step(m, 0.016f, 0.5f, 0f).OffsetX, 3);
         }
 
@@ -226,14 +257,14 @@ namespace Wisp.Tests
         public void Arrived_MovesFromAwayToCentre_AndPulses()
         {
             var m = new ScreenWispMotion();
-            var away = m.Update(0.016f, 140f, 0.3f, 0f, 50f, 50f, false, 200f, 1000f);
+            var away = m.Update(0.016f, 140f, 1.2f, null, 50f, 50f, false, 200f, 1000f);
             Assert.True(away.OffsetX > 50f);
 
             ScreenWispFrame f = default;
             var sizes = new System.Collections.Generic.List<float>();
             for (var i = 0; i < 120; i++)
             {
-                f = m.Update(0.016f, 140f, 0.3f, 0f, 1f, 1f, true, 200f, 1000f);
+                f = m.Update(0.016f, 140f, 1.2f, null, 1f, 1f, true, 200f, 1000f);
                 if (i > 60)
                 {
                     sizes.Add(f.SizePx);
@@ -250,7 +281,7 @@ namespace Wisp.Tests
         {
             var m = new ScreenWispMotion();
             Step(m, 0.016f, 0f);
-            ScreenWispMath.DesiredOffset(0.5f, 0f, 200f, out var goal, out _, out _);
+            ScreenWispMath.DesiredOffset(0.5f, null, 200f, out var goal, out _, out _);
             Assert.True(Step(m, 10f, 0.5f).OffsetX < goal);
         }
     }

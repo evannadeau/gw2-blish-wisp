@@ -2,6 +2,17 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.12.2: screen wisp is a radar of the relative bearing (2026-12-18)
+
+- **Changed:** 0.12.1 put the dot at (bearing minus yaw, elevation minus pitch), and with a normally pitched-down
+  camera and unknown target heights it sat in the top half and never showed a target behind you. Now the wisp
+  shows the full +-180 degrees of the ground bearing relative to the camera: dead ahead in the centre, 90 degrees
+  right/left at the side edges, directly behind at the bottom edge (smaller). Its distance from the centre only
+  grows with the angle off-axis, so a 30 degree turn already moves it out about half way.
+- **Changed:** elevation minus camera pitch is only a small nudge (at most 25% of the half-size), and only for
+  targets whose height is known. Unknown-height targets have no vertical term, so camera pitch cannot bias the dot.
+- Diagnostics line, sizes and settings are unchanged from 0.12.1.
+
 ## Wisp 0.12.1: screen wisp orbits and swings wide (2026-12-18)
 
 - **Changed:** the screen wisp is now a compass dot. Its angle round the centre of the area is the direction of

@@ -98,7 +98,7 @@ namespace Wisp.Guide
             var fwd = mumble.PlayerCamera.Forward;
             var bearing = DirectionMath.Compute(player.X, player.Y, player.Z, fwd.X, fwd.Y, this.target.X, this.target.Y, this.target.Z, this.heightKnown);
             var pitch = ScreenWispMath.CameraPitch(fwd.X, fwd.Y, fwd.Z);
-            var vertical = ScreenWispMath.Elevation(bearing.GroundMetres, bearing.HeightDelta) - pitch;
+            float? vertical = bearing.HeightDelta.HasValue ? ScreenWispMath.Elevation(bearing.GroundMetres, bearing.HeightDelta) - pitch : (float?)null;
 
             // Sizes follow the screen height, read every frame, so a resize or UI scale change just works.
             var screen = GameService.Graphics.SpriteScreen.Size;
