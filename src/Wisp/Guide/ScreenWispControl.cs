@@ -20,10 +20,15 @@ namespace Wisp.Guide
     internal sealed class ScreenWispControl : Control
     {
         private readonly AsyncTexture2D texture;
-        private readonly SettingEntry<int> boxPx;
+        private readonly SettingEntry<int> boxPct;
+        private readonly SettingEntry<int> spritePct;
         private readonly SettingEntry<int> offsetX;
         private readonly SettingEntry<int> offsetY;
+        private static readonly Logger Logger = Logger.GetLogger<ScreenWispControl>();
+
         private readonly SettingEntry<int> smoothingMs;
+        private readonly SettingEntry<bool> diagnostics;
+        private readonly LogGate logGate = new LogGate(1.0);
         private readonly ScreenWispMotion motion = new ScreenWispMotion();
         private readonly Stopwatch stopwatch = Stopwatch.StartNew();
         private bool hasTarget;
@@ -31,13 +36,15 @@ namespace Wisp.Guide
         private bool heightKnown;
         private double lastSeconds = -1;
 
-        public ScreenWispControl(AsyncTexture2D texture, SettingEntry<int> boxPx, SettingEntry<int> offsetX, SettingEntry<int> offsetY, SettingEntry<int> smoothingMs)
+        public ScreenWispControl(AsyncTexture2D texture, SettingEntry<int> boxPct, SettingEntry<int> spritePct, SettingEntry<int> offsetX, SettingEntry<int> offsetY, SettingEntry<int> smoothingMs, SettingEntry<bool> diagnostics)
         {
             this.texture = texture;
-            this.boxPx = boxPx;
+            this.boxPct = boxPct;
+            this.spritePct = spritePct;
             this.offsetX = offsetX;
             this.offsetY = offsetY;
             this.smoothingMs = smoothingMs;
+            this.diagnostics = diagnostics;
             this.Parent = GameService.Graphics.SpriteScreen;
             this.Location = Point.Zero;
             this.Size = GameService.Graphics.SpriteScreen.Size;
@@ -93,11 +100,21 @@ namespace Wisp.Guide
             var pitch = ScreenWispMath.CameraPitch(fwd.X, fwd.Y, fwd.Z);
             var vertical = ScreenWispMath.Elevation(bearing.GroundMetres, bearing.HeightDelta) - pitch;
 
-            var box = ScreenWispMath.ClampBox(this.boxPx != null ? this.boxPx.Value : ScreenWispMath.DefaultBoxPx);
-            var smoothing = ScreenWispMath.ClampSmoothing(this.smoothingMs != null ? this.smoothingMs.Value : ScreenWispMath.DefaultSmoothingMs);
-            var frame = this.motion.Update(dt, smoothing, bearing.RelativeRadians, vertical, bearing.GroundMetres, bearing.DistanceMetres, bearing.Arrived, box);
-
+            // Sizes follow the screen height, read every frame, so a resize or UI scale change just works.
             var screen = GameService.Graphics.SpriteScreen.Size;
+            var box = ScreenWispMath.BoxPx(this.boxPct != null ? this.boxPct.Value : ScreenWispMath.DefaultBoxPct, screen.Y);
+            var basis = ScreenWispMath.SpriteBasisPx(this.spritePct != null ? this.spritePct.Value : ScreenWispMath.DefaultSpritePct, screen.Y);
+            var smoothing = ScreenWispMath.ClampSmoothing(this.smoothingMs != null ? this.smoothingMs.Value : ScreenWispMath.DefaultSmoothingMs);
+            var frame = this.motion.Update(dt, smoothing, bearing.RelativeRadians, vertical, bearing.GroundMetres, bearing.DistanceMetres, bearing.Arrived, box, basis);
+
+            if (this.diagnostics != null && this.diagnostics.Value && this.logGate.TryPass(now))
+            {
+                Logger.Info("Wisp screen: target (" + this.target.X.ToString("F1") + ", " + this.target.Y.ToString("F1") + ", " + this.target.Z.ToString("F1") + "), player ("
+                    + player.X.ToString("F1") + ", " + player.Y.ToString("F1") + ", " + player.Z.ToString("F1") + "), bearingRel " + bearing.RelativeRadians.ToString("F3")
+                    + " rad, elevation " + ScreenWispMath.Elevation(bearing.GroundMetres, bearing.HeightDelta).ToString("F3") + ", pitch " + pitch.ToString("F3")
+                    + ", ground " + bearing.GroundMetres.ToString("F1") + " m, arrived " + bearing.Arrived + ", pos (" + frame.OffsetX.ToString("F0") + ", " + frame.OffsetY.ToString("F0") + ") px");
+            }
+
             ScreenWispMath.AnchorCentre(screen.X, screen.Y, this.offsetX != null ? this.offsetX.Value : 0, this.offsetY != null ? this.offsetY.Value : 0, out var cx, out var cy);
 
             var origin = new Vector2(tex.Width * 0.5f, tex.Height * 0.5f);
