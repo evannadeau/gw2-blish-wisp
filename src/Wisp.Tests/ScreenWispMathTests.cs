@@ -9,6 +9,7 @@ namespace Wisp.Tests
     public class ScreenWispMathTests
     {
         private const float Box = 200f;
+        private const float Basis = 1000f;
 
         // Steady-state wisp offset for a camera (yaw radians clockwise from north, pitch radians up) and a
         // target at (tx, ty, tz) seen from the origin, through the same maths the control uses.
@@ -23,7 +24,7 @@ namespace Wisp.Tests
             ScreenWispFrame f = default;
             for (var i = 0; i < 5; i++)
             {
-                f = m.Update(0.016f, 0f, b.RelativeRadians, v, b.GroundMetres, b.DistanceMetres, b.Arrived, Box);
+                f = m.Update(0.016f, 0f, b.RelativeRadians, v, b.GroundMetres, b.DistanceMetres, b.Arrived, Box, Basis);
             }
 
             return (f.OffsetX, f.OffsetY, f.SizePx);
@@ -103,6 +104,31 @@ namespace Wisp.Tests
         }
 
         [Fact]
+        public void Orbit_AngleFollowsDirection_RadiusGrowsWithOffAxis()
+        {
+            // Target up-right of the camera aim: wisp up-right of centre, on the line between the two angles.
+            ScreenWispMath.DesiredOffset(0.1f, 0.1f, Box, out var x, out var y, out _);
+            Assert.True(x > 0f && y < 0f);
+            Assert.Equal(x, -y, 3);
+            // Same direction, further off-axis: further out, same angle.
+            ScreenWispMath.DesiredOffset(0.2f, 0.2f, Box, out var x2, out var y2, out _);
+            Assert.True(x2 > x);
+            Assert.Equal(x2, -y2, 3);
+            // Never beyond the circle of the box edge.
+            ScreenWispMath.DesiredOffset(2f, 2f, Box, out var x3, out var y3, out var pinned);
+            Assert.True(pinned);
+            Assert.Equal(Box * 0.5f, (float)Math.Sqrt((x3 * x3) + (y3 * y3)), 2);
+        }
+
+        [Fact]
+        public void ModestTurn_SwingsFar()
+        {
+            // 10 degrees off-axis moves it about half way to the edge.
+            ScreenWispMath.DesiredOffset(0.1745f, 0f, 500f, out var x, out _, out _);
+            Assert.True(x > 100f);
+        }
+
+        [Fact]
         public void NeverLeavesTheBox()
         {
             for (var yaw = -3.0; yaw <= 3.0; yaw += 0.5)
@@ -119,9 +145,9 @@ namespace Wisp.Tests
         [Fact]
         public void NearerIsBigger_AndClamped()
         {
-            Assert.True(ScreenWispMath.SizeFor(10f, Box) > ScreenWispMath.SizeFor(60f, Box));
-            Assert.Equal(ScreenWispMath.SizeFor(5f, Box), ScreenWispMath.SizeFor(0f, Box), 3);
-            Assert.Equal(ScreenWispMath.SizeFor(100f, Box), ScreenWispMath.SizeFor(5000f, Box), 3);
+            Assert.True(ScreenWispMath.SizeFor(10f, Basis) > ScreenWispMath.SizeFor(60f, Basis));
+            Assert.Equal(ScreenWispMath.SizeFor(5f, Basis), ScreenWispMath.SizeFor(0f, Basis), 3);
+            Assert.Equal(ScreenWispMath.SizeFor(100f, Basis), ScreenWispMath.SizeFor(5000f, Basis), 3);
         }
 
         [Fact]
@@ -136,10 +162,22 @@ namespace Wisp.Tests
         }
 
         [Fact]
+        public void Sizes_ScaleWithScreenHeight()
+        {
+            Assert.Equal(2f * ScreenWispMath.BoxPx(45, 1080f), ScreenWispMath.BoxPx(45, 2160f), 2);
+            Assert.Equal(972f, ScreenWispMath.BoxPx(45, 2160f), 1);
+            Assert.Equal(2f * ScreenWispMath.SpriteBasisPx(100, 1080f), ScreenWispMath.SpriteBasisPx(100, 2160f), 2);
+            // About 4% of the height at mid distance on a 4K screen: 3.5 to 5 percent bracket.
+            var mid = ScreenWispMath.SizeFor(50f, ScreenWispMath.SpriteBasisPx(100, 2160f));
+            Assert.InRange(mid, 2160f * 0.03f, 2160f * 0.05f);
+        }
+
+        [Fact]
         public void Clamps_BoxAndSmoothing()
         {
-            Assert.Equal(ScreenWispMath.MinBoxPx, ScreenWispMath.ClampBox(-5));
-            Assert.Equal(ScreenWispMath.MaxBoxPx, ScreenWispMath.ClampBox(99999));
+            Assert.Equal(ScreenWispMath.MinBoxPct, ScreenWispMath.ClampBoxPct(-5));
+            Assert.Equal(ScreenWispMath.MaxBoxPct, ScreenWispMath.ClampBoxPct(99999));
+            Assert.Equal(ScreenWispMath.MaxSpritePct, ScreenWispMath.ClampSpritePct(99999));
             Assert.Equal(0, ScreenWispMath.ClampSmoothing(-1));
             Assert.Equal(ScreenWispMath.MaxSmoothingMs, ScreenWispMath.ClampSmoothing(9999));
         }
@@ -148,7 +186,7 @@ namespace Wisp.Tests
     public class ScreenWispMotionTests
     {
         private static ScreenWispFrame Step(ScreenWispMotion m, float dt, float h, float smoothMs = 140f)
-            => m.Update(dt, smoothMs, h, 0f, 50f, 50f, false, 200f);
+            => m.Update(dt, smoothMs, h, 0f, 50f, 50f, false, 200f, 1000f);
 
         [Fact]
         public void FirstFrame_SnapsToTarget()
@@ -185,18 +223,25 @@ namespace Wisp.Tests
         }
 
         [Fact]
-        public void Arrived_SettlesToCentreAndPulses()
+        public void Arrived_MovesFromAwayToCentre_AndPulses()
         {
             var m = new ScreenWispMotion();
+            var away = m.Update(0.016f, 140f, 0.3f, 0f, 50f, 50f, false, 200f, 1000f);
+            Assert.True(away.OffsetX > 50f);
+
             ScreenWispFrame f = default;
             var sizes = new System.Collections.Generic.List<float>();
-            for (var i = 0; i < 60; i++)
+            for (var i = 0; i < 120; i++)
             {
-                f = m.Update(0.016f, 140f, 0.5f, 0.5f, 1f, 1f, true, 200f);
-                sizes.Add(f.SizePx);
+                f = m.Update(0.016f, 140f, 0.3f, 0f, 1f, 1f, true, 200f, 1000f);
+                if (i > 60)
+                {
+                    sizes.Add(f.SizePx);
+                }
             }
 
             Assert.True(Math.Abs(f.OffsetX) < 1f);
+            Assert.True(Math.Abs(f.OffsetY) <= (200f * ScreenWispMath.BobAmplitudeFraction) + 1f);
             Assert.True(sizes.Max() - sizes.Min() > 1f);
         }
 

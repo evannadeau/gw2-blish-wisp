@@ -2,6 +2,21 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.12.1: screen wisp orbits and swings wide (2026-12-18)
+
+- **Changed:** the screen wisp is now a compass dot. Its angle round the centre of the area is the direction of
+  the objective in camera space (bearing minus yaw, elevation minus pitch) and its radius grows with the angle
+  off-axis, reaching the edge at about 20 degrees (was 40, in a square), so a modest turn swings it far. Past the
+  edge it pins on the circle and shrinks.
+- **Changed:** sizes follow the screen height, not fixed pixels. "Screen wisp area size (% of screen height)"
+  10 to 100, default 45, replaces the pixel setting (stored pixel values are ignored); new "Screen wisp size
+  (%)" 40 to 300, default 100 (about 4% of the height at mid distance, bigger when nearer). Read every frame, so
+  resizes and UI scale changes apply. X/Y offsets stay in pixels with wider ranges.
+- **Added:** "Screen wisp diagnostics log" (off by default): a `Wisp screen:` line at most once a second with the
+  target, player, bearing, elevation, camera pitch and the wisp's position.
+- **Fixed:** the style setting's description lacked a comma; the arrived test now checks that the wisp moves from
+  an off-centre spot to the centre and pulses.
+
 ## Wisp 0.12.0: screen-space guide wisp (2026-12-18)
 
 - **Added:** setting "Guide wisp style": `World` (the existing in-world wisp, default, unchanged) or `Screen`.

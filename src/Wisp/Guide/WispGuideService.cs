@@ -26,10 +26,12 @@ namespace Wisp.Guide
         private readonly SettingEntry<PositionSource> positionSource;
         private readonly SettingEntry<int> smoothingMs;
         private readonly SettingEntry<GuideStyle> style;
-        private readonly SettingEntry<int> screenBoxPx;
+        private readonly SettingEntry<int> screenBoxPct;
+        private readonly SettingEntry<int> screenSpritePct;
         private readonly SettingEntry<int> screenOffsetX;
         private readonly SettingEntry<int> screenOffsetY;
         private readonly SettingEntry<int> screenSmoothingMs;
+        private readonly SettingEntry<bool> screenDiagnostics;
         private readonly Logger logger;
 
         private WispGuideEntity entity;
@@ -50,10 +52,12 @@ namespace Wisp.Guide
             SettingEntry<PositionSource> positionSource,
             SettingEntry<int> smoothingMs,
             SettingEntry<GuideStyle> style,
-            SettingEntry<int> screenBoxPx,
+            SettingEntry<int> screenBoxPct,
+            SettingEntry<int> screenSpritePct,
             SettingEntry<int> screenOffsetX,
             SettingEntry<int> screenOffsetY,
             SettingEntry<int> screenSmoothingMs,
+            SettingEntry<bool> screenDiagnostics,
             Logger logger)
         {
             this.nearestObjectiveService = nearestObjectiveService;
@@ -66,10 +70,12 @@ namespace Wisp.Guide
             this.positionSource = positionSource;
             this.smoothingMs = smoothingMs;
             this.style = style;
-            this.screenBoxPx = screenBoxPx;
+            this.screenBoxPct = screenBoxPct;
+            this.screenSpritePct = screenSpritePct;
             this.screenOffsetX = screenOffsetX;
             this.screenOffsetY = screenOffsetY;
             this.screenSmoothingMs = screenSmoothingMs;
+            this.screenDiagnostics = screenDiagnostics;
             this.logger = logger;
 
             this.trackerService.AchievementUntracked += this.TrackerService_AchievementUntracked;
@@ -160,7 +166,7 @@ namespace Wisp.Guide
             {
                 if (this.screenWisp is null)
                 {
-                    this.screenWisp = new ScreenWispControl(this.textureService.GetRefTexture(IconFile), this.screenBoxPx, this.screenOffsetX, this.screenOffsetY, this.screenSmoothingMs);
+                    this.screenWisp = new ScreenWispControl(this.textureService.GetRefTexture(IconFile), this.screenBoxPct, this.screenSpritePct, this.screenOffsetX, this.screenOffsetY, this.screenSmoothingMs, this.screenDiagnostics);
                     this.logger.Info("Wisp guide: screen wisp added");
                 }
 
