@@ -2,6 +2,23 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.12.0: screen-space guide wisp (2026-12-18)
+
+- **Added:** setting "Guide wisp style": `World` (the existing in-world wisp, default, unchanged) or `Screen`.
+  Only one is active at a time, switchable live. Screen draws the same wisp texture as a flat, mouse-transparent
+  Blish control on the UI layer, so it avoids the world wisp's stepped-Mumble jitter.
+- **Screen wisp:** the box is a window onto the objective's direction in camera space. Horizontal angle =
+  ground bearing minus camera yaw (DirectionMath, the arrows' angle); vertical angle = elevation to the
+  objective (height difference over ground distance, 0 if the height is unknown) minus camera pitch. Both map
+  linearly to the box (edge at about 40 degrees) and clamp there, where the wisp pins and shrinks. Turning
+  right moves it left, looking up moves it down, aiming straight at the objective centres it. Bigger when
+  nearer (clamped), floating bob; within 3 m it sits centre and pulses. Motion is eased with a frame-rate
+  independent exponential every render frame, so a stepped update becomes a short glide.
+- **Anchor:** the box is at a fixed screen position (centre horizontally, a little above the vertical middle),
+  not the character's projected position. Settings: "Screen wisp box size (px)" 100 to 400 (default 200), box
+  X and Y offsets, "Screen wisp smoothing (ms)" 0 to 300 (default 140, 0 = off).
+- Row-icon activation and visibility (map change, hidden, map open, out of game) behave as for the world wisp.
+
 ## Wisp 0.11.3: camera-relative smoothing, Game raw default (2026-12-17)
 
 - **Changed:** "Guide wisp position source (test)" now defaults to `GameRaw` (the closest in the operator's

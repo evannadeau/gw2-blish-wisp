@@ -25,9 +25,15 @@ namespace Wisp.Guide
         private readonly SettingEntry<bool> followNearest;
         private readonly SettingEntry<PositionSource> positionSource;
         private readonly SettingEntry<int> smoothingMs;
+        private readonly SettingEntry<GuideStyle> style;
+        private readonly SettingEntry<int> screenBoxPx;
+        private readonly SettingEntry<int> screenOffsetX;
+        private readonly SettingEntry<int> screenOffsetY;
+        private readonly SettingEntry<int> screenSmoothingMs;
         private readonly Logger logger;
 
         private WispGuideEntity entity;
+        private ScreenWispControl screenWisp;
         private double sinceRefresh = RefreshSeconds;
         private int? activeAchievementId;
         private int lastMapId = -1;
@@ -43,6 +49,11 @@ namespace Wisp.Guide
             SettingEntry<bool> followNearest,
             SettingEntry<PositionSource> positionSource,
             SettingEntry<int> smoothingMs,
+            SettingEntry<GuideStyle> style,
+            SettingEntry<int> screenBoxPx,
+            SettingEntry<int> screenOffsetX,
+            SettingEntry<int> screenOffsetY,
+            SettingEntry<int> screenSmoothingMs,
             Logger logger)
         {
             this.nearestObjectiveService = nearestObjectiveService;
@@ -54,6 +65,11 @@ namespace Wisp.Guide
             this.followNearest = followNearest;
             this.positionSource = positionSource;
             this.smoothingMs = smoothingMs;
+            this.style = style;
+            this.screenBoxPx = screenBoxPx;
+            this.screenOffsetX = screenOffsetX;
+            this.screenOffsetY = screenOffsetY;
+            this.screenSmoothingMs = screenSmoothingMs;
             this.logger = logger;
 
             this.trackerService.AchievementUntracked += this.TrackerService_AchievementUntracked;
@@ -95,7 +111,19 @@ namespace Wisp.Guide
             if (!wanted)
             {
                 this.RemoveEntity();
+                this.RemoveScreenWisp();
                 return;
+            }
+
+            // Only one style is ever active: the setting is read every frame, so a switch takes effect now.
+            var screenStyle = this.style != null && this.style.Value == GuideStyle.Screen;
+            if (screenStyle)
+            {
+                this.RemoveEntity();
+            }
+            else
+            {
+                this.RemoveScreenWisp();
             }
 
             this.sinceRefresh += gameTime.ElapsedGameTime.TotalSeconds;
@@ -116,6 +144,7 @@ namespace Wisp.Guide
             if (target is null)
             {
                 this.entity?.ClearTarget();
+                this.screenWisp?.ClearTarget();
                 return;
             }
 
@@ -124,6 +153,19 @@ namespace Wisp.Guide
             {
                 this.lastMapId = mapId;
                 this.entity?.NotifyMapChanged();
+                this.screenWisp?.NotifyMapChanged();
+            }
+
+            if (screenStyle)
+            {
+                if (this.screenWisp is null)
+                {
+                    this.screenWisp = new ScreenWispControl(this.textureService.GetRefTexture(IconFile), this.screenBoxPx, this.screenOffsetX, this.screenOffsetY, this.screenSmoothingMs);
+                    this.logger.Info("Wisp guide: screen wisp added");
+                }
+
+                this.screenWisp.SetTarget(target.Position, target.Precision == ObjectivePrecision.Exact);
+                return;
             }
 
             if (this.entity is null)
@@ -146,6 +188,7 @@ namespace Wisp.Guide
             this.disposed = true;
             this.trackerService.AchievementUntracked -= this.TrackerService_AchievementUntracked;
             this.RemoveEntity();
+            this.RemoveScreenWisp();
             this.Changed = null;
         }
 
@@ -204,6 +247,18 @@ namespace Wisp.Guide
             GameService.Graphics.World.RemoveEntity(this.entity);
             this.entity = null;
             this.logger.Info("Wisp guide: entity removed");
+        }
+
+        private void RemoveScreenWisp()
+        {
+            if (this.screenWisp is null)
+            {
+                return;
+            }
+
+            this.screenWisp.Dispose();
+            this.screenWisp = null;
+            this.logger.Info("Wisp guide: screen wisp removed");
         }
 
         private void TrackerService_AchievementUntracked(int achievementId)
