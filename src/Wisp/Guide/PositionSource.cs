@@ -1,4 +1,4 @@
-// 0.11.2 diagnostic experiment: which player position the guide wisp is pinned to, switchable live in the
+// 0.11.2 diagnostic experiment (0.11.3: default is now GameRaw; smoothing is a separate camera-relative filter): which player position the guide wisp is pinned to, switchable live in the
 // settings so the steadiest one can be picked in game. Once one is chosen the others (and this file's
 // selector) are removed. Pure (no Blish or MonoGame types) so the test project compiles it directly.
 using System;
@@ -7,7 +7,9 @@ namespace Wisp.Guide
 {
     public enum PositionSource
     {
-        // Blish's own position: a moving average over about 8 Mumble ticks (the 0.11.1 behaviour).
+        // Blish's own PlayerCharacter.Position (the 0.11.1 behaviour). Blish averages about 8 FRAMES (one sample per
+        // Update frame, 8 of a 12-sample ring buffer), not 8 Mumble ticks, and only when its own "smooth character
+        // position" setting is on; with that off this equals GameRaw.
         BlishSmoothed = 0,
 
         // The game's position exactly as the last Mumble tick wrote it, no averaging.

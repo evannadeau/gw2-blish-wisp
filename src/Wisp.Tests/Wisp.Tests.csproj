@@ -12,6 +12,7 @@
     <Compile Include="..\Wisp\Guide\GuideMath.cs" Link="GuideMath.cs" />
     <Compile Include="..\Wisp\Guide\PlayerMotion.cs" Link="PlayerMotion.cs" />
     <Compile Include="..\Wisp\Guide\PositionSource.cs" Link="PositionSource.cs" />
+    <Compile Include="..\Wisp\Guide\CameraRelativeSmoother.cs" Link="CameraRelativeSmoother.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
