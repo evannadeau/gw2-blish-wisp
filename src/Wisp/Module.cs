@@ -52,6 +52,11 @@ namespace Wisp
         private SettingEntry<bool> guideToNearest;
         private SettingEntry<Wisp.Guide.PositionSource> guidePositionSource;
         private SettingEntry<int> guideSmoothingMs;
+        private SettingEntry<Wisp.Guide.GuideStyle> guideStyle;
+        private SettingEntry<int> guideScreenBoxPx;
+        private SettingEntry<int> guideScreenOffsetX;
+        private SettingEntry<int> guideScreenOffsetY;
+        private SettingEntry<int> guideScreenSmoothingMs;
         private Wisp.Guide.WispGuideService guideService;
         private SettingEntry<bool> escClosesInspector;
         private SettingEntry<HereGuidanceFilter> hereGuidanceFilter;
@@ -139,6 +144,15 @@ namespace Wisp
             this.guidePositionSource = settings.DefineSetting("GuidePositionSource", Wisp.Guide.PositionSource.GameRaw, () => "Guide wisp position source (test)", () => "Which position of your character the guide wisp follows. This is a test: try each while walking and running and see which looks steadiest. GameRaw = the game's exact position, no averaging (the default). BlishSmoothed = Blish's own position; it only differs from GameRaw when Blish's own \"smooth character position\" setting is on, which averages the last ~8 frames. RawPlusPrediction = the game's exact position, moved forward each frame by your speed so it also moves between the game's updates. Changes apply instantly. Testers who already picked one keep their choice. The game log (Blish's log folder, 'Wisp guide:' lines) records how steady each one was.");
             this.guideSmoothingMs = settings.DefineSetting("GuideSmoothingMs", 35, () => "Guide wisp smoothing (ms)", () => "0 = off. Higher = smoother but the wisp trails slightly behind. Works with any position source above, so you can compare. Changes apply instantly.");
             this.guideSmoothingMs.SetRange(0, 100);
+            this.guideStyle = settings.DefineSetting("GuideStyle", Wisp.Guide.GuideStyle.World, () => "Guide wisp style", () => "World = the wisp floats in the game world (default). Screen = a flat wisp drawn in a fixed box on your screen that drifts toward the objective's direction is bigger the nearer you are, and pulses when you arrive. It is a window onto the objective's direction: aim the camera straight at the objective and it sits in the centre, look up and it moves down, turn right and it moves left; past the box edge it pins there and shrinks. Only one is shown at a time. Changes apply instantly.");
+            this.guideScreenBoxPx = settings.DefineSetting("GuideScreenBoxPx", Wisp.Guide.ScreenWispMath.DefaultBoxPx, () => "Screen wisp box size (px)", () => "Side of the box the screen wisp moves in. Only used when the style is Screen.");
+            this.guideScreenBoxPx.SetRange(Wisp.Guide.ScreenWispMath.MinBoxPx, Wisp.Guide.ScreenWispMath.MaxBoxPx);
+            this.guideScreenOffsetX = settings.DefineSetting("GuideScreenOffsetX", 0, () => "Screen wisp box X offset (px)", () => "Moves the box left (negative) or right (positive) from the screen centre. Only used when the style is Screen.");
+            this.guideScreenOffsetX.SetRange(-1000, 1000);
+            this.guideScreenOffsetY = settings.DefineSetting("GuideScreenOffsetY", 0, () => "Screen wisp box Y offset (px)", () => "Moves the box up (negative) or down (positive) from its default spot, a little above the screen's vertical centre. Only used when the style is Screen.");
+            this.guideScreenOffsetY.SetRange(-600, 600);
+            this.guideScreenSmoothingMs = settings.DefineSetting("GuideScreenSmoothingMs", Wisp.Guide.ScreenWispMath.DefaultSmoothingMs, () => "Screen wisp smoothing (ms)", () => "0 = off. Higher = the screen wisp glides more smoothly but lags the camera slightly. Only used when the style is Screen.");
+            this.guideScreenSmoothingMs.SetRange(Wisp.Guide.ScreenWispMath.MinSmoothingMs, Wisp.Guide.ScreenWispMath.MaxSmoothingMs);
 
             this.hereGuidanceFilter = settings.DefineSetting("HereGuidanceFilter", HereGuidanceFilter.Everything, () => "Here: minimum guidance", () => "Only list achievements this well guided on the current map. TaggedOnly = marker-pack objectives that disappear as you finish them; CoordinatesOrBetter = those plus wiki coordinates; AnyGuidance = anything with a route or an area; Everything = no filter.");
 
@@ -606,6 +620,11 @@ namespace Wisp
                 this.guideToNearest,
                 this.guidePositionSource,
                 this.guideSmoothingMs,
+                this.guideStyle,
+                this.guideScreenBoxPx,
+                this.guideScreenOffsetX,
+                this.guideScreenOffsetY,
+                this.guideScreenSmoothingMs,
                 this.logger);
 
             Wisp.Services.AchievementLock.Icon = this.dependencyInjectionContainer.TextureService.GetRefTexture("lock.png");
