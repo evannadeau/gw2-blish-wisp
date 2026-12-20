@@ -28,6 +28,13 @@ namespace Wisp.UserInterface
         // main Wisp window keeps the full PanelBackgroundRegion.
         public static readonly Rectangle CompactBackgroundRegion = new Rectangle(PanelRegions.CompactBackground[0], PanelRegions.CompactBackground[1], PanelRegions.CompactBackground[2], PanelRegions.CompactBackground[3]);
 
+        // 0.12.17: a content rectangle on the panel art with the given left/right insets (WindowTopLayout.ContentRect).
+        public static Rectangle ContentRect(int left, int right)
+        {
+            var r = WindowTopLayout.ContentRect(left, right);
+            return new Rectangle(r[0], r[1], r[2], r[3]);
+        }
+
         // The overlay glyph sits left of the close button; its hit box and its painted rectangle are the same.
         public static Rectangle OverlayGlyphRect(int windowWidth) => new Rectangle(windowWidth - 64, 12, GlyphSize, GlyphSize);
 

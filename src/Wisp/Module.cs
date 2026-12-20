@@ -168,7 +168,7 @@ namespace Wisp
             this.hereInTargetList = settings.DefineSetting("HereInTargetList", true, () => "Show Here in the Target List", () => "Show the Here section at the bottom of the Target List. Turn off to keep it out of the way; Here is still in the main window's Here tab.");
 
 
-            this.showDirectionArrows = settings.DefineSetting("ShowDirectionArrows", true, () => "Show direction arrows", () => "Show a small arrow (Target List, Inspector, Here cards) pointing the way to the nearest objective, relative to where your camera looks. It turns smoothly with the camera, becomes a dot within 3 m, and is dimmer for wiki-sourced positions, which are only good to the ground plane. Areas (no exact spot) get no arrow.");
+            this.showDirectionArrows = settings.DefineSetting("ShowDirectionArrows", true, () => "Show direction arrows (guide heading, list, Inspector)", () => "Show a small arrow (the Target List's guide heading and rows, the Inspector) pointing the way to the nearest objective, relative to where your camera looks. It turns smoothly with the camera, becomes a dot within 3 m, and is dimmer for wiki-sourced positions, which are only good to the ground plane. Areas (no exact spot) get no arrow.");
 
             BearingArrow.Enabled = this.showDirectionArrows.Value;
             this.showDirectionArrows.SettingChanged += (s, e) => BearingArrow.Enabled = this.showDirectionArrows.Value;

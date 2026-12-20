@@ -420,7 +420,7 @@ namespace Wisp.UserInterface.Windows
 
         // The width a tracked row has: the list's own width less the margin. Not ContentRegion.Width, which lags a layout
         // pass behind a width change and left names trimmed against the old (usually narrower) width.
-        private int TrackRowWidth() => Math.Max(this.flowPanel.Width - 16, 60);
+        private int TrackRowWidth() => Math.Max(this.flowPanel.Width - WindowTopLayout.TargetListRowScrollReserve, 60);
 
         // Lays one tracked row out from the real width (0.12.14). Single line: [arrow][name][distance] ... [count][eye][wisp];
         // the name gets everything left over and is trimmed from its full text, never the arrow, distance or icons. Two
@@ -1903,7 +1903,8 @@ namespace Wisp.UserInterface.Windows
             this.Title = string.Empty; // drawn smaller in PaintAfterChildren
             this.Emblem = this.contentsManager.GetTexture("track_enabled.png");
 
-            this.ConstructWindow(this.panelBackground, WindowChrome.CompactBackgroundRegion, WindowChrome.PanelContentRegion);
+            // 0.12.17: halved side insets (WindowTopLayout.TargetListContentLeft/Right); Blish takes the margins from this rectangle.
+            this.ConstructWindow(this.panelBackground, WindowChrome.CompactBackgroundRegion, WindowChrome.ContentRect(WindowTopLayout.TargetListContentLeft, WindowTopLayout.TargetListContentRight));
 
             // 0.12.16: Blish puts the content region 40 px under the title bar (WindowTopLayout); move it up to just under.
             var blishRegion = this.ContentRegion;

@@ -17,8 +17,12 @@ namespace Wisp.Services
         // WindowBase2's private STANDARD_TITLEBAR_HEIGHT: the title bar (drag area, title, emblem, close) is y 0 to 40.
         public const int TitleBarHeight = 40;
 
-        // Tune here: the gap between the title bar's bottom edge and the first content row, in all three windows.
-        public const int ContentTopPad = 2;
+        // Tune here: the inset between the title bar's bottom edge and the first content row, in all three windows, and
+        // between the Wisp window's tab sidebar and its content. 0.12.17: 2 -> 20, after the operator's screenshot of
+        // Blish's own Settings window, whose menu sits about 21-24 logical px from both the title bar and the sidebar.
+        public const int ContentInset = 20;
+
+        public const int ContentTopPad = ContentInset;
 
         public const int ContentTop = TitleBarHeight + ContentTopPad;
 
@@ -33,6 +37,47 @@ namespace Wisp.Services
         // The content region moved up to ContentTop, its bottom edge kept: (y, height) from Blish's (y, height).
         public static (int Y, int Height) Flush(int blishY, int blishHeight)
             => (ContentTop, Math.Max(blishHeight + (blishY - ContentTop), 0));
+
+        // 0.12.17: the sides. Blish takes the content region's left and right margins from the content rectangle passed to
+        // ConstructWindow (ContentRegion.X = content.X - windowRegion.X; right margin = windowRegion.Right -
+        // content.Right, which OnResized keeps), so each window passes ContentRect(left, right) and the art, drawn from the
+        // window region alone, does not change.
+
+        // The Wisp window: its tab sidebar ends at x 47 (WindowBase2: title-bar art at x -2, sidebar 3 px in, 46 wide);
+        // the content starts ContentInset right of it (was 60, 13 px from the sidebar). Right margin unchanged.
+        public const int WispSidebarRight = -2 + 3 + 46;
+        public const int WispContentLeft = WispSidebarRight + ContentInset;
+        public const int WispContentRight = 44;
+
+        // Target List and Inspector (operator, 0.12.17: "left and right padding reduced, half of what it is now"). Tune
+        // here. Target List: content region 30/44 -> 15/14, so the rows (which keep TargetListRowScrollReserve on the
+        // right for the scroll bar) go from 30/60 px to 15/30 px off the window's edges.
+        public const int TargetListContentLeft = 15;
+        public const int TargetListContentRight = 14;
+        public const int TargetListRowScrollReserve = 16;
+
+        // Inspector: content region 30/44 -> 10/20; with its 10 px text pad and 14 px scroll-bar allowance, the text goes
+        // from 40/48 px to 20/24 px off the window's edges.
+        public const int InspectorContentLeft = 10;
+        public const int InspectorContentRight = 20;
+        public const int InspectorTextPadX = 10;
+        public const int InspectorScrollAllowance = 14;
+
+        public static int TargetListRowLeftX => TargetListContentLeft;
+        public static int TargetListRowRightInset => TargetListContentRight + TargetListRowScrollReserve;
+        public static int InspectorTextLeftX => InspectorContentLeft + InspectorTextPadX;
+        // Text is drawn from the text pad, ContentRegion.Width - InspectorScrollAllowance wide, so it ends
+        // (InspectorScrollAllowance - InspectorTextPadX) px inside the content region's right edge.
+        public static int InspectorTextRightInset => InspectorContentRight + InspectorScrollAllowance - InspectorTextPadX;
+
+        // The content rectangle, in texture pixels, that gives a content region left px from the window's left edge and a
+        // right margin of right px, on the panel art's window region (PanelRegions.CompactBackground).
+        public static int[] ContentRect(int left, int right)
+        {
+            var region = PanelRegions.CompactBackground;
+            var content = PanelRegions.Content;
+            return new[] { region[0] + left, content[1], region[2] - left - right, content[3] };
+        }
 
         // Inside the content region: the Target List's guide heading strip sits 1 px down (AchievementTrackWindow); with
         // the heading hidden the list starts at 0.

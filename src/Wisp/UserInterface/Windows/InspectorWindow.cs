@@ -33,13 +33,15 @@ namespace Wisp.UserInterface.Windows
         private const int ContentHeight = 490;
         private const int BackgroundAssetId = WindowChrome.PanelAssetId;
         private static readonly Rectangle BackgroundRegion = WindowChrome.CompactBackgroundRegion;
-        private static readonly Rectangle ContentRegionOnBackground = WindowChrome.PanelContentRegion;
+        // 0.12.17: halved side insets (WindowTopLayout.InspectorContentLeft/Right). The content stays 320 wide, so the window is
+        // 44 px narrower than before.
+        private static readonly Rectangle ContentRegionOnBackground = WindowChrome.ContentRect(WindowTopLayout.InspectorContentLeft, WindowTopLayout.InspectorContentRight);
         private const int ChipSize = 24;
         private const int ChipRingSize = 28;
         // Load-test 2026-09-13: text set to the full ContentRegion.Width sat right against (sometimes
         // under) the scrollbar CanScroll adds -- same "the panel doesn't know about its own scrollbar"
         // gap CardGrid.ScrollbarAllowance already covers on the card grids.
-        private const int ContentScrollbarAllowance = 14;
+        private const int ContentScrollbarAllowance = WindowTopLayout.InspectorScrollAllowance;
         // 0.12.16: from WindowTopLayout (the first-row test checks it). 0.12.13: the content starts just under the title bar (it was 10 px, on top of the panel frame's own margin, which
         // left a wide blank band where the old Pin/Clear labels used to be). The fit height counts the same inset.
         private const int ContentVerticalInset = WindowTopLayout.InspectorContentInset;
@@ -752,7 +754,7 @@ namespace Wisp.UserInterface.Windows
                 Height = this.ContentRegion.Height,
                 FlowDirection = ControlFlowDirection.SingleTopToBottom,
                 ControlPadding = new Vector2(0, 8),
-                OuterControlPadding = new Vector2(10, ContentVerticalInset),
+                OuterControlPadding = new Vector2(WindowTopLayout.InspectorTextPadX, ContentVerticalInset),
                 CanScroll = true,
             };
 

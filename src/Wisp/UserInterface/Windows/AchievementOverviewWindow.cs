@@ -167,7 +167,8 @@ namespace Wisp.UserInterface.Windows
                 // 0.12.15: the same top-band crop the Target List and the Inspector use (WindowChrome.CompactBackgroundRegion),
                 // so the tabs start right under the title bar instead of 45 px below it. Content region unchanged.
                 WindowChrome.CompactBackgroundRegion,
-                new Rectangle(100, 71, 809, 605))
+                // 0.12.17: content one ContentInset right of the tab sidebar (x 67, was 60); right margin unchanged.
+                WindowChrome.ContentRect(WindowTopLayout.WispContentLeft, WindowTopLayout.WispContentRight))
         {
             // 0.12.16: Blish puts the content region 40 px under the title bar (WindowTopLayout); move it up to just under.
             var blishRegion = this.ContentRegion;

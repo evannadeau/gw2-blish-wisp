@@ -10,7 +10,7 @@ namespace Wisp.Services
         // In display order. These are the setting keys passed to DefineSetting; they never change.
         public static readonly string[] All =
         {
-            "ShowDirectionArrows",
+            // 0.12.17: "ShowDirectionArrows" moved to WindowSettingKeys.TargetList (it drives the guide heading's arrow).
             "GuideToNearest",
             "GuideHideInCombat",
             "GuideStyle",

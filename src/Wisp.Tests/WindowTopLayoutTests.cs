@@ -11,6 +11,10 @@ namespace Wisp.Tests
         private static readonly int[] Compact = PanelRegions.CompactBackground;
         private static readonly int[] Content = PanelRegions.Content;
 
+        // 0.12.17: the intended first content row (title bar 40 + the 20 px inset), with a little slack for the 1 px insets.
+        private const int IntendedFirstRow = 60;
+        private const int Tolerance = 2;
+
         [Fact]
         public void BlishAloneLeavesAFortyPixelBandUnderTheTitleBar()
         {
@@ -24,7 +28,10 @@ namespace Wisp.Tests
         public void ContentStartsJustUnderTheTitleBar()
         {
             Assert.Equal(40, WindowTopLayout.TitleBarHeight);
-            Assert.InRange(WindowTopLayout.ContentTop, WindowTopLayout.TitleBarHeight, WindowTopLayout.TitleBarHeight + 4);
+            // 0.12.17: one inset like Blish's own Settings window (about 21-24 px in the operator's screenshot); never the
+            // old 40 px band.
+            Assert.Equal(WindowTopLayout.TitleBarHeight + WindowTopLayout.ContentInset, WindowTopLayout.ContentTop);
+            Assert.InRange(WindowTopLayout.ContentInset, 16, 24);
         }
 
         [Fact]
@@ -38,27 +45,78 @@ namespace Wisp.Tests
         }
 
         [Theory]
-        [InlineData(true, 43)]
-        [InlineData(false, 42)]
+        [InlineData(true, 61)]
+        [InlineData(false, 60)]
         public void TargetListFirstRow(bool headingShown, int expected)
         {
             Assert.Equal(expected, WindowTopLayout.TargetListFirstRowY(headingShown));
-            Assert.True(WindowTopLayout.TargetListFirstRowY(headingShown) <= 45);
+            Assert.InRange(WindowTopLayout.TargetListFirstRowY(headingShown), IntendedFirstRow - Tolerance, IntendedFirstRow + Tolerance);
         }
 
         [Fact]
         public void InspectorFirstRow()
         {
-            Assert.Equal(43, WindowTopLayout.InspectorFirstRowY);
-            Assert.True(WindowTopLayout.InspectorFirstRowY <= 45);
+            Assert.Equal(61, WindowTopLayout.InspectorFirstRowY);
+            Assert.InRange(WindowTopLayout.InspectorFirstRowY, IntendedFirstRow - Tolerance, IntendedFirstRow + Tolerance);
         }
 
         [Fact]
         public void WispWindowFirstRow()
         {
             // The tab views (Settings menu, Story toolbar, Here header, All search bar) start at the content's top.
-            Assert.Equal(42, WindowTopLayout.WispFirstRowY);
-            Assert.True(WindowTopLayout.WispFirstRowY <= 45);
+            Assert.Equal(60, WindowTopLayout.WispFirstRowY);
+            Assert.InRange(WindowTopLayout.WispFirstRowY, IntendedFirstRow - Tolerance, IntendedFirstRow + Tolerance);
+        }
+
+        // 0.12.17: what Blish makes of ContentRect (ConstructWindow: X = content.X - windowRegion.X, right margin =
+        // windowRegion.Right - content.Right).
+        private static (int X, int RightMargin) BlishSides(int[] content)
+            => (content[0] - Compact[0], (Compact[0] + Compact[2]) - (content[0] + content[2]));
+
+        [Fact]
+        public void WispContentSitsOneInsetRightOfTheSidebar()
+        {
+            Assert.Equal(47, WindowTopLayout.WispSidebarRight);
+            var sides = BlishSides(WindowTopLayout.ContentRect(WindowTopLayout.WispContentLeft, WindowTopLayout.WispContentRight));
+            Assert.Equal(67, sides.X);
+            Assert.Equal(WindowTopLayout.ContentInset, sides.X - WindowTopLayout.WispSidebarRight);
+            Assert.Equal(44, sides.RightMargin);   // unchanged
+        }
+
+        [Fact]
+        public void TargetListSidesAreHalved()
+        {
+            var sides = BlishSides(WindowTopLayout.ContentRect(WindowTopLayout.TargetListContentLeft, WindowTopLayout.TargetListContentRight));
+            Assert.Equal((15, 14), sides);
+            // rows: 30 px from the left and 60 from the right before (region 30/44 plus the 16 px scroll reserve)
+            Assert.Equal(30 / 2, WindowTopLayout.TargetListRowLeftX);
+            Assert.Equal(60 / 2, WindowTopLayout.TargetListRowRightInset);
+        }
+
+        [Fact]
+        public void InspectorSidesAreHalved()
+        {
+            var sides = BlishSides(WindowTopLayout.ContentRect(WindowTopLayout.InspectorContentLeft, WindowTopLayout.InspectorContentRight));
+            Assert.Equal((10, 20), sides);
+            // text: 40 px from the left and 48 from the right before (region 30/44, 10 px pad, 14 px scroll allowance)
+            Assert.Equal(40 / 2, WindowTopLayout.InspectorTextLeftX);
+            Assert.Equal(48 / 2, WindowTopLayout.InspectorTextRightInset);
+        }
+
+        [Fact]
+        public void SideRectsKeepTheArtsWindowRegion()
+        {
+            foreach (var rect in new[]
+            {
+                WindowTopLayout.ContentRect(WindowTopLayout.WispContentLeft, WindowTopLayout.WispContentRight),
+                WindowTopLayout.ContentRect(WindowTopLayout.TargetListContentLeft, WindowTopLayout.TargetListContentRight),
+                WindowTopLayout.ContentRect(WindowTopLayout.InspectorContentLeft, WindowTopLayout.InspectorContentRight),
+            })
+            {
+                Assert.True(rect[0] >= Compact[0] && rect[0] + rect[2] <= Compact[0] + Compact[2]);
+                Assert.Equal(Content[1], rect[1]);
+                Assert.Equal(Content[3], rect[3]);
+            }
         }
 
         [Theory]
