@@ -16,6 +16,7 @@
     <Compile Include="..\Wisp\Guide\ScreenWispMath.cs" Link="ScreenWispMath.cs" />
     <Compile Include="..\Wisp\Services\WindowPlacement.cs" Link="WindowPlacement.cs" />
     <Compile Include="..\Wisp\Services\TextSize.cs" Link="TextSize.cs" />
+    <Compile Include="..\Wisp\Services\GuideSettingKeys.cs" Link="GuideSettingKeys.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />

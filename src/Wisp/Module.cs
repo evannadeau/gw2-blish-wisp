@@ -77,6 +77,7 @@ namespace Wisp
         private readonly Dictionary<int, DateTime> lastHereToastByMapId = new Dictionary<int, DateTime>();
         private CancellationTokenSource cts;
         private CancellationTokenSource saveDebounceCts;
+        private readonly object saveDebounceLock = new object();
         private Stopwatch loadStopwatch;
 
         #region Service Managers
@@ -578,11 +579,17 @@ namespace Wisp
         {
             // Phase 56 (review item 20): a linked source holds a registration on cts.Token until it is
             // disposed, so the superseded one is disposed here rather than leaked per track/untrack.
-            var superseded = this.saveDebounceCts;
-            superseded?.Cancel();
-            superseded?.Dispose();
-            this.saveDebounceCts = CancellationTokenSource.CreateLinkedTokenSource(this.cts.Token);
-            var token = this.saveDebounceCts.Token;
+            CancellationToken token;
+
+            // Several callers now (track, pins, Story, Here hide/snooze), on different threads.
+            lock (this.saveDebounceLock)
+            {
+                var superseded = this.saveDebounceCts;
+                superseded?.Cancel();
+                superseded?.Dispose();
+                this.saveDebounceCts = CancellationTokenSource.CreateLinkedTokenSource(this.cts.Token);
+                token = this.saveDebounceCts.Token;
+            }
 
             _ = Task.Run(async () =>
             {
@@ -653,8 +660,7 @@ namespace Wisp
                 this.dependencyInjectionContainer.BitAlignmentService,
                 this.dependencyInjectionContainer.ObjectiveHintService,
                 this.ToggleTrackWindow,
-                this.SettingsManager.ModuleSettings,
-                new SettingEntry[] { this.showDirectionArrows, this.guideToNearest, this.guideStyle, this.guideScreenBoxPct, this.guideScreenSpritePct, this.guideScreenOffsetX, this.guideScreenOffsetY, this.guideScreenSmoothingMs, this.guideScreenDiagnostics })
+                this.SettingsManager.ModuleSettings)
             {
                 Parent = GameService.Graphics.SpriteScreen,
                 Location = new Point(100, 100),
@@ -799,8 +805,11 @@ namespace Wisp
             this.dependencyInjectionContainer.TextureService?.Dispose();
 
             // Last, after every task that reads these tokens has been told to stop.
-            this.saveDebounceCts?.Dispose();
-            this.saveDebounceCts = null;
+            lock (this.saveDebounceLock)
+            {
+                this.saveDebounceCts?.Dispose();
+                this.saveDebounceCts = null;
+            }
             this.cts?.Dispose();
         }
 

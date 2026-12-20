@@ -10,7 +10,7 @@ Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 - **Removed:** the setting "Also auto save every 5 minutes" and its timer. Window placement is saved about a second
   after a change, tracked achievements, dismissed pins and the Story pin shortly after a change, and everything on
   exit or when the module is disabled. A hide or snooze from Here is now also saved shortly after, where it used
-  to wait for exit or the periodic save. An old stored "AutoSave" value is ignored.
+  to wait for exit or the periodic save. An old stored "AutoSave" value stays in the file but is ignored and not shown (the tabs list only settings this version defines, as Blish's own settings view does).
 
 ## Wisp 0.12.4: Inspector and Wisp window placement, Inspector look, text sizes (2026-12-20)
 

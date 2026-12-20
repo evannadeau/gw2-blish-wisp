@@ -17,7 +17,9 @@ namespace Wisp.UserInterface.Views
 
         public SettingEntriesView(IEnumerable<SettingEntry> entries)
         {
-            this.entries = entries.ToList();
+            // Same filter as Blish's own SettingsView: only settings this version defines, so stored keys no longer
+            // defined (AutoSave, the 0.12.3 test settings) do not show as rows.
+            this.entries = entries.Where(e => e.SessionDefined).ToList();
         }
 
         protected override void Build(Container buildPanel)

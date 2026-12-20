@@ -100,8 +100,7 @@ namespace Wisp.UserInterface.Windows
             IBitAlignmentService bitAlignmentService,
             IObjectiveHintService objectiveHintService,
             Action openTrackedWindow,
-            Blish_HUD.Settings.SettingCollection moduleSettings,
-            System.Collections.Generic.IReadOnlyList<Blish_HUD.Settings.SettingEntry> guideSettings)
+            Blish_HUD.Settings.SettingCollection moduleSettings)
             : base(
                 // Asset 155985: the GW2 settings-window background Pathing's own window uses (id taken from
                 // memory of Pathing's source, unchecked); regions are Pathing's too.
@@ -157,13 +156,13 @@ namespace Wisp.UserInterface.Windows
             // so no setting key or stored value moves.
             var guideTab = new Tab(
                 contentsManager.GetTexture("corner_icon_active.png"),
-                () => new SettingEntriesView(guideSettings),
+                () => new SettingEntriesView(moduleSettings.Where(e => GuideSettingKeys.IsGuide(e.EntryKey)).OrderBy(e => GuideSettingKeys.OrderOf(e.EntryKey))),
                 "Guide");
 
             // Settings tab: the module's other settings. Asset 155052: the cog icon (unchecked).
             var settingsTab = new Tab(
                 AsyncTexture2D.FromAssetId(155052),
-                () => new SettingEntriesView(moduleSettings.Where(e => !guideSettings.Contains(e))),
+                () => new SettingEntriesView(moduleSettings.Where(e => !GuideSettingKeys.IsGuide(e.EntryKey))),
                 "Settings");
 
             this.Tabs.Add(storyTab);
