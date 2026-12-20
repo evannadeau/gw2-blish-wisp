@@ -7,6 +7,7 @@ using Wisp.Models;
 using Wisp.Services;
 using Wisp.UserInterface.Controls;
 using UiStyle = Wisp.UserInterface.UiStyle;
+using MonoGame.Extended.BitmapFonts;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using System;
@@ -23,7 +24,7 @@ namespace Wisp.UserInterface.Windows
     // row; the wiki/link buttons moved there too. What's left of the old button stack is the "⋯" menu.
     public class AchievementTrackWindow : WindowBase2
     {
-        private const int RowHeight = 40;
+        private int RowHeight => this.S(40);
         // Phase 35: 22 -> 28, to give the now-20px icons (was 16) room to re-centre at y=4.
         // 0.10.0: the NEAREST strip is gone; the menu glyph keeps its band, the list starts just under it.
         private const int MenuGlyphHeight = 22;
@@ -32,7 +33,7 @@ namespace Wisp.UserInterface.Windows
         // edge on the Next line; the Next label leaves room for it.
         private const int GuideIconSize = 16;
         private const int GuideIconReserve = GuideIconSize + 4;
-        private const int SummaryRowHeight = 18;
+        private int SummaryRowHeight => this.S(18);
         private const int CompactMinRows = 3;
         // Phase 33c: the session line's tooltip lists what was completed; capped so a long session
         // doesn't produce a tooltip taller than the screen.
@@ -51,12 +52,12 @@ namespace Wisp.UserInterface.Windows
         // ShowHereStrip toggle was retired before it existed). One 24px header line plus up to three
         // 24px rows, above the session-summary line.
         private const int HereStripCap = 3;
-        private const int HereHeaderHeight = 24;
-        private const int HereRowHeight = 24;
+        private int HereHeaderHeight => this.S(24);
+        private int HereRowHeight => this.S(24);
         private const int HereDividerHeight = 1;
         private const int HereStripPadding = 4;
         // ArranPell, 2026-09-14, after the Phase 35 load-test: the "+" read as too tiny at 16px/SectionFont.
-        private const int HereAddButtonWidth = 22;
+        private int HereAddButtonWidth => this.S(22);
         // Mirrors WindowBase2's own private STANDARD_TITLEBAR_HEIGHT -- ConstructWindow's 3-arg overload
         // adds this to the windowRegion height to get the resulting Size.Y, and since Size is now set
         // directly (see ApplyWindowFrame) rather than through ConstructWindow, it has to be added here too.
@@ -126,6 +127,47 @@ namespace Wisp.UserInterface.Windows
         private readonly Action sessionSummaryChangedHandler;
 
         public Point CompactSize => this.windowSize;
+
+        // 0.12.4: the "Target List text size" setting. Fonts and the row/line measurements that go with them
+        // follow it (S scales a 14 px-body measurement); a change rebuilds the rows at once.
+        private SettingEntry<TextSizeStep> textSizeSetting;
+        private TextSizeStep textStep = TextSize.TargetListDefault;
+
+        private BitmapFont BodyFont => UiStyle.BodyFontFor(this.textStep);
+
+        private BitmapFont SectionFont => UiStyle.SectionFontFor(this.textStep);
+
+        private BitmapFont NumeralFont => UiStyle.NumeralFontFor(this.textStep);
+
+        private int S(int px) => TextSize.Scale(px, this.textStep);
+
+        private void TextSize_SettingChanged(object sender, ValueChangedEventArgs<TextSizeStep> e) => this.ApplyTextSize();
+
+        private void ApplyTextSize()
+        {
+            var step = TextSize.Normalize(this.textSizeSetting?.Value ?? TextSize.TargetListDefault);
+
+            if (step == this.textStep)
+            {
+                return;
+            }
+
+            this.textStep = step;
+
+            if (this.flowPanel is null)
+            {
+                return;
+            }
+
+            this.sessionSummaryLabel.Font = this.BodyFont;
+            this.sessionSummaryLabel.Height = SummaryRowHeight;
+            this.noAchievementsLabel.Font = this.BodyFont;
+            this.hereStripHeaderLabel.Font = this.SectionFont;
+            this.hereStripHeaderLabel.Height = HereHeaderHeight;
+            this.RecreateEntries(this.TearDownAllEntries());
+            this.RefreshHereStrip();
+            this.RelayoutChildren();
+        }
 
         public AchievementTrackWindow(
             ContentsManager contentsManager,
@@ -201,8 +243,20 @@ namespace Wisp.UserInterface.Windows
 
         // Solid = today's black body. Overlay = no title bar or border, only an optional see-through
         // backdrop (opacity 0-100, default 0 = fully transparent) so the rows float over the game.
-        public void ConfigureLook(SettingEntry<bool> overlay, SettingEntry<int> opacity, SettingEntry<bool> showHere, SettingEntry<bool> showDirectionArrows = null)
+        public void ConfigureLook(SettingEntry<bool> overlay, SettingEntry<int> opacity, SettingEntry<bool> showHere, SettingEntry<bool> showDirectionArrows = null, SettingEntry<TextSizeStep> textSize = null)
         {
+            if (this.textSizeSetting != null)
+            {
+                this.textSizeSetting.SettingChanged -= this.TextSize_SettingChanged;
+            }
+
+            this.textSizeSetting = textSize;
+            if (textSize != null)
+            {
+                textSize.SettingChanged += this.TextSize_SettingChanged;
+                this.ApplyTextSize();
+            }
+
             this.showArrows = showDirectionArrows;
             if (showDirectionArrows != null)
             {
@@ -517,11 +571,11 @@ namespace Wisp.UserInterface.Windows
             {
                 Parent = row,
                 Text = progress.Text ?? string.Empty,
-                Width = 76,
-                Height = 16,
-                Location = new Point(dropEye.Location.X - 80, 2),
+                Width = this.S(76),
+                Height = this.S(16),
+                Location = new Point(dropEye.Location.X - this.S(80), 2),
                 HorizontalAlignment = HorizontalAlignment.Right,
-                Font = UiStyle.BodyFont,
+                Font = this.BodyFont,
             };
 
             UiStyle.ApplyShadow(progressLabel, progress.Fraction >= 0.75 ? UiStyle.NearDone : UiStyle.TextPrimary);
@@ -531,11 +585,11 @@ namespace Wisp.UserInterface.Windows
             var nameLabel = new Label()
             {
                 Parent = row,
-                Text = StringUtils.TrimNameToWidth(achievement.Name.Trim(), nameWidth),
+                Text = StringUtils.TrimNameToWidth(achievement.Name.Trim(), nameWidth, this.BodyFont),
                 Width = nameWidth,
-                Height = 16,
+                Height = this.S(16),
                 Location = new Point(4, 2),
-                Font = UiStyle.BodyFont,
+                Font = this.BodyFont,
             };
 
             UiStyle.ApplyTextPrimary(nameLabel);
@@ -545,15 +599,15 @@ namespace Wisp.UserInterface.Windows
             {
                 Parent = row,
                 Width = row.ContentRegion.Width - 8,
-                Height = 16,
-                Location = new Point(4, 20),
-                Font = UiStyle.BodyFont,
+                Height = this.S(16),
+                Location = new Point(4, this.S(20)),
+                Font = this.BodyFont,
             };
 
             var arrow = new BearingArrow()
             {
                 Parent = row,
-                Location = new Point(4, 21),
+                Location = new Point(4, this.S(20) + 1),
                 Visible = false,
             };
 
@@ -894,7 +948,7 @@ namespace Wisp.UserInterface.Windows
                 Width = HereAddButtonWidth,
                 Height = HereRowHeight,
                 Location = new Point(row.ContentRegion.Width - HereAddButtonWidth, 0),
-                Font = UiStyle.NumeralFont,
+                Font = this.NumeralFont,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 BasicTooltipText = "Target this",
             };
@@ -913,11 +967,11 @@ namespace Wisp.UserInterface.Windows
             {
                 Parent = row,
                 Text = candidate.Max == 1 && candidate.Current == 0 ? string.Empty : $"{candidate.Current}/{candidate.Max}",
-                Width = 60,
+                Width = this.S(60),
                 Height = HereRowHeight,
-                Location = new Point(addLabel.Location.X - 64, 0),
+                Location = new Point(addLabel.Location.X - this.S(64), 0),
                 HorizontalAlignment = HorizontalAlignment.Right,
-                Font = UiStyle.BodyFont,
+                Font = this.BodyFont,
             };
 
             UiStyle.ApplyShadow(progressLabel, candidate.Max > 0 && (double)candidate.Current / candidate.Max >= 0.75 ? UiStyle.NearDone : UiStyle.TextPrimary);
@@ -927,11 +981,11 @@ namespace Wisp.UserInterface.Windows
             var nameLabel = new Label()
             {
                 Parent = row,
-                Text = StringUtils.TrimNameToWidth(achievement.Name.Trim(), nameWidth),
+                Text = StringUtils.TrimNameToWidth(achievement.Name.Trim(), nameWidth, this.BodyFont),
                 Width = nameWidth,
                 Height = HereRowHeight,
                 Location = new Point(4, 0),
-                Font = UiStyle.BodyFont,
+                Font = this.BodyFont,
             };
 
             UiStyle.ApplyTextPrimary(nameLabel);
@@ -1070,7 +1124,7 @@ namespace Wisp.UserInterface.Windows
             {
                 this.SetRowArrow(achievementId, rowControls.Row, rowControls.NextLabel, null);
                 this.SetRowGuide(achievementId, false);
-                rowControls.NextLabel.Text = StringUtils.TrimNameToWidth(hint?.Text ?? string.Empty, Math.Max(rowControls.NextLabel.Width - 10, 20));
+                rowControls.NextLabel.Text = StringUtils.TrimNameToWidth(hint?.Text ?? string.Empty, Math.Max(rowControls.NextLabel.Width - 10, 20), this.BodyFont);
                 UiStyle.ApplyShadow(rowControls.NextLabel, UiStyle.Rank);
                 rowControls.NextLabel.BasicTooltipText = hint?.Tooltip ?? hint?.Text;
             }
@@ -1079,8 +1133,8 @@ namespace Wisp.UserInterface.Windows
                 this.SetRowArrow(achievementId, rowControls.Row, rowControls.NextLabel, top);
                 this.SetRowGuide(achievementId, top.Precision != ObjectivePrecision.Area && !this.achievementService.IsLocked(achievementId, out _));
                 var suffix = $" · {DistanceText.Format(top, player)}";
-                var nameWidth = Math.Max(rowControls.NextLabel.Width - (int)UiStyle.BodyFont.MeasureString(suffix).Width - 10, 20);
-                rowControls.NextLabel.Text = $"{StringUtils.TrimNameToWidth(top.Name, nameWidth)}{suffix}";
+                var nameWidth = Math.Max(rowControls.NextLabel.Width - (int)this.BodyFont.MeasureString(suffix).Width - 10, 20);
+                rowControls.NextLabel.Text = $"{StringUtils.TrimNameToWidth(top.Name, nameWidth, this.BodyFont)}{suffix}";
                 UiStyle.ApplyTextPrimary(rowControls.NextLabel);
                 rowControls.NextLabel.BasicTooltipText = AchievementProgress.FormatNearestText(nearest);
             }
@@ -1114,15 +1168,15 @@ namespace Wisp.UserInterface.Windows
             LayoutNextLabel(row, nextLabel, show);
         }
 
-        private static void LayoutNextLabel(Panel row, Label nextLabel, bool arrowShown)
+        private void LayoutNextLabel(Panel row, Label nextLabel, bool arrowShown)
         {
             var indent = arrowShown ? NextArrowIndent : 4;
-            nextLabel.Location = new Point(indent, 20);
+            nextLabel.Location = new Point(indent, this.S(20));
             nextLabel.Width = row.ContentRegion.Width - 4 - indent - GuideIconReserve;
         }
 
-        private static Point GuideIconLocation(Panel row)
-            => new Point(row.ContentRegion.Width - GuideIconSize - 2, 20);
+        private Point GuideIconLocation(Panel row)
+            => new Point(row.ContentRegion.Width - GuideIconSize - 2, this.S(20));
 
         // The wisp icon shows when the row has something to lead to (a spot, not an area; unlocked), or while it
         // is the active one (so it can always be turned off). Lit blue while active, dim grey otherwise.
@@ -1347,7 +1401,7 @@ namespace Wisp.UserInterface.Windows
                 Location = new Point(0, this.ContentRegion.Height - SummaryRowHeight),
                 Parent = this,
                 HorizontalAlignment = HorizontalAlignment.Center,
-                Font = UiStyle.BodyFont,
+                Font = this.BodyFont,
                 Visible = false,
                 BasicTooltipText = "Achievement progress can lag the API by a few minutes, so this may lag behind what you just did.",
             };
@@ -1359,7 +1413,7 @@ namespace Wisp.UserInterface.Windows
             this.hereStripHeaderLabel = new Label()
             {
                 Parent = this,
-                Font = UiStyle.SectionFont,
+                Font = this.SectionFont,
                 Height = HereHeaderHeight,
                 Visible = false,
             };
@@ -1395,7 +1449,7 @@ namespace Wisp.UserInterface.Windows
                 Width = this.flowPanel.Width,
                 Height = this.flowPanel.Height,
                 WrapText = false,
-                Font = UiStyle.BodyFont,
+                Font = this.BodyFont,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Middle,
             };
@@ -1494,7 +1548,7 @@ namespace Wisp.UserInterface.Windows
                 // A status line is one line at any window width: trimmed to fit, the whole text in the tooltip.
                 if (this.hereStripStatusText != null)
                 {
-                    this.hereStripHeaderLabel.Text = StringUtils.TrimNameToWidth("HERE  " + this.hereStripStatusText, this.hereStripHeaderLabel.Width - 4, UiStyle.SectionFont);
+                    this.hereStripHeaderLabel.Text = StringUtils.TrimNameToWidth("HERE  " + this.hereStripStatusText, this.hereStripHeaderLabel.Width - 4, this.SectionFont);
                 }
                 y += HereHeaderHeight;
 
@@ -1503,7 +1557,7 @@ namespace Wisp.UserInterface.Windows
                     controls.Row.Location = new Point(8, y);
                     controls.Row.Width = this.ContentRegion.Width - 16;
                     controls.AddLabel.Location = new Point(controls.Row.ContentRegion.Width - HereAddButtonWidth, 0);
-                    controls.ProgressLabel.Location = new Point(controls.AddLabel.Location.X - 64, 0);
+                    controls.ProgressLabel.Location = new Point(controls.AddLabel.Location.X - this.S(64), 0);
                     var rowNameWidth = Math.Max(controls.ProgressLabel.Location.X - 8, 20);
                     controls.NameLabel.Width = rowNameWidth;
                     y += HereRowHeight;
@@ -1531,7 +1585,7 @@ namespace Wisp.UserInterface.Windows
                 var controls = entry.Value;
                 controls.Row.Width = this.flowPanel.ContentRegion.Width - 16;
                 controls.DropEye.Location = new Point(controls.Row.ContentRegion.Width - DropEyeSize, (RowHeight / 2 - DropEyeSize) / 2);
-                controls.ProgressLabel.Location = new Point(controls.DropEye.Location.X - 80, 2);
+                controls.ProgressLabel.Location = new Point(controls.DropEye.Location.X - this.S(80), 2);
 
                 var nameWidth = Math.Max(controls.ProgressLabel.Location.X - 8, 20);
                 controls.NameLabel.Width = nameWidth;
@@ -1639,6 +1693,11 @@ namespace Wisp.UserInterface.Windows
 
         protected override void DisposeControl()
         {
+            if (this.textSizeSetting != null)
+            {
+                this.textSizeSetting.SettingChanged -= this.TextSize_SettingChanged;
+            }
+
             if (this.screenResizeHooked)
             {
                 GameService.Graphics.SpriteScreen.Resized -= this.SpriteScreen_Resized;

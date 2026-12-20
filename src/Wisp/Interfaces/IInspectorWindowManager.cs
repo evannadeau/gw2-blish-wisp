@@ -22,6 +22,9 @@ namespace Wisp.Interfaces
         // from Module.Update().
         void Update();
 
+        // 0.12.4: raised when the default Inspector's saved placement has changed; the module saves the file.
+        Action PlacementSettled { get; set; }
+
         // Applies the "Esc closes Inspector windows" setting to every live Inspector and to any opened later.
         void SetCanCloseWithEscape(bool canCloseWithEscape);
     }

@@ -34,7 +34,7 @@ Install all three if you can. The Pathing module can download marker packs in ga
 
 In Blish HUD, open Manage Modules, find Wisp in the module repository and enable it.
 
-Wisp keeps tracked achievements, window positions and downloaded data in `addons\blishhud\wisp\`. It reads marker packs from `addons\blishhud\markers\` and never changes them.
+Wisp keeps tracked achievements, window positions (the Target List, Inspector and Wisp window are remembered as fractions of the screen) and downloaded data in `addons\blishhud\wisp\`. It reads marker packs from `addons\blishhud\markers\` and never changes them.
 
 ## Credits and licence
 

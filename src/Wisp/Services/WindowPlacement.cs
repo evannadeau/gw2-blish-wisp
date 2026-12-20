@@ -60,6 +60,13 @@ namespace Wisp.Services
         public PlacementFractions Intent { get; }
     }
 
+    // Keys for SetWindowPlacement (0.12.4).
+    public static class WindowIds
+    {
+        public const string Inspector = "inspector";
+        public const string Overview = "overview";
+    }
+
     public static class WindowPlacement
     {
         public const int MinScreenPx = 100;
@@ -87,6 +94,35 @@ namespace Wisp.Services
             var x = Math.Max(0, Math.Min(r.X, screenW - w));
             var y = Math.Max(0, Math.Min(r.Y, screenH - h));
             return new PixelRect(x, y, w, h);
+        }
+
+        // 0.12.4: the placement for a window with its own saved fractions (Inspector, main Wisp window).
+        // Null when nothing usable is saved, so the caller keeps Blish's default placement. A fixed-size window
+        // passes fixedW/fixedH and only its position comes from the fractions. maxW/maxH <= 0 mean no maximum.
+        // The result is always fully on-screen.
+        public static PixelRect? ResolveRect(PlacementFractions saved, int screenW, int screenH, int minW, int minH, int maxW, int maxH, int fixedW = -1, int fixedH = -1)
+        {
+            if (!saved.IsValid || !IsUsableScreen(screenW, screenH))
+            {
+                return null;
+            }
+
+            var raw = RectOf(saved, screenW, screenH);
+            var w = fixedW > 0 ? fixedW : raw.Width;
+            var h = fixedH > 0 ? fixedH : raw.Height;
+            if (fixedW <= 0)
+            {
+                w = Math.Max(w, minW);
+                w = maxW > 0 ? Math.Min(w, maxW) : w;
+            }
+
+            if (fixedH <= 0)
+            {
+                h = Math.Max(h, minH);
+                h = maxH > 0 ? Math.Min(h, maxH) : h;
+            }
+
+            return Clamp(new PixelRect(raw.X, raw.Y, w, h), screenW, screenH, Math.Min(minW, w), Math.Min(minH, h));
         }
 
         // What to put on screen at load or after a resolution change.

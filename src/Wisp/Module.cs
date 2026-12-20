@@ -46,6 +46,8 @@ namespace Wisp
         private SettingEntry<bool> escClosesTargetList;
         private SettingEntry<bool> targetListOverlay;
         private SettingEntry<int> targetListOverlayOpacity;
+        private SettingEntry<Wisp.Services.TextSizeStep> targetListTextSize;
+        private SettingEntry<Wisp.Services.TextSizeStep> inspectorTextSize;
         private SettingEntry<bool> targetListHideInCombat;
         private SettingEntry<bool> hereInTargetList;
         private SettingEntry<bool> showDirectionArrows;
@@ -124,6 +126,10 @@ namespace Wisp
             this.targetListOverlayOpacity = settings.DefineSetting("TargetListOverlayOpacity", 0, () => "Overlay background opacity (%)", () => "How dark the backdrop behind the Target List is in overlay mode. 0 is fully transparent.");
             this.targetListOverlayOpacity.SetRange(0, 100);
 
+            this.targetListTextSize = settings.DefineSetting("TargetListTextSize", Wisp.Services.TextSize.TargetListDefault, () => "Target List text size", () => "Text size in the Target List: Small, Medium, Large or ExtraLarge (real Blish font sizes 12, 14, 16 and 18). Medium is the size before 0.12.4; the default is Large. Applies at once.");
+
+            this.inspectorTextSize = settings.DefineSetting("InspectorTextSize", Wisp.Services.TextSize.InspectorDefault, () => "Inspector text size", () => "Text size in the Inspector: Small, Medium, Large or ExtraLarge (real Blish font sizes 12, 14, 16 and 18). Medium is the size before 0.12.4; the default is Small. Applies at once.");
+
             this.targetListHideInCombat = settings.DefineSetting("TargetListHideInCombat", false, () => "Hide the Target List in combat", () => "Hide the Target List while in combat and bring it back afterwards.");
 
             this.hereToast = settings.DefineSetting("HereToast", true, () => "Notify on map change", () => "Show a short notification when the current map has nearly-complete achievements");
@@ -199,6 +205,7 @@ namespace Wisp
             {
                 await Task.Delay(TimeSpan.FromSeconds(3), token);
                 this.logger.Info($"Startup timing: fixed startup delay took {this.loadStopwatch.ElapsedMilliseconds} ms");
+                this.dependencyInjectionContainer.InspectorTextSize = this.inspectorTextSize;
                 await this.dependencyInjectionContainer.InitializeAsync(this.autoSave, this.limitAchievements, this.huntMode, this.hereGuidanceFilter, this.hereCap, token);
 
                 if (this.subtokenReceived)
@@ -282,7 +289,7 @@ namespace Wisp
 
                 this.window.OpenAll = () => { this.OpenOverview(); this.overviewWindow?.ShowAchievementsTab(); };
                 this.window.OpenNearby = () => { this.OpenOverview(); this.overviewWindow?.ShowHereTab(); };
-                this.window.ConfigureLook(this.targetListOverlay, this.targetListOverlayOpacity, this.hereInTargetList, this.showDirectionArrows);
+                this.window.ConfigureLook(this.targetListOverlay, this.targetListOverlayOpacity, this.hereInTargetList, this.showDirectionArrows, this.targetListTextSize);
 
                 var savedWindowLocation = this.dependencyInjectionContainer.PersistenceService.Get();
 
@@ -655,6 +662,10 @@ namespace Wisp
                 Location = new Point(100, 100),
             };
 
+            // 0.12.4: saved placement (fractions of the screen), clamped on-screen; nothing saved keeps the spot above.
+            this.overviewWindow.ApplyStoredPlacement();
+            this.overviewWindow.PlacementSettled = this.SavePersistentInformation;
+
             if (this.showCornerIcon.Value)
             {
                 this.CreateCornerIcon();
@@ -666,6 +677,9 @@ namespace Wisp
             this.logger.Info($"Startup timing: module load to corner icon visible took {this.loadStopwatch?.ElapsedMilliseconds ?? 0} ms");
 
             this.showCornerIcon.SettingChanged += this.ShowCornerIcon_SettingChanged;
+
+            // 0.12.4: the Inspector's saved position settles about a second after a move; save the small file then.
+            this.dependencyInjectionContainer.InspectorWindowManager.PlacementSettled = this.SavePersistentInformation;
 
             this.ApplyEscCloseSettings();
             this.escClosesOverview.SettingChanged += this.EscClose_SettingChanged;

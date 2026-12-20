@@ -23,6 +23,31 @@ namespace Wisp.UserInterface
         // The floor -- nothing in UserInterface/ goes smaller than this after Phase 39.
         public static BitmapFont BodyFont => GameService.Content.DefaultFont14;
 
+        // 0.12.4: the Target List and Inspector text-size settings. Real Blish sizes only (TextSize.BodyPx).
+        public static ContentService.FontSize FontSizeOf(int px)
+        {
+            switch (px)
+            {
+                case 12: return ContentService.FontSize.Size12;
+                case 16: return ContentService.FontSize.Size16;
+                case 18: return ContentService.FontSize.Size18;
+                case 20: return ContentService.FontSize.Size20;
+                case 22: return ContentService.FontSize.Size22;
+                default: return ContentService.FontSize.Size14;
+            }
+        }
+
+        public static ContentService.FontSize BodyFontSize(Wisp.Services.TextSizeStep step) => FontSizeOf(Wisp.Services.TextSize.BodyPx(step));
+
+        public static BitmapFont BodyFontFor(Wisp.Services.TextSizeStep step)
+            => GameService.Content.GetFont(ContentService.FontFace.Menomonia, BodyFontSize(step), ContentService.FontStyle.Regular);
+
+        public static BitmapFont SectionFontFor(Wisp.Services.TextSizeStep step)
+            => GameService.Content.GetFont(ContentService.FontFace.Menomonia, BodyFontSize(step), ContentService.FontStyle.Bold);
+
+        public static BitmapFont NumeralFontFor(Wisp.Services.TextSizeStep step)
+            => GameService.Content.GetFont(ContentService.FontFace.Menomonia, FontSizeOf(Wisp.Services.TextSize.NumeralPx(step)), ContentService.FontStyle.Bold);
+
         public static BitmapFont HeaderFont => GameService.Content.DefaultFont18;
 
         public static BitmapFont SectionFont => sectionFont ?? (sectionFont = GameService.Content.GetFont(ContentService.FontFace.Menomonia, ContentService.FontSize.Size14, ContentService.FontStyle.Bold));

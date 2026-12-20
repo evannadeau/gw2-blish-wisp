@@ -4,6 +4,6 @@ namespace Wisp.Interfaces
 {
     public interface IFormattedLabelHtmlService
     {
-        FormattedLabelBuilder CreateLabel(string textWithHtml);
+        FormattedLabelBuilder CreateLabel(string textWithHtml, Blish_HUD.ContentService.FontSize? fontSize = null);
     }
 }

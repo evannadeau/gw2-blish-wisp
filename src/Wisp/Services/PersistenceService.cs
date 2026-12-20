@@ -131,7 +131,14 @@ namespace Wisp.Services
                 System.IO.File.GetLastWriteTimeUtc(file) > this.lastKnownFileWriteTimeUtc.Value)
             {
                 this.logger.Info($"{SAVE_FILE_NAME} changed on disk since our last save (likely an external edit) -- merging before writing.");
+                var inMemory = this.storage;
                 this.Reload();
+
+                // Window placements not yet written must survive the reload.
+                if (inMemory != null && this.storage != null)
+                {
+                    CopyWindowPlacements(inMemory, this.storage);
+                }
             }
 
             try
@@ -183,6 +190,16 @@ namespace Wisp.Services
                 storage.TrackWindowWidthFraction = fractions.W;
                 storage.TrackWindowHeightFraction = fractions.H;
 
+                // 0.12.4: the Inspector's and the Wisp window's placements are kept by SetWindowPlacement; carry them over.
+                storage.InspectorXFraction = previous.InspectorXFraction;
+                storage.InspectorYFraction = previous.InspectorYFraction;
+                storage.InspectorWidthFraction = previous.InspectorWidthFraction;
+                storage.InspectorHeightFraction = previous.InspectorHeightFraction;
+                storage.OverviewXFraction = previous.OverviewXFraction;
+                storage.OverviewYFraction = previous.OverviewYFraction;
+                storage.OverviewWidthFraction = previous.OverviewWidthFraction;
+                storage.OverviewHeightFraction = previous.OverviewHeightFraction;
+
                 // Phase 42: this method rebuilds Storage from scratch every call, but not every caller
                 // knows the Wisp window's current size -- AchievementTrackWindow.PersistWindowState()
                 // (the Target List's own "Save now") calls this too, with the sentinel default, and would
@@ -211,6 +228,45 @@ namespace Wisp.Services
             {
                 this.logger.Error(ex, "Exception occured on saving persistent information");
             }
+        }
+
+        // 0.12.4: remember a window's placement in memory; the next Save() writes it. Only the Inspector and the
+        // Wisp window use this; the Target List's own placement goes through Save's placement argument.
+        public void SetWindowPlacement(string windowId, PlacementFractions f)
+        {
+            if (!f.IsValid)
+            {
+                return;
+            }
+
+            var current = this.Get();
+
+            if (windowId == WindowIds.Inspector)
+            {
+                current.InspectorXFraction = f.X;
+                current.InspectorYFraction = f.Y;
+                current.InspectorWidthFraction = f.W;
+                current.InspectorHeightFraction = f.H;
+            }
+            else if (windowId == WindowIds.Overview)
+            {
+                current.OverviewXFraction = f.X;
+                current.OverviewYFraction = f.Y;
+                current.OverviewWidthFraction = f.W;
+                current.OverviewHeightFraction = f.H;
+            }
+        }
+
+        private static void CopyWindowPlacements(Storage from, Storage to)
+        {
+            to.InspectorXFraction = from.InspectorXFraction;
+            to.InspectorYFraction = from.InspectorYFraction;
+            to.InspectorWidthFraction = from.InspectorWidthFraction;
+            to.InspectorHeightFraction = from.InspectorHeightFraction;
+            to.OverviewXFraction = from.OverviewXFraction;
+            to.OverviewYFraction = from.OverviewYFraction;
+            to.OverviewWidthFraction = from.OverviewWidthFraction;
+            to.OverviewHeightFraction = from.OverviewHeightFraction;
         }
 
         public Storage Get()

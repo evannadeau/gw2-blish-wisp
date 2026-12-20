@@ -2,6 +2,8 @@
 using Blish_HUD.Controls;
 using Blish_HUD.Modules.Managers;
 using Wisp.Interfaces;
+using Wisp.Services;
+using Wisp.UserInterface;
 using Wisp.UserInterface.Views;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -29,6 +31,37 @@ namespace Wisp.UserInterface.Windows
         private const int ScreenMarginY = 180;
 
         private bool applyingSizeClamp;
+        private readonly IPersistenceService persistenceService;
+        private readonly PlacementTracker placement;
+
+        // Called when the placement has settled after a move or resize; the module saves.
+        public Action PlacementSettled { get; set; }
+
+        // 0.12.4: after the module has set the default Location. Saved fractions win; otherwise the (pixel) size
+        // chosen in the constructor stands and the window is only pulled fully on-screen.
+        public void ApplyStoredPlacement()
+        {
+            var s = this.persistenceService.Get();
+            this.placement.Apply(new PlacementFractions(s.OverviewXFraction, s.OverviewYFraction, s.OverviewWidthFraction, s.OverviewHeightFraction));
+        }
+
+        protected override void OnMoved(Blish_HUD.Controls.MovedEventArgs e)
+        {
+            base.OnMoved(e);
+            this.placement?.NoteChanged();
+        }
+
+        public override void UpdateContainer(GameTime gameTime)
+        {
+            base.UpdateContainer(gameTime);
+            this.placement?.Update(gameTime.ElapsedGameTime.TotalSeconds);
+        }
+
+        protected override void DisposeControl()
+        {
+            this.placement?.Stop();
+            base.DisposeControl();
+        }
         private readonly Tab settingsTab;
         private readonly Tab achievementsTabRef;
         private readonly Tab hereTabRef;
@@ -76,8 +109,15 @@ namespace Wisp.UserInterface.Windows
         {
             this.Title = "Wisp";
             this.Emblem = contentsManager.GetTexture("achievement_icon.png");
+            // 0.12.4: Blish's own SavesPosition is off; the placement is saved by PlacementTracker (fractions of the
+            // screen, clamped on-screen) like the Target List's. With nothing saved yet the module's default spot stands.
             this.Id = "wisp_main";
-            this.SavesPosition = true;
+            this.persistenceService = persistenceService;
+            this.placement = new PlacementTracker(this, false, MinWindowSize, MaxWindowSize, f =>
+            {
+                persistenceService.SetWindowPlacement(WindowIds.Overview, f);
+                this.PlacementSettled?.Invoke();
+            });
 
             // Phase 42: CardGrid re-lays out in RecalculateLayout, which OnResized triggers -- and the
             // views below size their CardGrid with WidthSizingMode.Fill rather than a fixed pixel Width,
@@ -166,6 +206,9 @@ namespace Wisp.UserInterface.Windows
                 this.Size = clamped;
                 this.applyingSizeClamp = false;
             }
+
+            // After the clamp, so the remembered size is the one the window really has.
+            this.placement?.NoteChanged();
         }
 
         // Phase 41: window_blank.png made the base stretch invisible; this is what actually paints the

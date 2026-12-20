@@ -29,6 +29,8 @@ namespace Wisp.Services
         private readonly IAchievementTrackerService achievementTrackerService;
         private readonly IObjectiveHintService objectiveHintService;
         private readonly ITextureService textureService;
+        private readonly System.Func<IPersistenceService> persistence;
+        private readonly Blish_HUD.Settings.SettingEntry<TextSizeStep> textSize;
         private readonly List<InspectorWindow> pinnedWindows = new List<InspectorWindow>();
 
         // ArranPell, 2026-09-13: windows Update() hid for the world-map-open rule, not by the user closing
@@ -53,8 +55,12 @@ namespace Wisp.Services
             IExternalImageService externalImageService,
             IAchievementTrackerService achievementTrackerService,
             IObjectiveHintService objectiveHintService,
-            ITextureService textureService)
+            ITextureService textureService,
+            System.Func<IPersistenceService> persistence = null,
+            Blish_HUD.Settings.SettingEntry<TextSizeStep> textSize = null)
         {
+            this.persistence = persistence;
+            this.textSize = textSize;
             this.objectiveHintService = objectiveHintService;
             this.textureService = textureService;
             this.graphicsService = graphicsService;
@@ -138,7 +144,10 @@ namespace Wisp.Services
                 this.objectiveHintService,
                 this.textureService,
                 this,
-                isDefault: true)
+                isDefault: true,
+                textSizeSetting: this.textSize,
+                persistenceService: this.persistence?.Invoke(),
+                placementSettled: () => this.PlacementSettled?.Invoke())
             {
                 Parent = this.graphicsService.SpriteScreen,
                 CanCloseWithEscape = this.canCloseWithEscape,
@@ -151,6 +160,8 @@ namespace Wisp.Services
                     return;
                 }
 
+                window.FlushPlacement();
+
                 if (this.defaultWindow == window)
                 {
                     this.defaultWindow = null;
@@ -162,6 +173,9 @@ namespace Wisp.Services
             this.defaultWindow = window;
             return window;
         }
+
+        // Raised when the default Inspector's placement has settled; the module writes the file.
+        public System.Action PlacementSettled { get; set; }
 
         public void SetCanCloseWithEscape(bool canCloseWithEscape)
         {
