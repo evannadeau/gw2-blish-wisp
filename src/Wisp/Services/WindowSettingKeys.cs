@@ -20,8 +20,8 @@ namespace Wisp.Services
             "TargetListTextSize",
             "TargetListBackground",
             "TargetListHeightMode",
+            "TargetListRowLayout",
             "TargetListHideInCombat",
-            "EscClosesTargetList",
             "TargetListGuideHeading",
             "HereInTargetList",
             "ToggleTrackWindow",
@@ -35,6 +35,13 @@ namespace Wisp.Services
             "InspectorBackground",
             "InspectorHeightMode",
             "InspectorHideInCombat",
+        };
+
+        // 0.12.14: the three Esc options sit together on the Settings tab (they are not Windows settings), in this order.
+        public static readonly string[] Escape =
+        {
+            "EscClosesOverview",
+            "EscClosesTargetList",
             "EscClosesInspector",
         };
 

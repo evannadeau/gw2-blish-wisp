@@ -32,7 +32,7 @@ namespace Wisp.UserInterface.Windows
         private const int ContentWidth = 320;
         private const int ContentHeight = 490;
         private const int BackgroundAssetId = WindowChrome.PanelAssetId;
-        private static readonly Rectangle BackgroundRegion = WindowChrome.PanelBackgroundRegion;
+        private static readonly Rectangle BackgroundRegion = WindowChrome.CompactBackgroundRegion;
         private static readonly Rectangle ContentRegionOnBackground = WindowChrome.PanelContentRegion;
         private const int ChipSize = 24;
         private const int ChipRingSize = 28;

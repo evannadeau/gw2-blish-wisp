@@ -62,6 +62,7 @@ namespace Wisp
         private SettingEntry<bool> hereInTargetList;
         private SettingEntry<bool> showDirectionArrows;
         private SettingEntry<bool> showDistance;
+        private SettingEntry<Wisp.Services.TargetListRowLayout> targetListRowLayout;
         private SettingEntry<bool> targetListGuideHeading;
         private SettingEntry<bool> guideToNearest;
         private SettingEntry<Wisp.Guide.GuideStyle> guideStyle;
@@ -172,6 +173,7 @@ namespace Wisp
             this.showDirectionArrows.SettingChanged += (s, e) => BearingArrow.Enabled = this.showDirectionArrows.Value;
 
             this.showDistance = settings.DefineSetting("ShowDistance", true, () => "Show distance", () => "Show how far the nearest objective is (for example 233 m) in the Target List rows and its guide heading. Turn off to hide the number and keep only the arrow. The Inspector's Next line and the Here cards keep their own wording.");
+            this.targetListRowLayout = settings.DefineSetting("TargetListRowLayout", Wisp.Services.TargetListRowLayout.SingleLine, () => "Target List row layout", () => "Single line = each target is one line: arrow, name, distance, then the count, the eye and the wisp icon on the right; the name takes the leftover width. Two lines = the name on the first line, and the arrow, objective, distance, count, eye and wisp icon on the second.");
             this.targetListGuideHeading = settings.DefineSetting("TargetListGuideHeading", true, () => "Show guide heading in the Target List", () => "A highlighted strip under the Target List's title bar that says what the wisp is guiding you to right now (the nearest objective, or the one a row's wisp icon pinned). It takes no space while nothing is being guided to.");
 
             this.guideToNearest = settings.DefineSetting("GuideToNearest", false, () => "Guide to nearest objective", () => "Wisp guides to the nearest tracked objective. A small blue wisp floats ahead of you in the world and leads the way to the nearest remaining objective across everything you track (locked items and objectives with no exact spot are skipped). Off by default. A Target List row's wisp icon overrides this while it is on.");
@@ -330,7 +332,7 @@ namespace Wisp
 
                 this.window.OpenAll = () => { this.OpenOverview(); this.overviewWindow?.ShowAchievementsTab(); };
                 this.window.OpenNearby = () => { this.OpenOverview(); this.overviewWindow?.ShowHereTab(); };
-                this.window.ConfigureLook(this.targetListOverlay, this.targetListOverlayOpacity, this.hereInTargetList, this.showDirectionArrows, this.targetListTextSize, this.targetListBackground, this.targetListHeightMode, this.showDistance, this.targetListGuideHeading, this.guideToNearest);
+                this.window.ConfigureLook(this.targetListOverlay, this.targetListOverlayOpacity, this.hereInTargetList, this.showDirectionArrows, this.targetListTextSize, this.targetListBackground, this.targetListHeightMode, this.showDistance, this.targetListGuideHeading, this.guideToNearest, this.targetListRowLayout);
 
                 var savedWindowLocation = this.dependencyInjectionContainer.PersistenceService.Get();
 

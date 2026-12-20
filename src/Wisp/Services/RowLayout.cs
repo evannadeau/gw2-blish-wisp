@@ -2,11 +2,74 @@
 // project compiles this file directly. The text is measured by the caller (with the font it is drawn in); this only
 // decides how wide each column is, so a name is trimmed against the width it really has.
 using System;
+using System.ComponentModel;
 
 namespace Wisp.Services
 {
+    // 0.12.14: how a Target List row is laid out.
+    public enum TargetListRowLayout
+    {
+        [Description("Single line")]
+        SingleLine = 0,
+
+        [Description("Two lines")]
+        TwoLines = 1,
+    }
+
+    // Where a tracked row's columns go (x positions within the row, widths in px).
+    public struct RowColumns
+    {
+        public int ArrowX;
+        public int NameX;
+        public int NameWidth;
+        public int DistanceX;
+        public int DistanceWidth;
+        public int ProgressX;
+        public int ProgressWidth;
+        public int EyeX;
+        public int IconX;
+    }
+
     public static class RowLayout
     {
+        public const int EdgePad = 4;
+
+        // Single line, left to right: [arrow slot][name][distance] ... [count][eye][wisp icon]. The icon column is always
+        // reserved, so every row's name starts and ends in the same places; the distance column is as wide as the widest
+        // distance on any row (0 when none shows). The name takes everything left over, never below the minimum.
+        public static RowColumns SingleLine(int rowWidth, int arrowSlot, int distanceColumn, int progressWidth, int eyeSize, int iconSize)
+        {
+            var c = new RowColumns();
+            c.IconX = rowWidth - iconSize - 2;
+            c.EyeX = c.IconX - 4 - eyeSize;
+            c.ProgressWidth = progressWidth;
+            c.ProgressX = c.EyeX - 4 - progressWidth;
+            c.DistanceWidth = Math.Max(distanceColumn, 0);
+            c.DistanceX = c.ProgressX - 6 - c.DistanceWidth;
+            c.ArrowX = EdgePad;
+            c.NameX = EdgePad + Math.Max(arrowSlot, 0);
+            var right = c.DistanceWidth > 0 ? c.DistanceX - 6 : c.ProgressX - 4;
+            c.NameWidth = Math.Max(right - c.NameX, MinNameWidth);
+            return c;
+        }
+
+        // Two lines: the name has the full width on line 1; line 2 is [arrow slot][text: objective, distance] ... [count]
+        // [eye][wisp icon]. NameX/NameWidth are line 1; DistanceX/DistanceWidth are line 2's text.
+        public static RowColumns TwoLines(int rowWidth, int arrowSlot, int progressWidth, int eyeSize, int iconSize)
+        {
+            var c = new RowColumns();
+            c.IconX = rowWidth - iconSize - 2;
+            c.EyeX = c.IconX - 4 - eyeSize;
+            c.ProgressWidth = progressWidth;
+            c.ProgressX = c.EyeX - 4 - progressWidth;
+            c.ArrowX = EdgePad;
+            c.NameX = EdgePad;
+            c.NameWidth = Math.Max(rowWidth - (2 * EdgePad), MinNameWidth);
+            c.DistanceX = EdgePad + Math.Max(arrowSlot, 0);
+            c.DistanceWidth = Math.Max(c.ProgressX - 4 - c.DistanceX, MinNameWidth);
+            return c;
+        }
+
         public const int MinNameWidth = 20;
 
         // Gap kept between the name column and what sits to its right.

@@ -2,6 +2,20 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.12.14: single-line rows, closer to the title bar (2026-12-20)
+
+- **Changed:** Target List rows are one line by default: arrow, name, distance, then the count, the eye and the wisp icon on
+  the right. The name takes all leftover width and is trimmed; the arrow, distance and icons never are. The arrow slot, the
+  distance column and the icon column are the same on every row. No separate objective-name line in this layout (the heading
+  and the Inspector have the detail).
+- **Added:** "Target List row layout" (Windows tab): Single line (default) or Two lines. Two lines puts the name alone on line
+  1 and the arrow, objective (when it has a name of its own), distance, count, eye and wisp icon on line 2.
+- **Changed:** the guide heading's text is 2 px larger than the list text (14 to 20 px across the four text sizes).
+- **Fixed:** the blank band under the title bar of the Target List and the Inspector. The panel art's top band, drawn below
+  the title bar, is cropped so content starts 4 px under it; Fit to content shrinks by the same amount. The main Wisp
+  window is unchanged.
+- **Changed:** the three Esc options (Achievements window, Target List, Inspector) are back together on the Settings tab.
+
 ## Wisp 0.12.13: guide heading, Show distance, no duplicate line (2026-12-20)
 
 - **Added:** "Show guide heading in the Target List" (Windows tab, default on): a highlighted strip under the title bar saying

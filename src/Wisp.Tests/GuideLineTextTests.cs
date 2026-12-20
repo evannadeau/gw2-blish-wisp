@@ -17,16 +17,6 @@ namespace Wisp.Tests
             => Assert.Equal(expected, GuideLineText.NameRepeats(objective, achievement));
 
         [Fact]
-        public void DecideCoversEveryCase()
-        {
-            Assert.Equal(RowLineMode.TwoLine, GuideLineText.Decide(false, false, false));
-            Assert.Equal(RowLineMode.TwoLine, GuideLineText.Decide(false, true, true));
-            Assert.Equal(RowLineMode.Inline, GuideLineText.Decide(true, true, false));
-            Assert.Equal(RowLineMode.Inline, GuideLineText.Decide(true, false, true));
-            Assert.Equal(RowLineMode.OneLine, GuideLineText.Decide(true, false, false));
-        }
-
-        [Fact]
         public void DistanceHonoursTheSetting()
         {
             Assert.Null(GuideLineText.DistanceOrNull(false, "12 m"));
@@ -37,10 +27,11 @@ namespace Wisp.Tests
         }
 
         [Fact]
-        public void InlineFitsOnlyWithinTheRoom()
+        public void SecondLineNameIsNullWhenItRepeats()
         {
-            Assert.True(GuideLineText.InlineFits(100, 40, 148));
-            Assert.False(GuideLineText.InlineFits(100, 41, 148));
+            Assert.Null(GuideLineText.SecondLineName("dive master", "Dive Master"));
+            Assert.Null(GuideLineText.SecondLineName("", "Dive Master"));
+            Assert.Equal("Vigil Keep", GuideLineText.SecondLineName(" Vigil Keep ", "Dive Master"));
         }
 
         [Fact]
