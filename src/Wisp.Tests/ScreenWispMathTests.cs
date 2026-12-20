@@ -45,11 +45,11 @@ namespace Wisp.Tests
         }
 
         [Fact]
-        public void Ahead_IsCentre()
+        public void Ahead_IsTopOfTheCircle()
         {
             var p = Pos(0f);
             Assert.Equal(0f, p.X, 3);
-            Assert.Equal(0f, p.Y, 3);
+            Assert.Equal(-Box * 0.5f, p.Y, 2);
         }
 
         [Fact]
@@ -64,7 +64,7 @@ namespace Wisp.Tests
         }
 
         [Fact]
-        public void Behind_IsBottomEdge()
+        public void Behind_IsBottom_AndContinuousAcross180()
         {
             foreach (var deg in new[] { 180f, -180f })
             {
@@ -73,26 +73,76 @@ namespace Wisp.Tests
                 Assert.Equal(Box * 0.5f, p.Y, 2);
             }
 
-            // Behind-right sits lower right, never above the centre.
             var br = Pos(135f);
             Assert.True(br.X > 0f && br.Y > 0f);
+
+            var a = Pos(179.9f);
+            var b = Pos(-179.9f);
+            Assert.True(Math.Abs(a.X - b.X) < 1f && Math.Abs(a.Y - b.Y) < 0.1f);
         }
 
         [Fact]
-        public void Distance_FromCentre_IsMonotonicInOffAxisAngle_ReachingTheEdge()
+        public void NoFlatSegment_MovesAlongTheOrbitWhileAhead()
         {
-            var last = -1f;
-            for (var deg = 0; deg <= 180; deg += 5)
+            // Turning 20 degrees either way from straight ahead moves the dot down the circle as well as sideways.
+            Assert.True(Pos(20f).Y > Pos(0f).Y + 1f);
+            Assert.True(Pos(20f).X > 10f);
+            // Consecutive 5 degree steps never jump.
+            var last = Pos(-180f);
+            for (var deg = -175; deg <= 180; deg += 5)
             {
                 var p = Pos(deg);
-                var r = (float)Math.Sqrt((p.X * p.X) + (p.Y * p.Y));
-                Assert.True(r >= last - 0.001f, "radius fell at " + deg);
-                Assert.True(r <= (Box * 0.5f) + 0.001f);
-                last = r;
+                Assert.True(Math.Sqrt(Math.Pow(p.X - last.X, 2) + Math.Pow(p.Y - last.Y, 2)) < 12f, "jump at " + deg);
+                last = p;
+            }
+        }
+
+        [Fact]
+        public void NarrowerBehind_ThanAhead()
+        {
+            var ahead = Math.Abs(Pos(60f).X);
+            var behind = Math.Abs(Pos(120f).X);
+            Assert.True(behind < ahead);
+            // Widest swing behind is narrower than the side edge.
+            var maxBehind = 0f;
+            for (var deg = 91; deg <= 180; deg++)
+            {
+                maxBehind = Math.Max(maxBehind, Math.Abs(Pos(deg).X));
             }
 
-            Assert.Equal(Box * 0.5f, last, 2);
-            Assert.True(Pos(30f).X > Box * 0.2f); // a modest turn swings it clearly
+            Assert.True(maxBehind <= Box * 0.5f + 0.01f);
+            Assert.True(ScreenWispMath.SizeFactor(0f) > ScreenWispMath.SizeFactor(2f));
+            Assert.Equal(ScreenWispMath.BehindSizeFactor, ScreenWispMath.SizeFactor((float)Math.PI), 3);
+        }
+
+        [Fact]
+        public void NaNInput_GivesCentre_AndMotionStaysFinite()
+        {
+            ScreenWispMath.DesiredOffset(float.NaN, null, Box, out var x, out var y, out _);
+            Assert.Equal(0f, x);
+            Assert.Equal(0f, y);
+
+            var m = new ScreenWispMotion();
+            m.Update(0.016f, 140f, 0.5f, null, 50f, 50f, false, Box, Basis);
+            var f = m.Update(0.016f, 140f, float.NaN, float.NaN, 50f, float.NaN, false, Box, Basis);
+            Assert.False(float.IsNaN(f.OffsetX) || float.IsNaN(f.OffsetY) || float.IsNaN(f.SizePx));
+            f = m.Update(0.016f, 140f, 0.5f, null, 50f, 50f, false, Box, Basis);
+            Assert.False(float.IsNaN(f.OffsetX) || float.IsNaN(f.OffsetY) || float.IsNaN(f.SizePx));
+        }
+
+        [Fact]
+        public void Motion_GlidesAcrossTheBottom_NoFlip()
+        {
+            var m = new ScreenWispMotion();
+            m.Update(0.016f, 140f, 3.0f, null, 50f, 50f, false, Box, Basis);
+            var prevX = 1000f;
+            for (var i = 0; i < 40; i++)
+            {
+                var f = m.Update(0.016f, 140f, -3.0f, null, 50f, 50f, false, Box, Basis);
+                Assert.True(f.OffsetY > 0f, "stayed in the lower half");
+                Assert.True(f.OffsetX <= prevX + 0.01f, "monotonic across 180");
+                prevX = f.OffsetX;
+            }
         }
 
         [Fact]
@@ -117,7 +167,7 @@ namespace Wisp.Tests
             var tilted = Settled(0.8, pitch, 30f, 40f, 0f, false);
             Assert.Equal(level.X, tilted.X, 2);
             Assert.Equal(level.Y, tilted.Y, 2);
-            Assert.True(Pos(0f, null).Y >= 0f);
+            Assert.Equal(-Box * 0.5f, Pos(0f, null).Y, 2);
         }
 
         [Fact]
@@ -126,6 +176,7 @@ namespace Wisp.Tests
             Assert.True(Settled(0.3, 0, 0f, 50f, 0f, false).X < Settled(0, 0, 0f, 50f, 0f, false).X - 10f);
             // Target 50 m north: facing south puts it behind, so at the bottom.
             Assert.True(Settled(Math.PI, 0, 0f, 50f, 0f, false).Y > Box * 0.4f);
+            Assert.True(Settled(0.3, 0, 0f, 50f, 0f, false).Y > Settled(0, 0, 0f, 50f, 0f, false).Y);
         }
 
         [Fact]
@@ -135,12 +186,14 @@ namespace Wisp.Tests
         [Fact]
         public void KnownHeight_NudgesSmallAndSigned()
         {
-            var level = Pos(0f, 0f);
-            var up = Pos(0f, 0.7f);   // target well above the camera aim
-            var down = Pos(0f, -0.7f);
+            // At the side edge there is room both ways (at the top the circle clamp absorbs an upward nudge).
+            var level = Pos(90f, 0f);
+            var up = Pos(90f, 0.7f);
+            var down = Pos(90f, -0.7f);
             Assert.True(up.Y < level.Y && down.Y > level.Y);
-            Assert.True(Math.Abs(up.Y) <= Box * 0.5f * ScreenWispMath.VerticalNudgeFraction + 0.01f);
-            Assert.True(Math.Abs(down.Y) <= Box * 0.5f * ScreenWispMath.VerticalNudgeFraction + 0.01f);
+            Assert.True(Math.Abs(up.Y - level.Y) <= Box * 0.5f * ScreenWispMath.VerticalNudgeFraction + 0.01f);
+            Assert.True(Math.Abs(down.Y - level.Y) <= Box * 0.5f * ScreenWispMath.VerticalNudgeFraction + 0.01f);
+            Assert.True(Math.Sqrt((up.X * up.X) + (up.Y * up.Y)) <= (Box * 0.5f) + 0.01f);
         }
 
         [Fact]
@@ -149,12 +202,12 @@ namespace Wisp.Tests
             var elev = Math.Atan2(20.0, 40.0);
             var s = Settled(0, elev, 0f, 40f, 20f);
             Assert.Equal(0f, s.X, 2);
-            Assert.True(Math.Abs(s.Y) < Box * 0.02f, "only the bob remains: " + s.Y);
+            Assert.Equal(-Box * 0.5f, s.Y, 0); // aimed straight at it: the top of the circle, only the bob on top
         }
 
         [Fact]
         public void KnownHeight_PitchUp_MovesWispDown()
-            => Assert.True(Settled(0, 0.3, 0f, 40f, 15f).Y > Settled(0, 0, 0f, 40f, 15f).Y);
+            => Assert.True(Settled(0, 0.3, 0f, 40f, 15f).Y > Settled(0, 0, 0f, 40f, 15f).Y - 0.001f);
 
         [Fact]
         public void Behind_ShrinksTheWisp()

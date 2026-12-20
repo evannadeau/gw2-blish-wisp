@@ -111,7 +111,7 @@ namespace Wisp.Guide
             {
                 Logger.Info("Wisp screen: target (" + this.target.X.ToString("F1") + ", " + this.target.Y.ToString("F1") + ", " + this.target.Z.ToString("F1") + "), player ("
                     + player.X.ToString("F1") + ", " + player.Y.ToString("F1") + ", " + player.Z.ToString("F1") + "), bearingRel " + bearing.RelativeRadians.ToString("F3")
-                    + " rad, elevation " + ScreenWispMath.Elevation(bearing.GroundMetres, bearing.HeightDelta).ToString("F3") + ", pitch " + pitch.ToString("F3")
+                    + " rad, elevation " + ScreenWispMath.Elevation(bearing.GroundMetres, bearing.HeightDelta).ToString("F3") + ", pitch " + pitch.ToString("F3") + ", vertical " + (vertical.HasValue ? vertical.Value.ToString("F3") : "n/a") + ", nudge " + ScreenWispMath.NudgeFraction(vertical).ToString("F3")
                     + ", ground " + bearing.GroundMetres.ToString("F1") + " m, arrived " + bearing.Arrived + ", pos (" + frame.OffsetX.ToString("F0") + ", " + frame.OffsetY.ToString("F0") + ") px");
             }
 
