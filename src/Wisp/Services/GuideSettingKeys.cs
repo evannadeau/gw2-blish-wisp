@@ -1,0 +1,28 @@
+// Which module settings the main window's "Guide" tab shows (0.12.5); every other setting is on the Settings tab.
+// Pure (keys only), so the test project compiles it directly.
+using System;
+using System.Linq;
+
+namespace Wisp.Services
+{
+    public static class GuideSettingKeys
+    {
+        // In display order. These are the setting keys passed to DefineSetting; they never change.
+        public static readonly string[] All =
+        {
+            "ShowDirectionArrows",
+            "GuideToNearest",
+            "GuideStyle",
+            "GuideScreenBoxPct",
+            "GuideScreenSpritePct",
+            "GuideScreenOffsetX",
+            "GuideScreenOffsetY",
+            "GuideScreenSmoothingMs",
+            "GuideScreenDiagnostics",
+        };
+
+        public static bool IsGuide(string key) => key != null && All.Contains(key, StringComparer.Ordinal);
+
+        public static int OrderOf(string key) => Array.IndexOf(All, key);
+    }
+}

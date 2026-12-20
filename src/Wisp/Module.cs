@@ -33,7 +33,6 @@ namespace Wisp
         private CornerIcon cornerIcon;
         private IEscapeForwardingService escapeForwardingService;
         private bool purposelyHidden;
-        private SettingEntry<bool> autoSave;
         private SettingEntry<bool> limitAchievements;
         private SettingEntry<bool> hereToast;
         private SettingEntry<int> hereToastDelay;
@@ -78,6 +77,7 @@ namespace Wisp
         private readonly Dictionary<int, DateTime> lastHereToastByMapId = new Dictionary<int, DateTime>();
         private CancellationTokenSource cts;
         private CancellationTokenSource saveDebounceCts;
+        private readonly object saveDebounceLock = new object();
         private Stopwatch loadStopwatch;
 
         #region Service Managers
@@ -97,8 +97,6 @@ namespace Wisp
 
         protected override void DefineSettings(SettingCollection settings)
         {
-            this.autoSave = settings.DefineSetting("AutoSave", false, () => "Also auto save every 5 minutes", () => "Saves tracked achievements, window sizes and the Target List position every 5 minutes, as protection against a crash. They are always saved when Blish exits or the module is disabled, and shortly after you track or untrack an achievement.");
-
             this.showCornerIcon = settings.DefineSetting("ShowCornerIcon", true, () => "Show corner icon", () => "Show a corner icon to open the Wisp window. Turn off if you only use the keybind or the Target List button.");
 
             this.bitAlignmentValidation = settings.DefineSetting("BitAlignmentValidation", false, () => "Validate bit alignment (debug)", () => "One-time startup check: aligns every collection/objective achievement and logs a summary, including a comparison against the old hand-written table. Leave off unless debugging \"what's left\" text.");
@@ -206,7 +204,7 @@ namespace Wisp
                 await Task.Delay(TimeSpan.FromSeconds(3), token);
                 this.logger.Info($"Startup timing: fixed startup delay took {this.loadStopwatch.ElapsedMilliseconds} ms");
                 this.dependencyInjectionContainer.InspectorTextSize = this.inspectorTextSize;
-                await this.dependencyInjectionContainer.InitializeAsync(this.autoSave, this.limitAchievements, this.huntMode, this.hereGuidanceFilter, this.hereCap, token);
+                await this.dependencyInjectionContainer.InitializeAsync(this.limitAchievements, this.huntMode, this.hereGuidanceFilter, this.hereCap, token);
 
                 if (this.subtokenReceived)
                 {
@@ -222,6 +220,8 @@ namespace Wisp
                 this.dependencyInjectionContainer.AchievementTrackerService.AchievementUntracked += this.DebounceSave;
                 this.dependencyInjectionContainer.DismissedPinService.Changed += () => this.DebounceSave(0);
                 this.dependencyInjectionContainer.StoryService.StateChanged += () => this.DebounceSave(0);
+                // 0.12.5: with the periodic save gone, a hide/snooze from Here is saved soon after too.
+                this.dependencyInjectionContainer.HereExclusionService.Changed += () => this.DebounceSave(0);
                 this.dependencyInjectionContainer.AchievementTrackerService.AchievementTracked += this.PrefetchBitAlignment;
                 this.dependencyInjectionContainer.SessionSummaryService.AchievementCompleted += this.SessionSummaryService_AchievementCompleted;
 
@@ -242,8 +242,6 @@ namespace Wisp
 
                 // The windows and the corner icon are built in OnModuleLoaded (Phase 56, review item 3):
                 // Blish runs this method on a thread-pool thread, and those are controls.
-
-                this.dependencyInjectionContainer.PersistenceService.AutoSave += this.SavePersistentInformation;
 
                 this.dependencyInjectionContainer.CurrentMapService.Changed += this.CurrentMapService_Changed;
                 this.CurrentMapService_Changed();
@@ -574,18 +572,24 @@ namespace Wisp
             });
         }
 
-        // AutoSave defaults to off, so without this a crash or a killed process loses every
+        // Saves soon after a change (there is no periodic save since 0.12.5), so without this a crash or a killed process loses every
         // track/untrack since the last clean Unload(). Debounced so a burst of tracks/untracks writes
         // once, ~5s after the last one; linked to the module CTS so Unload() cancels a pending save.
         private void DebounceSave(int achievementId)
         {
             // Phase 56 (review item 20): a linked source holds a registration on cts.Token until it is
             // disposed, so the superseded one is disposed here rather than leaked per track/untrack.
-            var superseded = this.saveDebounceCts;
-            superseded?.Cancel();
-            superseded?.Dispose();
-            this.saveDebounceCts = CancellationTokenSource.CreateLinkedTokenSource(this.cts.Token);
-            var token = this.saveDebounceCts.Token;
+            CancellationToken token;
+
+            // Several callers now (track, pins, Story, Here hide/snooze), on different threads.
+            lock (this.saveDebounceLock)
+            {
+                var superseded = this.saveDebounceCts;
+                superseded?.Cancel();
+                superseded?.Dispose();
+                this.saveDebounceCts = CancellationTokenSource.CreateLinkedTokenSource(this.cts.Token);
+                token = this.saveDebounceCts.Token;
+            }
 
             _ = Task.Run(async () =>
             {
@@ -801,8 +805,11 @@ namespace Wisp
             this.dependencyInjectionContainer.TextureService?.Dispose();
 
             // Last, after every task that reads these tokens has been told to stop.
-            this.saveDebounceCts?.Dispose();
-            this.saveDebounceCts = null;
+            lock (this.saveDebounceLock)
+            {
+                this.saveDebounceCts?.Dispose();
+                this.saveDebounceCts = null;
+            }
             this.cts?.Dispose();
         }
 

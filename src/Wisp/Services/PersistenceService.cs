@@ -23,12 +23,7 @@ namespace Wisp.Services
         private readonly IDismissedPinService dismissedPinService;
         private readonly IStoryService storyService;
         private Storage storage;
-        private Task autoSaveTask;
-        private CancellationTokenSource autoSaveCancellationTokenSource;
         private DateTime? lastKnownFileWriteTimeUtc;
-        private readonly Blish_HUD.Settings.SettingEntry<bool> autoSaveSetting;
-
-        public event Action AutoSave;
 
         public PersistenceService(
             DirectoriesManager directoriesManager,
@@ -38,8 +33,7 @@ namespace Wisp.Services
             IHuntService huntService,
             IHereExclusionService hereExclusionService,
             IDismissedPinService dismissedPinService,
-            IStoryService storyService,
-            Blish_HUD.Settings.SettingEntry<bool> autoSave)
+            IStoryService storyService)
         {
             this.directoriesManager = directoriesManager;
             this.achievementTrackerService = achievementTrackerService;
@@ -49,72 +43,10 @@ namespace Wisp.Services
             this.hereExclusionService = hereExclusionService;
             this.dismissedPinService = dismissedPinService;
             this.storyService = storyService;
-            this.autoSaveSetting = autoSave;
-            this.autoSaveSetting.SettingChanged += this.AutoSaveSetting_SettingChanged;
-
-            if (autoSave.Value)
-            {
-                this.InitializeAutoSaveTask();
-            }
-        }
-
-        private void AutoSaveSetting_SettingChanged(object sender, Blish_HUD.ValueChangedEventArgs<bool> e)
-        {
-            if (e.NewValue)
-            {
-                this.InitializeAutoSaveTask();
-            }
-            else
-            {
-                this.ResetAutoSaveTask();
-            }
         }
 
         public void Dispose()
         {
-            this.autoSaveSetting.SettingChanged -= this.AutoSaveSetting_SettingChanged;
-            this.ResetAutoSaveTask();
-        }
-
-        private void ResetAutoSaveTask()
-        {
-            if (this.autoSaveTask != null)
-            {
-                this.autoSaveCancellationTokenSource.Cancel();
-                this.autoSaveCancellationTokenSource.Dispose();
-                this.autoSaveCancellationTokenSource = null;
-                this.autoSaveTask = null;
-            }
-        }
-
-        private void InitializeAutoSaveTask()
-        {
-            this.ResetAutoSaveTask();
-
-            this.autoSaveCancellationTokenSource = new CancellationTokenSource();
-            this.autoSaveTask = Task.Run(async () =>
-            {
-                while (true)
-                {
-                    try
-                    {
-                        await Task.Delay(TimeSpan.FromMinutes(5), this.autoSaveCancellationTokenSource.Token);
-                    }
-                    catch (TaskCanceledException)
-                    {
-                        return;
-                    }
-
-                    try
-                    {
-                        this.AutoSave?.Invoke();
-                    }
-                    catch (Exception ex)
-                    {
-                        this.logger.Error(ex, "Exception occured during autosave; will retry next cycle");
-                    }
-                }
-            }, this.autoSaveCancellationTokenSource.Token);
         }
 
         private string GetSaveFilePath()
