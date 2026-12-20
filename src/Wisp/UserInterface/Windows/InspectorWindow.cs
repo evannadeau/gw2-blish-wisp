@@ -31,9 +31,9 @@ namespace Wisp.UserInterface.Windows
         // BackgroundRegion minus ContentRegionOnBackground to the outer size.
         private const int ContentWidth = 320;
         private const int ContentHeight = 490;
-        private const int BackgroundAssetId = 155985;
-        private static readonly Rectangle BackgroundRegion = new Rectangle(40, 26, 913, 691);
-        private static readonly Rectangle ContentRegionOnBackground = new Rectangle(70, 71, 839, 605);
+        private const int BackgroundAssetId = WindowChrome.PanelAssetId;
+        private static readonly Rectangle BackgroundRegion = WindowChrome.PanelBackgroundRegion;
+        private static readonly Rectangle ContentRegionOnBackground = WindowChrome.PanelContentRegion;
         private const int ChipSize = 24;
         private const int ChipRingSize = 28;
         // Load-test 2026-09-13: text set to the full ContentRegion.Width sat right against (sometimes
@@ -70,6 +70,13 @@ namespace Wisp.UserInterface.Windows
         private readonly Blish_HUD.Settings.SettingEntry<int> overlayOpacity;
         private readonly Microsoft.Xna.Framework.Graphics.Texture2D overlayGlyphTexture;
         private const string TitleText = "Inspector";
+        // 0.12.8: background style (textured panel or the flat black body) and height (fixed, or following the content).
+        private readonly Blish_HUD.Settings.SettingEntry<WindowBackgroundStyle> backgroundStyle;
+        private readonly Blish_HUD.Settings.SettingEntry<WindowHeightMode> heightMode;
+        private readonly AsyncTexture2D blankBackground;
+        private const int MinFitContentHeight = 160;
+        private const double FitPollSeconds = 0.25;
+        private double fitAccumulator;
         private PlacementFractions savedPlacement = PlacementFractions.Unknown;
         private bool placementApplied;
         private AchievementTableEntry achievement;
@@ -111,8 +118,12 @@ namespace Wisp.UserInterface.Windows
             IPersistenceService persistenceService = null,
             Action placementSettled = null,
             Blish_HUD.Settings.SettingEntry<bool> overlayMode = null,
-            Blish_HUD.Settings.SettingEntry<int> overlayOpacity = null)
+            Blish_HUD.Settings.SettingEntry<int> overlayOpacity = null,
+            Blish_HUD.Settings.SettingEntry<WindowBackgroundStyle> backgroundStyle = null,
+            Blish_HUD.Settings.SettingEntry<WindowHeightMode> heightMode = null)
         {
+            this.backgroundStyle = backgroundStyle;
+            this.heightMode = heightMode;
             this.overlayMode = overlayMode;
             this.overlayOpacity = overlayOpacity;
             this.achievementService = achievementService;
@@ -136,7 +147,9 @@ namespace Wisp.UserInterface.Windows
             // available the old flat body is painted instead (PaintBeforeChildren).
             this.background = AsyncTexture2D.FromAssetId(BackgroundAssetId);
             this.ConstructWindow(this.background, BackgroundRegion, ContentRegionOnBackground);
-            this.Size = new Point(ContentWidth + BackgroundRegion.Width - ContentRegionOnBackground.Width, ContentHeight + BackgroundRegion.Height - ContentRegionOnBackground.Height);
+            this.Size = new Point(ContentWidth + BackgroundRegion.Width - ContentRegionOnBackground.Width, this.FixedHeight);
+            this.blankBackground = contentsManager.GetTexture("window_blank.png");
+            this.ApplyBackgroundStyle();
 
             // Only the default (unpinned) instance remembers where it was. 0.12.4: that is saved by
             // PlacementTracker (fractions of the screen, clamped on-screen) like the Target List, not by Blish's
@@ -148,7 +161,10 @@ namespace Wisp.UserInterface.Windows
                 {
                     persistenceService.SetWindowPlacement(WindowIds.Inspector, f);
                     placementSettled?.Invoke();
-                });
+                })
+                {
+                    HeightFollowsContent = () => this.IsFit,
+                };
                 var saved = persistenceService.Get();
                 this.savedPlacement = new PlacementFractions(saved.InspectorXFraction, saved.InspectorYFraction, saved.InspectorWidthFraction, saved.InspectorHeightFraction);
             }
@@ -161,6 +177,16 @@ namespace Wisp.UserInterface.Windows
             if (this.overlayMode != null)
             {
                 this.overlayMode.SettingChanged += this.Overlay_SettingChanged;
+            }
+
+            if (this.backgroundStyle != null)
+            {
+                this.backgroundStyle.SettingChanged += this.Background_SettingChanged;
+            }
+
+            if (this.heightMode != null)
+            {
+                this.heightMode.SettingChanged += this.HeightMode_SettingChanged;
             }
 
             if (this.overlayOpacity != null)
@@ -203,9 +229,123 @@ namespace Wisp.UserInterface.Windows
             this.achievementTrackerService.AchievementUntracked += this.Tracker_Changed;
         }
 
+        public bool Disposed => this.disposed;
+
         private bool IsOverlay => this.overlayMode != null && this.overlayMode.Value;
 
-        private void Overlay_SettingChanged(object sender, ValueChangedEventArgs<bool> e) => this.Invalidate();
+        private void Overlay_SettingChanged(object sender, ValueChangedEventArgs<bool> e)
+        {
+            this.Invalidate();
+            this.FitNow();
+        }
+
+        private bool UseTexture => this.backgroundStyle is null || this.backgroundStyle.Value == WindowBackgroundStyle.Textured;
+
+        // The fixed height the window had before 0.12.8 (content area plus the panel's frame).
+        private int FixedHeight => ContentHeight + BackgroundRegion.Height - ContentRegionOnBackground.Height;
+
+        private bool IsFit => this.heightMode != null && this.heightMode.Value == WindowHeightMode.FitToContent;
+
+        // Same window regions either way, so switching never moves the content; only what paints the body changes.
+        private void ApplyBackgroundStyle()
+        {
+            this.WindowBackground = this.UseTexture ? this.background : this.blankBackground;
+            this.Invalidate();
+        }
+
+        private void Background_SettingChanged(object sender, ValueChangedEventArgs<WindowBackgroundStyle> e)
+        {
+            if (!this.disposed)
+            {
+                this.ApplyBackgroundStyle();
+            }
+        }
+
+        private void HeightMode_SettingChanged(object sender, ValueChangedEventArgs<WindowHeightMode> e)
+        {
+            if (this.disposed)
+            {
+                return;
+            }
+
+            if (this.IsFit)
+            {
+                this.FitNow();
+            }
+            else
+            {
+                this.SetHeight(this.FixedHeight);
+            }
+        }
+
+        // The height the content wants: the flow's children stacked with its padding, measured from their sizes (not
+        // their positions) so a scrolled panel measures the same.
+        private int MeasureContentHeight()
+        {
+            if (this.contentPanel is null)
+            {
+                return MinFitContentHeight;
+            }
+
+            var padding = this.contentPanel.ControlPadding;
+            var outer = this.contentPanel.OuterControlPadding;
+            return Math.Max(MinFitContentHeight, WindowFit.StackHeight(this.contentPanel.Children.Where(c => c.Visible).Select(c => c.Height), (int)padding.Y, (int)outer.Y));
+        }
+
+        // Fit mode: the height follows the content, clamped between a minimum and 85% of the screen, the top edge kept.
+        private void FitNow()
+        {
+            if (this.disposed || !this.IsFit)
+            {
+                return;
+            }
+
+            var screen = GameService.Graphics.SpriteScreen.Size;
+
+            if (!WindowPlacement.IsUsableScreen(screen.X, screen.Y))
+            {
+                return;
+            }
+
+            var frame = this.Size.Y - this.ContentRegion.Height;
+            this.SetHeight(WindowFit.FitHeight(this.MeasureContentHeight(), frame, frame + MinFitContentHeight, screen.Y));
+        }
+
+        // Our own height change: not the user moving or resizing the window, so it is never saved as theirs. The top
+        // edge stays unless the window would run off the bottom of the screen.
+        private void SetHeight(int height)
+        {
+            if (height == this.Size.Y)
+            {
+                return;
+            }
+
+            var screen = GameService.Graphics.SpriteScreen.Size;
+
+            void Change()
+            {
+                this.Size = new Point(this.Size.X, height);
+
+                if (WindowPlacement.IsUsableScreen(screen.X, screen.Y))
+                {
+                    var top = WindowFit.ClampTop(this.Location.Y, height, screen.Y);
+
+                    if (top != this.Location.Y)
+                    {
+                        this.Location = new Point(this.Location.X, top);
+                    }
+                }
+            }
+
+            if (this.placement != null)
+            {
+                this.placement.RunAsOwnChange(Change);
+            }
+            else
+            {
+                Change();
+            }
+        }
 
         private void Overlay_SettingChanged(object sender, ValueChangedEventArgs<int> e) => this.Invalidate();
 
@@ -242,8 +382,8 @@ namespace Wisp.UserInterface.Windows
                 return;
             }
 
-            // The panel texture paints the body; only if it never arrives is the flat body painted instead.
-            if (this.background is null || !this.background.HasTexture)
+            // The panel texture paints the body; the flat body is painted when Black is chosen, or if the texture never arrives.
+            if (!this.UseTexture || this.background is null || !this.background.HasTexture)
             {
                 WindowBodyPainter.PaintBody(spriteBatch, this, WindowBodyPainter.BodyRegion(this), showLeftAccent: false);
             }
@@ -273,6 +413,12 @@ namespace Wisp.UserInterface.Windows
         protected override void OnResized(Blish_HUD.Controls.ResizedEventArgs e)
         {
             base.OnResized(e);
+
+            if (this.contentPanel != null)
+            {
+                this.contentPanel.Size = new Point(this.ContentRegion.Width, this.ContentRegion.Height);
+            }
+
             this.placement?.NoteChanged();
         }
 
@@ -426,6 +572,16 @@ namespace Wisp.UserInterface.Windows
                 this.overlayMode.SettingChanged -= this.Overlay_SettingChanged;
             }
 
+            if (this.backgroundStyle != null)
+            {
+                this.backgroundStyle.SettingChanged -= this.Background_SettingChanged;
+            }
+
+            if (this.heightMode != null)
+            {
+                this.heightMode.SettingChanged -= this.HeightMode_SettingChanged;
+            }
+
             if (this.overlayOpacity != null)
             {
                 this.overlayOpacity.SettingChanged -= this.Overlay_SettingChanged;
@@ -464,6 +620,8 @@ namespace Wisp.UserInterface.Windows
             {
                 this.BuildAchievementView();
             }
+
+            this.FitNow();
         }
 
         private void BuildAchievementView()
@@ -1132,6 +1290,19 @@ namespace Wisp.UserInterface.Windows
         {
             base.UpdateContainer(gameTime);
             this.placement?.Update(gameTime.ElapsedGameTime.TotalSeconds);
+
+            // Fit mode: content that arrives later (images, notes, wiki text) changes its height without any event, so
+            // the height is re-checked a few times a second while the window is showing.
+            if (this.IsFit && this.Visible)
+            {
+                this.fitAccumulator += gameTime.ElapsedGameTime.TotalSeconds;
+
+                if (this.fitAccumulator >= FitPollSeconds)
+                {
+                    this.fitAccumulator = 0;
+                    this.FitNow();
+                }
+            }
 
             if (!this.Visible || this.nextLabel is null)
             {

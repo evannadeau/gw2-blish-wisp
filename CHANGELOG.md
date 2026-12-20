@@ -2,6 +2,24 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.12.8: textured Target List, fit-to-content height, hide in combat (2026-12-20)
+
+- **Changed:** the Target List body is now the main window's panel texture, like the Inspector (the flat black body is
+  the fallback if the texture never loads). Its content area is a little narrower than before (the panel has a frame),
+  so the minimum width is now 280.
+- **Added:** settings "Target List background" and "Inspector background" (Textured or Black, default Textured, live).
+- **Added:** settings "Target List height" and "Inspector height" (Fit to content or Fixed, default Fit to content).
+  Fit makes the window as tall as its content, at most 85% of the screen, then it scrolls; the width stays yours, the
+  top edge stays put, and the height you had as Fixed is kept for when you switch back. The height-fit idea is adapted
+  from Quarry PR #8 by Matsadura (MIT).
+- **Added:** "Hide the Inspector in combat" (default off) hides the main and pinned Inspectors while in combat and
+  brings back only the ones it hid; and "Hide the guide wisp in combat" (default off, Guide tab) hides the world and
+  screen wisp while in combat, still leading to the same target afterwards. The direction arrows are not part of the
+  wisp and stay (they follow "Show direction arrows").
+- **Fixed:** "Inspector overlay background opacity (%)" was so long that it overlapped its number box and squeezed the
+  slider; it is now "Inspector overlay opacity (%)". Three other long labels are shortened too (details in their tooltips).
+- **Fixed:** the line above the Target List's Here strip is drawn at the strip (it ignored the content area's offset).
+
 ## Wisp 0.12.7: the screen wisp orbits you (2026-12-20)
 
 - **Changed:** the screen guide wisp now goes around the middle of its area on a circle instead of sliding along a

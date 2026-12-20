@@ -50,6 +50,12 @@ namespace Wisp
         private SettingEntry<bool> inspectorOverlay;
         private SettingEntry<int> inspectorOverlayOpacity;
         private SettingEntry<bool> targetListHideInCombat;
+        private SettingEntry<bool> inspectorHideInCombat;
+        private SettingEntry<bool> guideHideInCombat;
+        private SettingEntry<Wisp.Services.WindowBackgroundStyle> targetListBackground;
+        private SettingEntry<Wisp.Services.WindowBackgroundStyle> inspectorBackground;
+        private SettingEntry<Wisp.Services.WindowHeightMode> targetListHeightMode;
+        private SettingEntry<Wisp.Services.WindowHeightMode> inspectorHeightMode;
         private SettingEntry<bool> hereInTargetList;
         private SettingEntry<bool> showDirectionArrows;
         private SettingEntry<bool> guideToNearest;
@@ -103,7 +109,7 @@ namespace Wisp
 
             this.bitAlignmentValidation = settings.DefineSetting("BitAlignmentValidation", false, () => "Validate bit alignment (debug)", () => "One-time startup check: aligns every collection/objective achievement and logs a summary, including a comparison against the old hand-written table. Leave off unless debugging \"what's left\" text.");
 
-            this.escClosesOverview = settings.DefineSetting("EscClosesOverview", true, () => "Esc closes the Achievements window", () => "Pressing Esc closes the main Achievements window. Turn off to keep it open; close it with its X instead.");
+            this.escClosesOverview = settings.DefineSetting("EscClosesOverview", true, () => "Esc closes Achievements window", () => "Pressing Esc closes the main Achievements window. Turn off to keep it open; close it with its X instead.");
 
             this.escClosesTargetList = settings.DefineSetting("EscClosesTargetList", true, () => "Esc closes the Target List", () => "Pressing Esc closes the Target List. Turn off to keep it open; close it with its X or the keybind instead.");
 
@@ -111,7 +117,7 @@ namespace Wisp
 
             this.huntMode = settings.DefineSetting("HuntMode", false, () => "Hunt mode", () => "Tracking a guided achievement turns its Pathing routes on; untracking (or completing it) turns off only what we turned on. Requires the Pathing module.");
 
-            this.autoUntrackCompleted = settings.DefineSetting("AutoUntrackCompleted", true, () => "Untrack achievements on completion", () => "Automatically untrack an achievement once it's Done, with a short \"Done: \" notification.");
+            this.autoUntrackCompleted = settings.DefineSetting("AutoUntrackCompleted", true, () => "Untrack when completed", () => "Automatically untrack an achievement once it's Done, with a short \"Done: \" notification.");
 
             this.huntRevertOnUnload = settings.DefineSetting("HuntRevertOnUnload", false, () => "Revert hunt routes on disable", () => "Turn off every route this module enabled when the module is disabled. Leave off to keep routes visible in Pathing across a restart.");
 
@@ -132,10 +138,20 @@ namespace Wisp
 
             this.inspectorOverlay = settings.DefineSetting("InspectorOverlay", false, () => "Inspector overlay mode", () => "Show the Inspector as floating text with no window body. The ◐ button on the Inspector flips this too.");
 
-            this.inspectorOverlayOpacity = settings.DefineSetting("InspectorOverlayOpacity", 0, () => "Inspector overlay background opacity (%)", () => "How dark the backdrop behind the Inspector is in overlay mode. 0 is fully transparent.");
+            this.inspectorOverlayOpacity = settings.DefineSetting("InspectorOverlayOpacity", 0, () => "Inspector overlay opacity (%)", () => "How dark the backdrop behind the Inspector is in overlay mode. 0 is fully transparent.");
             this.inspectorOverlayOpacity.SetRange(0, 100);
 
             this.targetListHideInCombat = settings.DefineSetting("TargetListHideInCombat", false, () => "Hide the Target List in combat", () => "Hide the Target List while in combat and bring it back afterwards.");
+
+            this.inspectorHideInCombat = settings.DefineSetting("InspectorHideInCombat", false, () => "Hide the Inspector in combat", () => "Hide the Inspector (the main one and any pinned ones) while in combat and bring back the ones it hid afterwards. A window you close yourself stays closed.");
+
+            this.targetListBackground = settings.DefineSetting("TargetListBackground", Wisp.Services.WindowBackgroundStyle.Textured, () => "Target List background", () => "Textured = the game's panel texture, like the main Wisp window. Black = the flat black body. Overlay mode hides both. Applies at once.");
+
+            this.inspectorBackground = settings.DefineSetting("InspectorBackground", Wisp.Services.WindowBackgroundStyle.Textured, () => "Inspector background", () => "Textured = the game's panel texture, like the main Wisp window. Black = the flat black body. Overlay mode hides both. Applies at once.");
+
+            this.targetListHeightMode = settings.DefineSetting("TargetListHeightMode", Wisp.Services.WindowHeightMode.FitToContent, () => "Target List height", () => "Fit to content = the window is as tall as its rows, up to 85% of the screen height, then scrolls; the width stays as you set it. Fixed = the height you drag it to. Your fixed height is kept while Fit to content is on.");
+
+            this.inspectorHeightMode = settings.DefineSetting("InspectorHeightMode", Wisp.Services.WindowHeightMode.FitToContent, () => "Inspector height", () => "Fit to content = the window is as tall as what it shows, up to 85% of the screen height, then scrolls. Fixed = the usual fixed height.");
 
             this.hereToast = settings.DefineSetting("HereToast", true, () => "Notify on map change", () => "Show a short notification when the current map has nearly-complete achievements");
 
@@ -150,7 +166,9 @@ namespace Wisp
             BearingArrow.Enabled = this.showDirectionArrows.Value;
             this.showDirectionArrows.SettingChanged += (s, e) => BearingArrow.Enabled = this.showDirectionArrows.Value;
 
-            this.guideToNearest = settings.DefineSetting("GuideToNearest", false, () => "Wisp guides to nearest tracked objective", () => "A small blue wisp floats ahead of you in the world and leads the way to the nearest remaining objective across everything you track (locked items and objectives with no exact spot are skipped). Off by default. A Target List row's wisp icon overrides this while it is on.");
+            this.guideToNearest = settings.DefineSetting("GuideToNearest", false, () => "Guide to nearest objective", () => "Wisp guides to the nearest tracked objective. A small blue wisp floats ahead of you in the world and leads the way to the nearest remaining objective across everything you track (locked items and objectives with no exact spot are skipped). Off by default. A Target List row's wisp icon overrides this while it is on.");
+
+            this.guideHideInCombat = settings.DefineSetting("GuideHideInCombat", false, () => "Hide the guide wisp in combat", () => "Hide the guide wisp (the world wisp and the screen wisp) while in combat and bring it back afterwards, still leading to the same target. The direction arrows in the Target List, Inspector and Here cards are not part of the wisp and are not hidden; they follow \"Show direction arrows\".");
 
             this.guideStyle = settings.DefineSetting("GuideStyle", Wisp.Guide.GuideStyle.World, () => "Guide wisp style", () => "World = the wisp floats in the game world (default). Screen = a flat wisp drawn in a fixed box on your screen that drifts toward the objective's direction, is bigger the nearer you are, and pulses when you arrive. It circles around the middle of its area following where the objective is relative to where the camera looks: dead ahead at the top, to the right or left on that edge, directly behind you at the bottom (smaller, in a narrower sweep); an objective above or below you nudges it slightly up or down. Only one is shown at a time. Changes apply instantly.");
             this.guideScreenBoxPct = settings.DefineSetting("GuideScreenBoxPct", Wisp.Guide.ScreenWispMath.DefaultBoxPct, () => "Screen wisp area (% screen)", () => "Size of the area the screen wisp swings in, as a percentage of the screen height. It orbits the middle of the area, at the top when the objective is ahead and the edge when it is 90 degrees to the side. Relative to the screen height, so it looks the same at any resolution. Only used when the style is Screen.");
@@ -213,6 +231,9 @@ namespace Wisp
                 this.dependencyInjectionContainer.InspectorTextSize = this.inspectorTextSize;
                 this.dependencyInjectionContainer.InspectorOverlay = this.inspectorOverlay;
                 this.dependencyInjectionContainer.InspectorOverlayOpacity = this.inspectorOverlayOpacity;
+                this.dependencyInjectionContainer.InspectorBackground = this.inspectorBackground;
+                this.dependencyInjectionContainer.InspectorHeightMode = this.inspectorHeightMode;
+                this.dependencyInjectionContainer.InspectorHideInCombat = this.inspectorHideInCombat;
                 await this.dependencyInjectionContainer.InitializeAsync(this.limitAchievements, this.huntMode, this.hereGuidanceFilter, this.hereCap, token);
 
                 if (this.subtokenReceived)
@@ -296,7 +317,7 @@ namespace Wisp
 
                 this.window.OpenAll = () => { this.OpenOverview(); this.overviewWindow?.ShowAchievementsTab(); };
                 this.window.OpenNearby = () => { this.OpenOverview(); this.overviewWindow?.ShowHereTab(); };
-                this.window.ConfigureLook(this.targetListOverlay, this.targetListOverlayOpacity, this.hereInTargetList, this.showDirectionArrows, this.targetListTextSize);
+                this.window.ConfigureLook(this.targetListOverlay, this.targetListOverlayOpacity, this.hereInTargetList, this.showDirectionArrows, this.targetListTextSize, this.targetListBackground, this.targetListHeightMode);
 
                 var savedWindowLocation = this.dependencyInjectionContainer.PersistenceService.Get();
 
@@ -646,7 +667,8 @@ namespace Wisp
                 this.guideScreenOffsetY,
                 this.guideScreenSmoothingMs,
                 this.guideScreenDiagnostics,
-                this.logger);
+                this.logger,
+                this.guideHideInCombat);
 
             Wisp.Services.AchievementLock.Icon = this.dependencyInjectionContainer.TextureService.GetRefTexture("lock.png");
             Wisp.Services.AchievementLock.GameIcon = Blish_HUD.Content.AsyncTexture2D.FromAssetId(Wisp.Services.AchievementLock.GameAssetId);
