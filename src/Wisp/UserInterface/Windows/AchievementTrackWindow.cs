@@ -29,7 +29,7 @@ namespace Wisp.UserInterface.Windows
         // 0.10.0: the NEAREST strip is gone; the menu glyph keeps its band, the list starts just under it.
         private const int MenuGlyphHeight = 22;
         // 0.12.13: the list starts just under the title bar (2 px), or under the guide heading while it shows.
-        private int StripHeight => this.headingPanel != null && this.headingPanel.Visible ? this.HeadingHeight + 4 : 2;
+        private int StripHeight => this.headingPanel != null && this.headingPanel.Visible ? this.HeadingHeight + 3 : 0;
         private int HeadingHeight => TextSize.Scale(24, this.textStep) + 2;
         // One-line rows (0.12.14): tall enough for the 16 px wisp icon with 4 px above and below.
         private int OneLineRowHeight => Math.Max(this.S(24), GuideIconSize + 8);
@@ -117,6 +117,7 @@ namespace Wisp.UserInterface.Windows
         private readonly Action guideChangedHandler;
         private SettingEntry<bool> showArrows;
         private SettingEntry<bool> showDistanceSetting;
+        private SettingEntry<bool> listArrowSetting;
         private SettingEntry<TargetListRowLayout> rowLayoutSetting;
         private int distanceColumnWidth;
         private SettingEntry<bool> headingSetting;
@@ -289,12 +290,13 @@ namespace Wisp.UserInterface.Windows
 
         // Solid = today's black body. Overlay = no title bar or border, only an optional see-through
         // backdrop (opacity 0-100, default 0 = fully transparent) so the rows float over the game.
-        public void ConfigureLook(SettingEntry<bool> overlay, SettingEntry<int> opacity, SettingEntry<bool> showHere, SettingEntry<bool> showDirectionArrows = null, SettingEntry<TextSizeStep> textSize = null, SettingEntry<WindowBackgroundStyle> background = null, SettingEntry<WindowHeightMode> height = null, SettingEntry<bool> showDistance = null, SettingEntry<bool> guideHeading = null, SettingEntry<bool> guideToNearest = null, SettingEntry<TargetListRowLayout> rowLayout = null)
+        public void ConfigureLook(SettingEntry<bool> overlay, SettingEntry<int> opacity, SettingEntry<bool> showHere, SettingEntry<bool> showDirectionArrows = null, SettingEntry<TextSizeStep> textSize = null, SettingEntry<WindowBackgroundStyle> background = null, SettingEntry<WindowHeightMode> height = null, SettingEntry<bool> showDistance = null, SettingEntry<bool> guideHeading = null, SettingEntry<bool> guideToNearest = null, SettingEntry<TargetListRowLayout> rowLayout = null, SettingEntry<bool> showArrowOnListItems = null)
         {
             // Every setting the rows depend on is assigned before anything can rebuild them (the text size below rebuilds
             // the rows), so a saved "Two lines" is in force from the first row.
             this.showArrows = showDirectionArrows;
             this.showDistanceSetting = showDistance;
+            this.listArrowSetting = showArrowOnListItems;
             this.rowLayoutSetting = rowLayout;
             this.headingSetting = guideHeading;
             this.guideToNearestSetting = guideToNearest;
@@ -323,6 +325,11 @@ namespace Wisp.UserInterface.Windows
                     this.RefreshNearestObjectives();
                     this.RelayoutChildren();
                 };
+            }
+
+            if (showArrowOnListItems != null)
+            {
+                showArrowOnListItems.SettingChanged += (s, e) => { this.RefreshNearestObjectives(); this.RelayoutChildren(); };
             }
 
             if (showDistance != null)
@@ -521,7 +528,8 @@ namespace Wisp.UserInterface.Windows
             }
         }
 
-        private bool ArrowsOn => this.showArrows is null || this.showArrows.Value;
+        // 0.12.15: the row arrow (and its slot) needs both the global arrows switch and the list-items one.
+        private bool ArrowsOn => (this.showArrows is null || this.showArrows.Value) && (this.listArrowSetting is null || this.listArrowSetting.Value);
 
         // The distance column is as wide as the widest distance any row shows, never narrower than "9999 m", so the columns
         // line up and nothing shifts when a number gains a digit. Between full layouts it only grows (reset = true, on a
@@ -1636,7 +1644,7 @@ namespace Wisp.UserInterface.Windows
             }
 
             var player = GameService.Gw2Mumble.PlayerCharacter.Position;
-            var arrowShown = this.ArrowFor(target);
+            var arrowShown = this.HeadingArrowFor(target);
 
             if (arrowShown)
             {
@@ -1651,7 +1659,7 @@ namespace Wisp.UserInterface.Windows
 
             var achievementName = this.rowControlsById.TryGetValue(targetId, out var controls) && this.fullNames.TryGetValue(controls.NameLabel, out var full) ? full : string.Empty;
             var name = GuideLineText.HeadingName(target.Name, achievementName);
-            var distance = GuideLineText.DistanceOrNull(this.DistanceOn, DistanceText.Format(target, player));
+            var distance = GuideLineText.DistanceOrNull(true, DistanceText.Format(target, player));   // heading: always
             this.headingFull = (name, GuideLineText.HeadingSuffix(pinned, distance));
             this.headingLabel.BasicTooltipText = GuideLineText.HeadingTooltip(name, achievementName, pinned);
             this.headingPanel.BasicTooltipText = this.headingLabel.BasicTooltipText;
@@ -1669,7 +1677,7 @@ namespace Wisp.UserInterface.Windows
                 return;
             }
 
-            this.headingPanel.Location = new Point(2, 2);
+            this.headingPanel.Location = new Point(2, 1);
             this.headingPanel.Width = Math.Max(this.ContentRegion.Width - 4, 60);
             this.headingPanel.Height = this.HeadingHeight;
             this.headingLabel.Font = this.HeadingFont;
@@ -1686,6 +1694,10 @@ namespace Wisp.UserInterface.Windows
         }
 
         private bool ArrowFor(RemainingObjective objective)
+            => objective != null && objective.Precision != ObjectivePrecision.Area && this.ArrowsOn;
+
+        // 0.12.15: the guide heading ignores the list-items switches (it only follows the global arrows switch).
+        private bool HeadingArrowFor(RemainingObjective objective)
             => objective != null && objective.Precision != ObjectivePrecision.Area && (this.showArrows is null || this.showArrows.Value);
 
         // Aims the row's arrow (or clears it); LayoutTrackRow places it.

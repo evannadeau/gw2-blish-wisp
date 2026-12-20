@@ -21,6 +21,8 @@ namespace Wisp.Services
             "TargetListBackground",
             "TargetListHeightMode",
             "TargetListRowLayout",
+            "ShowArrowOnListItems",   // 0.12.15: list rows only; the guide heading always shows its arrow and distance
+            "ShowDistance",           // 0.12.15: now "Show distance on list items" (list rows only); key unchanged so the saved value stays
             "TargetListHideInCombat",
             "TargetListGuideHeading",
             "HereInTargetList",

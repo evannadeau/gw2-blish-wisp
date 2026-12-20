@@ -9,7 +9,7 @@ namespace Wisp.Tests
         [Fact]
         public void Keys_AreUniqueAndNonEmpty()
         {
-            Assert.Equal(11, GuideSettingKeys.All.Length);
+            Assert.Equal(10, GuideSettingKeys.All.Length);
             Assert.Equal(GuideSettingKeys.All.Length, GuideSettingKeys.All.Distinct().Count());
             Assert.All(GuideSettingKeys.All, k => Assert.False(string.IsNullOrWhiteSpace(k)));
         }
@@ -22,7 +22,7 @@ namespace Wisp.Tests
             var settings = all.Where(k => !GuideSettingKeys.IsGuide(k)).ToList();
             Assert.Equal(all.Count, guide.Count + settings.Count);
             Assert.Empty(guide.Intersect(settings));
-            Assert.Equal(11, guide.Count);
+            Assert.Equal(10, guide.Count);
             Assert.Contains("ShowCornerIcon", settings);
         }
 
@@ -32,7 +32,7 @@ namespace Wisp.Tests
             Assert.False(GuideSettingKeys.IsGuide(null));
             Assert.False(GuideSettingKeys.IsGuide("AutoSave"));
             Assert.Equal(0, GuideSettingKeys.OrderOf("ShowDirectionArrows"));
-            Assert.Equal(1, GuideSettingKeys.OrderOf("ShowDistance"));
+            Assert.Equal(-1, GuideSettingKeys.OrderOf("ShowDistance"));   // 0.12.15: a Target List setting now
             Assert.Equal(-1, GuideSettingKeys.OrderOf("nope"));
             Assert.Equal(GuideSettingKeys.OrderOf("GuideToNearest") + 1, GuideSettingKeys.OrderOf("GuideHideInCombat"));
         }

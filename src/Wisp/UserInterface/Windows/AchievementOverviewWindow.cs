@@ -163,7 +163,9 @@ namespace Wisp.UserInterface.Windows
                 // Asset 155985: the GW2 settings-window background Pathing's own window uses (id taken from
                 // memory of Pathing's source, unchecked); regions are Pathing's too.
                 AsyncTexture2D.FromAssetId(155985),
-                new Rectangle(40, 26, 913, 691),
+                // 0.12.15: the same top-band crop the Target List and the Inspector use (WindowChrome.CompactBackgroundRegion),
+                // so the tabs start right under the title bar instead of 45 px below it. Content region unchanged.
+                WindowChrome.CompactBackgroundRegion,
                 new Rectangle(100, 71, 809, 605))
         {
             this.openTargetList = openTrackedWindow;
@@ -212,35 +214,20 @@ namespace Wisp.UserInterface.Windows
                 () => new StoryView(storyService, achievementService, inspectorWindowManager, achievementTrackerService, textureService, bitAlignmentService, objectiveHintService, storySort),
                 "Story");
 
-            // 0.12.5: the guide-wisp settings get a tab of their own (the Wisp icon the Target List rows use);
-            // the Settings tab shows every other setting. Both are views over the one module SettingCollection,
-            // so no setting key or stored value moves.
-            var guideTab = new Tab(
-                contentsManager.GetTexture("corner_icon_active.png"),
-                () => new SettingEntriesView(moduleSettings.Where(e => GuideSettingKeys.IsGuide(e.EntryKey)).OrderBy(e => GuideSettingKeys.OrderOf(e.EntryKey))),
-                "Guide");
-
-            // 0.12.12: every Target List and Inspector option gets a tab of its own, Target List group then Inspector
-            // group, each under a heading. Reuses the Target List button icon (the eye).
-            var windowsTab = new Tab(
-                contentsManager.GetTexture("track_enabled.png"),
-                () => new SettingEntriesView(
-                    moduleSettings.Where(e => WindowSettingKeys.IsWindow(e.EntryKey)).OrderBy(e => WindowSettingKeys.OrderOf(e.EntryKey)),
-                    WindowSettingKeys.GroupOf),
-                "Windows");
-
-            // Settings tab: the module's other settings. Asset 155052: the cog icon (unchecked).
+            // 0.12.15: ONE Settings tab (Blish's own settings window style): a scrolling view of sections, each under a small
+            // heading (SettingGroups). The sections are views over the one module SettingCollection, so no setting key
+            // or stored value moves. Asset 155052: the cog icon (unchecked).
             var settingsTab = new Tab(
                 AsyncTexture2D.FromAssetId(155052),
-                () => new SettingEntriesView(moduleSettings.Where(e => !GuideSettingKeys.IsGuide(e.EntryKey) && !WindowSettingKeys.IsWindow(e.EntryKey))),
+                () => new SettingEntriesView(
+                    moduleSettings.OrderBy(e => SettingGroups.SortKey(e.EntryKey)),
+                    SettingGroups.GroupOf),
                 "Settings");
 
             this.Tabs.Add(storyTab);
             this.Tabs.Add(hereTab);
             this.Tabs.Add(closestTab);
             this.Tabs.Add(achievementsTab);
-            this.Tabs.Add(guideTab);
-            this.Tabs.Add(windowsTab);
             this.Tabs.Add(settingsTab);
             this.SelectedTab = storyTab;
             this.storyTabRef = storyTab;
