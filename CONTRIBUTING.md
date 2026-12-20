@@ -20,3 +20,5 @@ interfaces, wired through the DI container. If a change touches data handling (`
 alignment, persistence), explain your reasoning in the PR description. The wiki and the API list some
 achievements' objectives in different orders, and bit alignment and a small override table correct for
 it. `persistanceStorage.json` keeps its misspelling so existing installs still load.
+
+Commit, PR and branch naming, and branch cleanup: see [docs/GIT-CONVENTIONS.md](docs/GIT-CONVENTIONS.md).
