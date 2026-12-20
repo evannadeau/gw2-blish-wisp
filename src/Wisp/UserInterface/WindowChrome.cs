@@ -24,6 +24,11 @@ namespace Wisp.UserInterface
         // The overlay glyph sits left of the close button; its hit box and its painted rectangle are the same.
         public static Rectangle OverlayGlyphRect(int windowWidth) => new Rectangle(windowWidth - 64, 12, GlyphSize, GlyphSize);
 
+        // 0.12.12: the Inspector's Clear (eraser) button, left of the overlay glyph; the title keeps clear of both.
+        public static Rectangle InspectorClearRect(int windowWidth) => new Rectangle(TitleBarLayout.InspectorClearX(windowWidth), TitleBarLayout.ButtonY, TitleBarLayout.ButtonSize, TitleBarLayout.ButtonSize);
+
+        public const int InspectorTitleReserve = 132;
+
         // 0.12.9: the Wisp window's two "open" buttons, left of its close button, painted and hit-tested by the window
         // (Blish clips child controls out of the title bar). 24 px so they stay readable at 4K; the Target List's
         // own overlay glyph (w-64) and the Wisp emblem, title and sidebar are not in this strip.

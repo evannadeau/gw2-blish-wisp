@@ -10,5 +10,11 @@ namespace Wisp.Services
         public static int TargetListX(int windowWidth) => windowWidth - 104;
 
         public static int InspectorX(int windowWidth) => windowWidth - 74;
+
+        // 0.12.12: the Inspector's own title bar: the overlay glyph is 20 px at w-64; the Clear (eraser) button sits left of it.
+        public const int OverlayGlyphX = 64;
+        public const int OverlayGlyphWidth = 20;
+
+        public static int InspectorClearX(int windowWidth) => windowWidth - OverlayGlyphX - 8 - ButtonSize;
     }
 }

@@ -83,7 +83,12 @@ namespace Wisp.UserInterface.Windows
         private int builtContentWidth;
         private double widthSettleSeconds = -1;
         private const double WidthSettleDelaySeconds = 0.3;
-        private Label clearLabel;
+        // 0.12.12: Clear is a painted eraser icon in the title bar (hit-tested by the window, like the overlay glyph).
+        private readonly Microsoft.Xna.Framework.Graphics.Texture2D clearIconTexture;
+        private bool clearVisible;
+        // 0.12.12: the Pin label is off. The pin code below (TogglePin, NotifyPinned, pinned-window handling) is
+        // dormant until the BACKLOG review decides whether to delete it; flip this to bring the label back.
+        private const bool PinLabelEnabled = false;
         // True from the first pin on, even if it is unpinned again: the manager has let go of this window as the default,
         // so Clear (which acts on the default window) must stay hidden.
         private bool leftDefault;
@@ -207,6 +212,7 @@ namespace Wisp.UserInterface.Windows
             }
 
             this.overlayGlyphTexture = contentsManager.GetTexture("overlay_icon.png");
+            this.clearIconTexture = contentsManager.GetTexture("eraser_icon.png");
             this.Emblem = contentsManager.GetTexture("achievement_icon.png");
             // Load-test 2026-09-13: the achievement/objective name here as well as directly under the
             // title bar was redundant, and at the native title font (32px, confirmed against Blish v1.3.0
@@ -216,9 +222,8 @@ namespace Wisp.UserInterface.Windows
             // from the Inspector text size (body + 4), keeping the emblem, close button and drag area.
             this.Title = string.Empty;
 
-            // UI-DESIGN calls for this at native size left of the close button, inside the title bar
-            // itself -- WindowBase2 has no such extension point, so it sits at the top-right of the
-            // content area instead. Flagged for ArranPell: same idea, different pixel.
+            // 0.12.12: dormant. The label is built (so TogglePin and the restyle code stay valid) but never shown
+            // while PinLabelEnabled is false, so it is neither visible nor clickable.
             this.pinLabel = new Label
             {
                 Parent = this,
@@ -229,29 +234,12 @@ namespace Wisp.UserInterface.Windows
                 HorizontalAlignment = HorizontalAlignment.Right,
                 Location = new Point(this.ContentRegion.Width - this.S(48) - 4, 2),
                 BasicTooltipText = "Freeze this Inspector and open a fresh one on the next click",
+                Visible = false,
             };
 
             UiStyle.ApplyShadow(this.pinLabel, UiStyle.TextSecondary);
 
             this.pinLabel.Click += (s, e) => this.TogglePin();
-
-            // 0.12.10: with something shown, "Clear" returns the Inspector to its empty state (the placeholder).
-            this.clearLabel = new Label
-            {
-                Parent = this,
-                Text = "Clear",
-                Font = this.BodyFont,
-                Width = this.S(48),
-                Height = this.S(16),
-                HorizontalAlignment = HorizontalAlignment.Right,
-                Location = new Point(this.ContentRegion.Width - this.S(48) - 4 - this.S(56), 2),
-                BasicTooltipText = "Stop showing this and go back to the empty Inspector",
-                Visible = false,
-            };
-
-            UiStyle.ApplyShadow(this.clearLabel, UiStyle.TextSecondary);
-            this.clearLabel.Click += (s, e) => this.manager.ClearDefault(this);
-            this.MakeHoverable(this.clearLabel, () => UiStyle.TextSecondary);
             this.MakeHoverable(this.pinLabel, () => this.isPinned ? UiStyle.NearDone : UiStyle.TextSecondary);
 
             this.achievementService.PlayerAchievementsLoaded += this.AchievementService_DataOrStatusChanged;
@@ -425,13 +413,46 @@ namespace Wisp.UserInterface.Windows
 
             // The title bar is Blish's (it clips child controls to the content area), so the title and the overlay
             // glyph are painted here and the glyph is hit-tested in OnLeftMouseButtonReleased. Kept in overlay mode.
-            WindowChrome.DrawTitle(spriteBatch, this, TitleText, this.textStep, 100);
+            WindowChrome.DrawTitle(spriteBatch, this, TitleText, this.textStep, WindowChrome.InspectorTitleReserve);
 
             if (this.overlayMode != null && this.overlayGlyphTexture != null)
             {
                 spriteBatch.DrawOnCtrl(this, this.overlayGlyphTexture, WindowChrome.OverlayGlyphRect(this.Width), this.IsOverlay ? Color.White : Color.White * 0.8f);
             }
+
+            if (this.clearVisible)
+            {
+                var rect = WindowChrome.InspectorClearRect(this.Width);
+                var over = this.MouseOver && rect.Contains(this.RelativeMousePosition);
+
+                if (this.clearIconTexture != null)
+                {
+                    spriteBatch.DrawOnCtrl(this, this.clearIconTexture, rect, over ? Color.White : Color.White * 0.8f);
+                }
+                else
+                {
+                    // Fallback if the icon did not load: a plain text glyph.
+                    spriteBatch.DrawStringOnCtrl(this, "x", Blish_HUD.GameService.Content.DefaultFont18, rect, over ? Color.White : new Color(255, 214, 110), false, true, 1, HorizontalAlignment.Center, VerticalAlignment.Middle);
+                }
+            }
         }
+
+        protected override void OnMouseMoved(Blish_HUD.Input.MouseEventArgs e)
+        {
+            base.OnMouseMoved(e);
+
+            this.BasicTooltipText = this.clearVisible && WindowChrome.InspectorClearRect(this.Width).Contains(this.RelativeMousePosition)
+                ? ClearTooltip
+                : null;
+        }
+
+        protected override void OnMouseLeft(Blish_HUD.Input.MouseEventArgs e)
+        {
+            base.OnMouseLeft(e);
+            this.BasicTooltipText = null;
+        }
+
+        public const string ClearTooltip = "Clear: stop showing this item";
 
         protected override void OnLeftMouseButtonReleased(Blish_HUD.Input.MouseEventArgs e)
         {
@@ -440,6 +461,10 @@ namespace Wisp.UserInterface.Windows
             if (this.overlayMode != null && WindowChrome.OverlayGlyphRect(this.Width).Contains(this.RelativeMousePosition))
             {
                 this.overlayMode.Value = !this.overlayMode.Value;
+            }
+            else if (this.clearVisible && WindowChrome.InspectorClearRect(this.Width).Contains(this.RelativeMousePosition))
+            {
+                this.manager.ClearDefault(this);
             }
         }
 
@@ -512,7 +537,7 @@ namespace Wisp.UserInterface.Windows
         // A 14 px-body measurement scaled to the chosen text size.
         private int S(int px) => TextSize.Scale(px, this.textStep);
 
-        // Live: the content is rebuilt with the new font and line heights; the Pin label restyled.
+        // Live: the content is rebuilt with the new font and line heights; the dormant Pin label restyled.
         private void TextSize_SettingChanged(object sender, ValueChangedEventArgs<TextSizeStep> e)
         {
             var step = TextSize.Normalize(e.NewValue);
@@ -528,10 +553,6 @@ namespace Wisp.UserInterface.Windows
             this.pinLabel.Height = this.S(16);
             this.pinLabel.Width = this.S(48);
             this.pinLabel.Location = new Point(this.ContentRegion.Width - this.S(48) - 4, 2);
-            this.clearLabel.Font = this.BodyFont;
-            this.clearLabel.Height = this.S(16);
-            this.clearLabel.Width = this.S(48);
-            this.clearLabel.Location = new Point(this.ContentRegion.Width - this.S(48) - 4 - this.S(56), 2);
 
             if (this.contentPanel != null)
             {
@@ -539,7 +560,7 @@ namespace Wisp.UserInterface.Windows
             }
         }
 
-        // 0.12.11: the Pin and Clear labels light up under the mouse so they read as clickable.
+        // 0.12.11: the (now dormant) Pin label lights up under the mouse so it reads as clickable.
         private void MakeHoverable(Label label, Func<Color> normal)
         {
             label.MouseEntered += (s, e) => UiStyle.ApplyShadow(label, UiStyle.Accent);
@@ -579,9 +600,8 @@ namespace Wisp.UserInterface.Windows
         {
             var visible = InspectorSelection.ClearVisible(this.achievement != null, this.createdAsDefault, this.leftDefault);
 
-            // Back to the resting colour on every rebuild or hide, so a hover highlight cannot stay stuck.
-            UiStyle.ApplyShadow(this.clearLabel, UiStyle.TextSecondary);
-            this.clearLabel.Visible = visible;
+            this.clearVisible = visible;
+            this.Invalidate();
         }
 
         public void ShowPlaceholder()
@@ -727,19 +747,19 @@ namespace Wisp.UserInterface.Windows
                 CanScroll = true,
             };
 
-            // The content panel covers the whole content area and is created after the Pin and Clear labels, so it sat on
-            // top of them and took their clicks (Clear did nothing; the labels only looked clickable). Bring them forward.
+            // The content panel covers the whole content area and is created after the Pin label, so it would sit on
+            // top of it and take its clicks (0.12.11). Clear is no longer a label: it is painted in the title bar,
+            // outside the content area, and hit-tested by the window.
             this.pinLabel.ZIndex = this.contentPanel.ZIndex + 10;
-            this.clearLabel.ZIndex = this.contentPanel.ZIndex + 10;
 
             this.builtContentWidth = this.ContentRegion.Width;
             this.widthSettleSeconds = -1;
             this.contentPanel.ChildAdded += this.Content_ChildAdded;
             this.contentPanel.ChildRemoved += this.Content_ChildRemoved;
 
-            // Pin and Clear only mean something while there is something shown.
+            // Clear only means something while there is something shown. Pin is dormant (see PinLabelEnabled).
             var hasContent = this.achievement != null;
-            this.pinLabel.Visible = hasContent || this.isPinned;
+            this.pinLabel.Visible = PinLabelEnabled && (hasContent || this.isPinned);
             this.UpdateClearVisibility();
             UiStyle.ApplyShadow(this.pinLabel, this.isPinned ? UiStyle.NearDone : UiStyle.TextSecondary);
 
