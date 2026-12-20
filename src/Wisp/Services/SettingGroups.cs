@@ -78,5 +78,34 @@ namespace Wisp.Services
 
         // The keys in display order (stable for ties).
         public static IEnumerable<string> Sorted(IEnumerable<string> keys) => keys.OrderBy(SortKey);
+
+        // 0.12.16: the Settings tab is a left menu of these groups (like Blish's own Settings window) and a page on the
+        // right showing one group. KeysIn is one page, in display order; every key is on exactly one page.
+        public static IEnumerable<string> KeysIn(IEnumerable<string> keys, string group)
+            => Sorted(keys).Where(k => string.Equals(GroupOf(k), group, StringComparison.Ordinal));
+
+        // The menu's items: the groups that have at least one of the keys, in Order.
+        public static IReadOnlyList<string> PresentGroups(IEnumerable<string> keys)
+        {
+            var groups = new HashSet<string>(keys.Select(GroupOf).Where(g => g != null), StringComparer.Ordinal);
+            return Order.Where(groups.Contains).ToList();
+        }
+
+        // The group to show: the one picked last this session while it is still in the menu, else the first.
+        public static string ResolveSelected(string remembered, IReadOnlyList<string> present)
+        {
+            if (present == null || present.Count == 0)
+            {
+                return null;
+            }
+
+            return remembered != null && present.Contains(remembered) ? remembered : present[0];
+        }
+
+        // Tune here: the menu's width for a tab width, and the gap between the menu and the page. A quarter of the tab,
+        // between 120 and 220 px, so the page keeps at least half the tab on any window size.
+        public const int MenuGap = 8;
+
+        public static int MenuWidth(int tabWidth) => Math.Max(120, Math.Min(220, tabWidth / 4));
     }
 }

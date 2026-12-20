@@ -2,6 +2,16 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.12.16: content flush under the title bar, Settings menu (2026-12-20)
+
+- **Fixed:** the empty band under the title bar in the Wisp window, the Target List and the Inspector. Blish placed the content
+  40 px below the title bar whatever the panel crop; each window now moves its content up to 2 px under it. The Target List
+  and the Inspector keep their outer size, so they show more content (Fit to content windows get shorter).
+- **Changed:** Target List names keep a fixed indent: the arrow's slot stays reserved when the arrow is hidden, in both row
+  layouts. The distance column still collapses when hidden.
+- **Changed:** the Settings tab has a left menu like Blish's own Settings window (Guide wisp, Target List, Inspector, General,
+  Hunt & Esc); the page on the right shows the picked group only and remembers it for the session.
+
 ## Wisp 0.12.15: tighter top, one Settings tab (2026-12-20)
 
 - **Changed:** less space above the content in the Wisp window, the Target List and the Inspector (title-bar gap, content

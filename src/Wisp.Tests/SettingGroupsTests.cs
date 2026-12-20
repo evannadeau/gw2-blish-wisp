@@ -55,12 +55,55 @@ namespace Wisp.Tests
         [Fact]
         public void RowsStayTidyWithArrowAndDistanceHidden()
         {
-            var single = RowLayout.SingleLine(400, 0, 0, 40, 16, 16);
-            Assert.Equal(RowLayout.EdgePad, single.NameX);
+            // 0.12.16: the arrow slot stays reserved with the arrow hidden, so the name keeps its indent; the distance
+            // column still collapses.
+            var slot = RowLayout.ArrowSlot(14);
+            var single = RowLayout.SingleLine(400, slot, 0, 40, 16, 16);
+            Assert.Equal(RowLayout.EdgePad + slot, single.NameX);
             Assert.Equal(0, single.DistanceWidth);
             Assert.Equal(single.ProgressX - 4, single.NameX + single.NameWidth);
-            var two = RowLayout.TwoLines(400, 0, 40, 16, 16);
-            Assert.Equal(RowLayout.EdgePad, two.DistanceX);
+            var two = RowLayout.TwoLines(400, slot, 40, 16, 16);
+            Assert.Equal(RowLayout.EdgePad + slot, two.DistanceX);
+        }
+
+        // 0.12.16: the left menu. Each group's page lists only its own keys; across the pages every key shows exactly once.
+        [Fact]
+        public void EveryKeyIsOnExactlyOnePage()
+        {
+            var keys = GuideSettingKeys.All.Concat(WindowSettingKeys.All).Concat(SettingGroups.General).Concat(SettingGroups.HuntEsc).Concat(new[] { "SomethingNew" }).ToList();
+            var pages = SettingGroups.PresentGroups(keys).SelectMany(g => SettingGroups.KeysIn(keys, g)).ToList();
+            Assert.Equal(keys.Count, pages.Count);
+            Assert.Equal(keys.OrderBy(k => k), pages.OrderBy(k => k));
+            Assert.All(SettingGroups.KeysIn(keys, SettingGroups.HuntEscGroup), k => Assert.Equal(SettingGroups.HuntEscGroup, SettingGroups.GroupOf(k)));
+            Assert.Equal("SomethingNew", SettingGroups.KeysIn(keys, SettingGroups.GeneralGroup).Last());
+        }
+
+        [Fact]
+        public void MenuListsOnlyGroupsThatHaveSettingsInOrder()
+        {
+            Assert.Equal(SettingGroups.Order, SettingGroups.PresentGroups(GuideSettingKeys.All.Concat(WindowSettingKeys.All).Concat(SettingGroups.General).Concat(SettingGroups.HuntEsc)));
+            Assert.Equal(new[] { SettingGroups.GuideGroup, SettingGroups.HuntEscGroup }, SettingGroups.PresentGroups(new[] { "HuntMode", "ShowDirectionArrows" }));
+        }
+
+        [Fact]
+        public void RemembersTheLastGroupWhileItExists()
+        {
+            var present = SettingGroups.Order;
+            Assert.Equal(SettingGroups.GuideGroup, SettingGroups.ResolveSelected(null, present));
+            Assert.Equal(SettingGroups.InspectorGroup, SettingGroups.ResolveSelected(SettingGroups.InspectorGroup, present));
+            Assert.Equal(SettingGroups.GuideGroup, SettingGroups.ResolveSelected("Gone", present));
+            Assert.Null(SettingGroups.ResolveSelected("Gone", new string[0]));
+        }
+
+        [Theory]
+        [InlineData(400)]
+        [InlineData(796)]
+        [InlineData(1100)]
+        public void MenuFitsTheTabAndLeavesRoomForTheSettings(int tabWidth)
+        {
+            var menu = SettingGroups.MenuWidth(tabWidth);
+            Assert.InRange(menu, 120, 220);
+            Assert.True(tabWidth - menu - SettingGroups.MenuGap >= tabWidth / 2);
         }
 
         [Fact]

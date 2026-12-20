@@ -40,9 +40,9 @@ namespace Wisp.UserInterface.Windows
         // under) the scrollbar CanScroll adds -- same "the panel doesn't know about its own scrollbar"
         // gap CardGrid.ScrollbarAllowance already covers on the card grids.
         private const int ContentScrollbarAllowance = 14;
-        // 0.12.13: the content starts just under the title bar (it was 10 px, on top of the panel frame's own margin, which
+        // 0.12.16: from WindowTopLayout (the first-row test checks it). 0.12.13: the content starts just under the title bar (it was 10 px, on top of the panel frame's own margin, which
         // left a wide blank band where the old Pin/Clear labels used to be). The fit height counts the same inset.
-        private const int ContentVerticalInset = 1;
+        private const int ContentVerticalInset = WindowTopLayout.InspectorContentInset;
         private const int ImagePreviewHeight = 160;
         private const int ImageExpandedHeight = 320;
 
@@ -167,6 +167,12 @@ namespace Wisp.UserInterface.Windows
             // available the old flat body is painted instead (PaintBeforeChildren).
             this.background = AsyncTexture2D.FromAssetId(BackgroundAssetId);
             this.ConstructWindow(this.background, BackgroundRegion, ContentRegionOnBackground);
+
+            // 0.12.16: Blish puts the content region 40 px under the title bar (WindowTopLayout); move it up to just under.
+            // The window keeps its outer size, so the content gets the 38 px.
+            var blishRegion = this.ContentRegion;
+            var flushed = WindowTopLayout.Flush(blishRegion.Y, blishRegion.Height);
+            this.ContentRegion = new Rectangle(blishRegion.X, flushed.Y, blishRegion.Width, flushed.Height);
             this.Size = new Point(ContentWidth + BackgroundRegion.Width - ContentRegionOnBackground.Width, this.FixedHeight);
             this.blankBackground = contentsManager.GetTexture("window_blank.png");
             this.ApplyBackgroundStyle();

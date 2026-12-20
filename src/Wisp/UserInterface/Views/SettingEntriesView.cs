@@ -1,4 +1,4 @@
-using Blish_HUD;
+using Blish_HUD.Content;
 using Blish_HUD.Controls;
 using Blish_HUD.Graphics.UI;
 using Blish_HUD.Settings;
@@ -7,50 +7,102 @@ using Microsoft.Xna.Framework;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Wisp.Services;
 
 namespace Wisp.UserInterface.Views
 {
-    // 0.12.5: a settings view over a chosen list of entries, built the way Blish's own SettingsView builds its
-    // rows (one SettingView per entry, in order). The entries all stay in the module's single SettingCollection,
-    // so their keys and stored values are untouched; this only decides which ones a tab shows.
+    // 0.12.5: a settings view over the module's entries, built the way Blish's own SettingsView builds its rows (one
+    // SettingView per entry, in order). The entries all stay in the module's single SettingCollection, so their keys and
+    // stored values are untouched; this only decides how they are shown.
+    //
+    // 0.12.16: laid out like Blish's own Settings window: a "Settings" panel on the left holding a Blish Menu of the
+    // groups (SettingGroups.Order), and on the right a scrolling page with only the selected group's settings. The last
+    // group picked is remembered for the session (a static: the tab's view is rebuilt each time the tab opens).
     public class SettingEntriesView : View
     {
         // Room kept on the right for the scroll bar, so it never sits on top of a row's controls.
         private const int ScrollBarReserve = 24;
         private const double SettleSeconds = 0.3;
 
-        // 0.12.15: tuning for the one Settings tab: room above the first section, and the small section headings.
+        // Tuning: room above the page's first row, and the menu's item height (Blish's Settings menu uses about 40).
         private const int TopPadding = 2;
-        private const int HeadingHeight = 24;
+        private const int MenuItemHeight = 40;
+
+        private static string lastGroup;
 
         private readonly IReadOnlyList<SettingEntry> entries;
-        private readonly Func<string, string> groupOf;
+        private readonly Func<string, AsyncTexture2D> groupIcon;
+        private Panel menuPanel;
+        private Menu menu;
         private SettleFlowPanel flow;
         private int builtWidth;
+        private string shownGroup;
 
-        // groupOf (0.12.12, optional): the heading an entry sits under; a heading label is added whenever it changes.
-        public SettingEntriesView(IEnumerable<SettingEntry> entries, Func<string, string> groupOf = null)
+        // groupIcon (optional): the icon a group's menu item shows, like Blish's own Settings menu.
+        public SettingEntriesView(IEnumerable<SettingEntry> entries, Func<string, AsyncTexture2D> groupIcon = null)
         {
             // Same filter as Blish's own SettingsView: only settings this version defines, so stored keys no longer
             // defined (AutoSave, the 0.12.3 test settings) do not show as rows.
             this.entries = entries.Where(e => e.SessionDefined).ToList();
-            this.groupOf = groupOf;
+            this.groupIcon = groupIcon;
         }
 
         protected override void Build(Container buildPanel)
         {
-            // 0.12.12: the list scrolls. It used to be sized once to the tab, so shrinking the window left it taller
-            // than the tab with the overflow clipped and no scroll bar. It now follows the tab's size, shows Blish's
-            // vertical scroll bar whenever the rows are taller than the tab, and keeps a gutter for the bar.
+            var keys = this.entries.Select(e => e.EntryKey).ToList();
+            var groups = SettingGroups.PresentGroups(keys);
+
+            this.menuPanel = new Panel
+            {
+                Parent = buildPanel,
+                Title = "Settings",
+                ShowBorder = true,
+                Location = new Point(0, 0),
+                CanScroll = true,
+            };
+
+            this.menu = new Menu
+            {
+                Parent = this.menuPanel,
+                MenuItemHeight = MenuItemHeight,
+                CanSelect = true,
+            };
+
+            // The page follows the tab's size, shows Blish's vertical scroll bar whenever the rows are taller than the
+            // tab (0.12.12), and keeps a gutter for the bar.
             this.flow = new SettleFlowPanel
             {
                 Parent = buildPanel,
-                Size = buildPanel.ContentRegion.Size,
                 CanScroll = true,
                 FlowDirection = ControlFlowDirection.SingleTopToBottom,
                 ControlPadding = new Vector2(0, 4),
                 OuterControlPadding = new Vector2(6, TopPadding),
             };
+
+            this.LayoutRegions(buildPanel);
+
+            MenuItem toSelect = null;
+            var selected = SettingGroups.ResolveSelected(lastGroup, groups);
+
+            foreach (var group in groups)
+            {
+                var item = new MenuItem(group, this.groupIcon?.Invoke(group))
+                {
+                    Parent = this.menu,
+                };
+
+                var thisGroup = group;
+                item.ItemSelected += (s, e) =>
+                {
+                    lastGroup = thisGroup;
+                    this.ShowGroup(thisGroup);
+                };
+
+                if (group == selected)
+                {
+                    toSelect = item;
+                }
+            }
 
             this.flow.Settled = () =>
             {
@@ -63,10 +115,36 @@ namespace Wisp.UserInterface.Views
 
             buildPanel.Resized += (s, e) =>
             {
-                this.flow.Size = buildPanel.ContentRegion.Size;
+                this.LayoutRegions(buildPanel);
                 this.flow.NoteResized();
             };
 
+            if (toSelect != null)
+            {
+                toSelect.Select();
+            }
+
+            // Select() fires ItemSelected, which shows the page; this covers a menu that came up empty.
+            if (this.shownGroup is null)
+            {
+                this.ShowGroup(selected);
+            }
+        }
+
+        // The menu takes a quarter of the tab (SettingGroups.MenuWidth), the page the rest, both the tab's full height.
+        private void LayoutRegions(Container buildPanel)
+        {
+            var region = buildPanel.ContentRegion;
+            var menuWidth = SettingGroups.MenuWidth(region.Width);
+            this.menuPanel.Size = new Point(menuWidth, region.Height);
+            this.menu.Size = this.menuPanel.ContentRegion.Size;
+            this.flow.Location = new Point(menuWidth + SettingGroups.MenuGap, 0);
+            this.flow.Size = new Point(Math.Max(region.Width - menuWidth - SettingGroups.MenuGap, 0), region.Height);
+        }
+
+        private void ShowGroup(string group)
+        {
+            this.shownGroup = group;
             this.Populate();
         }
 
@@ -74,28 +152,17 @@ namespace Wisp.UserInterface.Views
         {
             this.flow.ClearChildren();
             this.builtWidth = this.flow.Width;
-            string lastGroup = null;
 
-            foreach (var entry in this.entries)
+            if (this.shownGroup is null)
             {
-                var group = this.groupOf?.Invoke(entry.EntryKey);
+                return;
+            }
 
-                if (group != null && group != lastGroup)
-                {
-                    new Label
-                    {
-                        Parent = this.flow,
-                        Text = group,
-                        Font = GameService.Content.DefaultFont16,
-                        TextColor = new Color(255, 214, 110),
-                        Width = this.flow.Width - ScrollBarReserve,
-                        Height = HeadingHeight,
-                        VerticalAlignment = VerticalAlignment.Bottom,
-                    };
-                }
+            var pageKeys = new HashSet<string>(SettingGroups.KeysIn(this.entries.Select(e => e.EntryKey), this.shownGroup), StringComparer.Ordinal);
 
-                lastGroup = group ?? lastGroup;
-
+            // The entries arrive in display order (the window sorts them by SettingGroups.SortKey).
+            foreach (var entry in this.entries.Where(e => pageKeys.Contains(e.EntryKey)))
+            {
                 var settingView = SettingView.FromType(entry, this.flow.Width - ScrollBarReserve);
 
                 if (settingView == null)
@@ -112,6 +179,7 @@ namespace Wisp.UserInterface.Views
 
                 container.Show(settingView);
             }
+
         }
 
         // A FlowPanel that tells its owner once its size has stopped changing for a moment.

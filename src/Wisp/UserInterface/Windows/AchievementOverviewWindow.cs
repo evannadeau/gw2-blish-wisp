@@ -9,6 +9,7 @@ using Wisp.UserInterface.Views;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace Wisp.UserInterface.Windows
@@ -168,6 +169,11 @@ namespace Wisp.UserInterface.Windows
                 WindowChrome.CompactBackgroundRegion,
                 new Rectangle(100, 71, 809, 605))
         {
+            // 0.12.16: Blish puts the content region 40 px under the title bar (WindowTopLayout); move it up to just under.
+            var blishRegion = this.ContentRegion;
+            var flushed = WindowTopLayout.Flush(blishRegion.Y, blishRegion.Height);
+            this.ContentRegion = new Rectangle(blishRegion.X, flushed.Y, blishRegion.Width, flushed.Height);
+
             this.openTargetList = openTrackedWindow;
             this.inspectorManager = inspectorWindowManager;
             this.targetListIcon = contentsManager.GetTexture("track_enabled.png");
@@ -214,14 +220,23 @@ namespace Wisp.UserInterface.Windows
                 () => new StoryView(storyService, achievementService, inspectorWindowManager, achievementTrackerService, textureService, bitAlignmentService, objectiveHintService, storySort),
                 "Story");
 
-            // 0.12.15: ONE Settings tab (Blish's own settings window style): a scrolling view of sections, each under a small
-            // heading (SettingGroups). The sections are views over the one module SettingCollection, so no setting key
-            // or stored value moves. Asset 155052: the cog icon (unchecked).
+            // 0.12.15: ONE Settings tab. 0.12.16: laid out like Blish's own Settings window, a left menu of the groups
+            // (SettingGroups) and the selected group's settings on the right. All are views over the one module
+            // SettingCollection, so no setting key or stored value moves. Asset 155052: the cog icon (unchecked).
+            var groupIcons = new Dictionary<string, AsyncTexture2D>
+            {
+                [SettingGroups.GuideGroup] = contentsManager.GetTexture("corner_icon_active.png"),
+                [SettingGroups.TargetListGroup] = contentsManager.GetTexture("track_enabled.png"),
+                [SettingGroups.InspectorGroup] = contentsManager.GetTexture("achievement_tab_icon.png"),
+                [SettingGroups.GeneralGroup] = AsyncTexture2D.FromAssetId(155052),
+                [SettingGroups.HuntEscGroup] = AsyncTexture2D.FromAssetId(157123),
+            };
+
             var settingsTab = new Tab(
                 AsyncTexture2D.FromAssetId(155052),
                 () => new SettingEntriesView(
                     moduleSettings.OrderBy(e => SettingGroups.SortKey(e.EntryKey)),
-                    SettingGroups.GroupOf),
+                    g => g != null && groupIcons.TryGetValue(g, out var icon) ? icon : null),
                 "Settings");
 
             this.Tabs.Add(storyTab);
