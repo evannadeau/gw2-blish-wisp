@@ -216,6 +216,7 @@ action per keypress, never a loop. Fold into the Pathing integration discussion.
 - **Optional "Anchor" setting for the Target List** (top-left, top-centre, top-right and so on, with an edge
   offset), so it stays put across resolution changes by design rather than by a remembered fraction.
 - ArenaNet's rules on hooks and injected rendering have not been checked; check before building the first two.
+- Screen wisp: look up/down behaviours and animation techniques so the 2D wisp feels fixed in the world (operator, 2026-12-20; later, small adjustments).
 
 ### Wisp that follows the player: dropped (2026-12-17)
 
