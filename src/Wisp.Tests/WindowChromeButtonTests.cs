@@ -23,5 +23,19 @@ namespace Wisp.Tests
             Assert.True(TitleBarLayout.ButtonY + TitleBarLayout.ButtonSize <= 40);
             Assert.True(TitleBarLayout.TargetListX(width) > 300);
         }
+
+        [Theory]
+        [InlineData(500)]
+        [InlineData(900)]
+        public void TheInspectorClearButtonSitsLeftOfTheOverlayGlyphWithoutOverlap(int width)
+        {
+            var clearLeft = TitleBarLayout.InspectorClearX(width);
+            var clearRight = clearLeft + TitleBarLayout.ButtonSize;
+            var glyphLeft = width - TitleBarLayout.OverlayGlyphX;
+
+            Assert.True(clearRight < glyphLeft);
+            Assert.True(width - clearLeft <= 132); // the title reserve (WindowChrome.InspectorTitleReserve) covers it
+            Assert.True(TitleBarLayout.ButtonY + TitleBarLayout.ButtonSize <= 40);
+        }
     }
 }

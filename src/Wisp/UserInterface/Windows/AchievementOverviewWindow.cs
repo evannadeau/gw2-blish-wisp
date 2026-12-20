@@ -220,10 +220,19 @@ namespace Wisp.UserInterface.Windows
                 () => new SettingEntriesView(moduleSettings.Where(e => GuideSettingKeys.IsGuide(e.EntryKey)).OrderBy(e => GuideSettingKeys.OrderOf(e.EntryKey))),
                 "Guide");
 
+            // 0.12.12: every Target List and Inspector option gets a tab of its own, Target List group then Inspector
+            // group, each under a heading. Reuses the Target List button icon (the eye).
+            var windowsTab = new Tab(
+                contentsManager.GetTexture("track_enabled.png"),
+                () => new SettingEntriesView(
+                    moduleSettings.Where(e => WindowSettingKeys.IsWindow(e.EntryKey)).OrderBy(e => WindowSettingKeys.OrderOf(e.EntryKey)),
+                    WindowSettingKeys.GroupOf),
+                "Windows");
+
             // Settings tab: the module's other settings. Asset 155052: the cog icon (unchecked).
             var settingsTab = new Tab(
                 AsyncTexture2D.FromAssetId(155052),
-                () => new SettingEntriesView(moduleSettings.Where(e => !GuideSettingKeys.IsGuide(e.EntryKey))),
+                () => new SettingEntriesView(moduleSettings.Where(e => !GuideSettingKeys.IsGuide(e.EntryKey) && !WindowSettingKeys.IsWindow(e.EntryKey))),
                 "Settings");
 
             this.Tabs.Add(storyTab);
@@ -231,6 +240,7 @@ namespace Wisp.UserInterface.Windows
             this.Tabs.Add(closestTab);
             this.Tabs.Add(achievementsTab);
             this.Tabs.Add(guideTab);
+            this.Tabs.Add(windowsTab);
             this.Tabs.Add(settingsTab);
             this.SelectedTab = storyTab;
             this.storyTabRef = storyTab;

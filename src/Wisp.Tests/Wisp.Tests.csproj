@@ -17,6 +17,7 @@
     <Compile Include="..\Wisp\Services\WindowPlacement.cs" Link="WindowPlacement.cs" />
     <Compile Include="..\Wisp\Services\TextSize.cs" Link="TextSize.cs" />
     <Compile Include="..\Wisp\Services\GuideSettingKeys.cs" Link="GuideSettingKeys.cs" />
+    <Compile Include="..\Wisp\Services\WindowSettingKeys.cs" Link="WindowSettingKeys.cs" />
     <Compile Include="..\Wisp\Services\WindowFit.cs" Link="WindowFit.cs" />
     <Compile Include="..\Wisp\Services\RowLayout.cs" Link="RowLayout.cs" />
     <Compile Include="..\Wisp\Services\TitleBarLayout.cs" Link="TitleBarLayout.cs" />

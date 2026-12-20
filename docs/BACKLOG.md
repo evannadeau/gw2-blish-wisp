@@ -53,6 +53,8 @@ in shipped code either.
 
 ## Visual
 
+- **Review the dormant Inspector pin code (pin label removed in 0.12.12) and decide whether to delete it.** `TogglePin`, `NotifyPinned`, pinned-window handling in `InspectorWindowManager` and `InspectorSelection`'s pin logic still compile and are tested; only the label is gone (`InspectorWindow.PinLabelEnabled = false`). Added 2026-12-20.
+
 *Visual items leave this section when they become phases. The ones that shipped (UI arc Phases 18–22,
 Batch F, Batch E) are in COMPLETED.md.*
 

@@ -2,6 +2,16 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.12.12: Windows tab, eraser Clear, scrolling settings (2026-12-20)
+
+- **Changed:** the Inspector's "Pin" label is gone. The pin code stays (dormant, tested) and is on the backlog for a keep-or-delete review.
+- **Changed:** Clear is now an eraser icon in the Inspector's title bar, left of the overlay glyph, shown only while the
+  Inspector shows something. Tooltip: "Clear: stop showing this item". Falls back to a text glyph if the icon fails to load.
+- **Fixed:** the Guide and Settings tabs had no scroll bar when the window was shrunk. They now follow the tab's size,
+  scroll with a vertical bar whenever the rows are taller than the tab, and keep a gutter so the bar never covers a control.
+- **Added:** a Windows tab (between Guide and Settings) holding every Target List option, then every Inspector option, under
+  two headings. Settings keep their keys and stored values; only where they show moved.
+
 ## Wisp 0.12.11: Clear works (2026-12-20)
 
 - **Fixed:** the Inspector's "Clear" did nothing. The content panel covers the whole content area and was created after the

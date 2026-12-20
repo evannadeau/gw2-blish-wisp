@@ -260,7 +260,7 @@ buttons that sat in the All achievements and Here tabs. "Open" is `IInspectorWin
 
 *Always openable (0.12.10).* The Inspector opens with nothing selected: the menu item and the title button are always
 enabled, and the body is a plain placeholder ("Select a target in the Target List to see its details here."). With
-something shown, a "Clear" label beside "Pin" returns it to the placeholder. The default Inspector also drops what it
+something shown, a Clear button returns it to the placeholder (0.12.12: a painted eraser icon in the title bar, left of the overlay glyph; tooltip "Clear: stop showing this item"; `WindowChrome.InspectorClearRect`). The default Inspector also drops what it
 shows when that achievement is untracked (dropped, or finished and auto-untracked; `InspectorSelection`); a pinned copy
 keeps what it shows, since pinning is asking for that.
 
@@ -379,11 +379,13 @@ always lands on the achievement view, never on a remembered objective. The selec
 separate action: the Ticked by you toggle in the objective view, or right-click a chip and choose Mark done
 / Unmark. Hovering a chip shows its name only.
 
-**Pin.** A pin in the title bar (native `WindowBase2` chrome; the pin is a 16 px glyph left of the close
+**Pin (dormant since 0.12.12).** The "Pin" label is off in the UI (`InspectorWindow.PinLabelEnabled`); the code below is kept, compiling and tested, until the BACKLOG review decides whether to delete it. With it off, selecting another target replaces what the single Inspector shows. Originally: a pin in the title bar (native `WindowBase2` chrome; the pin is a 16 px glyph left of the close
 button). A pinned Inspector freezes its content, and the next click opens a fresh Inspector. This is
 today's "detach into own window", kept as the exception rather than the default. Pinned copies close with
 their own ✕. `InspectorWindowManager` keeps a `pinnedWindows` list for this (the old
 `AchievementDetailsWindowManager` was deleted in Phase 53).
+
+**Settings tabs (0.12.12).** The Wisp window's settings are split over three tabs: Guide (the guide wisp, `GuideSettingKeys`), Windows (every Target List option, then every Inspector option, under two headings; `WindowSettingKeys`) and Settings (the rest). All are views over the one module `SettingCollection` (`SettingEntriesView`), which now follows the tab's size, shows a vertical scroll bar when the rows are taller than the tab, and rebuilds its rows after a resize settles.
 
 **Reuse.** The two windows this replaces already render everything the Inspector needs
 (`FormattedLabelHtmlService`, `ExternalImageService`, the `SubPageInformation` models, the objective
