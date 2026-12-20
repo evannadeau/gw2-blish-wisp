@@ -92,11 +92,46 @@ namespace Wisp.Services
             this.formattedLabelHtmlService = formattedLabelHtmlService;
             this.externalImageService = externalImageService;
             this.achievementTrackerService = achievementTrackerService;
+            this.achievementTrackerService.AchievementUntracked += this.Tracker_Untracked;
         }
 
         private AchievementTableEntry recentAchievement;
+        private readonly InspectorSelection selection = new InspectorSelection();
 
         public bool HasRecent => this.recentAchievement != null;
+
+        // 0.12.10: what the default Inspector shows leaves the Target List (dropped, or finished and auto-untracked):
+        // it stops showing it and goes back to the placeholder, and "reopen" no longer brings it back. Pinned copies
+        // keep what they show (they were pinned to keep it). The event can come from any thread.
+        private void Tracker_Untracked(int achievementId)
+        {
+            if (!this.selection.OnUntracked(achievementId))
+            {
+                return;
+            }
+
+            this.recentAchievement = null;
+
+            GameService.Overlay.QueueMainThreadUpdate(gameTime =>
+            {
+                if (this.defaultWindow != null && !this.defaultWindow.Disposed && !this.selection.HasShown)
+                {
+                    this.defaultWindow.ShowPlaceholder();
+                }
+            });
+        }
+
+        public void ClearDefault(InspectorWindow window)
+        {
+            if (window != this.defaultWindow)
+            {
+                return;
+            }
+
+            this.selection.Clear();
+            this.recentAchievement = null;
+            window.ShowPlaceholder();
+        }
 
         public bool ToggleDefault()
         {
@@ -108,11 +143,28 @@ namespace Wisp.Services
 
             if (this.recentAchievement == null)
             {
-                return false;
+                this.ShowPlaceholder();
+                return true;
             }
 
             this.ShowAchievement(this.recentAchievement);
             return true;
+        }
+
+        private void ShowPlaceholder()
+        {
+            var window = this.GetOrCreateDefaultWindow();
+
+            try
+            {
+                window.ShowPlaceholder();
+            }
+            catch (System.Exception ex)
+            {
+                Logger.Warn(ex, "Inspector: couldn't build the placeholder.");
+            }
+
+            window.Show();
         }
 
         public void ShowAchievement(AchievementTableEntry achievement)
@@ -120,6 +172,7 @@ namespace Wisp.Services
             if (achievement != null)
             {
                 this.recentAchievement = achievement;
+                this.selection.Show(achievement.Id);
             }
 
             var window = this.GetOrCreateDefaultWindow();
@@ -316,6 +369,7 @@ namespace Wisp.Services
 
         public void Dispose()
         {
+            this.achievementTrackerService.AchievementUntracked -= this.Tracker_Untracked;
             this.forciblyHidden.Clear();
             this.defaultWindow?.Dispose();
             this.defaultWindow = null;

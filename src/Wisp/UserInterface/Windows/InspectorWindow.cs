@@ -77,6 +77,13 @@ namespace Wisp.UserInterface.Windows
         private const int MinFitContentHeight = 160;
         private const double FitPollSeconds = 0.25;
         private double fitAccumulator;
+        // 0.12.10: content changes (a child added, resized, shown or hidden) ask for a fit on the next frames instead of
+        // waiting for the poll; the frame count covers a layout pass lagging behind the change.
+        private int fitFramesPending;
+        private int builtContentWidth;
+        private double widthSettleSeconds = -1;
+        private const double WidthSettleDelaySeconds = 0.3;
+        private Label clearLabel;
         private PlacementFractions savedPlacement = PlacementFractions.Unknown;
         private bool placementApplied;
         private AchievementTableEntry achievement;
@@ -223,6 +230,23 @@ namespace Wisp.UserInterface.Windows
 
             this.pinLabel.Click += (s, e) => this.TogglePin();
 
+            // 0.12.10: with something shown, "Clear" returns the Inspector to its empty state (the placeholder).
+            this.clearLabel = new Label
+            {
+                Parent = this,
+                Text = "Clear",
+                Font = this.BodyFont,
+                Width = this.S(48),
+                Height = this.S(16),
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Location = new Point(this.ContentRegion.Width - this.S(48) - 4 - this.S(56), 2),
+                BasicTooltipText = "Stop showing this and go back to the empty Inspector",
+                Visible = false,
+            };
+
+            UiStyle.ApplyShadow(this.clearLabel, UiStyle.TextSecondary);
+            this.clearLabel.Click += (s, e) => this.manager.ClearDefault(this);
+
             this.achievementService.PlayerAchievementsLoaded += this.AchievementService_DataOrStatusChanged;
             this.achievementService.ApiStatusChanged += this.AchievementService_DataOrStatusChanged;
             this.achievementTrackerService.AchievementTracked += this.Tracker_Changed;
@@ -274,6 +298,11 @@ namespace Wisp.UserInterface.Windows
             }
             else
             {
+                if (this.contentPanel != null)
+                {
+                    this.contentPanel.CanScroll = true;
+                }
+
                 this.SetHeight(this.FixedHeight);
             }
         }
@@ -287,10 +316,36 @@ namespace Wisp.UserInterface.Windows
                 return MinFitContentHeight;
             }
 
+            return Math.Max(MinFitContentHeight, this.RawContentHeight() + WindowFit.SafetyMargin(this.S(16)));
+        }
+
+        private int RawContentHeight()
+        {
             var padding = this.contentPanel.ControlPadding;
             var outer = this.contentPanel.OuterControlPadding;
-            return Math.Max(MinFitContentHeight, WindowFit.StackHeight(this.contentPanel.Children.Where(c => c.Visible).Select(c => c.Height), (int)padding.Y, (int)outer.Y));
+            return WindowFit.StackHeight(this.contentPanel.Children.Where(c => c.Visible).Select(c => c.Height), (int)padding.Y, (int)outer.Y);
         }
+
+        // Asks for a fit on the next frames (coalesced); called when the content's size may have changed.
+        private void RequestFit() => this.fitFramesPending = 3;
+
+        private void Content_ChildAdded(object sender, ChildChangedEventArgs e)
+        {
+            e.ChangedChild.Resized += this.ContentChild_Changed;
+            e.ChangedChild.Shown += this.ContentChild_Changed;
+            e.ChangedChild.Hidden += this.ContentChild_Changed;
+            this.RequestFit();
+        }
+
+        private void Content_ChildRemoved(object sender, ChildChangedEventArgs e)
+        {
+            e.ChangedChild.Resized -= this.ContentChild_Changed;
+            e.ChangedChild.Shown -= this.ContentChild_Changed;
+            e.ChangedChild.Hidden -= this.ContentChild_Changed;
+            this.RequestFit();
+        }
+
+        private void ContentChild_Changed(object sender, EventArgs e) => this.RequestFit();
 
         // Fit mode: the height follows the content, clamped between a minimum and 85% of the screen, the top edge kept.
         private void FitNow()
@@ -308,7 +363,15 @@ namespace Wisp.UserInterface.Windows
             }
 
             var frame = this.Size.Y - this.ContentRegion.Height;
-            this.SetHeight(WindowFit.FitHeight(this.MeasureContentHeight(), frame, frame + MinFitContentHeight, screen.Y));
+            var target = WindowFit.FitHeight(this.MeasureContentHeight(), frame, frame + MinFitContentHeight, screen.Y);
+            this.SetHeight(target);
+
+            // The scroll bar only when the content really is taller than the room the window can give it (the screen
+            // cap), so it never flashes while the window is about to grow.
+            if (this.contentPanel != null)
+            {
+                this.contentPanel.CanScroll = WindowFit.NeedsScroll(this.RawContentHeight(), target - frame);
+            }
         }
 
         // Our own height change: not the user moving or resizing the window, so it is never saved as theirs. The top
@@ -417,8 +480,16 @@ namespace Wisp.UserInterface.Windows
             if (this.contentPanel != null)
             {
                 this.contentPanel.Size = new Point(this.ContentRegion.Width, this.ContentRegion.Height);
+
+                // The lines were built (and their text trimmed) for the width at that time; a new width rebuilds them
+                // once the drag has settled.
+                if (this.achievement != null && this.builtContentWidth != 0 && this.ContentRegion.Width != this.builtContentWidth)
+                {
+                    this.widthSettleSeconds = 0;
+                }
             }
 
+            this.RequestFit();
             this.placement?.NoteChanged();
         }
 
@@ -450,8 +521,12 @@ namespace Wisp.UserInterface.Windows
             this.pinLabel.Height = this.S(16);
             this.pinLabel.Width = this.S(48);
             this.pinLabel.Location = new Point(this.ContentRegion.Width - this.S(48) - 4, 2);
+            this.clearLabel.Font = this.BodyFont;
+            this.clearLabel.Height = this.S(16);
+            this.clearLabel.Width = this.S(48);
+            this.clearLabel.Location = new Point(this.ContentRegion.Width - this.S(48) - 4 - this.S(56), 2);
 
-            if (this.achievement != null)
+            if (this.contentPanel != null)
             {
                 this.RebuildContent();
             }
@@ -468,12 +543,25 @@ namespace Wisp.UserInterface.Windows
             }
 
             this.pinLabel.Text = this.isPinned ? "Pinned" : "Pin";
+            this.clearLabel.Visible = this.achievement != null && !this.isPinned;
             UiStyle.ApplyShadow(this.pinLabel, this.isPinned ? UiStyle.NearDone : UiStyle.TextSecondary);
 
             if (this.isPinned)
             {
                 this.manager.NotifyPinned(this);
             }
+        }
+
+        // 0.12.10: nothing selected. The Inspector can always be opened; it then says how to fill it.
+        public const string PlaceholderText = "Select a target in the Target List to see its details here.";
+
+        public bool IsEmpty => this.achievement is null;
+
+        public void ShowPlaceholder()
+        {
+            this.achievement = null;
+            this.objectiveIndex = null;
+            this.RebuildContent();
         }
 
         public void SetAchievement(AchievementTableEntry achievement)
@@ -612,7 +700,26 @@ namespace Wisp.UserInterface.Windows
                 CanScroll = true,
             };
 
-            if (this.objectiveIndex.HasValue)
+            this.builtContentWidth = this.ContentRegion.Width;
+            this.widthSettleSeconds = -1;
+            this.contentPanel.ChildAdded += this.Content_ChildAdded;
+            this.contentPanel.ChildRemoved += this.Content_ChildRemoved;
+
+            // Pin and Clear only mean something while there is something shown.
+            var hasContent = this.achievement != null;
+            this.pinLabel.Visible = hasContent || this.isPinned;
+            this.clearLabel.Visible = hasContent && !this.isPinned;
+
+            if (!hasContent)
+            {
+                this.nextLabel = null;
+                this.nextRow = null;
+                this.nextArrow = null;
+                this.nextLineIsUntaggedPin = false;
+                this.lastNextTarget = null;
+                this.BuildPlaceholder();
+            }
+            else if (this.objectiveIndex.HasValue)
             {
                 this.BuildObjectiveView();
             }
@@ -621,7 +728,23 @@ namespace Wisp.UserInterface.Windows
                 this.BuildAchievementView();
             }
 
+            this.RequestFit();
             this.FitNow();
+        }
+
+        private void BuildPlaceholder()
+        {
+            var label = new Label
+            {
+                Parent = this.contentPanel,
+                Text = PlaceholderText,
+                Font = this.BodyFont,
+                WrapText = true,
+                AutoSizeHeight = true,
+                Width = this.contentPanel.ContentRegion.Width - ContentScrollbarAllowance,
+            };
+
+            UiStyle.ApplyShadow(label, UiStyle.TextMuted);
         }
 
         private void BuildAchievementView()
@@ -1293,6 +1416,23 @@ namespace Wisp.UserInterface.Windows
 
             // Fit mode: content that arrives later (images, notes, wiki text) changes its height without any event, so
             // the height is re-checked a few times a second while the window is showing.
+            if (this.widthSettleSeconds >= 0)
+            {
+                this.widthSettleSeconds += gameTime.ElapsedGameTime.TotalSeconds;
+
+                if (this.widthSettleSeconds >= WidthSettleDelaySeconds)
+                {
+                    this.widthSettleSeconds = -1;
+                    this.RebuildContent();
+                }
+            }
+
+            if (this.fitFramesPending > 0)
+            {
+                this.fitFramesPending--;
+                this.FitNow();
+            }
+
             if (this.IsFit && this.Visible)
             {
                 this.fitAccumulator += gameTime.ElapsedGameTime.TotalSeconds;
@@ -1359,9 +1499,10 @@ namespace Wisp.UserInterface.Windows
             foreach (var (child, done) in meta.Children)
             {
                 const int eyeSize = 18;
-                var progressWidth = this.S(80);
+                var progressText = this.ChildProgressText(child, done);
+                var progressWidth = RowLayout.ProgressColumnWidth((int)this.BodyFont.MeasureString(progressText).Width, this.S(24), this.S(80));
                 var name = child.Name.Trim();
-                var nameWidth = contentWidth - progressWidth - eyeSize - 12;
+                var nameWidth = RowLayout.NameWidth(contentWidth, progressWidth + eyeSize + 4, 4);
 
                 var row = new Panel { Parent = list, Width = contentWidth, Height = this.S(20) };
 
@@ -1381,10 +1522,10 @@ namespace Wisp.UserInterface.Windows
                 var progressLabel = new Label
                 {
                     Parent = row,
-                    Text = this.ChildProgressText(child, done),
+                    Text = progressText,
                     Font = this.BodyFont,
                     HorizontalAlignment = HorizontalAlignment.Right,
-                    Location = new Point(nameWidth + 4, 0),
+                    Location = new Point(contentWidth - eyeSize - 4 - progressWidth, 0),
                     Width = progressWidth,
                     Height = this.S(20),
                 };

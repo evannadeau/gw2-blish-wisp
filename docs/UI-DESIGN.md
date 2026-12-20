@@ -256,9 +256,19 @@ emblem, ◐ and close button stay, so the window can still be dragged and closed
 *Opening the two (0.12.9).* The Wisp window's title bar has two 24 px painted, hit-tested buttons left of the close button
 (`WindowChrome.TargetListButtonRect` / `InspectorButtonRect`): the eye (Target List) and an "i" (Inspector), with tooltips.
 The corner icon's right-click menu (`Control.Menu`) has Open Wisp, Target List and Inspector. They replace the "Target List"
-buttons that sat in the All achievements and Here tabs. The Inspector shows one achievement, so "open" reopens it on the
-last one shown (`IInspectorWindowManager.ToggleDefault`); with none yet the menu item is disabled and the title button
-shows a notification.
+buttons that sat in the All achievements and Here tabs. "Open" is `IInspectorWindowManager.ToggleDefault`.
+
+*Always openable (0.12.10).* The Inspector opens with nothing selected: the menu item and the title button are always
+enabled, and the body is a plain placeholder ("Select a target in the Target List to see its details here."). With
+something shown, a "Clear" label beside "Pin" returns it to the placeholder. The default Inspector also drops what it
+shows when that achievement is untracked (dropped, or finished and auto-untracked; `InspectorSelection`); a pinned copy
+keeps what it shows, since pinning is asking for that.
+
+*Fit and trim (0.12.10).* Fit-to-content adds a small safety margin (`WindowFit.SafetyMargin`), re-fits on the next
+frames after any content change until the measurements settle, and turns the list's scroll bar on only when the content
+is taller than the screen cap allows, so it no longer flashes. Names are trimmed from their full text against the width
+the row really has (`RowLayout`): the progress column is as wide as its text, and a resize or text size change trims
+again.
 
 I decided on 2026-09-13, replacing the 09-12 plan to keep both modes: the minimal Target List plus the
 Inspector (§7) replaces both modes of the Tracked window. Full mode's per-achievement panels were the only
