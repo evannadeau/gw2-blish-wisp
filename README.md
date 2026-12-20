@@ -15,7 +15,7 @@ The window has tabs for Story (the default), Here, Closest to done, All achievem
 
 ## Requirements
 
-- Blish HUD 0.5.2 or later.
+- Blish HUD 1.0.0 or later.
 - An API key in Blish HUD with `account` and `progression`, plus `characters` for the Story tab.
 - Optional: the [Pathing](https://blishhud.com/modules/?module=bh.community.pathing) module and marker packs, for better guidance.
 
