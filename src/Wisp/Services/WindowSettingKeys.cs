@@ -22,6 +22,7 @@ namespace Wisp.Services
             "TargetListHeightMode",
             "TargetListHideInCombat",
             "EscClosesTargetList",
+            "TargetListGuideHeading",
             "HereInTargetList",
             "ToggleTrackWindow",
         };

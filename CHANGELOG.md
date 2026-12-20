@@ -2,6 +2,23 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.12.13: guide heading, Show distance, no duplicate line (2026-12-20)
+
+- **Added:** "Show guide heading in the Target List" (Windows tab, default on): a highlighted strip under the title bar saying
+  what the wisp is guiding to (arrow, name, distance). It marks " (pinned)" when a row's wisp icon chose the target, and it
+  takes no space while nothing is guided to or the setting is off. It follows the guide live.
+- **Added:** "Show distance" (Guide tab, after "Show direction arrows", default on). Off hides the metre count in the Target
+  List rows and heading.
+- **Changed:** a row's second line is dropped when the objective only repeats the achievement name (or has none). Its arrow
+  and distance go on the name's own line, after the name, and only when they fit without trimming it; otherwise a second
+  line holds just the arrow and distance. With arrow and distance both off there is no second line, and the row is shorter.
+  The row's wisp icon sits on the name line, left of the count, for those rows.
+- **Fixed:** the Inspector's blank band under the title bar (the content's 10 px inset, left from the old Pin/Clear labels, is
+  3 px). The Target List's own top inset is 2 px.
+- Behaviour, as read from the code: an active row wisp icon overrides the nearest and stays on that item until clicked again
+  or the item is untracked. If that item has no spot to lead to (locked, area, hint), the wisp shows nothing; it does not fall
+  back to the nearest.
+
 ## Wisp 0.12.12: Windows tab, eraser Clear, scrolling settings (2026-12-20)
 
 - **Changed:** the Inspector's "Pin" label is gone. The pin code stays (dormant, tested) and is on the backlog for a keep-or-delete review.

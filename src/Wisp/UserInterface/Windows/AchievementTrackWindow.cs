@@ -28,7 +28,11 @@ namespace Wisp.UserInterface.Windows
         // Phase 35: 22 -> 28, to give the now-20px icons (was 16) room to re-centre at y=4.
         // 0.10.0: the NEAREST strip is gone; the menu glyph keeps its band, the list starts just under it.
         private const int MenuGlyphHeight = 22;
-        private const int StripHeight = 4;
+        // 0.12.13: the list starts just under the title bar (2 px), or under the guide heading while it shows.
+        private int StripHeight => this.headingPanel != null && this.headingPanel.Visible ? this.HeadingHeight + 4 : 2;
+        private int HeadingHeight => this.S(22);
+        // A row whose objective only repeats its name has just the name line (0.12.13).
+        private int OneLineRowHeight => this.S(24);
         // 0.10.0: the row's wisp icon (click to have the in-world wisp guide to this item), at the row's right
         // edge on the Next line; the Next label leaves room for it.
         private const int GuideIconSize = 16;
@@ -109,6 +113,28 @@ namespace Wisp.UserInterface.Windows
         private readonly Dictionary<int, Image> guideIcons = new Dictionary<int, Image>();
         private readonly Action guideChangedHandler;
         private SettingEntry<bool> showArrows;
+        private SettingEntry<bool> showDistanceSetting;
+        private SettingEntry<bool> headingSetting;
+        private SettingEntry<bool> guideToNearestSetting;
+        private Panel headingPanel;
+        private BearingArrow headingArrow;
+        private Label headingLabel;
+        private readonly Dictionary<Panel, RowInfo> rowInfos = new Dictionary<Panel, RowInfo>();
+        private readonly Dictionary<int, Label> inlineLabels = new Dictionary<int, Label>();
+        // The objective the wisp can lead to for each tracked achievement (unlocked, a spot, not replaced by a hint).
+        private readonly Dictionary<int, RemainingObjective> guideTops = new Dictionary<int, RemainingObjective>();
+        private bool rowHeightsDirty;
+
+        // What a tracked row shows under or beside its name (0.12.13); the layout pass places it from the real width.
+        private sealed class RowInfo
+        {
+            public int Id;
+            public RowLineMode Mode = RowLineMode.OneLine;
+            public bool Arrow;
+            public string Distance;
+            public string ObjectiveName;
+            public string HintText;
+        }
         private int hereStripRequestSequence;
         private int hereStripDividerY;
         private bool hereStripDividerVisible;
@@ -257,7 +283,7 @@ namespace Wisp.UserInterface.Windows
 
         // Solid = today's black body. Overlay = no title bar or border, only an optional see-through
         // backdrop (opacity 0-100, default 0 = fully transparent) so the rows float over the game.
-        public void ConfigureLook(SettingEntry<bool> overlay, SettingEntry<int> opacity, SettingEntry<bool> showHere, SettingEntry<bool> showDirectionArrows = null, SettingEntry<TextSizeStep> textSize = null, SettingEntry<WindowBackgroundStyle> background = null, SettingEntry<WindowHeightMode> height = null)
+        public void ConfigureLook(SettingEntry<bool> overlay, SettingEntry<int> opacity, SettingEntry<bool> showHere, SettingEntry<bool> showDirectionArrows = null, SettingEntry<TextSizeStep> textSize = null, SettingEntry<WindowBackgroundStyle> background = null, SettingEntry<WindowHeightMode> height = null, SettingEntry<bool> showDistance = null, SettingEntry<bool> guideHeading = null, SettingEntry<bool> guideToNearest = null)
         {
             if (this.textSizeSetting != null)
             {
@@ -275,6 +301,25 @@ namespace Wisp.UserInterface.Windows
             if (showDirectionArrows != null)
             {
                 showDirectionArrows.SettingChanged += (s, e) => this.RefreshNearestObjectives();
+            }
+
+            this.showDistanceSetting = showDistance;
+            this.headingSetting = guideHeading;
+            this.guideToNearestSetting = guideToNearest;
+
+            if (showDistance != null)
+            {
+                showDistance.SettingChanged += (s, e) => this.RefreshNearestObjectives();
+            }
+
+            if (guideHeading != null)
+            {
+                guideHeading.SettingChanged += (s, e) => this.RefreshNearestObjectives();
+            }
+
+            if (guideToNearest != null)
+            {
+                guideToNearest.SettingChanged += (s, e) => this.RefreshNearestObjectives();
             }
 
             this.showHereInList = showHere;
@@ -311,6 +356,8 @@ namespace Wisp.UserInterface.Windows
             this.ApplyBackgroundStyle();
             this.RefreshHereStrip();
         }
+
+        private bool DistanceOn => this.showDistanceSetting is null || this.showDistanceSetting.Value;
 
         private bool IsOverlay => this.overlayMode != null && this.overlayMode.Value;
 
@@ -350,7 +397,9 @@ namespace Wisp.UserInterface.Windows
         private int TrackRowWidth() => Math.Max(this.flowPanel.Width - 16, 60);
 
         // Lays one tracked row out from the real width: the eye at the right edge, the progress column as wide as its
-        // text, the name taking the rest, trimmed from its full text against that width.
+        // text, the name taking the rest, trimmed from its full text against that width. Then the guide line (0.12.13):
+        // a second line when the objective has a name of its own; otherwise the arrow and distance after the name on the
+        // same line (when they fit without trimming it), or a second line with just those.
         private void LayoutTrackRow((Panel Row, Label NameLabel, Label ProgressLabel, Label NextLabel, ContextMenuStrip Menu, Image DropEye) c)
         {
             var rowWidth = this.TrackRowWidth();
@@ -361,8 +410,142 @@ namespace Wisp.UserInterface.Windows
             c.ProgressLabel.Width = progressWidth;
             c.ProgressLabel.Location = new Point(c.DropEye.Location.X - 4 - progressWidth, 2);
 
+            if (!this.rowInfos.TryGetValue(c.Row, out var info))
+            {
+                this.TrimNameLabel(c.NameLabel, c.ProgressLabel.Location.X);
+                return;
+            }
+
+            this.guideIcons.TryGetValue(info.Id, out var icon);
+            this.rowArrows.TryGetValue(info.Id, out var arrow);
+            this.inlineLabels.TryGetValue(info.Id, out var inline);
+            var iconShown = icon != null && icon.Visible;
+            var arrowShown = arrow != null && arrow.Visible;
+
+            var mode = info.Mode;
+            var inlineText = GuideLineText.DistanceOrNull(true, info.Distance);
+
+            if (mode != RowLineMode.TwoLine)
+            {
+                // One line: the icon sits on it, left of the progress column, so the name has less room.
+                var edge = c.ProgressLabel.Location.X - (iconShown ? GuideIconReserve : 0);
+                this.TrimNameLabel(c.NameLabel, edge);
+
+                if (mode == RowLineMode.Inline)
+                {
+                    var nameText = c.NameLabel.Text ?? string.Empty;
+                    var nameTextWidth = (int)this.BodyFont.MeasureString(nameText).Width + 4;
+                    var blockWidth = (arrowShown ? BearingArrow.Side + 4 : 0) + (inlineText is null ? 0 : (int)this.BodyFont.MeasureString(inlineText).Width + 2);
+                    var nameIsWhole = nameText == this.fullNames[c.NameLabel];
+
+                    if (nameIsWhole && GuideLineText.InlineFits(nameTextWidth, blockWidth, c.NameLabel.Width))
+                    {
+                        var x = nameTextWidth + 8;
+                        c.Row.Height = this.OneLineRowHeight;
+                        c.NextLabel.Visible = false;
+                        c.NextLabel.Text = string.Empty;
+
+                        if (arrow != null)
+                        {
+                            arrow.Location = new Point(x, 3);
+                        }
+
+                        if (inline != null)
+                        {
+                            inline.Text = inlineText ?? string.Empty;
+                            inline.Location = new Point(x + (arrowShown ? BearingArrow.Side + 4 : 0), 2);
+                            inline.Width = Math.Max(blockWidth, 20);
+                            inline.Visible = inlineText != null;
+                            UiStyle.ApplyTextPrimary(inline);
+                        }
+
+                        if (icon != null)
+                        {
+                            icon.Location = new Point(c.ProgressLabel.Location.X - 2 - GuideIconSize, (this.OneLineRowHeight - GuideIconSize) / 2);
+                        }
+
+                        this.NoteRowHeight(c.Row);
+                        return;
+                    }
+
+                    // Not enough room beside the name: fall back to a second line with only the arrow and distance.
+                    mode = RowLineMode.TwoLine;
+                    info = new RowInfo { Id = info.Id, Mode = RowLineMode.TwoLine, Arrow = info.Arrow, Distance = info.Distance, ObjectiveName = null };
+                }
+                else
+                {
+                    c.Row.Height = this.OneLineRowHeight;
+                    c.NextLabel.Visible = false;
+                    c.NextLabel.Text = string.Empty;
+
+                    if (inline != null)
+                    {
+                        inline.Visible = false;
+                    }
+
+                    if (icon != null)
+                    {
+                        icon.Location = new Point(c.ProgressLabel.Location.X - 2 - GuideIconSize, (this.OneLineRowHeight - GuideIconSize) / 2);
+                    }
+
+                    this.NoteRowHeight(c.Row);
+                    return;
+                }
+            }
+
+            // Two lines: the name against the progress column, the guide line below it.
             this.TrimNameLabel(c.NameLabel, c.ProgressLabel.Location.X);
+
+            if (inline != null)
+            {
+                inline.Visible = false;
+            }
+
+            var indent = arrowShown ? NextArrowIndent : 4;
+            c.Row.Height = this.RowHeight;
+            c.NextLabel.Location = new Point(indent, this.S(20));
+            c.NextLabel.Width = RowLayout.LineWidth(c.Row.Width, indent, 4 + GuideIconReserve);
+            c.NextLabel.Visible = true;
+
+            if (arrow != null)
+            {
+                arrow.Location = new Point(4, this.S(20) + 1);
+            }
+
+            if (icon != null)
+            {
+                icon.Location = this.GuideIconLocation(c.Row);
+            }
+
+            if (info.HintText != null)
+            {
+                c.NextLabel.Text = StringUtils.TrimNameToWidth(info.HintText, Math.Max(c.NextLabel.Width - 10, 20), this.BodyFont);
+            }
+            else
+            {
+                var suffix = GuideLineText.SecondLineSuffix(info.Distance);
+                var nameWidth = Math.Max(c.NextLabel.Width - (int)this.BodyFont.MeasureString(suffix).Width - 10, 20);
+                c.NextLabel.Text = string.IsNullOrWhiteSpace(info.ObjectiveName)
+                    ? (info.Distance ?? string.Empty)
+                    : $"{StringUtils.TrimNameToWidth(info.ObjectiveName, nameWidth, this.BodyFont)}{suffix}";
+            }
+
+            this.NoteRowHeight(c.Row);
         }
+
+        // A row whose height just changed asks for a refit (the content height is the sum of the rows).
+        private void NoteRowHeight(Panel row)
+        {
+            if (this.rowHeightSeen.TryGetValue(row, out var seen) && seen == row.Height)
+            {
+                return;
+            }
+
+            this.rowHeightSeen[row] = row.Height;
+            this.rowHeightsDirty = true;
+        }
+
+        private readonly Dictionary<Panel, int> rowHeightSeen = new Dictionary<Panel, int>();
 
         // Sizes a name label to the room left of the column at rightEdge and trims its full text to it.
         private void TrimNameLabel(Label nameLabel, int rightEdge)
@@ -380,13 +563,17 @@ namespace Wisp.UserInterface.Windows
         // from the rows that exist now.
         private int FitContentHeight()
         {
-            var rows = Math.Max(this.trackedAchievements.Count, CompactMinRows);
             var summary = this.sessionSummaryLabel != null && this.sessionSummaryLabel.Visible ? SummaryRowHeight : 0;
-            return StripHeight + (rows * (RowHeight + 4)) + this.HereStripContentHeight() + summary + WindowFit.SafetyMargin(this.S(16));
+            return StripHeight + this.RowsBlockHeight() + this.HereStripContentHeight() + summary + WindowFit.SafetyMargin(this.S(16));
         }
 
         // The tracked rows' own height (what the list must show without scrolling).
-        private int RowsHeight() => (this.trackedAchievements.Count * (RowHeight + 4)) - (this.trackedAchievements.Count > 0 ? 4 : 0);
+        private int RowsHeight() => this.trackedAchievements.Values.Sum(r => r.Height + 4) - (this.trackedAchievements.Count > 0 ? 4 : 0);
+
+        // The rows' height with their gaps, at least the compact minimum of full-height rows (rows differ in height since
+        // 0.12.13: a row with only a name line is shorter).
+        private int RowsBlockHeight()
+            => this.trackedAchievements.Values.Sum(r => r.Height + 4) + (Math.Max(CompactMinRows - this.trackedAchievements.Count, 0) * (RowHeight + 4));
 
         // Fit mode: the height follows the content (rows, Here strip, session line), at least a minimum and at most 85%
         // of the screen, the top edge kept. True when the size changed (the resize re-lays everything out).
@@ -405,7 +592,7 @@ namespace Wisp.UserInterface.Windows
             }
 
             var frame = this.Size.Y - this.ContentRegion.Height;
-            var target = WindowFit.FitHeight(this.FitContentHeight(), frame, Math.Max(MinWindowHeight, frame + StripHeight + (CompactMinRows * (RowHeight + 4))), screen.Y);
+            var target = WindowFit.FitHeight(this.FitContentHeight(), frame, Math.Max(MinWindowHeight, frame + StripHeight + (CompactMinRows * (this.OneLineRowHeight + 4))), screen.Y);
             return this.SetOwnHeight(target);
         }
 
@@ -803,6 +990,19 @@ namespace Wisp.UserInterface.Windows
 
             this.rowArrows[achievementId] = arrow;
 
+            // 0.12.13: the distance beside the name when the objective only repeats it (see LayoutTrackRow).
+            var inlineLabel = new Label()
+            {
+                Parent = row,
+                Height = this.S(16),
+                Location = new Point(4, 2),
+                Font = this.BodyFont,
+                Visible = false,
+            };
+
+            this.inlineLabels[achievementId] = inlineLabel;
+            this.rowInfos[row] = new RowInfo { Id = achievementId };
+
             var guideIcon = new Image()
             {
                 Parent = row,
@@ -827,6 +1027,7 @@ namespace Wisp.UserInterface.Windows
             nameLabel.Click += OpenInInspector;
             progressLabel.Click += OpenInInspector;
             nextLabel.Click += OpenInInspector;
+            inlineLabel.Click += OpenInInspector;
 
             this.trackedAchievements.Add(achievementId, row);
             this.rowControlsById[achievementId] = (row, nameLabel, progressLabel, nextLabel, menu, dropEye);
@@ -1272,11 +1473,12 @@ namespace Wisp.UserInterface.Windows
 
         // Also finds the single closest remaining objective across every target, for the title bar's
         // nearest-waypoint icon -- the same GetRemaining calls each row already needs, so this reuses them
-        // rather than asking twice.
+        // rather than asking twice. The guide heading follows what the wisp is leading to.
         private void RefreshNearestObjectives()
         {
             RemainingObjective bestObjective = null;
             var bestAchievementId = 0;
+            this.rowHeightsDirty = false;
 
             foreach (var achievementId in this.trackedAchievements.Keys.ToList())
             {
@@ -1290,6 +1492,13 @@ namespace Wisp.UserInterface.Windows
             }
 
             this.UpdateNearestWaypoint(bestObjective, bestAchievementId);
+            var headingChanged = this.UpdateGuideHeading();
+
+            if (headingChanged || this.rowHeightsDirty)
+            {
+                this.rowHeightsDirty = false;
+                this.RelayoutChildren();
+            }
         }
 
         // Returns the top remaining objective (or null) so RefreshNearestObjectives can track the
@@ -1297,22 +1506,29 @@ namespace Wisp.UserInterface.Windows
         // line: not when a hint replaces it, and not for an area (sector centroid) objective.
         private RemainingObjective RefreshNearestForAchievement(int achievementId)
         {
-            if (!this.rowControlsById.TryGetValue(achievementId, out var rowControls))
+            if (!this.rowControlsById.TryGetValue(achievementId, out var rowControls) || !this.rowInfos.TryGetValue(rowControls.Row, out var info))
             {
                 return null;
             }
+
+            info.HintText = null;
+            info.Distance = null;
+            info.ObjectiveName = null;
+            info.Arrow = false;
+            _ = this.guideTops.Remove(achievementId);
 
             // Until the account's achievements land, nothing is known to be finished -- so every
             // objective looks outstanding and the answers are confidently wrong. Say "loading" only while
             // it is; a permission or API problem is said once, in the Here strip, not on every row.
             if (this.achievementService.PlayerAchievements is null)
             {
-                rowControls.NextLabel.Text = this.achievementService.ApiStatus == AchievementApiStatus.Loading
+                var loading = this.achievementService.ApiStatus == AchievementApiStatus.Loading
                     ? AchievementApiStatusText.For(AchievementApiStatus.Loading)
                     : string.Empty;
-                rowControls.NextLabel.BasicTooltipText = null;
-                this.SetRowArrow(achievementId, rowControls.Row, rowControls.NextLabel, null);
+                this.SetRowText(info, rowControls, loading, null);
+                this.SetRowArrow(achievementId, null);
                 this.SetRowGuide(achievementId, false);
+                this.LayoutTrackRow(rowControls);
                 return null;
             }
 
@@ -1330,31 +1546,147 @@ namespace Wisp.UserInterface.Windows
 
             if (hint != null || top is null)
             {
-                this.SetRowArrow(achievementId, rowControls.Row, rowControls.NextLabel, null);
+                this.SetRowArrow(achievementId, null);
                 this.SetRowGuide(achievementId, false);
-                rowControls.NextLabel.Text = StringUtils.TrimNameToWidth(hint?.Text ?? string.Empty, Math.Max(rowControls.NextLabel.Width - 10, 20), this.BodyFont);
-                UiStyle.ApplyShadow(rowControls.NextLabel, UiStyle.Rank);
-                rowControls.NextLabel.BasicTooltipText = hint?.Tooltip ?? hint?.Text;
+                this.SetRowText(info, rowControls, hint?.Text ?? string.Empty, hint?.Tooltip ?? hint?.Text);
             }
             else
             {
-                this.SetRowArrow(achievementId, rowControls.Row, rowControls.NextLabel, top);
-                this.SetRowGuide(achievementId, top.Precision != ObjectivePrecision.Area && !this.achievementService.IsLocked(achievementId, out _));
-                var suffix = $" · {DistanceText.Format(top, player)}";
-                var nameWidth = Math.Max(rowControls.NextLabel.Width - (int)this.BodyFont.MeasureString(suffix).Width - 10, 20);
-                rowControls.NextLabel.Text = $"{StringUtils.TrimNameToWidth(top.Name, nameWidth, this.BodyFont)}{suffix}";
+                var guidable = top.Precision != ObjectivePrecision.Area && !this.achievementService.IsLocked(achievementId, out _);
+                this.SetRowArrow(achievementId, top);
+                this.SetRowGuide(achievementId, guidable);
+
+                if (guidable)
+                {
+                    this.guideTops[achievementId] = top;
+                }
+
+                info.Arrow = this.ArrowFor(top);
+                info.Distance = GuideLineText.DistanceOrNull(this.DistanceOn, DistanceText.Format(top, player));
+                info.ObjectiveName = top.Name;
+                var achievementName = this.fullNames.TryGetValue(rowControls.NameLabel, out var full) ? full : rowControls.NameLabel.Text;
+                info.Mode = GuideLineText.Decide(GuideLineText.NameRepeats(top.Name, achievementName), info.Arrow, info.Distance != null);
                 UiStyle.ApplyTextPrimary(rowControls.NextLabel);
                 rowControls.NextLabel.BasicTooltipText = AchievementProgress.FormatNearestText(nearest);
             }
 
+            this.LayoutTrackRow(rowControls);
             return top;
+        }
+
+        // A hint or status line (or nothing): a second line when there is text, otherwise no second line at all.
+        private void SetRowText(RowInfo info, (Panel Row, Label NameLabel, Label ProgressLabel, Label NextLabel, ContextMenuStrip Menu, Image DropEye) c, string text, string tooltip)
+        {
+            info.HintText = string.IsNullOrEmpty(text) ? null : text;
+            info.Mode = info.HintText is null ? RowLineMode.OneLine : RowLineMode.TwoLine;
+            UiStyle.ApplyShadow(c.NextLabel, UiStyle.Rank);
+            c.NextLabel.BasicTooltipText = tooltip;
+        }
+
+        // The heading shows the objective the wisp is leading to: the pinned row's, or (with "Guide to nearest" on) the
+        // nearest across every tracked target. True when it appeared or disappeared (the list moves, the window refits).
+        private bool UpdateGuideHeading()
+        {
+            if (this.headingPanel is null)
+            {
+                return false;
+            }
+
+            RemainingObjective target = null;
+            var targetId = 0;
+            var pinned = false;
+
+            if (this.headingSetting != null && this.headingSetting.Value)
+            {
+                if (this.guideService.ActiveAchievementId is int active)
+                {
+                    pinned = true;
+
+                    if (this.guideTops.TryGetValue(active, out var pinnedTop))
+                    {
+                        target = pinnedTop;
+                        targetId = active;
+                    }
+                }
+                else if (this.guideToNearestSetting != null && this.guideToNearestSetting.Value)
+                {
+                    foreach (var pair in this.guideTops)
+                    {
+                        if (target is null || pair.Value.DistanceMetres < target.DistanceMetres)
+                        {
+                            target = pair.Value;
+                            targetId = pair.Key;
+                        }
+                    }
+                }
+            }
+
+            var show = target != null;
+            var changed = show != this.headingPanel.Visible;
+            this.headingPanel.Visible = show;
+
+            if (!show)
+            {
+                this.headingArrow.ClearTarget();
+                this.headingArrow.Visible = false;
+                return changed;
+            }
+
+            var player = GameService.Gw2Mumble.PlayerCharacter.Position;
+            var arrowShown = this.ArrowFor(target);
+
+            if (arrowShown)
+            {
+                this.headingArrow.SetTarget(target.Position, target.Precision == ObjectivePrecision.Exact, target.Precision != ObjectivePrecision.Exact);
+            }
+            else
+            {
+                this.headingArrow.ClearTarget();
+            }
+
+            this.headingArrow.Visible = arrowShown;
+
+            var achievementName = this.rowControlsById.TryGetValue(targetId, out var controls) && this.fullNames.TryGetValue(controls.NameLabel, out var full) ? full : string.Empty;
+            var name = GuideLineText.HeadingName(target.Name, achievementName);
+            var distance = GuideLineText.DistanceOrNull(this.DistanceOn, DistanceText.Format(target, player));
+            this.headingFull = (name, GuideLineText.HeadingSuffix(pinned, distance));
+            this.headingLabel.BasicTooltipText = GuideLineText.HeadingTooltip(name, achievementName, pinned);
+            this.headingPanel.BasicTooltipText = this.headingLabel.BasicTooltipText;
+            this.LayoutGuideHeading();
+            return changed;
+        }
+
+        private (string Name, string Suffix) headingFull;
+
+        // Places the heading's arrow and label and trims the name against the real width (the suffix is never trimmed).
+        private void LayoutGuideHeading()
+        {
+            if (this.headingPanel is null || !this.headingPanel.Visible)
+            {
+                return;
+            }
+
+            this.headingPanel.Location = new Point(2, 2);
+            this.headingPanel.Width = Math.Max(this.ContentRegion.Width - 4, 60);
+            this.headingPanel.Height = this.HeadingHeight;
+            this.headingLabel.Font = this.BodyFont;
+            this.headingLabel.Height = this.S(16);
+
+            var indent = this.headingArrow.Visible ? NextArrowIndent : 4;
+            this.headingArrow.Location = new Point(4, Math.Max((this.HeadingHeight - BearingArrow.Side) / 2, 0));
+            this.headingLabel.Location = new Point(indent, Math.Max((this.HeadingHeight - this.S(16)) / 2, 0));
+            this.headingLabel.Width = RowLayout.LineWidth(this.headingPanel.Width, indent, 4);
+
+            var suffixWidth = (int)this.BodyFont.MeasureString(this.headingFull.Suffix ?? string.Empty).Width;
+            var nameWidth = Math.Max(RowLayout.TrimWidth(this.headingLabel.Width, 2) - suffixWidth, RowLayout.MinNameWidth);
+            this.headingLabel.Text = StringUtils.TrimNameToWidth(this.headingFull.Name ?? string.Empty, nameWidth, this.BodyFont) + this.headingFull.Suffix;
         }
 
         private bool ArrowFor(RemainingObjective objective)
             => objective != null && objective.Precision != ObjectivePrecision.Area && (this.showArrows is null || this.showArrows.Value);
 
-        // Shows or hides the row's arrow and moves the Next label out of its way.
-        private void SetRowArrow(int achievementId, Panel row, Label nextLabel, RemainingObjective objective)
+        // Aims the row's arrow (or clears it); LayoutTrackRow places it.
+        private void SetRowArrow(int achievementId, RemainingObjective objective)
         {
             if (!this.rowArrows.TryGetValue(achievementId, out var arrow))
             {
@@ -1373,14 +1705,6 @@ namespace Wisp.UserInterface.Windows
             }
 
             arrow.Visible = show;
-            LayoutNextLabel(row, nextLabel, show);
-        }
-
-        private void LayoutNextLabel(Panel row, Label nextLabel, bool arrowShown)
-        {
-            var indent = arrowShown ? NextArrowIndent : 4;
-            nextLabel.Location = new Point(indent, this.S(20));
-            nextLabel.Width = RowLayout.LineWidth(row.Width, indent, 4 + GuideIconReserve);
         }
 
         private Point GuideIconLocation(Panel row)
@@ -1471,6 +1795,14 @@ namespace Wisp.UserInterface.Windows
             _ = this.rowControlsById.Remove(achievement);
             _ = this.rowArrows.Remove(achievement);
             _ = this.guideIcons.Remove(achievement);
+            _ = this.inlineLabels.Remove(achievement);
+            _ = this.guideTops.Remove(achievement);
+
+            if (panel != null)
+            {
+                _ = this.rowInfos.Remove(panel);
+                _ = this.rowHeightSeen.Remove(panel);
+            }
 
             if (this.trackedAchievements.Count == 0)
             {
@@ -1648,6 +1980,31 @@ namespace Wisp.UserInterface.Windows
                 Height = this.ContentRegion.Height - StripHeight - SummaryRowHeight,
             };
 
+            // 0.12.13: the guide heading, a highlighted strip under the title bar saying what the wisp is leading to. Hidden
+            // (and taking no space: StripHeight follows it) while nothing is being guided to or the setting is off.
+            this.headingPanel = new Panel()
+            {
+                Parent = this,
+                Height = this.HeadingHeight,
+                BackgroundColor = UiStyle.ProgressFill * 0.28f,
+                Visible = false,
+            };
+
+            this.headingArrow = new BearingArrow()
+            {
+                Parent = this.headingPanel,
+                Visible = false,
+            };
+
+            this.headingLabel = new Label()
+            {
+                Parent = this.headingPanel,
+                Font = this.BodyFont,
+                Height = this.S(16),
+            };
+
+            UiStyle.ApplyShadow(this.headingLabel, UiStyle.Accent);
+
             // Parented to the window, not flowPanel: FlowPanel.SortChildren<Panel>() casts every child of
             // flowPanel to Panel, and this Label would make that throw the moment anything ever tries to
             // sort while the tracked set is empty.
@@ -1807,13 +2164,9 @@ namespace Wisp.UserInterface.Windows
             {
                 var controls = entry.Value;
                 this.LayoutTrackRow(controls);
-                LayoutNextLabel(controls.Row, controls.NextLabel, this.rowArrows.TryGetValue(entry.Key, out var rowArrow) && rowArrow.Visible);
-
-                if (this.guideIcons.TryGetValue(entry.Key, out var guideIcon))
-                {
-                    guideIcon.Location = GuideIconLocation(controls.Row);
-                }
             }
+
+            this.LayoutGuideHeading();
 
             // Re-fit next frame if the numbers this pass used have moved since the last one.
             var signature = (this.FitContentHeight(), this.Size.Y, this.ContentRegion.Height, this.ContentRegion.Width);
@@ -1860,6 +2213,10 @@ namespace Wisp.UserInterface.Windows
             this.fullNames.Clear();
             this.rowArrows.Clear();
             this.guideIcons.Clear();
+            this.rowInfos.Clear();
+            this.inlineLabels.Clear();
+            this.rowHeightSeen.Clear();
+            this.guideTops.Clear();
 
             return trackedIds;
         }

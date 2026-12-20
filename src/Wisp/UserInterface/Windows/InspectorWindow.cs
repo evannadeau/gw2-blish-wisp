@@ -40,6 +40,9 @@ namespace Wisp.UserInterface.Windows
         // under) the scrollbar CanScroll adds -- same "the panel doesn't know about its own scrollbar"
         // gap CardGrid.ScrollbarAllowance already covers on the card grids.
         private const int ContentScrollbarAllowance = 14;
+        // 0.12.13: the content starts just under the title bar (it was 10 px, on top of the panel frame's own margin, which
+        // left a wide blank band where the old Pin/Clear labels used to be). The fit height counts the same inset.
+        private const int ContentVerticalInset = 3;
         private const int ImagePreviewHeight = 160;
         private const int ImageExpandedHeight = 320;
 
@@ -743,7 +746,7 @@ namespace Wisp.UserInterface.Windows
                 Height = this.ContentRegion.Height,
                 FlowDirection = ControlFlowDirection.SingleTopToBottom,
                 ControlPadding = new Vector2(0, 8),
-                OuterControlPadding = new Vector2(10, 10),
+                OuterControlPadding = new Vector2(10, ContentVerticalInset),
                 CanScroll = true,
             };
 
