@@ -203,6 +203,20 @@ auto-click then clicks it once per keypress). Start with the low-risk step: copy
 Any click automation waits until the operator has checked ArenaNet's rules on automated input, and stays one
 action per keypress, never a loop. Fold into the Pathing integration discussion.
 
+### Later: in-world wisp and Target List anchor (added 2026-12-20)
+
+- **Nexus addon spike with gw2-good-render.** `github.com/HasKha/gw2-good-render` (MIT) is a native Nexus
+  addon with a depth-tested `world_billboard` / `world_quad` draw and the game-frame camera, which would give a
+  truly in-world wisp drawn by the game rather than by Blish's overlay. Needs Nexus and GoodRender installed,
+  a small native C++ addon, and a shared-memory feed from the Blish module (target position, style). Spike only;
+  no commitment.
+- **Try Raidcore RTAPI per-frame camera and character data** to feed the existing 3D wisp. BhudLens does this
+  in `Interop/RealTimeMumbleClient.cs`; BhudLens has no licence, so learn the idea and copy no code. Untested
+  whether it removes the jitter.
+- **Optional "Anchor" setting for the Target List** (top-left, top-centre, top-right and so on, with an edge
+  offset), so it stays put across resolution changes by design rather than by a remembered fraction.
+- ArenaNet's rules on hooks and injected rendering have not been checked; check before building the first two.
+
 ### Wisp that follows the player: dropped (2026-12-17)
 
 Three approaches were built, tested in game by the operator and rejected: a follower (0.10.0, exponential
@@ -216,10 +230,10 @@ the offset with character size (no easy Mumble API for it; mounts are covered by
 Deferred: a wavy tail for the wisp.
 
 0.11.3: the operator found GameRaw closest in the 0.11.2 test and added camera-relative smoothing
-(`CameraRelativeSmoother`, setting "Guide wisp smoothing (ms)", default 35). Once the operator settles on a source
-and a smoothing value, remove the unused modes (see below) and hard-code the winner.
+(`CameraRelativeSmoother`, default 35 ms). 0.12.3 removed both test settings and hard-coded BlishSmoothed with 35 ms;
+`PositionSourceResolver`, `PlayerMotion` and the other two modes are still in the code (and tested) and can go later.
 
-0.11.2 is a diagnostic experiment: the setting "Guide wisp position source (test)" (BlishSmoothed, GameRaw,
+0.11.2 was a diagnostic experiment (setting removed in 0.12.3): "Guide wisp position source (test)" (BlishSmoothed, GameRaw,
 RawPlusPrediction) lets the operator A/B the position the wisp pins to in game. Once the steadiest is picked,
 remove the other modes, the setting, `PositionSourceResolver` and (if unused) `PlayerMotion`. Built in 0.11.3 as a filter
 on top of any source: camera-relative smoothing. Not built: a

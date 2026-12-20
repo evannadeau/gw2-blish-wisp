@@ -23,8 +23,6 @@ namespace Wisp.Guide
         private readonly IObjectiveHintService objectiveHintService;
         private readonly ITextureService textureService;
         private readonly SettingEntry<bool> followNearest;
-        private readonly SettingEntry<PositionSource> positionSource;
-        private readonly SettingEntry<int> smoothingMs;
         private readonly SettingEntry<GuideStyle> style;
         private readonly SettingEntry<int> screenBoxPct;
         private readonly SettingEntry<int> screenSpritePct;
@@ -49,8 +47,6 @@ namespace Wisp.Guide
             IObjectiveHintService objectiveHintService,
             ITextureService textureService,
             SettingEntry<bool> followNearest,
-            SettingEntry<PositionSource> positionSource,
-            SettingEntry<int> smoothingMs,
             SettingEntry<GuideStyle> style,
             SettingEntry<int> screenBoxPct,
             SettingEntry<int> screenSpritePct,
@@ -67,8 +63,6 @@ namespace Wisp.Guide
             this.objectiveHintService = objectiveHintService;
             this.textureService = textureService;
             this.followNearest = followNearest;
-            this.positionSource = positionSource;
-            this.smoothingMs = smoothingMs;
             this.style = style;
             this.screenBoxPct = screenBoxPct;
             this.screenSpritePct = screenSpritePct;
@@ -176,7 +170,7 @@ namespace Wisp.Guide
 
             if (this.entity is null)
             {
-                this.entity = new WispGuideEntity(this.textureService.GetRefTexture(IconFile), this.positionSource, this.smoothingMs);
+                this.entity = new WispGuideEntity(this.textureService.GetRefTexture(IconFile));
                 GameService.Graphics.World.AddEntity(this.entity);
                 this.logger.Info("Wisp guide: entity added");
             }

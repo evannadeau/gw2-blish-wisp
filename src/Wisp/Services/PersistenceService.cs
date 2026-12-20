@@ -123,7 +123,7 @@ namespace Wisp.Services
             return System.IO.Path.Combine(safeFolder, SAVE_FILE_NAME);
         }
 
-        public void Save(int achievementTrackWindowLocationX, int achievementTrackWindowLocationY, bool showTrackWindow, int trackWindowCompactWidth, int trackWindowCompactHeight, int overviewWindowWidth = -1, int overviewWindowHeight = -1)
+        public void Save(int achievementTrackWindowLocationX, int achievementTrackWindowLocationY, bool showTrackWindow, int trackWindowCompactWidth, int trackWindowCompactHeight, int overviewWindowWidth = -1, int overviewWindowHeight = -1, PlacementFractions? placement = null)
         {
             var file = this.GetSaveFilePath();
 
@@ -171,6 +171,17 @@ namespace Wisp.Services
                 storage.ShowTrackWindow = showTrackWindow;
                 storage.TrackWindowCompactWidth = trackWindowCompactWidth;
                 storage.TrackWindowCompactHeight = trackWindowCompactHeight;
+
+                // 0.12.3: screen-relative placement. A caller that has none (null) keeps what is already stored
+                // rather than wiping it. Only this small file is written, never the achievement data.
+                var previous = this.Get();
+                var fractions = placement.HasValue && placement.Value.IsValid
+                    ? placement.Value
+                    : new PlacementFractions(previous.TrackWindowLocationXFraction, previous.TrackWindowLocationYFraction, previous.TrackWindowWidthFraction, previous.TrackWindowHeightFraction);
+                storage.TrackWindowLocationXFraction = fractions.X;
+                storage.TrackWindowLocationYFraction = fractions.Y;
+                storage.TrackWindowWidthFraction = fractions.W;
+                storage.TrackWindowHeightFraction = fractions.H;
 
                 // Phase 42: this method rebuilds Storage from scratch every call, but not every caller
                 // knows the Wisp window's current size -- AchievementTrackWindow.PersistWindowState()

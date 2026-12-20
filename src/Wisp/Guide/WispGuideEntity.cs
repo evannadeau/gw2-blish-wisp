@@ -32,8 +32,9 @@ namespace Wisp.Guide
         private readonly LeadDirection direction = new LeadDirection();
         private readonly TickIntervalStats tickStats = new TickIntervalStats();
         private readonly Stopwatch stopwatch = Stopwatch.StartNew();
-        private readonly SettingEntry<PositionSource> positionSource;
-        private readonly SettingEntry<int> smoothingMs;
+        // 0.12.3: the two test settings are gone. The World wisp always follows Blish's own position with this smoothing.
+        private const PositionSource FixedSource = PositionSource.BlishSmoothed;
+        private const int FixedSmoothingMs = 35;
         private readonly PositionSourceResolver resolver = new PositionSourceResolver();
         private readonly CameraRelativeSmoother smoother = new CameraRelativeSmoother();
         private readonly RelativeStepStats worldSteps = new RelativeStepStats();
@@ -51,11 +52,9 @@ namespace Wisp.Guide
         private readonly LogGate logGate = new LogGate(LogEverySeconds);
         private float drawOrder;
 
-        public WispGuideEntity(AsyncTexture2D texture, SettingEntry<PositionSource> positionSource, SettingEntry<int> smoothingMs)
+        public WispGuideEntity(AsyncTexture2D texture)
         {
             this.texture = texture;
-            this.positionSource = positionSource;
-            this.smoothingMs = smoothingMs;
         }
 
         public float DrawOrder => this.drawOrder;
@@ -157,7 +156,7 @@ namespace Wisp.Guide
             // The wisp is pinned rigidly to one of three player positions (0.11.2 live A/B test, the setting is
             // read every frame): Blish's smoothed one, the game's raw one, or raw plus per-frame prediction.
             // The raw one needs the same axis swap Blish applies (MumbleSpace).
-            var source = this.positionSource != null ? this.positionSource.Value : PositionSource.GameRaw;
+            var source = FixedSource;
             if (source != this.lastSource)
             {
                 this.lastSource = source;
@@ -230,12 +229,7 @@ namespace Wisp.Guide
             }
         }
 
-        // The setting rounded to its 5 ms step and clamped to 0..100 (a hand-edited settings file can hold anything).
-        private int SmoothingMilliseconds()
-        {
-            var ms = this.smoothingMs != null ? this.smoothingMs.Value : 0;
-            return Math.Min(100, Math.Max(0, (int)Math.Round(ms / 5.0) * 5));
-        }
+        private int SmoothingMilliseconds() => FixedSmoothingMs;
 
         // Smoothness metric, the same for every source so the modes compare. The reference is the game's raw
         // player position (where the character model is drawn). Each frame we take d = wispPosition - rawPlayer

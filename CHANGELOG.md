@@ -2,6 +2,20 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.12.3: the Target List remembers where it is (2026-12-20)
+
+- **Fixed:** moving or resizing the Target List is now saved about a second after you stop, not only on exit,
+  so a crash no longer throws the position away. Only the small `persistanceStorage.json` is written.
+- **Changed:** the position and size are stored as fractions of the screen (the old pixel fields are still
+  written). An existing file with only pixels is converted using the current screen, so nobody loses their spot.
+- **Fixed:** the window is pulled fully on-screen at load and whenever the screen size changes (resolution,
+  windowed/fullscreen, UI scale), and shrunk if it is bigger than the screen. Going back to the larger screen
+  restores the original spot, because the remembered placement is not overwritten by the clamp.
+- **Removed:** the settings "Guide wisp position source (test)" and "Guide wisp smoothing (ms)". The World wisp
+  always follows Blish's position with 35 ms smoothing. Stale stored values are ignored.
+- **Fixed:** "Screen wisp area size (% of screen height)" overlapped its number box; renamed "Screen wisp area
+  (% screen)" with the explanation in the tooltip.
+
 ## Wisp 0.12.2: screen wisp is a radar of the relative bearing (2026-12-18)
 
 - **Changed:** 0.12.1 put the dot at (bearing minus yaw, elevation minus pitch), and with a normally pitched-down

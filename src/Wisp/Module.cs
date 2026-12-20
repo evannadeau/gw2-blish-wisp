@@ -50,8 +50,6 @@ namespace Wisp
         private SettingEntry<bool> hereInTargetList;
         private SettingEntry<bool> showDirectionArrows;
         private SettingEntry<bool> guideToNearest;
-        private SettingEntry<Wisp.Guide.PositionSource> guidePositionSource;
-        private SettingEntry<int> guideSmoothingMs;
         private SettingEntry<Wisp.Guide.GuideStyle> guideStyle;
         private SettingEntry<int> guideScreenBoxPct;
         private SettingEntry<int> guideScreenSpritePct;
@@ -143,11 +141,8 @@ namespace Wisp
 
             this.guideToNearest = settings.DefineSetting("GuideToNearest", false, () => "Wisp guides to nearest tracked objective", () => "A small blue wisp floats ahead of you in the world and leads the way to the nearest remaining objective across everything you track (locked items and objectives with no exact spot are skipped). Off by default. A Target List row's wisp icon overrides this while it is on.");
 
-            this.guidePositionSource = settings.DefineSetting("GuidePositionSource", Wisp.Guide.PositionSource.GameRaw, () => "Guide wisp position source (test)", () => "Which position of your character the guide wisp follows. This is a test: try each while walking and running and see which looks steadiest. GameRaw = the game's exact position, no averaging (the default). BlishSmoothed = Blish's own position; it only differs from GameRaw when Blish's own \"smooth character position\" setting is on, which averages the last ~8 frames. RawPlusPrediction = the game's exact position, moved forward each frame by your speed so it also moves between the game's updates. Changes apply instantly. Testers who already picked one keep their choice. The game log (Blish's log folder, 'Wisp guide:' lines) records how steady each one was.");
-            this.guideSmoothingMs = settings.DefineSetting("GuideSmoothingMs", 35, () => "Guide wisp smoothing (ms)", () => "0 = off. Higher = smoother but the wisp trails slightly behind. Works with any position source above, so you can compare. Changes apply instantly.");
-            this.guideSmoothingMs.SetRange(0, 100);
             this.guideStyle = settings.DefineSetting("GuideStyle", Wisp.Guide.GuideStyle.World, () => "Guide wisp style", () => "World = the wisp floats in the game world (default). Screen = a flat wisp drawn in a fixed box on your screen that drifts toward the objective's direction, is bigger the nearer you are, and pulses when you arrive. It is a radar of where the objective is relative to where the camera looks: dead ahead it sits in the centre, to the side it moves out to that side (the edge at 90 degrees), directly behind you it sits at the bottom (smaller); an objective above or below you nudges it slightly up or down. Only one is shown at a time. Changes apply instantly.");
-            this.guideScreenBoxPct = settings.DefineSetting("GuideScreenBoxPct", Wisp.Guide.ScreenWispMath.DefaultBoxPct, () => "Screen wisp area size (% of screen height)", () => "Size of the area the screen wisp swings in. It orbits the middle of the area and reaches the edge when the objective is 90 degrees to the side. Relative to the screen height, so it looks the same at any resolution. Only used when the style is Screen.");
+            this.guideScreenBoxPct = settings.DefineSetting("GuideScreenBoxPct", Wisp.Guide.ScreenWispMath.DefaultBoxPct, () => "Screen wisp area (% screen)", () => "Size of the area the screen wisp swings in, as a percentage of the screen height. It orbits the middle of the area and reaches the edge when the objective is 90 degrees to the side. Relative to the screen height, so it looks the same at any resolution. Only used when the style is Screen.");
             this.guideScreenBoxPct.SetRange(Wisp.Guide.ScreenWispMath.MinBoxPct, Wisp.Guide.ScreenWispMath.MaxBoxPct);
             this.guideScreenSpritePct = settings.DefineSetting("GuideScreenSpritePct", Wisp.Guide.ScreenWispMath.DefaultSpritePct, () => "Screen wisp size (%)", () => "Size of the wisp itself, 100 = about 4% of the screen height at mid distance (bigger when nearer). Only used when the style is Screen.");
             this.guideScreenSpritePct.SetRange(Wisp.Guide.ScreenWispMath.MinSpritePct, Wisp.Guide.ScreenWispMath.MaxSpritePct);
@@ -293,10 +288,11 @@ namespace Wisp
 
                 this.logger.Debug($"SavedWindowLocation -  X:{savedWindowLocation.TrackWindowLocationX} Y:{savedWindowLocation.TrackWindowLocationY}");
 
-                this.window.Location =
-                    savedWindowLocation.TrackWindowLocationX == -1 || savedWindowLocation.TrackWindowLocationY == -1 ?
-                    (GameService.Graphics.SpriteScreen.Size / new Point(2)) - (new Point(256, 178) / new Point(2)) :
-                    new Point(savedWindowLocation.TrackWindowLocationX, savedWindowLocation.TrackWindowLocationY);
+                // 0.12.3: screen-relative, clamped fully on-screen; old pixel-only files are converted.
+                this.window.ApplyStoredPlacement(savedWindowLocation);
+
+                // Save about a second after the last move or resize (the file is small; achievement data is separate).
+                this.window.PlacementSettled = this.SavePersistentInformation;
 
                 this.logger.Debug($"AchievementTrackWindowLocation -  X:{this.window.Location.X} Y:{this.window.Location.Y}");
 
@@ -623,8 +619,6 @@ namespace Wisp
                 this.dependencyInjectionContainer.ObjectiveHintService,
                 this.dependencyInjectionContainer.TextureService,
                 this.guideToNearest,
-                this.guidePositionSource,
-                this.guideSmoothingMs,
                 this.guideStyle,
                 this.guideScreenBoxPct,
                 this.guideScreenSpritePct,
@@ -813,7 +807,8 @@ namespace Wisp
                 this.window?.CompactSize.X ?? -1,
                 this.window?.CompactSize.Y ?? -1,
                 this.overviewWindow?.Size.X ?? -1,
-                this.overviewWindow?.Size.Y ?? -1);
+                this.overviewWindow?.Size.Y ?? -1,
+                this.window?.PlacementIntent);
         }
     }
 }
