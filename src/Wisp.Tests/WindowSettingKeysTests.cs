@@ -9,7 +9,7 @@ namespace Wisp.Tests
         [Fact]
         public void KeysAreUniqueAndNonEmpty()
         {
-            Assert.Equal(16, WindowSettingKeys.All.Length);
+            Assert.Equal(17, WindowSettingKeys.All.Length);
             Assert.Equal(WindowSettingKeys.All.Length, WindowSettingKeys.All.Distinct().Count());
             Assert.All(WindowSettingKeys.All, k => Assert.False(string.IsNullOrWhiteSpace(k)));
         }
@@ -23,7 +23,7 @@ namespace Wisp.Tests
         [Fact]
         public void EverythingElseStaysOnSettings()
         {
-            var other = new[] { "ShowCornerIcon", "EscClosesOverview", "HuntMode", "LimitAchievements", "HereCap", "StorySort", "HereToast", "ShowDirectionArrows" };
+            var other = new[] { "ShowCornerIcon", "EscClosesOverview", "HuntMode", "LimitAchievements", "HereCap", "StorySort", "HereToast", "ShowDirectionArrows", "ShowDistance" };
             Assert.All(other, k => Assert.False(WindowSettingKeys.IsWindow(k)));
             Assert.True(WindowSettingKeys.IsWindow("InspectorTextSize"));
             Assert.False(WindowSettingKeys.IsWindow(null));
