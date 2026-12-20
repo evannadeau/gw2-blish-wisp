@@ -253,6 +253,13 @@ draw their own (`WindowChrome.DrawTitle`) at the window's text size + 4 px (Smal
 (`WindowChrome`): no body, only an optional backdrop whose opacity is the window's overlay-opacity setting; the title,
 emblem, ◐ and close button stay, so the window can still be dragged and closed.
 
+*Opening the two (0.12.9).* The Wisp window's title bar has two 24 px painted, hit-tested buttons left of the close button
+(`WindowChrome.TargetListButtonRect` / `InspectorButtonRect`): the eye (Target List) and an "i" (Inspector), with tooltips.
+The corner icon's right-click menu (`Control.Menu`) has Open Wisp, Target List and Inspector. They replace the "Target List"
+buttons that sat in the All achievements and Here tabs. The Inspector shows one achievement, so "open" reopens it on the
+last one shown (`IInspectorWindowManager.ToggleDefault`); with none yet the menu item is disabled and the title button
+shows a notification.
+
 I decided on 2026-09-13, replacing the 09-12 plan to keep both modes: the minimal Target List plus the
 Inspector (§7) replaces both modes of the Tracked window. Full mode's per-achievement panels were the only
 place to read notes and tick objectives without a pop-out. The Inspector is now that place, so the panels,

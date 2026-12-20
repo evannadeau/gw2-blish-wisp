@@ -21,7 +21,6 @@ namespace Wisp.UserInterface.Views
         private readonly IAchievementItemOverviewFactory achievementItemOverviewFactory;
         private readonly IAchievementService achievementService;
         private readonly ITextureService textureService;
-        private readonly Action openTrackedWindow;
         private readonly IDictionary<MenuItem, AchievementCategory> menuItemCategories;
         private Menu menu;
         private ViewContainer selectedMenuItemView;
@@ -38,39 +37,24 @@ namespace Wisp.UserInterface.Views
         public AchievementTrackerView(
             IAchievementItemOverviewFactory achievementItemOverviewFactory,
             IAchievementService achievementService,
-            ITextureService textureService,
-            Action openTrackedWindow)
+            ITextureService textureService)
         {
             this.achievementItemOverviewFactory = achievementItemOverviewFactory;
             this.achievementService = achievementService;
             this.textureService = textureService;
-            this.openTrackedWindow = openTrackedWindow;
             this.menuItemCategories = new Dictionary<MenuItem, AchievementCategory>();
         }
 
         protected override void Build(Container buildPanel)
         {
-            const int trackedWindowButtonWidth = 110;
-
             this.searchBar = new TextBox()
             {
                 PlaceholderText = "Search...",
-                Width = Panel.MenuStandard.Size.X - trackedWindowButtonWidth - 5,
+                Width = Panel.MenuStandard.Size.X,
                 Parent = buildPanel,
             };
 
             this.searchBar.TextChanged += this.SearchBar_TextChanged;
-
-            var trackedWindowButton = new StandardButton()
-            {
-                Text = "Target List",
-                Width = trackedWindowButtonWidth,
-                Height = this.searchBar.Height,
-                Location = new Point(this.searchBar.Width + 5, 0),
-                Parent = buildPanel,
-            };
-
-            trackedWindowButton.Click += (s, e) => this.openTrackedWindow();
 
             var menuPanel = new Panel()
             {

@@ -1,4 +1,4 @@
-using Blish_HUD;
+﻿using Blish_HUD;
 using Blish_HUD.Controls;
 using Blish_HUD.Graphics.UI;
 using Blish_HUD.Settings;
@@ -18,7 +18,7 @@ namespace Wisp.UserInterface.Views
     {
         private static readonly Logger Logger = Logger.GetLogger<HereView>();
 
-        // Width the header row reserves at its right edge for "Target List", "Target these" and "Show hidden".
+        // Width the header row reserves at its right edge for "Target these" and "Show hidden".
         private const int HeaderControlsWidth = 360;
 
         // Phase 34: how many roaming achievements the "While you're here" line names before it
@@ -40,7 +40,6 @@ namespace Wisp.UserInterface.Views
         private readonly IHereExclusionService hereExclusionService;
         private readonly IAchievementTrackerService achievementTrackerService;
         private readonly SettingEntry<int> hereCap;
-        private readonly System.Action openTargetList;
 
         private readonly CancellationTokenSource cts = new CancellationTokenSource();
         private int requestSequence;
@@ -66,7 +65,7 @@ namespace Wisp.UserInterface.Views
         // "Anywhere" block (the account-wide list, locked ones last) as a tab of its own.
         private readonly bool closestToDone;
 
-        public HereView(IHereService hereService, ICurrentMapService currentMapService, IAchievementCardFactory achievementCardFactory, IHereExclusionService hereExclusionService, IAchievementTrackerService achievementTrackerService, SettingEntry<int> hereCap, System.Action openTargetList, IObjectiveHintService objectiveHintService, bool closestToDone = false)
+        public HereView(IHereService hereService, ICurrentMapService currentMapService, IAchievementCardFactory achievementCardFactory, IHereExclusionService hereExclusionService, IAchievementTrackerService achievementTrackerService, SettingEntry<int> hereCap, IObjectiveHintService objectiveHintService, bool closestToDone = false)
         {
             this.closestToDone = closestToDone;
             this.hereService = hereService;
@@ -75,7 +74,6 @@ namespace Wisp.UserInterface.Views
             this.hereExclusionService = hereExclusionService;
             this.achievementTrackerService = achievementTrackerService;
             this.hereCap = hereCap;
-            this.openTargetList = openTargetList;
             this.objectiveHintService = objectiveHintService;
         }
 
@@ -122,19 +120,6 @@ namespace Wisp.UserInterface.Views
                 HeightSizingMode = SizingMode.Fill,
                 CanScroll = true,
             };
-
-            // ArranPell, 2026-09-13: one click from Here to the Target List, matching the Achievements tab's
-            // own shortcut (renamed "Tracked window" -> "Target List" there too, same load-test).
-            var targetListButton = new StandardButton()
-            {
-                Parent = buildPanel,
-                Text = "Target List",
-                Width = 90,
-                Height = 26,
-                Location = new Point(buildPanel.ContentRegion.Width - 229, 2),
-            };
-
-            targetListButton.Click += (s, e) => this.openTargetList();
 
             this.trackTheseButton = new StandardButton()
             {

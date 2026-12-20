@@ -94,8 +94,34 @@ namespace Wisp.Services
             this.achievementTrackerService = achievementTrackerService;
         }
 
+        private AchievementTableEntry recentAchievement;
+
+        public bool HasRecent => this.recentAchievement != null;
+
+        public bool ToggleDefault()
+        {
+            if (this.defaultWindow != null && !this.defaultWindow.Disposed && this.defaultWindow.Visible)
+            {
+                this.defaultWindow.Hide();
+                return true;
+            }
+
+            if (this.recentAchievement == null)
+            {
+                return false;
+            }
+
+            this.ShowAchievement(this.recentAchievement);
+            return true;
+        }
+
         public void ShowAchievement(AchievementTableEntry achievement)
         {
+            if (achievement != null)
+            {
+                this.recentAchievement = achievement;
+            }
+
             var window = this.GetOrCreateDefaultWindow();
 
             // Building the content can throw (it reads live API, pin and wiki data). Without this the click

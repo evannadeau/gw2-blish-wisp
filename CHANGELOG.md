@@ -2,6 +2,18 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.12.9: easier ways to open the Target List and the Inspector (2026-12-20)
+
+- **Added:** right-click the Wisp corner icon for a menu: Open Wisp, Target List (show or hide) and Inspector (show or
+  hide). Left click still toggles the Wisp window.
+- **Added:** two buttons in the Wisp window's title bar, left of the close button: the eye opens the Target List, the "i"
+  opens the Inspector (tooltips say which).
+- **Changed:** the Inspector shows one achievement, so "open the Inspector" reopens it on the achievement shown last. Until
+  you have clicked a Target List row it has nothing to show: the menu item is greyed with that reason, and the title-bar
+  button says so in a notification.
+- **Removed:** the "Target List" buttons on the All achievements and Here tabs, now that the title bar has one. The
+  "Toggle Target List" keybind and Blish's Module Settings buttons are unchanged.
+
 ## Wisp 0.12.8: textured Target List, fit-to-content height, hide in combat (2026-12-20)
 
 - **Changed:** the Target List body is now the main window's panel texture, like the Inspector (the flat black body is
