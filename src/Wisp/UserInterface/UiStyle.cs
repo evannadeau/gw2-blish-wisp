@@ -45,6 +45,10 @@ namespace Wisp.UserInterface
         public static BitmapFont SectionFontFor(Wisp.Services.TextSizeStep step)
             => GameService.Content.GetFont(ContentService.FontFace.Menomonia, BodyFontSize(step), ContentService.FontStyle.Bold);
 
+        // 0.12.6: the window title, drawn by the window itself (Blish's own title is a fixed 32 px).
+        public static BitmapFont TitleFontFor(Wisp.Services.TextSizeStep step)
+            => GameService.Content.GetFont(ContentService.FontFace.Menomonia, FontSizeOf(Wisp.Services.TextSize.TitlePx(step)), ContentService.FontStyle.Bold);
+
         public static BitmapFont NumeralFontFor(Wisp.Services.TextSizeStep step)
             => GameService.Content.GetFont(ContentService.FontFace.Menomonia, FontSizeOf(Wisp.Services.TextSize.NumeralPx(step)), ContentService.FontStyle.Bold);
 

@@ -65,6 +65,11 @@ namespace Wisp.UserInterface.Windows
         private readonly PlacementTracker placement;
         private readonly Blish_HUD.Settings.SettingEntry<TextSizeStep> textSizeSetting;
         private TextSizeStep textStep = TextSize.InspectorDefault;
+        // 0.12.6: overlay mode (no window body, optional backdrop), shared with the Target List via WindowChrome.
+        private readonly Blish_HUD.Settings.SettingEntry<bool> overlayMode;
+        private readonly Blish_HUD.Settings.SettingEntry<int> overlayOpacity;
+        private readonly Microsoft.Xna.Framework.Graphics.Texture2D overlayGlyphTexture;
+        private const string TitleText = "Inspector";
         private PlacementFractions savedPlacement = PlacementFractions.Unknown;
         private bool placementApplied;
         private AchievementTableEntry achievement;
@@ -104,8 +109,12 @@ namespace Wisp.UserInterface.Windows
             bool isDefault,
             Blish_HUD.Settings.SettingEntry<TextSizeStep> textSizeSetting = null,
             IPersistenceService persistenceService = null,
-            Action placementSettled = null)
+            Action placementSettled = null,
+            Blish_HUD.Settings.SettingEntry<bool> overlayMode = null,
+            Blish_HUD.Settings.SettingEntry<int> overlayOpacity = null)
         {
+            this.overlayMode = overlayMode;
+            this.overlayOpacity = overlayOpacity;
             this.achievementService = achievementService;
             this.wikiSubpageDataService = wikiSubpageDataService;
             this.bitAlignmentService = bitAlignmentService;
@@ -149,12 +158,25 @@ namespace Wisp.UserInterface.Windows
                 this.textSizeSetting.SettingChanged += this.TextSize_SettingChanged;
             }
 
+            if (this.overlayMode != null)
+            {
+                this.overlayMode.SettingChanged += this.Overlay_SettingChanged;
+            }
+
+            if (this.overlayOpacity != null)
+            {
+                this.overlayOpacity.SettingChanged += this.Overlay_SettingChanged;
+            }
+
+            this.overlayGlyphTexture = contentsManager.GetTexture("overlay_icon.png");
             this.Emblem = contentsManager.GetTexture("achievement_icon.png");
             // Load-test 2026-09-13: the achievement/objective name here as well as directly under the
             // title bar was redundant, and at the native title font (32px, confirmed against Blish v1.3.0
             // source) it overran the close button before the name even got interesting -- a fixed label
             // says what the window is instead.
-            this.Title = "Inspector";
+            // 0.12.6: Blish's title can't be resized, so it is left blank and drawn in PaintAfterChildren at a size
+            // from the Inspector text size (body + 4), keeping the emblem, close button and drag area.
+            this.Title = string.Empty;
 
             // UI-DESIGN calls for this at native size left of the close button, inside the title bar
             // itself -- WindowBase2 has no such extension point, so it sits at the top-right of the
@@ -181,8 +203,45 @@ namespace Wisp.UserInterface.Windows
             this.achievementTrackerService.AchievementUntracked += this.Tracker_Changed;
         }
 
+        private bool IsOverlay => this.overlayMode != null && this.overlayMode.Value;
+
+        private void Overlay_SettingChanged(object sender, ValueChangedEventArgs<bool> e) => this.Invalidate();
+
+        private void Overlay_SettingChanged(object sender, ValueChangedEventArgs<int> e) => this.Invalidate();
+
+        public override void PaintAfterChildren(SpriteBatch spriteBatch, Rectangle bounds)
+        {
+            base.PaintAfterChildren(spriteBatch, bounds);
+
+            // The title bar is Blish's (it clips child controls to the content area), so the title and the overlay
+            // glyph are painted here and the glyph is hit-tested in OnLeftMouseButtonReleased. Kept in overlay mode.
+            WindowChrome.DrawTitle(spriteBatch, this, TitleText, this.textStep, 100);
+
+            if (this.overlayMode != null && this.overlayGlyphTexture != null)
+            {
+                spriteBatch.DrawOnCtrl(this, this.overlayGlyphTexture, WindowChrome.OverlayGlyphRect(this.Width), this.IsOverlay ? Color.White : Color.White * 0.8f);
+            }
+        }
+
+        protected override void OnLeftMouseButtonReleased(Blish_HUD.Input.MouseEventArgs e)
+        {
+            base.OnLeftMouseButtonReleased(e);
+
+            if (this.overlayMode != null && WindowChrome.OverlayGlyphRect(this.Width).Contains(this.RelativeMousePosition))
+            {
+                this.overlayMode.Value = !this.overlayMode.Value;
+            }
+        }
+
         public override void PaintBeforeChildren(SpriteBatch spriteBatch, Rectangle bounds)
         {
+            // Overlay mode: no panel texture and no body, only the optional backdrop, so the text floats over the game.
+            if (this.IsOverlay)
+            {
+                WindowChrome.PaintOverlayBackdrop(spriteBatch, this, this.overlayOpacity?.Value ?? 0);
+                return;
+            }
+
             // The panel texture paints the body; only if it never arrives is the flat body painted instead.
             if (this.background is null || !this.background.HasTexture)
             {
@@ -240,6 +299,7 @@ namespace Wisp.UserInterface.Windows
             }
 
             this.textStep = step;
+            this.Invalidate(); // the title is drawn at a size from the step
             this.pinLabel.Font = this.BodyFont;
             this.pinLabel.Height = this.S(16);
             this.pinLabel.Width = this.S(48);
@@ -359,6 +419,16 @@ namespace Wisp.UserInterface.Windows
             if (this.textSizeSetting != null)
             {
                 this.textSizeSetting.SettingChanged -= this.TextSize_SettingChanged;
+            }
+
+            if (this.overlayMode != null)
+            {
+                this.overlayMode.SettingChanged -= this.Overlay_SettingChanged;
+            }
+
+            if (this.overlayOpacity != null)
+            {
+                this.overlayOpacity.SettingChanged -= this.Overlay_SettingChanged;
             }
 
             this.achievementService.PlayerAchievementsLoaded -= this.AchievementService_DataOrStatusChanged;

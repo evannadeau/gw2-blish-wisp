@@ -39,6 +39,18 @@ namespace Wisp.Services
         // Out-of-range stored values fall back to Medium rather than throwing.
         public static TextSizeStep Normalize(TextSizeStep step) => Enum.IsDefined(typeof(TextSizeStep), step) ? step : TextSizeStep.Medium;
 
+        // 0.12.6: a window's own title (drawn by us, not Blish's fixed 32 px title) is the body size plus 4: 16, 18,
+        // 20, 22. Capped at 22, the largest regular/bold Menomonia size the title needs.
+        public const int TitleExtraPx = 4;
+        public const int MaxTitlePx = 22;
+
+        public static int TitlePx(TextSizeStep step) => Math.Min(BodyPx(step) + TitleExtraPx, MaxTitlePx);
+
+        // Overlay backdrop opacity setting (0-100 percent) to an alpha 0..1; out-of-range stored values are clamped.
+        public static int ClampOpacityPercent(int percent) => Math.Max(0, Math.Min(100, percent));
+
+        public static float OverlayAlpha(int percent) => ClampOpacityPercent(percent) / 100f;
+
         // A layout measurement authored for the 14 px body (row heights, label heights, label widths) scaled to
         // the chosen size, rounded up so text is never clipped.
         public static int Scale(int basePxMeasure, TextSizeStep step)

@@ -237,6 +237,12 @@ screen clamp, and `CanResize = true` with the size persisted in `Storage`. Two n
 
 ## 6. The Target List (Phase 43) — the compact window is the window
 
+*Window titles (0.12.6).* Blish's own title is a fixed 32 px, so the Target List and the Inspector leave it blank and
+draw their own (`WindowChrome.DrawTitle`) at the window's text size + 4 px (Small 16, Medium 18, Large 20, ExtraLarge
+22; bold), trimmed with an ellipsis to the room left of the title-bar buttons. Both windows have the same overlay mode
+(`WindowChrome`): no body, only an optional backdrop whose opacity is the window's overlay-opacity setting; the title,
+emblem, ◐ and close button stay, so the window can still be dragged and closed.
+
 I decided on 2026-09-13, replacing the 09-12 plan to keep both modes: the minimal Target List plus the
 Inspector (§7) replaces both modes of the Tracked window. Full mode's per-achievement panels were the only
 place to read notes and tick objectives without a pop-out. The Inspector is now that place, so the panels,
@@ -304,7 +310,7 @@ the two places.
 ## 7. The Inspector (Phase 45) — one detail pane, not N pop-outs
 
 The Inspector replaces both `AchievementDetailsWindow` and `SubPageInformationWindow` as the default
-detail surface. It's one fixed-size window, 320 x 490 px of content (since 0.12.4 on the main window's panel texture, with its position saved as screen fractions by `PlacementTracker`; text size follows the "Inspector text size" setting). Content taller than that scrolls. It shows whatever was clicked last, either a whole achievement or one objective,
+detail surface. It's one fixed-size window, 320 x 490 px of content (since 0.12.4 on the main window's panel texture, with its position saved as screen fractions by `PlacementTracker`; text size follows the "Inspector text size" setting; since 0.12.6 the title is drawn by the window at body size + 4 and an overlay mode, the ◐ button and "Inspector overlay mode" / "Inspector overlay background opacity (%)" settings work as on the Target List). Content taller than that scrolls. It shows whatever was clicked last, either a whole achievement or one objective,
 and a new click replaces it. "Close all Subpages" disappears, because nothing accumulates. It isn't inline
 expansion because a 300 px list can't hold a wiki image or three lines of notes and stay compact.
 
