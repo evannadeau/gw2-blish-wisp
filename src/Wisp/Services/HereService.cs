@@ -87,8 +87,73 @@ namespace Wisp.Services
             this.markerPackIndexService.Changed += this.InvalidateCacheAndNotify;
             this.hereExclusionService.Changed += this.InvalidateCache;
 
-            this.achievementService.PlayerAchievementsLoaded += this.InvalidateAnywhereCache;
-            this.hereExclusionService.Changed += this.InvalidateAnywhereCache;
+            this.achievementService.PlayerAchievementsLoaded += this.InvalidateAnywhereAndWarm;
+            this.achievementService.ApiAchievementsLoaded += this.InvalidateAnywhereAndWarm;
+            this.hereExclusionService.Changed += this.InvalidateAnywhereAndWarm;
+        }
+
+        // 0.12.10: the closest-to-done ranking is computed ahead. The first open of the tab used to pay for everything
+        // at once: fetching the definitions of every started achievement from the API (hundreds, in batches), then
+        // ranking them. Now that happens in the background after startup and after each change, debounced.
+        private static readonly TimeSpan WarmDelay = TimeSpan.FromSeconds(1.5);
+        private Func<int> precomputeMax;
+        private int warmSequence;
+
+        public void StartPrecompute(Func<int> maxProvider)
+        {
+            this.precomputeMax = maxProvider;
+            this.ScheduleWarm();
+        }
+
+        private void InvalidateAnywhereAndWarm()
+        {
+            this.InvalidateAnywhereCache();
+            this.ScheduleWarm();
+        }
+
+        private void ScheduleWarm()
+        {
+            if (this.precomputeMax is null)
+            {
+                return;
+            }
+
+            var ticket = Interlocked.Increment(ref this.warmSequence);
+
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await Task.Delay(WarmDelay);
+
+                    // Newer change in the meantime, or the account's progress is not in yet (its arrival schedules again).
+                    if (ticket != Volatile.Read(ref this.warmSequence) || this.achievementService.PlayerAchievementsById is null || this.achievementService.Achievements is null)
+                    {
+                        return;
+                    }
+
+                    _ = await this.GetNearlyDoneAnywhereAsync(this.precomputeMax());
+                }
+                catch (Exception ex)
+                {
+                    this.logger.Warn(ex, "HereService: precomputing the closest-to-done list failed; the tab will compute it when opened.");
+                }
+            });
+        }
+
+        public bool TryGetCachedNearlyDoneAnywhere(int max, out IReadOnlyList<HereCandidate> candidates)
+        {
+            lock (this.anywhereCacheLock)
+            {
+                if (this.anywhereCachedTask != null && this.anywhereCachedMax == max && this.anywhereCachedTask.Status == TaskStatus.RanToCompletion)
+                {
+                    candidates = this.anywhereCachedTask.Result;
+                    return true;
+                }
+            }
+
+            candidates = null;
+            return false;
         }
 
         private void InvalidateCache()
@@ -274,6 +339,21 @@ namespace Wisp.Services
                 }
 
                 var task = this.ComputeNearlyDoneAnywhereAsync(max, cancellationToken);
+
+                // A failed or cancelled attempt must not be served to everyone after it.
+                _ = task.ContinueWith(
+                    t =>
+                    {
+                        lock (this.anywhereCacheLock)
+                        {
+                            if (ReferenceEquals(this.anywhereCachedTask, t))
+                            {
+                                this.anywhereCachedTask = null;
+                            }
+                        }
+                    },
+                    TaskContinuationOptions.NotOnRanToCompletion);
+
                 this.anywhereCachedTask = task;
                 this.anywhereCachedMax = max;
                 return task;

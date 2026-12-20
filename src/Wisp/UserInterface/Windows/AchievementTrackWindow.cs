@@ -97,6 +97,14 @@ namespace Wisp.UserInterface.Windows
         private double waypointRefreshAccumulator = NearestRefreshIdleSeconds;
         private int waypointAchievementId;
         private int waypointMapId;
+        // 0.12.10: the untrimmed text of every name label, so a resize or text size change trims again from the full
+        // name (the trim used to happen once, against the width at build time, and never again).
+        private readonly Dictionary<Label, string> fullNames = new Dictionary<Label, string>();
+        // Re-fit when what was measured last pass differs from what is true now (the frame and content regions can lag a
+        // layout pass behind a size change); settles by itself once nothing changes.
+        private bool refitPending;
+        private (int Content, int Height, int Region, int Width) lastFitSignature;
+        private bool nextLinesStale;
         private readonly Dictionary<int, BearingArrow> rowArrows = new Dictionary<int, BearingArrow>();
         private readonly Dictionary<int, Image> guideIcons = new Dictionary<int, Image>();
         private readonly Action guideChangedHandler;
@@ -337,14 +345,48 @@ namespace Wisp.UserInterface.Windows
             this.SetOwnHeight(height);
         }
 
+        // The width a tracked row has: the list's own width less the margin. Not ContentRegion.Width, which lags a layout
+        // pass behind a width change and left names trimmed against the old (usually narrower) width.
+        private int TrackRowWidth() => Math.Max(this.flowPanel.Width - 16, 60);
+
+        // Lays one tracked row out from the real width: the eye at the right edge, the progress column as wide as its
+        // text, the name taking the rest, trimmed from its full text against that width.
+        private void LayoutTrackRow((Panel Row, Label NameLabel, Label ProgressLabel, Label NextLabel, ContextMenuStrip Menu, Image DropEye) c)
+        {
+            var rowWidth = this.TrackRowWidth();
+            c.Row.Width = rowWidth;
+            c.DropEye.Location = new Point(rowWidth - DropEyeSize, (RowHeight / 2 - DropEyeSize) / 2);
+
+            var progressWidth = RowLayout.ProgressColumnWidth((int)this.BodyFont.MeasureString(c.ProgressLabel.Text ?? string.Empty).Width, this.S(24), this.S(76));
+            c.ProgressLabel.Width = progressWidth;
+            c.ProgressLabel.Location = new Point(c.DropEye.Location.X - 4 - progressWidth, 2);
+
+            this.TrimNameLabel(c.NameLabel, c.ProgressLabel.Location.X);
+        }
+
+        // Sizes a name label to the room left of the column at rightEdge and trims its full text to it.
+        private void TrimNameLabel(Label nameLabel, int rightEdge)
+        {
+            var nameWidth = RowLayout.NameWidth(rightEdge - 4, 0, 4);
+            nameLabel.Width = nameWidth;
+
+            if (this.fullNames.TryGetValue(nameLabel, out var full))
+            {
+                nameLabel.Text = StringUtils.TrimNameToWidth(full, RowLayout.TrimWidth(nameWidth, 2), this.BodyFont);
+            }
+        }
+
         // The content the window shows, as a height: what ComputeDefaultContentHeight does for the very first size, but
         // from the rows that exist now.
         private int FitContentHeight()
         {
             var rows = Math.Max(this.trackedAchievements.Count, CompactMinRows);
             var summary = this.sessionSummaryLabel != null && this.sessionSummaryLabel.Visible ? SummaryRowHeight : 0;
-            return StripHeight + (rows * (RowHeight + 4)) + this.HereStripContentHeight() + summary;
+            return StripHeight + (rows * (RowHeight + 4)) + this.HereStripContentHeight() + summary + WindowFit.SafetyMargin(this.S(16));
         }
+
+        // The tracked rows' own height (what the list must show without scrolling).
+        private int RowsHeight() => (this.trackedAchievements.Count * (RowHeight + 4)) - (this.trackedAchievements.Count > 0 ? 4 : 0);
 
         // Fit mode: the height follows the content (rows, Here strip, session line), at least a minimum and at most 85%
         // of the screen, the top edge kept. True when the size changed (the resize re-lays everything out).
@@ -700,7 +742,7 @@ namespace Wisp.UserInterface.Windows
             var row = new Panel()
             {
                 Parent = this.flowPanel,
-                Width = this.flowPanel.ContentRegion.Width - 16,
+                Width = this.TrackRowWidth(),
                 Height = RowHeight,
             };
 
@@ -709,7 +751,7 @@ namespace Wisp.UserInterface.Windows
                 Parent = row,
                 Width = DropEyeSize,
                 Height = DropEyeSize,
-                Location = new Point(row.ContentRegion.Width - DropEyeSize, (RowHeight / 2 - DropEyeSize) / 2),
+                Location = new Point(row.Width - DropEyeSize, (RowHeight / 2 - DropEyeSize) / 2),
                 Texture = this.contentsManager.GetTexture("track_enabled.png"),
                 BasicTooltipText = "Drop this",
             };
@@ -729,17 +771,16 @@ namespace Wisp.UserInterface.Windows
 
             UiStyle.ApplyShadow(progressLabel, progress.Fraction >= 0.75 ? UiStyle.NearDone : UiStyle.TextPrimary);
 
-            var nameWidth = Math.Max(progressLabel.Location.X - 8, 20);
-
             var nameLabel = new Label()
             {
                 Parent = row,
-                Text = StringUtils.TrimNameToWidth(achievement.Name.Trim(), nameWidth, this.BodyFont),
-                Width = nameWidth,
+                Text = achievement.Name.Trim(),
                 Height = this.S(16),
                 Location = new Point(4, 2),
                 Font = this.BodyFont,
             };
+
+            this.fullNames[nameLabel] = achievement.Name.Trim();
 
             UiStyle.ApplyTextPrimary(nameLabel);
             this.ApplyLock(achievementId, nameLabel, progressLabel, progress.Text);
@@ -747,7 +788,7 @@ namespace Wisp.UserInterface.Windows
             var nextLabel = new Label()
             {
                 Parent = row,
-                Width = row.ContentRegion.Width - 8,
+                Width = row.Width - 8,
                 Height = this.S(16),
                 Location = new Point(4, this.S(20)),
                 Font = this.BodyFont,
@@ -789,6 +830,7 @@ namespace Wisp.UserInterface.Windows
 
             this.trackedAchievements.Add(achievementId, row);
             this.rowControlsById[achievementId] = (row, nameLabel, progressLabel, nextLabel, menu, dropEye);
+            this.LayoutTrackRow(this.rowControlsById[achievementId]);
 
             this.RefreshNearestForAchievement(achievementId);
             this.SortTrackedPanels();
@@ -920,6 +962,7 @@ namespace Wisp.UserInterface.Windows
                 rowControls.ProgressLabel.Text = progress.Text ?? string.Empty;
                 UiStyle.ApplyShadow(rowControls.ProgressLabel, progress.Fraction >= 0.75 ? UiStyle.NearDone : UiStyle.TextPrimary);
                 this.ApplyLock(achievementId, rowControls.NameLabel, rowControls.ProgressLabel, progress.Text);
+                this.LayoutTrackRow(rowControls);
             }
         }
 
@@ -996,6 +1039,7 @@ namespace Wisp.UserInterface.Windows
             foreach (var controls in this.hereStripRows)
             {
                 controls.Menu?.Dispose();
+                _ = this.fullNames.Remove(controls.NameLabel);
                 controls.Row.Dispose();
             }
 
@@ -1086,7 +1130,7 @@ namespace Wisp.UserInterface.Windows
             var row = new Panel()
             {
                 Parent = this,
-                Width = this.ContentRegion.Width - 16,
+                Width = Math.Max(this.ContentRegion.Width - 16, 60),
                 Height = HereRowHeight,
             };
 
@@ -1096,7 +1140,7 @@ namespace Wisp.UserInterface.Windows
                 Text = "+",
                 Width = HereAddButtonWidth,
                 Height = HereRowHeight,
-                Location = new Point(row.ContentRegion.Width - HereAddButtonWidth, 0),
+                Location = new Point(row.Width - HereAddButtonWidth, 0),
                 Font = this.NumeralFont,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 BasicTooltipText = "Target this",
@@ -1125,17 +1169,16 @@ namespace Wisp.UserInterface.Windows
 
             UiStyle.ApplyShadow(progressLabel, candidate.Max > 0 && (double)candidate.Current / candidate.Max >= 0.75 ? UiStyle.NearDone : UiStyle.TextPrimary);
 
-            var nameWidth = Math.Max(progressLabel.Location.X - 8, 20);
-
             var nameLabel = new Label()
             {
                 Parent = row,
-                Text = StringUtils.TrimNameToWidth(achievement.Name.Trim(), nameWidth, this.BodyFont),
-                Width = nameWidth,
+                Text = achievement.Name.Trim(),
                 Height = HereRowHeight,
                 Location = new Point(4, 0),
                 Font = this.BodyFont,
             };
+
+            this.fullNames[nameLabel] = achievement.Name.Trim();
 
             UiStyle.ApplyTextPrimary(nameLabel);
 
@@ -1156,6 +1199,7 @@ namespace Wisp.UserInterface.Windows
             row.Menu = menu;
 
             this.hereStripRows.Add((row, nameLabel, progressLabel, addLabel, menu));
+            this.LayoutHereRow(this.hereStripRows[this.hereStripRows.Count - 1]);
         }
 
         // Height of the Here strip's reserved band -- divider, header and however many rows are showing
@@ -1182,6 +1226,21 @@ namespace Wisp.UserInterface.Windows
             }
 
             this.DrainPendingRebuild();
+
+            // 0.12.10: a layout pass whose measurements moved since the last one is repeated once the regions have caught
+            // up; stops by itself when the numbers agree.
+            if (this.refitPending)
+            {
+                this.refitPending = false;
+                this.RelayoutChildren();
+            }
+
+            if (this.nextLinesStale && this.Visible)
+            {
+                // The Next lines were trimmed against the previous width; trim them again from the full text.
+                this.nextLinesStale = false;
+                this.RefreshNearestObjectives();
+            }
 
             if (!this.Visible)
             {
@@ -1321,11 +1380,11 @@ namespace Wisp.UserInterface.Windows
         {
             var indent = arrowShown ? NextArrowIndent : 4;
             nextLabel.Location = new Point(indent, this.S(20));
-            nextLabel.Width = row.ContentRegion.Width - 4 - indent - GuideIconReserve;
+            nextLabel.Width = RowLayout.LineWidth(row.Width, indent, 4 + GuideIconReserve);
         }
 
         private Point GuideIconLocation(Panel row)
-            => new Point(row.ContentRegion.Width - GuideIconSize - 2, this.S(20));
+            => new Point(row.Width - GuideIconSize - 2, this.S(20));
 
         // The wisp icon shows when the row has something to lead to (a spot, not an area; unlocked), or while it
         // is the active one (so it can always be turned off). Lit blue while active, dim grey otherwise.
@@ -1402,6 +1461,11 @@ namespace Wisp.UserInterface.Windows
             if (this.rowControlsById.TryGetValue(achievement, out var rowControls))
             {
                 rowControls.Menu?.Dispose();
+            }
+
+            if (this.rowControlsById.TryGetValue(achievement, out var gone))
+            {
+                _ = this.fullNames.Remove(gone.NameLabel);
             }
 
             _ = this.rowControlsById.Remove(achievement);
@@ -1714,11 +1778,7 @@ namespace Wisp.UserInterface.Windows
                 foreach (var controls in this.hereStripRows)
                 {
                     controls.Row.Location = new Point(8, y);
-                    controls.Row.Width = this.ContentRegion.Width - 16;
-                    controls.AddLabel.Location = new Point(controls.Row.ContentRegion.Width - HereAddButtonWidth, 0);
-                    controls.ProgressLabel.Location = new Point(controls.AddLabel.Location.X - this.S(64), 0);
-                    var rowNameWidth = Math.Max(controls.ProgressLabel.Location.X - 8, 20);
-                    controls.NameLabel.Width = rowNameWidth;
+                    this.LayoutHereRow(controls);
                     y += HereRowHeight;
                 }
             }
@@ -1731,6 +1791,10 @@ namespace Wisp.UserInterface.Windows
             this.flowPanel.Width = this.ContentRegion.Width;
             this.flowPanel.Height = Math.Max(bottomY - StripHeight, 0);
 
+            // Fit mode: the bar only when the rows really are taller than the room (the screen cap), never as a flash
+            // while a row lands before the window has grown for it. Fixed mode scrolls as before.
+            this.flowPanel.CanScroll = !this.IsFit || WindowFit.NeedsScroll(this.RowsHeight(), this.flowPanel.Height);
+
             this.noAchievementsLabel.Location = this.flowPanel.Location;
             this.noAchievementsLabel.Width = this.flowPanel.Width;
             this.noAchievementsLabel.Height = this.flowPanel.Height;
@@ -1742,12 +1806,7 @@ namespace Wisp.UserInterface.Windows
             foreach (var entry in this.rowControlsById)
             {
                 var controls = entry.Value;
-                controls.Row.Width = this.flowPanel.ContentRegion.Width - 16;
-                controls.DropEye.Location = new Point(controls.Row.ContentRegion.Width - DropEyeSize, (RowHeight / 2 - DropEyeSize) / 2);
-                controls.ProgressLabel.Location = new Point(controls.DropEye.Location.X - this.S(80), 2);
-
-                var nameWidth = Math.Max(controls.ProgressLabel.Location.X - 8, 20);
-                controls.NameLabel.Width = nameWidth;
+                this.LayoutTrackRow(controls);
                 LayoutNextLabel(controls.Row, controls.NextLabel, this.rowArrows.TryGetValue(entry.Key, out var rowArrow) && rowArrow.Visible);
 
                 if (this.guideIcons.TryGetValue(entry.Key, out var guideIcon))
@@ -1755,6 +1814,29 @@ namespace Wisp.UserInterface.Windows
                     guideIcon.Location = GuideIconLocation(controls.Row);
                 }
             }
+
+            // Re-fit next frame if the numbers this pass used have moved since the last one.
+            var signature = (this.FitContentHeight(), this.Size.Y, this.ContentRegion.Height, this.ContentRegion.Width);
+
+            if (signature != this.lastFitSignature)
+            {
+                this.lastFitSignature = signature;
+                this.refitPending = true;
+            }
+
+            this.nextLinesStale = true;
+        }
+
+        private void LayoutHereRow((Panel Row, Label NameLabel, Label ProgressLabel, Label AddLabel, ContextMenuStrip Menu) c)
+        {
+            var rowWidth = Math.Max(this.ContentRegion.Width - 16, 60);
+            c.Row.Width = rowWidth;
+            c.AddLabel.Location = new Point(rowWidth - HereAddButtonWidth, 0);
+
+            var progressWidth = RowLayout.ProgressColumnWidth((int)this.BodyFont.MeasureString(c.ProgressLabel.Text ?? string.Empty).Width, this.S(24), this.S(60));
+            c.ProgressLabel.Width = progressWidth;
+            c.ProgressLabel.Location = new Point(c.AddLabel.Location.X - 4 - progressWidth, 0);
+            this.TrimNameLabel(c.NameLabel, c.ProgressLabel.Location.X);
         }
 
         // Disposes every tracked row and returns the ids that were tracked, so a full rebuild (the pack-
@@ -1775,6 +1857,7 @@ namespace Wisp.UserInterface.Windows
 
             this.trackedAchievements.Clear();
             this.rowControlsById.Clear();
+            this.fullNames.Clear();
             this.rowArrows.Clear();
             this.guideIcons.Clear();
 

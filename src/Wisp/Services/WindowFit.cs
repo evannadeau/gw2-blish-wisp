@@ -34,6 +34,15 @@ namespace Wisp.Services
         // A fitted window never grows taller than this share of the screen; past it the content scrolls.
         public const double MaxScreenFraction = 0.85;
 
+        // 0.12.10: slack added to the measured content so the panel's own scroll threshold is never crossed by a pixel
+        // or two (the frame read off the window can lag a layout pass behind). Scales with the text size.
+        public const int SafetyMarginPx = 8;
+
+        public static int SafetyMargin(int scaledLinePx) => Math.Max(SafetyMarginPx, scaledLinePx / 2);
+
+        // The scroll bar is wanted only when the content really is taller than the room it has.
+        public static bool NeedsScroll(int contentHeight, int availableHeight) => contentHeight > availableHeight;
+
         public static int MaxHeight(int screenHeight) => (int)Math.Floor(Math.Max(screenHeight, 0) * MaxScreenFraction);
 
         // Outer window height for a content height: the content plus the frame around it (read off the window as

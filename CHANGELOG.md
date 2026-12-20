@@ -2,6 +2,23 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.12.10: fit, trim, empty Inspector, ready Closest to done (2026-12-20)
+
+- **Fixed:** the Target List's fit-to-content height was a hair short, so a scroll bar showed (and sometimes flashed) as
+  rows, the Here strip or details loaded. It now measures with a small safety margin, re-fits after every content change
+  until the numbers settle, and shows the bar only when the list is taller than the screen cap allows. The Inspector's
+  fit has the same margin and also re-fits when its content changes, not only on its 0.25 s poll.
+- **Fixed:** with larger text sizes (and a wide window) Target List names were cut short with "..." far from the right-hand
+  columns. Names were trimmed once, against the width the row had when it was built, and never again; they are now
+  trimmed from the full name against the real width on every resize and text size change, the progress column is only as
+  wide as its text, and the Next and Here lines follow. The Inspector's lines and child list do the same.
+- **Changed:** the Inspector can always be opened (corner menu, title-bar "i"). With nothing selected it shows "Select a
+  target in the Target List to see its details here." A "Clear" button returns it to that. When the achievement it shows
+  is untracked (dropped, or finished and auto-untracked) it goes back to the placeholder and no longer reopens on it.
+  Pinned copies keep what they show.
+- **Changed:** the Closest to done tab no longer starts on "Loading". The ranking is computed in the background once your
+  progress is in, and again (debounced) when progress, hide/snooze or the API data change; the tab draws from that.
+
 ## Wisp 0.12.9: easier ways to open the Target List and the Inspector (2026-12-20)
 
 - **Added:** right-click the Wisp corner icon for a menu: Open Wisp, Target List (show or hide) and Inspector (show or

@@ -162,6 +162,16 @@ namespace Wisp.UserInterface.Views
             // tab or window goes away -- unlike a service, which outlives nothing and would be pinned.
             this.hereCap.SettingChanged += this.HereCap_SettingChanged;
 
+            // 0.12.10: the closest-to-done ranking is computed ahead (HereService.StartPrecompute); when it is ready the tab
+            // draws it straight away instead of showing "Loading" first.
+            if (this.closestToDone && !this.showHidden && this.hereService.TryGetCachedNearlyDoneAnywhere(this.hereCap.Value, out var cached))
+            {
+                this.UpdateShowHiddenCheckbox();
+                this.flowPanel.ClearItems();
+                this.RenderClosestToDone(cached);
+                return;
+            }
+
             this.StartLoadCandidates();
         }
 

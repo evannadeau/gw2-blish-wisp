@@ -239,6 +239,11 @@ namespace Wisp
                 this.dependencyInjectionContainer.InspectorHideInCombat = this.inspectorHideInCombat;
                 await this.dependencyInjectionContainer.InitializeAsync(this.limitAchievements, this.huntMode, this.hereGuidanceFilter, this.hereCap, token);
 
+                // 0.12.10: rank the closest-to-done list in the background as soon as the account's progress is in, so the tab
+                // opens on a finished answer. Never awaited: it must not hold up the rest of the load.
+                var precomputeCap = this.hereCap;
+                this.dependencyInjectionContainer.HereService.StartPrecompute(() => precomputeCap.Value);
+
                 if (this.subtokenReceived)
                 {
                     this.dependencyInjectionContainer.AchievementService.MarkSubtokenReceived();
@@ -381,13 +386,7 @@ namespace Wisp
             this.inspectorMenuItem = this.cornerMenu.AddMenuItem("Inspector");
             this.inspectorMenuItem.Click += (s, e) => InspectorOpener.Open(this.dependencyInjectionContainer.InspectorWindowManager);
 
-            // The Inspector item is greyed (with the reason as its tooltip) until an achievement has been shown.
-            this.cornerMenu.Shown += (s, e) =>
-            {
-                var has = this.dependencyInjectionContainer.InspectorWindowManager?.HasRecent == true;
-                this.inspectorMenuItem.Enabled = has;
-                this.inspectorMenuItem.BasicTooltipText = has ? "Show or hide the Inspector." : InspectorOpener.NothingYetMessage;
-            };
+            this.inspectorMenuItem.BasicTooltipText = "Show or hide the Inspector.";
 
             this.cornerIcon.Menu = this.cornerMenu;
         }

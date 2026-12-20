@@ -23,6 +23,14 @@ namespace Wisp.Interfaces
         // hide rules as the map list, same cap, no guidance badge.
         Task<IReadOnlyList<HereCandidate>> GetNearlyDoneAnywhereAsync(int max, CancellationToken cancellationToken = default);
 
+        // 0.12.10: the closest-to-done ranking, kept ready. Starts computing it in the background (once the account's
+        // progress is in, and again, debounced, whenever progress, hide/snooze or the API data change) so the tab opens
+        // on a finished answer. maxProvider supplies the cap the views ask with.
+        void StartPrecompute(Func<int> maxProvider);
+
+        // 0.12.10: the finished ranking if it is ready for this cap, else false (the tab then computes it as before).
+        bool TryGetCachedNearlyDoneAnywhere(int max, out IReadOnlyList<HereCandidate> candidates);
+
         // Everything currently hidden or snoozed, account-wide and unfiltered -- what the Here
         // header's "Show hidden" mode lists so anything hidden can always be reached again.
         Task<IReadOnlyList<HereCandidate>> GetHiddenAsync(int max, CancellationToken cancellationToken = default);
