@@ -1,6 +1,8 @@
 using Wisp.Interfaces;
 using Wisp.Models;
 using Wisp.Services;
+using Wisp.UserInterface;
+using MonoGame.Extended.BitmapFonts;
 using Wisp.UserInterface.Controls;
 using Blish_HUD;
 using Blish_HUD.Content;
@@ -24,8 +26,14 @@ namespace Wisp.UserInterface.Windows
     // IAchievementService/IBitAlignmentService rather than the old vertical AchievementListControl.
     public class InspectorWindow : WindowBase2
     {
-        private const int WindowWidth = 320;
-        private const int WindowHeight = 520;
+        // 0.12.4: the content area keeps its old size (320 x 490); the window around it is now the main Wisp
+        // window's panel (asset 155985, the same regions as AchievementOverviewWindow), whose frame adds
+        // BackgroundRegion minus ContentRegionOnBackground to the outer size.
+        private const int ContentWidth = 320;
+        private const int ContentHeight = 490;
+        private const int BackgroundAssetId = 155985;
+        private static readonly Rectangle BackgroundRegion = new Rectangle(40, 26, 913, 691);
+        private static readonly Rectangle ContentRegionOnBackground = new Rectangle(70, 71, 839, 605);
         private const int ChipSize = 24;
         private const int ChipRingSize = 28;
         // Load-test 2026-09-13: text set to the full ContentRegion.Width sat right against (sometimes
@@ -53,6 +61,10 @@ namespace Wisp.UserInterface.Windows
         // The child list's eyes, set from the tracker's events only.
         private readonly Dictionary<int, Image> childEyes = new Dictionary<int, Image>();
 
+        private readonly AsyncTexture2D background;
+        private readonly PlacementTracker placement;
+        private readonly Blish_HUD.Settings.SettingEntry<TextSizeStep> textSizeSetting;
+        private TextSizeStep textStep = TextSize.InspectorDefault;
         private AchievementTableEntry achievement;
         private int? objectiveIndex;
         private string chipSignature = string.Empty;
@@ -87,7 +99,10 @@ namespace Wisp.UserInterface.Windows
             IObjectiveHintService objectiveHintService,
             ITextureService textureService,
             IInspectorWindowManager manager,
-            bool isDefault)
+            bool isDefault,
+            Blish_HUD.Settings.SettingEntry<TextSizeStep> textSizeSetting = null,
+            IPersistenceService persistenceService = null,
+            Action placementSettled = null)
         {
             this.achievementService = achievementService;
             this.wikiSubpageDataService = wikiSubpageDataService;
@@ -103,16 +118,33 @@ namespace Wisp.UserInterface.Windows
             this.objectiveHintService = objectiveHintService;
             this.textureService = textureService;
 
-            var texture = contentsManager.GetTexture("window_blank.png");
-            this.ConstructWindow(texture, new Rectangle(0, 0, WindowWidth, WindowHeight), new Rectangle(0, 30, WindowWidth, WindowHeight - 30));
+            this.textSizeSetting = textSizeSetting;
+            this.textStep = TextSize.Normalize(textSizeSetting?.Value ?? TextSize.InspectorDefault);
 
-            // Only the default (unpinned) instance persists a position -- SavesPosition/Id is Blish's own
-            // per-window storage (independent of this module's persistanceStorage.json), and every pinned
-            // copy sharing one Id would fight over the same saved spot.
-            if (isDefault)
+            // 0.12.4: the main Wisp window's panel texture and regions, so the two look alike. If the asset isn't
+            // available the old flat body is painted instead (PaintBeforeChildren).
+            this.background = AsyncTexture2D.FromAssetId(BackgroundAssetId);
+            this.ConstructWindow(this.background, BackgroundRegion, ContentRegionOnBackground);
+            this.Size = new Point(ContentWidth + BackgroundRegion.Width - ContentRegionOnBackground.Width, ContentHeight + BackgroundRegion.Height - ContentRegionOnBackground.Height);
+
+            // Only the default (unpinned) instance remembers where it was. 0.12.4: that is saved by
+            // PlacementTracker (fractions of the screen, clamped on-screen) like the Target List, not by Blish's
+            // SavesPosition; pinned copies don't save. Nothing saved yet keeps Blish's default placement.
+            if (isDefault && persistenceService != null)
             {
-                this.SavesPosition = true;
                 this.Id = "wisp_inspector";
+                this.placement = new PlacementTracker(this, true, new Point(0, 0), new Point(0, 0), f =>
+                {
+                    persistenceService.SetWindowPlacement(WindowIds.Inspector, f);
+                    placementSettled?.Invoke();
+                });
+                var saved = persistenceService.Get();
+                this.placement.Apply(new PlacementFractions(saved.InspectorXFraction, saved.InspectorYFraction, saved.InspectorWidthFraction, saved.InspectorHeightFraction));
+            }
+
+            if (this.textSizeSetting != null)
+            {
+                this.textSizeSetting.SettingChanged += this.TextSize_SettingChanged;
             }
 
             this.Emblem = contentsManager.GetTexture("achievement_icon.png");
@@ -129,11 +161,11 @@ namespace Wisp.UserInterface.Windows
             {
                 Parent = this,
                 Text = "Pin",
-                Font = UiStyle.BodyFont,
-                Width = 40,
-                Height = 16,
+                Font = this.BodyFont,
+                Width = this.S(48),
+                Height = this.S(16),
                 HorizontalAlignment = HorizontalAlignment.Right,
-                Location = new Point(this.ContentRegion.Width - 44, 2),
+                Location = new Point(this.ContentRegion.Width - this.S(48) - 4, 2),
                 BasicTooltipText = "Freeze this Inspector and open a fresh one on the next click",
             };
 
@@ -149,13 +181,71 @@ namespace Wisp.UserInterface.Windows
 
         public override void PaintBeforeChildren(SpriteBatch spriteBatch, Rectangle bounds)
         {
-            WindowBodyPainter.PaintBody(spriteBatch, this, WindowBodyPainter.BodyRegion(this), showLeftAccent: false);
+            // The panel texture paints the body; only if it never arrives is the flat body painted instead.
+            if (this.background is null || !this.background.HasTexture)
+            {
+                WindowBodyPainter.PaintBody(spriteBatch, this, WindowBodyPainter.BodyRegion(this), showLeftAccent: false);
+            }
+
             base.PaintBeforeChildren(spriteBatch, bounds);
+        }
+
+        protected override void OnMoved(Blish_HUD.Controls.MovedEventArgs e)
+        {
+            base.OnMoved(e);
+            this.placement?.NoteChanged();
+        }
+
+        protected override void OnResized(Blish_HUD.Controls.ResizedEventArgs e)
+        {
+            base.OnResized(e);
+            this.placement?.NoteChanged();
+        }
+
+        // Save a pending move now: the manager calls this when the window is closed.
+        public void FlushPlacement() => this.placement?.Flush();
+
+        private BitmapFont BodyFont => UiStyle.BodyFontFor(this.textStep);
+
+        private BitmapFont SectionFont => UiStyle.SectionFontFor(this.textStep);
+
+        private BitmapFont NumeralFont => UiStyle.NumeralFontFor(this.textStep);
+
+        // A 14 px-body measurement scaled to the chosen text size.
+        private int S(int px) => TextSize.Scale(px, this.textStep);
+
+        // Live: the content is rebuilt with the new font and line heights; the Pin label restyled.
+        private void TextSize_SettingChanged(object sender, ValueChangedEventArgs<TextSizeStep> e)
+        {
+            var step = TextSize.Normalize(e.NewValue);
+
+            if (step == this.textStep || this.disposed)
+            {
+                return;
+            }
+
+            this.textStep = step;
+            this.pinLabel.Font = this.BodyFont;
+            this.pinLabel.Height = this.S(16);
+            this.pinLabel.Width = this.S(48);
+            this.pinLabel.Location = new Point(this.ContentRegion.Width - this.S(48) - 4, 2);
+
+            if (this.achievement != null)
+            {
+                this.RebuildContent();
+            }
         }
 
         private void TogglePin()
         {
             this.isPinned = !this.isPinned;
+
+            if (this.isPinned)
+            {
+                // A pinned copy stays where it is and no longer saves a position.
+                this.placement?.Stop();
+            }
+
             this.pinLabel.Text = this.isPinned ? "Pinned" : "Pin";
             UiStyle.ApplyShadow(this.pinLabel, this.isPinned ? UiStyle.NearDone : UiStyle.TextSecondary);
 
@@ -249,6 +339,13 @@ namespace Wisp.UserInterface.Windows
         protected override void DisposeControl()
         {
             this.disposed = true;
+            this.placement?.Stop();
+
+            if (this.textSizeSetting != null)
+            {
+                this.textSizeSetting.SettingChanged -= this.TextSize_SettingChanged;
+            }
+
             this.achievementService.PlayerAchievementsLoaded -= this.AchievementService_DataOrStatusChanged;
             this.achievementService.ApiStatusChanged -= this.AchievementService_DataOrStatusChanged;
             this.achievementTrackerService.AchievementTracked -= this.Tracker_Changed;
@@ -292,7 +389,7 @@ namespace Wisp.UserInterface.Windows
             {
                 Parent = this.contentPanel,
                 Text = this.achievement.Name.Trim(),
-                Font = UiStyle.NumeralFont,
+                Font = this.NumeralFont,
                 WrapText = true,
                 AutoSizeHeight = true,
                 Width = contentWidth,
@@ -307,13 +404,13 @@ namespace Wisp.UserInterface.Windows
 
             if (!string.IsNullOrEmpty(description?.GameText))
             {
-                var label = this.formattedLabelHtmlService.CreateLabel(description.GameText).AutoSizeHeight().SetWidth(contentWidth).Wrap().Build();
+                var label = this.formattedLabelHtmlService.CreateLabel(description.GameText, UiStyle.BodyFontSize(this.textStep)).AutoSizeHeight().SetWidth(contentWidth).Wrap().Build();
                 label.Parent = this.contentPanel;
             }
 
             if (!string.IsNullOrEmpty(description?.GameHint))
             {
-                var label = this.formattedLabelHtmlService.CreateLabel(description.GameHint).AutoSizeHeight().SetWidth(contentWidth).Wrap().Build();
+                var label = this.formattedLabelHtmlService.CreateLabel(description.GameHint, UiStyle.BodyFontSize(this.textStep)).AutoSizeHeight().SetWidth(contentWidth).Wrap().Build();
                 label.Parent = this.contentPanel;
             }
 
@@ -333,7 +430,7 @@ namespace Wisp.UserInterface.Windows
             {
                 Parent = this.contentPanel,
                 Text = $"{this.achievement.Name.Trim()} · objective {index + 1} of {entries.Count}",
-                Font = UiStyle.SectionFont,
+                Font = this.SectionFont,
                 WrapText = true,
                 AutoSizeHeight = true,
                 Width = contentWidth,
@@ -355,7 +452,7 @@ namespace Wisp.UserInterface.Windows
             {
                 Parent = this.contentPanel,
                 Text = entry.DisplayName ?? string.Empty,
-                Font = UiStyle.NumeralFont,
+                Font = this.NumeralFont,
                 WrapText = true,
                 AutoSizeHeight = true,
                 Width = contentWidth,
@@ -398,7 +495,7 @@ namespace Wisp.UserInterface.Windows
 
             if (!string.IsNullOrEmpty(subPage?.Description))
             {
-                var notesLabel = this.formattedLabelHtmlService.CreateLabel(subPage.Description).AutoSizeHeight().SetWidth(contentWidth).Wrap().Build();
+                var notesLabel = this.formattedLabelHtmlService.CreateLabel(subPage.Description, UiStyle.BodyFontSize(this.textStep)).AutoSizeHeight().SetWidth(contentWidth).Wrap().Build();
                 notesLabel.Parent = this.contentPanel;
             }
 
@@ -603,7 +700,7 @@ namespace Wisp.UserInterface.Windows
                 {
                     Parent = container,
                     Text = $"Hunter notes — wiki data as of {snapshotDate:yyyy-MM-dd}",
-                    Font = UiStyle.SectionFont,
+                    Font = this.SectionFont,
                     WrapText = true,
                     AutoSizeHeight = true,
                     Width = contentWidth,
@@ -617,7 +714,7 @@ namespace Wisp.UserInterface.Windows
                 // subpage description above it) -- this.contentPanel is already scrollable (CanScroll =
                 // true), so a long note just makes the objective view taller to scroll through, the same
                 // as it already does for a long subpage description.
-                var notesTextLabel = this.formattedLabelHtmlService.CreateLabel(notesHtml)
+                var notesTextLabel = this.formattedLabelHtmlService.CreateLabel(notesHtml, UiStyle.BodyFontSize(this.textStep))
                     .AutoSizeHeight()
                     .SetWidth(contentWidth)
                     .Wrap()
@@ -699,7 +796,7 @@ namespace Wisp.UserInterface.Windows
                 {
                     Parent = chip,
                     Text = (index + 1).ToString(),
-                    Font = UiStyle.BodyFont,
+                    Font = this.BodyFont,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Middle,
                     Width = ChipSize,
@@ -803,9 +900,9 @@ namespace Wisp.UserInterface.Windows
             var label = new Label
             {
                 Parent = this.contentPanel,
-                Text = StringUtils.TrimNameToWidth(text, contentWidth - 4, UiStyle.BodyFont),
-                Font = UiStyle.BodyFont,
-                Height = 16,
+                Text = StringUtils.TrimNameToWidth(text, contentWidth - 4, this.BodyFont),
+                Font = this.BodyFont,
+                Height = this.S(16),
                 Width = contentWidth,
                 BasicTooltipText = text,
             };
@@ -858,7 +955,7 @@ namespace Wisp.UserInterface.Windows
                 Parent = this.nextRow,
                 Location = new Point(0, 0),
                 Text = text,
-                Font = UiStyle.BodyFont,
+                Font = this.BodyFont,
                 WrapText = true,
                 AutoSizeHeight = true,
                 Width = contentWidth,
@@ -904,7 +1001,7 @@ namespace Wisp.UserInterface.Windows
         }
 
         // Top of the arrow so it is vertically centred on the label's first line.
-        private static int ArrowTop() => System.Math.Max((UiStyle.BodyFont.LineHeight - BearingArrow.Side) / 2, 0);
+        private int ArrowTop() => System.Math.Max((this.BodyFont.LineHeight - BearingArrow.Side) / 2, 0);
 
         // Sets nextLineIsUntaggedPin as a side effect; the text and whether there is a target come back.
         private (string Text, bool HasTarget, string Tooltip) ComputeNextLine(int? bitIndex)
@@ -949,6 +1046,7 @@ namespace Wisp.UserInterface.Windows
         public override void UpdateContainer(GameTime gameTime)
         {
             base.UpdateContainer(gameTime);
+            this.placement?.Update(gameTime.ElapsedGameTime.TotalSeconds);
 
             if (!this.Visible || this.nextLabel is null)
             {
@@ -1005,19 +1103,19 @@ namespace Wisp.UserInterface.Windows
             foreach (var (child, done) in meta.Children)
             {
                 const int eyeSize = 18;
-                const int progressWidth = 80;
+                var progressWidth = this.S(80);
                 var name = child.Name.Trim();
                 var nameWidth = contentWidth - progressWidth - eyeSize - 12;
 
-                var row = new Panel { Parent = list, Width = contentWidth, Height = 20 };
+                var row = new Panel { Parent = list, Width = contentWidth, Height = this.S(20) };
 
                 var nameLabel = new Label
                 {
                     Parent = row,
-                    Text = StringUtils.TrimNameToWidth(name, nameWidth - 4, UiStyle.BodyFont),
-                    Font = UiStyle.BodyFont,
+                    Text = StringUtils.TrimNameToWidth(name, nameWidth - 4, this.BodyFont),
+                    Font = this.BodyFont,
                     Width = nameWidth,
-                    Height = 20,
+                    Height = this.S(20),
                     BasicTooltipText = $"{name}\nClick to open",
                 };
 
@@ -1028,11 +1126,11 @@ namespace Wisp.UserInterface.Windows
                 {
                     Parent = row,
                     Text = this.ChildProgressText(child, done),
-                    Font = UiStyle.BodyFont,
+                    Font = this.BodyFont,
                     HorizontalAlignment = HorizontalAlignment.Right,
                     Location = new Point(nameWidth + 4, 0),
                     Width = progressWidth,
-                    Height = 20,
+                    Height = this.S(20),
                 };
 
                 UiStyle.ApplyShadow(progressLabel, UiStyle.TextSecondary);

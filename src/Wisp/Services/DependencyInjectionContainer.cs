@@ -76,6 +76,9 @@ namespace Wisp.Services
         // 0.2.0: the Story tab's data -- public story data plus the current character's quest ids.
         public IStoryService StoryService { get; private set; }
 
+        // 0.12.4: the Inspector's text-size setting, set by the module before InitializeAsync.
+        public SettingEntry<TextSizeStep> InspectorTextSize { get; set; }
+
         public DependencyInjectionContainer(Gw2ApiManager gw2ApiManager, ContentsManager contentsManager, ContentService contentService, DirectoriesManager directoriesManager, Logger logger, GraphicsService graphicsService)
         {
             this.gw2ApiManager = gw2ApiManager;
@@ -135,7 +138,7 @@ namespace Wisp.Services
             this.HuntService = huntService;
 
             this.AchievementCardFactory = new AchievementCardFactory(this.AchievementTrackerService, this.AchievementService, this.TextureService, this.HuntService, this.NearestObjectiveService, this.CurrentMapService, this.ObjectiveHintService);
-            this.InspectorWindowManager = new InspectorWindowManager(this.graphicsService, this.contentsManager, this.AchievementService, this.WikiSubpageDataService, this.BitAlignmentService, this.HuntService, this.NearestObjectiveService, this.DismissedPinService, this.CurrentMapService, this.FormattedLabelHtmlService, this.ExternalImageService, this.AchievementTrackerService, this.ObjectiveHintService, this.TextureService);
+            this.InspectorWindowManager = new InspectorWindowManager(this.graphicsService, this.contentsManager, this.AchievementService, this.WikiSubpageDataService, this.BitAlignmentService, this.HuntService, this.NearestObjectiveService, this.DismissedPinService, this.CurrentMapService, this.FormattedLabelHtmlService, this.ExternalImageService, this.AchievementTrackerService, this.ObjectiveHintService, this.TextureService, () => this.PersistenceService, this.InspectorTextSize);
             this.AchievementItemOverviewFactory = new AchievementItemOverviewFactory(this.AchievementCardFactory, this.AchievementService, this.BitAlignmentService);
             this.PersistenceService = new PersistenceService(this.directoriesManager, achievementTrackerService, this.logger, achievementService, this.HuntService, this.HereExclusionService, this.DismissedPinService, this.StoryService, autoSave);
 

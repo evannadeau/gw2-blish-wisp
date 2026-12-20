@@ -2,6 +2,20 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.12.4: Inspector and Wisp window placement, Inspector look, text sizes (2026-12-20)
+
+- **Changed:** the Inspector (the default, unpinned one) and the main Wisp window now remember their position the
+  way the Target List does: saved about a second after a move or resize, as fractions of the screen, and pulled
+  fully on-screen at load and when the screen size changes. Pinned Inspectors still don't save. Blish's own saved
+  position is no longer used for either; until you move a window once, it opens where Blish would put it (the Wisp
+  window at its usual default spot) and is only kept on-screen. The Wisp window's old pixel size is still read when
+  no fractions are saved yet.
+- **Changed:** the Inspector now uses the same panel background as the Wisp window instead of the flat dark one. The
+  panel's frame is a little thicker, so the window is somewhat larger around the same content area.
+- **Added:** settings "Target List text size" and "Inspector text size" (Small, Medium, Large, ExtraLarge: Blish
+  font sizes 12, 14, 16, 18). Medium is the old size. Defaults: Target List Large (one step up), Inspector Small
+  (one step down). Changes apply at once, and row and line heights follow the size so nothing is clipped.
+
 ## Wisp 0.12.3: the Target List remembers where it is (2026-12-20)
 
 - **Fixed:** moving or resizing the Target List is now saved about a second after you stop, not only on exit,

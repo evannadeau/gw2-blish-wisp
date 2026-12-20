@@ -35,7 +35,7 @@ namespace Wisp.Services
             this.externalImageService = externalImageService;
         }
 
-        public FormattedLabelBuilder CreateLabel(string textWithHtml)
+        public FormattedLabelBuilder CreateLabel(string textWithHtml, Blish_HUD.ContentService.FontSize? fontSize = null)
         {
             var labelBuilder = new FormattedLabelBuilder();
 
@@ -47,7 +47,7 @@ namespace Wisp.Services
             {
                 foreach (var item in this.CreateParts(childNode, labelBuilder))
                 {
-                    _ = labelBuilder.CreatePart(item);
+                    _ = labelBuilder.CreatePart(fontSize.HasValue ? item.SetFontSize(fontSize.Value) : item);
                 }
             }
 

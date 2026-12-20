@@ -47,6 +47,25 @@ namespace Wisp.Models.Persistence
 
         public double TrackWindowHeightFraction { get; set; } = -1;
 
+        // 0.12.4: the Inspector's (default instance) and the main Wisp window's outer rectangles as fractions of the
+        // screen; -1 = not saved yet, in which case Blish's default placement stands. The Wisp window's pixel size
+        // fields below are still written and are used when no fractions are saved.
+        public double InspectorXFraction { get; set; } = -1;
+
+        public double InspectorYFraction { get; set; } = -1;
+
+        public double InspectorWidthFraction { get; set; } = -1;
+
+        public double InspectorHeightFraction { get; set; } = -1;
+
+        public double OverviewXFraction { get; set; } = -1;
+
+        public double OverviewYFraction { get; set; } = -1;
+
+        public double OverviewWidthFraction { get; set; } = -1;
+
+        public double OverviewHeightFraction { get; set; } = -1;
+
         public bool ShowTrackWindow { get; set; } = false;
 
         public int TrackWindowCompactWidth { get; set; } = -1;

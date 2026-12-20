@@ -107,6 +107,62 @@ namespace Wisp.Tests
         }
 
         [Fact]
+        public void ResolveRect_NothingSaved_IsNull()
+        {
+            Assert.Null(WindowPlacement.ResolveRect(PlacementFractions.Unknown, 3840, 2160, 100, 100, 0, 0));
+            Assert.Null(WindowPlacement.ResolveRect(new PlacementFractions(0.1, 0.1, 0.1, 0.1), 50, 50, 100, 100, 0, 0));
+        }
+
+        [Fact]
+        public void ResolveRect_FixedSize_UsesOnlyPosition()
+        {
+            var r = WindowPlacement.ResolveRect(new PlacementFractions(0.5, 0.25, 0.1, 0.1), 3840, 2160, 100, 100, 0, 0, 394, 576);
+            Assert.True(r.HasValue);
+            Assert.Equal(1920, r.Value.X);
+            Assert.Equal(540, r.Value.Y);
+            Assert.Equal(394, r.Value.Width);
+            Assert.Equal(576, r.Value.Height);
+        }
+
+        [Fact]
+        public void ResolveRect_FixedSize_OffScreenSlidesBack()
+        {
+            // Saved on a 4K screen at the far right, loaded on 1920x1080.
+            var r = WindowPlacement.ResolveRect(new PlacementFractions(0.99, 0.99, 0.1, 0.1), 1920, 1080, 100, 100, 0, 0, 394, 576).Value;
+            Assert.Equal(1920 - 394, r.X);
+            Assert.Equal(1080 - 576, r.Y);
+        }
+
+        [Fact]
+        public void ResolveRect_NegativeSavedIsPulledOnScreen()
+        {
+            var r = WindowPlacement.ResolveRect(new PlacementFractions(-0.05, -0.02, 0.2, 0.3), 2000, 1000, 100, 100, 0, 0).Value;
+            Assert.Equal(0, r.X);
+            Assert.Equal(0, r.Y);
+        }
+
+        [Fact]
+        public void ResolveRect_ResizableIsLimitedByMinAndMax()
+        {
+            var big = WindowPlacement.ResolveRect(new PlacementFractions(0.1, 0.1, 0.9, 0.9), 3840, 2160, 900, 680, 1200, 1100).Value;
+            Assert.Equal(1200, big.Width);
+            Assert.Equal(1100, big.Height);
+            var small = WindowPlacement.ResolveRect(new PlacementFractions(0.1, 0.1, 0.05, 0.05), 3840, 2160, 900, 680, 1200, 1100).Value;
+            Assert.Equal(900, small.Width);
+            Assert.Equal(680, small.Height);
+        }
+
+        [Fact]
+        public void ResolveRect_FractionsSurviveResolutionChange()
+        {
+            var f = WindowPlacement.FractionsOf(new PixelRect(1000, 500, 1000, 800), 3840, 2160);
+            var r = WindowPlacement.ResolveRect(f, 3840, 2160, 900, 680, 1200, 1100).Value;
+            Assert.Equal(1000, r.X);
+            Assert.Equal(500, r.Y);
+            Assert.Equal(1000, r.Width);
+        }
+
+        [Fact]
         public void Debouncer_FiresOnceAfterQuiet()
         {
             var d = new SaveDebouncer(1.0);
