@@ -13,6 +13,14 @@ namespace Wisp.Interfaces
         // Inspector is untouched -- this always targets the one live "default" instance.
         void ShowAchievement(AchievementTableEntry achievement);
 
+        // 0.12.9: true once an achievement has been shown, so the Inspector can be reopened with no new click.
+        bool HasRecent { get; }
+
+        // 0.12.9: the "open the Inspector" action of the corner-icon menu and the Wisp title bar. Closes the default
+        // Inspector if it is showing; otherwise reopens it on the achievement shown last. False (and nothing
+        // happens) when no achievement has been shown yet.
+        bool ToggleDefault();
+
         // Called by an InspectorWindow's own pin toggle: it stops being the default (so the next Show*
         // opens a fresh one) and keeps living until closed on its own.
         void NotifyPinned(InspectorWindow window);

@@ -8,6 +8,7 @@ using Blish_HUD.Settings;
 using Wisp.Interfaces;
 using Wisp.Models;
 using Wisp.Services;
+using Wisp.UserInterface;
 using Wisp.UserInterface.Controls;
 using Wisp.UserInterface.Views;
 using Wisp.UserInterface.Windows;
@@ -31,6 +32,8 @@ namespace Wisp
         private AchievementOverviewWindow overviewWindow;
         private AchievementTrackWindow window;
         private CornerIcon cornerIcon;
+        private ContextMenuStrip cornerMenu;
+        private ContextMenuStripItem inspectorMenuItem;
         private IEscapeForwardingService escapeForwardingService;
         private bool purposelyHidden;
         private SettingEntry<bool> limitAchievements;
@@ -370,6 +373,23 @@ namespace Wisp
             };
 
             this.cornerIcon.Click += (s, e) => this.overviewWindow.ToggleWindow();
+
+            // 0.12.9: right click (Control.Menu opens on RightMouseButtonPressed, like the cards' menus).
+            this.cornerMenu = new ContextMenuStrip();
+            this.cornerMenu.AddMenuItem("Open Wisp").Click += (s, e) => this.OpenOverview();
+            this.cornerMenu.AddMenuItem("Target List").Click += (s, e) => this.ToggleTrackWindow();
+            this.inspectorMenuItem = this.cornerMenu.AddMenuItem("Inspector");
+            this.inspectorMenuItem.Click += (s, e) => InspectorOpener.Open(this.dependencyInjectionContainer.InspectorWindowManager);
+
+            // The Inspector item is greyed (with the reason as its tooltip) until an achievement has been shown.
+            this.cornerMenu.Shown += (s, e) =>
+            {
+                var has = this.dependencyInjectionContainer.InspectorWindowManager?.HasRecent == true;
+                this.inspectorMenuItem.Enabled = has;
+                this.inspectorMenuItem.BasicTooltipText = has ? "Show or hide the Inspector." : InspectorOpener.NothingYetMessage;
+            };
+
+            this.cornerIcon.Menu = this.cornerMenu;
         }
 
         private void EscClose_SettingChanged(object sender, ValueChangedEventArgs<bool> e)
@@ -404,6 +424,8 @@ namespace Wisp
             {
                 this.cornerIcon?.Dispose();
                 this.cornerIcon = null;
+                this.cornerMenu?.Dispose();
+                this.cornerMenu = null;
             }
         }
 
@@ -805,6 +827,7 @@ namespace Wisp
             this.toggleTrackWindowKeyBind.Value.Activated -= this.ToggleTrackWindowKeyBind_Activated;
 
             this.cornerIcon?.Dispose();
+            this.cornerMenu?.Dispose();
             this.window?.Dispose();
             this.overviewWindow?.Dispose();
             PackHintWindow.CloseCurrent();

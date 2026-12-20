@@ -1,4 +1,5 @@
-﻿using Blish_HUD.Content;
+﻿using Blish_HUD;
+using Blish_HUD.Content;
 using Blish_HUD.Controls;
 using Blish_HUD.Modules.Managers;
 using Wisp.Interfaces;
@@ -35,6 +36,11 @@ namespace Wisp.UserInterface.Windows
         private readonly IPersistenceService persistenceService;
         private readonly PlacementTracker placement;
 
+        // 0.12.9: the two title-bar buttons that open the Target List and the Inspector.
+        private readonly Action openTargetList;
+        private readonly IInspectorWindowManager inspectorManager;
+        private readonly Texture2D targetListIcon;
+
         // Called when the placement has settled after a move or resize; the module saves.
         public Action PlacementSettled { get; set; }
 
@@ -56,6 +62,58 @@ namespace Wisp.UserInterface.Windows
         {
             base.UpdateContainer(gameTime);
             this.placement?.Update(gameTime.ElapsedGameTime.TotalSeconds);
+        }
+
+        // Blish clips child controls out of the title bar, so the buttons are painted here and hit-tested below,
+        // the way the Target List's own title-bar glyphs are.
+        public override void PaintAfterChildren(SpriteBatch spriteBatch, Rectangle bounds)
+        {
+            base.PaintAfterChildren(spriteBatch, bounds);
+
+            var m = this.RelativeMousePosition;
+            var targetRect = WindowChrome.TargetListButtonRect(this.Width);
+            var inspectorRect = WindowChrome.InspectorButtonRect(this.Width);
+            var targetOver = this.MouseOver && targetRect.Contains(m);
+            var inspectorOver = this.MouseOver && inspectorRect.Contains(m);
+
+            if (this.targetListIcon != null)
+            {
+                spriteBatch.DrawOnCtrl(this, this.targetListIcon, targetRect, targetOver ? Color.White : Color.White * 0.8f);
+            }
+
+            // No stock icon reads as "inspect", so the Inspector button is an "i".
+            spriteBatch.DrawStringOnCtrl(this, "i", Blish_HUD.GameService.Content.DefaultFont18, inspectorRect, inspectorOver ? Color.White : new Color(255, 214, 110), false, true, 1, Blish_HUD.Controls.HorizontalAlignment.Center, Blish_HUD.Controls.VerticalAlignment.Middle);
+        }
+
+        protected override void OnMouseMoved(Blish_HUD.Input.MouseEventArgs e)
+        {
+            base.OnMouseMoved(e);
+
+            var m = this.RelativeMousePosition;
+            this.BasicTooltipText = WindowChrome.TargetListButtonRect(this.Width).Contains(m)
+                ? "Target List"
+                : WindowChrome.InspectorButtonRect(this.Width).Contains(m) ? "Inspector" : null;
+        }
+
+        protected override void OnMouseLeft(Blish_HUD.Input.MouseEventArgs e)
+        {
+            base.OnMouseLeft(e);
+            this.BasicTooltipText = null;
+        }
+
+        protected override void OnLeftMouseButtonReleased(Blish_HUD.Input.MouseEventArgs e)
+        {
+            base.OnLeftMouseButtonReleased(e);
+
+            var m = this.RelativeMousePosition;
+            if (WindowChrome.TargetListButtonRect(this.Width).Contains(m))
+            {
+                this.openTargetList?.Invoke();
+            }
+            else if (WindowChrome.InspectorButtonRect(this.Width).Contains(m))
+            {
+                InspectorOpener.Open(this.inspectorManager);
+            }
         }
 
         protected override void DisposeControl()
@@ -108,6 +166,9 @@ namespace Wisp.UserInterface.Windows
                 new Rectangle(40, 26, 913, 691),
                 new Rectangle(100, 71, 809, 605))
         {
+            this.openTargetList = openTrackedWindow;
+            this.inspectorManager = inspectorWindowManager;
+            this.targetListIcon = contentsManager.GetTexture("track_enabled.png");
             this.Title = "Wisp";
             this.Emblem = contentsManager.GetTexture("achievement_icon.png");
             // 0.12.4: Blish's own SavesPosition is off; the placement is saved by PlacementTracker (fractions of the
@@ -129,19 +190,19 @@ namespace Wisp.UserInterface.Windows
             // Padded copy of the Wisp icon so it sits inside the sidebar like the Here and Settings icons.
             var achievementsTab = new Tab(
                 contentsManager.GetTexture("achievement_tab_icon.png"),
-                () => new AchievementTrackerView(achievementItemOverviewFactory, achievementService, textureService, openTrackedWindow),
+                () => new AchievementTrackerView(achievementItemOverviewFactory, achievementService, textureService),
                 "All achievements");
 
             // Asset 157123: the icon Pathing uses for its own Map Settings tab.
             var hereTab = new Tab(
                 AsyncTexture2D.FromAssetId(157123),
-                () => new HereView(hereService, currentMapService, achievementCardFactory, hereExclusionService, achievementTrackerService, hereCap, openTrackedWindow, objectiveHintService),
+                () => new HereView(hereService, currentMapService, achievementCardFactory, hereExclusionService, achievementTrackerService, hereCap, objectiveHintService),
                 "Here");
 
             // 0.8.9: the old "Anywhere" block of Here, as a tab of its own.
             var closestTab = new Tab(
                 contentsManager.GetTexture("achievement_icon.png"),
-                () => new HereView(hereService, currentMapService, achievementCardFactory, hereExclusionService, achievementTrackerService, hereCap, openTrackedWindow, objectiveHintService, closestToDone: true),
+                () => new HereView(hereService, currentMapService, achievementCardFactory, hereExclusionService, achievementTrackerService, hereCap, objectiveHintService, closestToDone: true),
                 "Closest to done");
 
             // 0.2.0: the current character's story progress (read-only groundwork for story-aware

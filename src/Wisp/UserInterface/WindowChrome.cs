@@ -24,6 +24,15 @@ namespace Wisp.UserInterface
         // The overlay glyph sits left of the close button; its hit box and its painted rectangle are the same.
         public static Rectangle OverlayGlyphRect(int windowWidth) => new Rectangle(windowWidth - 64, 12, GlyphSize, GlyphSize);
 
+        // 0.12.9: the Wisp window's two "open" buttons, left of its close button, painted and hit-tested by the window
+        // (Blish clips child controls out of the title bar). 24 px so they stay readable at 4K; the Target List's
+        // own overlay glyph (w-64) and the Wisp emblem, title and sidebar are not in this strip.
+        public const int OpenButtonSize = TitleBarLayout.ButtonSize;
+
+        public static Rectangle TargetListButtonRect(int windowWidth) => new Rectangle(TitleBarLayout.TargetListX(windowWidth), TitleBarLayout.ButtonY, OpenButtonSize, OpenButtonSize);
+
+        public static Rectangle InspectorButtonRect(int windowWidth) => new Rectangle(TitleBarLayout.InspectorX(windowWidth), TitleBarLayout.ButtonY, OpenButtonSize, OpenButtonSize);
+
         // Draws the title at the font for the step, trimmed with an ellipsis (measured with that same font) so it
         // never runs under the title-bar buttons. rightReserve is the width kept free on the right.
         public static void DrawTitle(SpriteBatch spriteBatch, Control window, string title, TextSizeStep step, int rightReserve)
