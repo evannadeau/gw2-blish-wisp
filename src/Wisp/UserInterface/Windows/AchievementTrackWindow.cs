@@ -62,7 +62,6 @@ namespace Wisp.UserInterface.Windows
         // adds this to the windowRegion height to get the resulting Size.Y, and since Size is now set
         // directly (see ApplyWindowFrame) rather than through ConstructWindow, it has to be added here too.
         private const int WindowTitleBarHeight = 40;
-        private static readonly Point ConstructRect = new Point(350, 600);
 
         private readonly ContentsManager contentsManager;
         private readonly IAchievementTrackerService achievementTrackerService;
@@ -82,6 +81,11 @@ namespace Wisp.UserInterface.Windows
         private readonly Logger logger;
         private readonly Action openOverview;
         private readonly Texture2D texture;
+        // 0.12.8: the body is the main window's textured panel (like the Inspector's) or the flat black body, and the
+        // height either stays as set or follows the content.
+        private readonly Blish_HUD.Content.AsyncTexture2D panelBackground = Blish_HUD.Content.AsyncTexture2D.FromAssetId(WindowChrome.PanelAssetId);
+        private SettingEntry<WindowBackgroundStyle> backgroundStyle;
+        private SettingEntry<WindowHeightMode> heightMode;
         private readonly Dictionary<int, Panel> trackedAchievements = new Dictionary<int, Panel>();
         private readonly Dictionary<int, (Panel Row, Label NameLabel, Label ProgressLabel, Label NextLabel, ContextMenuStrip Menu, Image DropEye)> rowControlsById = new Dictionary<int, (Panel, Label, Label, Label, ContextMenuStrip, Image)>();
         private readonly List<(Panel Row, Label NameLabel, Label ProgressLabel, Label AddLabel, ContextMenuStrip Menu)> hereStripRows = new List<(Panel, Label, Label, Label, ContextMenuStrip)>();
@@ -209,6 +213,7 @@ namespace Wisp.UserInterface.Windows
             this.Id = "wisp_targets";
             // Phase 41: window_blank.png (transparent) replaces background.png -- the stretched draw is
             // now invisible, and WindowBodyPainter paints the real content in PaintBeforeChildren.
+            // (the "Black" background: a transparent texture, the flat body is painted over it)
             this.texture = this.contentsManager.GetTexture("window_blank.png");
             this.achievementTrackerService.AchievementTracked += this.AchievementTrackerService_AchievementTracked;
             this.achievementTrackerService.AchievementUntracked += this.AchievementTrackerService_AchievementUntracked;
@@ -244,7 +249,7 @@ namespace Wisp.UserInterface.Windows
 
         // Solid = today's black body. Overlay = no title bar or border, only an optional see-through
         // backdrop (opacity 0-100, default 0 = fully transparent) so the rows float over the game.
-        public void ConfigureLook(SettingEntry<bool> overlay, SettingEntry<int> opacity, SettingEntry<bool> showHere, SettingEntry<bool> showDirectionArrows = null, SettingEntry<TextSizeStep> textSize = null)
+        public void ConfigureLook(SettingEntry<bool> overlay, SettingEntry<int> opacity, SettingEntry<bool> showHere, SettingEntry<bool> showDirectionArrows = null, SettingEntry<TextSizeStep> textSize = null, SettingEntry<WindowBackgroundStyle> background = null, SettingEntry<WindowHeightMode> height = null)
         {
             if (this.textSizeSetting != null)
             {
@@ -272,10 +277,143 @@ namespace Wisp.UserInterface.Windows
 
             this.overlayMode = overlay;
             this.overlayOpacity = opacity;
+
+            if (overlay != null)
+            {
+                // The overlay has no body, but the frame the height is fitted around stays: re-fit when it flips.
+                overlay.SettingChanged += (s, e) =>
+                {
+                    this.Invalidate();
+                    this.RelayoutChildren();
+                };
+            }
+
+            this.backgroundStyle = background;
+            if (background != null)
+            {
+                background.SettingChanged += (s, e) => this.ApplyBackgroundStyle();
+            }
+
+            this.heightMode = height;
+            if (height != null)
+            {
+                height.SettingChanged += (s, e) => this.ApplyHeightMode();
+            }
+
+            this.ApplyBackgroundStyle();
             this.RefreshHereStrip();
         }
 
         private bool IsOverlay => this.overlayMode != null && this.overlayMode.Value;
+
+        private bool UseTexture => this.backgroundStyle is null || this.backgroundStyle.Value == WindowBackgroundStyle.Textured;
+
+        private bool IsFit => this.heightMode != null && this.heightMode.Value == WindowHeightMode.FitToContent;
+
+        // Same regions either way, so the layout never moves; only what paints the body changes.
+        private void ApplyBackgroundStyle()
+        {
+            this.WindowBackground = this.UseTexture ? this.panelBackground : (Blish_HUD.Content.AsyncTexture2D)this.texture;
+            this.Invalidate();
+        }
+
+        private void ApplyHeightMode()
+        {
+            if (this.IsFit)
+            {
+                this.RelayoutChildren();
+                return;
+            }
+
+            // Back to Fixed: the height the user had set (kept all along in the placement intent) comes back.
+            var screen = GameService.Graphics.SpriteScreen.Size;
+
+            if (!this.placementIntent.IsValid || !WindowPlacement.IsUsableScreen(screen.X, screen.Y))
+            {
+                return;
+            }
+
+            var height = Math.Min(Math.Max(WindowPlacement.FromFraction(this.placementIntent.H, screen.Y), MinWindowHeight), screen.Y);
+            this.SetOwnHeight(height);
+        }
+
+        // The content the window shows, as a height: what ComputeDefaultContentHeight does for the very first size, but
+        // from the rows that exist now.
+        private int FitContentHeight()
+        {
+            var rows = Math.Max(this.trackedAchievements.Count, CompactMinRows);
+            var summary = this.sessionSummaryLabel != null && this.sessionSummaryLabel.Visible ? SummaryRowHeight : 0;
+            return StripHeight + (rows * (RowHeight + 4)) + this.HereStripContentHeight() + summary;
+        }
+
+        // Fit mode: the height follows the content (rows, Here strip, session line), at least a minimum and at most 85%
+        // of the screen, the top edge kept. True when the size changed (the resize re-lays everything out).
+        private bool TryFitHeight()
+        {
+            if (!this.IsFit || this.applyingSizeClamp)
+            {
+                return false;
+            }
+
+            var screen = GameService.Graphics.SpriteScreen.Size;
+
+            if (!WindowPlacement.IsUsableScreen(screen.X, screen.Y))
+            {
+                return false;
+            }
+
+            var frame = this.Size.Y - this.ContentRegion.Height;
+            var target = WindowFit.FitHeight(this.FitContentHeight(), frame, Math.Max(MinWindowHeight, frame + StripHeight + (CompactMinRows * (RowHeight + 4))), screen.Y);
+            return this.SetOwnHeight(target);
+        }
+
+        // Our own height change: never counted as the user resizing (so it is not saved as theirs), the top edge kept
+        // unless the window would run off the bottom of the screen.
+        private bool SetOwnHeight(int height)
+        {
+            var screen = GameService.Graphics.SpriteScreen.Size;
+            var changed = height != this.Size.Y;
+            var was = this.applyingPlacement;
+            this.applyingPlacement = true;
+
+            try
+            {
+                if (changed)
+                {
+                    this.Size = new Point(this.Size.X, height);
+                }
+
+                this.ClampTopOnScreen(screen);
+            }
+            finally
+            {
+                this.applyingPlacement = was;
+            }
+
+            return changed;
+        }
+
+        private void ClampTopOnScreen(Point screen)
+        {
+            if (!WindowPlacement.IsUsableScreen(screen.X, screen.Y))
+            {
+                return;
+            }
+
+            var top = WindowFit.ClampTop(this.Location.Y, this.Size.Y, screen.Y);
+
+            if (top != this.Location.Y)
+            {
+                this.Location = new Point(this.Location.X, top);
+            }
+        }
+
+        // Fit mode: only the width can be dragged; the height is the content's.
+        protected override Point HandleWindowResize(Point newSize)
+        {
+            var size = base.HandleWindowResize(newSize);
+            return this.IsFit ? new Point(size.X, this.Size.Y) : size;
+        }
 
         // Hide while in combat (when the setting is on), and bring it back after, but only if combat hid it.
         public void ApplyCombatVisibility(bool hideInCombat, bool inCombat)
@@ -316,7 +454,7 @@ namespace Wisp.UserInterface.Windows
 
         private IEnumerable<(Blish_HUD.Content.AsyncTexture2D Icon, Rectangle Rect, Color Tint)> TitleBarIcons()
         {
-            var w = this.ContentRegion.Width;
+            var w = this.Width;
             if (this.nearestWaypointIcon.Visible)
             {
                 yield return (this.nearestWaypointIcon.Texture, new Rectangle(w - 130, 12, WaypointIconSize, WaypointIconSize), Color.White);
@@ -331,7 +469,7 @@ namespace Wisp.UserInterface.Windows
             base.OnLeftMouseButtonReleased(e);
 
             var m = this.RelativeMousePosition;
-            var w = this.ContentRegion.Width;
+            var w = this.Width;
             if (this.nearestWaypointIcon.Visible && new Rectangle(w - 130, 12, WaypointIconSize, WaypointIconSize).Contains(m))
             {
                 this.currentNearestWaypointHandler?.Invoke(this, e);
@@ -368,7 +506,7 @@ namespace Wisp.UserInterface.Windows
             {
                 var pulsing = DateTime.UtcNow < this.nearbyPulseUntilUtc;
                 var gold = new Color(255, 214, 110);
-                var cx = this.ContentRegion.Width - 76;
+                var cx = this.Width - 76;
                 var cy = 22;
                 var t = (float)(DateTime.UtcNow - DateTime.UtcNow.Date).TotalSeconds;
                 var beat = pulsing ? 0.55f + 0.45f * (float)Math.Sin(t * 9) : 0.18f;
@@ -399,14 +537,18 @@ namespace Wisp.UserInterface.Windows
                 return;
             }
 
-            WindowBodyPainter.PaintBody(spriteBatch, this, WindowBodyPainter.BodyRegion(this), showLeftAccent: false);
+            // The panel texture paints the body; the flat body when Black is chosen, or if the texture never arrives.
+            if (!this.UseTexture || !this.panelBackground.HasTexture)
+            {
+                WindowBodyPainter.PaintBody(spriteBatch, this, WindowBodyPainter.BodyRegion(this), showLeftAccent: false);
+            }
 
             // Phase 35: the Here strip's top edge -- separates "what you're doing" (targets, above) from
             // "what you could add" (the strip, below). Only drawn when the strip has content; y is kept
             // current by RelayoutChildren.
             if (this.hereStripDividerVisible)
             {
-                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(this.ContentRegion.X, this.hereStripDividerY, this.ContentRegion.Width, HereDividerHeight), UiStyle.CardBorder);
+                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(this.ContentRegion.X, this.ContentRegion.Y + this.hereStripDividerY, this.ContentRegion.Width, HereDividerHeight), UiStyle.CardBorder);
             }
 
             base.PaintBeforeChildren(spriteBatch, bounds);
@@ -415,7 +557,7 @@ namespace Wisp.UserInterface.Windows
         // Same clamp-on-drag approach as AchievementOverviewWindow (Phase 42) -- WindowBase2 has no
         // MinSize of its own. A dragged size also becomes the one PersistWindowState saves, same as a
         // row-count-driven resize already does.
-        private const int MinWindowWidth = 220;
+        private const int MinWindowWidth = 280;
         private const int MinWindowHeight = 150;
         private bool applyingSizeClamp;
 
@@ -438,7 +580,8 @@ namespace Wisp.UserInterface.Windows
                 this.applyingSizeClamp = false;
             }
 
-            this.windowSize = new Point(this.Size.X, this.Size.Y - WindowTitleBarHeight);
+            // In Fit mode the height is the content's, not the user's, so the saved (fixed) height is left alone.
+            this.windowSize = new Point(this.Size.X, this.IsFit ? this.windowSize.Y : this.Size.Y - WindowTitleBarHeight);
             this.RelayoutChildren();
             this.NotePlacementChanged();
         }
@@ -500,6 +643,12 @@ namespace Wisp.UserInterface.Windows
             {
                 this.applyingPlacement = false;
             }
+
+            // Fit mode: the size just set came from the saved fixed height; fit it to the content now.
+            if (this.IsFit)
+            {
+                _ = this.TryFitHeight();
+            }
         }
 
         // Resolution or windowed/fullscreen change: re-derive the position from the user's intent (not from
@@ -529,7 +678,10 @@ namespace Wisp.UserInterface.Windows
                 return;
             }
 
-            this.placementIntent = WindowPlacement.FractionsOf(new PixelRect(this.Location.X, this.Location.Y, this.Size.X, this.Size.Y), screen.X, screen.Y);
+            var now = WindowPlacement.FractionsOf(new PixelRect(this.Location.X, this.Location.Y, this.Size.X, this.Size.Y), screen.X, screen.Y);
+
+            // Fit mode: position and width follow the window, the height stays the one stored for Fixed mode.
+            this.placementIntent = this.IsFit ? WindowFit.KeepHeight(now, this.placementIntent) : now;
             this.placementDebouncer.Notify(this.placementClock);
         }
 
@@ -1308,13 +1460,17 @@ namespace Wisp.UserInterface.Windows
             this.Title = string.Empty; // drawn smaller in PaintAfterChildren
             this.Emblem = this.contentsManager.GetTexture("track_enabled.png");
 
-            this.ConstructWindow(this.texture, new Rectangle(0, 0, ConstructRect.X, ConstructRect.Y), new Rectangle(0, 20, ConstructRect.X, ConstructRect.Y - 20));
+            this.ConstructWindow(this.panelBackground, WindowChrome.PanelBackgroundRegion, WindowChrome.PanelContentRegion);
 
             // ArranPell, 2026-09-13, after confirming it works well on the Wisp window (Phase 42): the same
             // drag-resize handle here. OnResized re-lays out the rows the same way a track/untrack does.
             this.CanResize = true;
 
-            this.Size = new Point(this.windowSize.X, this.windowSize.Y + WindowTitleBarHeight);
+            // The frame around the content region comes from the panel; a first-ever size (nothing saved) is the content
+            // plus that frame, a saved size is the size it was saved at.
+            this.Size = new Point(this.windowSize.X, 300);
+            var frame = this.Size.Y - this.ContentRegion.Height;
+            this.Size = new Point(this.windowSize.X, storage.TrackWindowCompactHeight > 0 ? storage.TrackWindowCompactHeight + WindowTitleBarHeight : height + frame);
 
             this.nearestWaypointIcon = new Image()
             {
@@ -1504,6 +1660,12 @@ namespace Wisp.UserInterface.Windows
             }
 
             if (this.flowPanel is null)
+            {
+                return;
+            }
+
+            // A height change re-enters here through OnResized and lays everything out at the new size.
+            if (this.TryFitHeight())
             {
                 return;
             }

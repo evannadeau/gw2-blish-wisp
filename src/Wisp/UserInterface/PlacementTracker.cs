@@ -27,6 +27,7 @@ namespace Wisp.UserInterface
         private double clock;
         private bool pendingApply;
         private PlacementFractions pendingSaved = PlacementFractions.Unknown;
+        private PlacementFractions storedHeight = PlacementFractions.Unknown;
 
         // min/max <= 0 mean no limit. fixedSize keeps the window's current size and only places it.
         public PlacementTracker(WindowBase2 window, bool fixedSize, Point min, Point max, Action<PlacementFractions> commit)
@@ -39,6 +40,25 @@ namespace Wisp.UserInterface
         }
 
         public bool Applying => this.applying;
+
+        // 0.12.8: true while the window's height is following its content. Then a save carries position and width only
+        // and the height stored from before (the fixed height the user set), so switching back to Fixed finds it.
+        public Func<bool> HeightFollowsContent { get; set; }
+
+        // Run a size or position change of our own (a height fit) without it counting as the user moving the window.
+        public void RunAsOwnChange(Action change)
+        {
+            var was = this.applying;
+            this.applying = true;
+            try
+            {
+                change();
+            }
+            finally
+            {
+                this.applying = was;
+            }
+        }
 
         // Place the window from its saved fractions. With nothing saved (an older file) the window keeps its
         // default placement and is only pulled on-screen. Call once, after the window has its size.
@@ -57,6 +77,7 @@ namespace Wisp.UserInterface
 
             this.pendingApply = false;
             this.intent = saved.IsValid ? saved : PlacementFractions.Unknown;
+            this.storedHeight = this.intent;
             this.ApplyRect(this.Resolve(screen));
             this.debouncer.Cancel();
             this.tracking = true;
@@ -88,7 +109,18 @@ namespace Wisp.UserInterface
                 return;
             }
 
-            this.intent = WindowPlacement.FractionsOf(new PixelRect(this.window.Location.X, this.window.Location.Y, this.window.Size.X, this.window.Size.Y), screen.X, screen.Y);
+            var now = WindowPlacement.FractionsOf(new PixelRect(this.window.Location.X, this.window.Location.Y, this.window.Size.X, this.window.Size.Y), screen.X, screen.Y);
+
+            if (this.HeightFollowsContent != null && this.HeightFollowsContent())
+            {
+                this.intent = WindowFit.KeepHeight(now, this.storedHeight);
+            }
+            else
+            {
+                this.intent = now;
+                this.storedHeight = now;
+            }
+
             this.debouncer.Notify(this.clock);
         }
 

@@ -30,6 +30,7 @@ namespace Wisp.Guide
         private readonly SettingEntry<int> screenOffsetY;
         private readonly SettingEntry<int> screenSmoothingMs;
         private readonly SettingEntry<bool> screenDiagnostics;
+        private readonly SettingEntry<bool> hideInCombat;
         private readonly Logger logger;
 
         private WispGuideEntity entity;
@@ -54,7 +55,8 @@ namespace Wisp.Guide
             SettingEntry<int> screenOffsetY,
             SettingEntry<int> screenSmoothingMs,
             SettingEntry<bool> screenDiagnostics,
-            Logger logger)
+            Logger logger,
+            SettingEntry<bool> hideInCombat = null)
         {
             this.nearestObjectiveService = nearestObjectiveService;
             this.trackerService = trackerService;
@@ -71,6 +73,7 @@ namespace Wisp.Guide
             this.screenSmoothingMs = screenSmoothingMs;
             this.screenDiagnostics = screenDiagnostics;
             this.logger = logger;
+            this.hideInCombat = hideInCombat;
 
             this.trackerService.AchievementUntracked += this.TrackerService_AchievementUntracked;
         }
@@ -112,6 +115,16 @@ namespace Wisp.Guide
             {
                 this.RemoveEntity();
                 this.RemoveScreenWisp();
+                return;
+            }
+
+            // 0.12.8: "Hide the guide wisp in combat" only hides it (both styles): the active row-icon target and the
+            // follow-nearest setting are left alone, so it comes straight back to the same target afterwards.
+            if (this.hideInCombat != null && GameService.Gw2Mumble.IsAvailable && Wisp.Services.CombatRule.ShouldHide(this.hideInCombat.Value, GameService.Gw2Mumble.PlayerCharacter.IsInCombat))
+            {
+                this.RemoveEntity();
+                this.RemoveScreenWisp();
+                this.sinceRefresh = RefreshSeconds; // resolve on the first frame after combat
                 return;
             }
 

@@ -12,6 +12,7 @@ namespace Wisp.Services
         {
             "ShowDirectionArrows",
             "GuideToNearest",
+            "GuideHideInCombat",
             "GuideStyle",
             "GuideScreenBoxPct",
             "GuideScreenSpritePct",

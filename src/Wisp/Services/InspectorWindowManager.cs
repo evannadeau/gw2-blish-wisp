@@ -33,12 +33,17 @@ namespace Wisp.Services
         private readonly Blish_HUD.Settings.SettingEntry<TextSizeStep> textSize;
         private readonly Blish_HUD.Settings.SettingEntry<bool> overlay;
         private readonly Blish_HUD.Settings.SettingEntry<int> overlayOpacity;
+        private readonly Blish_HUD.Settings.SettingEntry<WindowBackgroundStyle> background;
+        private readonly Blish_HUD.Settings.SettingEntry<WindowHeightMode> heightMode;
+        private readonly Blish_HUD.Settings.SettingEntry<bool> hideInCombat;
         private readonly List<InspectorWindow> pinnedWindows = new List<InspectorWindow>();
 
         // ArranPell, 2026-09-13: windows Update() hid for the world-map-open rule, not by the user closing
         // them -- a window's own Hidden handler checks this before disposing, the same guard
         // the old detail-window manager used for the same reason (retired in Phase 53).
-        private readonly HashSet<InspectorWindow> forciblyHidden = new HashSet<InspectorWindow>();
+        // 0.12.8: two reasons can hold a window hidden (world map open, in combat); HideReasons keeps them apart so
+        // neither brings a window back while the other still wants it hidden, and a closed window is forgotten.
+        private readonly HideReasons<InspectorWindow> forciblyHidden = new HideReasons<InspectorWindow>();
 
         private InspectorWindow defaultWindow;
         private bool canCloseWithEscape = true;
@@ -61,8 +66,14 @@ namespace Wisp.Services
             System.Func<IPersistenceService> persistence = null,
             Blish_HUD.Settings.SettingEntry<TextSizeStep> textSize = null,
             Blish_HUD.Settings.SettingEntry<bool> overlay = null,
-            Blish_HUD.Settings.SettingEntry<int> overlayOpacity = null)
+            Blish_HUD.Settings.SettingEntry<int> overlayOpacity = null,
+            Blish_HUD.Settings.SettingEntry<WindowBackgroundStyle> background = null,
+            Blish_HUD.Settings.SettingEntry<WindowHeightMode> heightMode = null,
+            Blish_HUD.Settings.SettingEntry<bool> hideInCombat = null)
         {
+            this.background = background;
+            this.heightMode = heightMode;
+            this.hideInCombat = hideInCombat;
             this.overlay = overlay;
             this.overlayOpacity = overlayOpacity;
             this.persistence = persistence;
@@ -118,7 +129,7 @@ namespace Wisp.Services
 
             window.Hidden += (s, e) =>
             {
-                if (this.forciblyHidden.Contains(window))
+                if (this.forciblyHidden.IsHeld(window))
                 {
                     return;
                 }
@@ -155,7 +166,9 @@ namespace Wisp.Services
                 persistenceService: this.persistence?.Invoke(),
                 placementSettled: () => this.PlacementSettled?.Invoke(),
                 overlayMode: this.overlay,
-                overlayOpacity: this.overlayOpacity)
+                overlayOpacity: this.overlayOpacity,
+                backgroundStyle: this.background,
+                heightMode: this.heightMode)
             {
                 Parent = this.graphicsService.SpriteScreen,
                 CanCloseWithEscape = this.canCloseWithEscape,
@@ -163,7 +176,7 @@ namespace Wisp.Services
 
             window.Hidden += (s, e) =>
             {
-                if (this.forciblyHidden.Contains(window))
+                if (this.forciblyHidden.IsHeld(window))
                 {
                     return;
                 }
@@ -210,33 +223,74 @@ namespace Wisp.Services
                 return;
             }
 
-            var liveWindows = this.defaultWindow != null
+            var liveWindows = (this.defaultWindow != null
                 ? this.pinnedWindows.Append(this.defaultWindow)
-                : this.pinnedWindows.AsEnumerable();
+                : this.pinnedWindows.AsEnumerable()).ToList();
 
-            if (!GameService.GameIntegration.Gw2Instance.IsInGame || GameService.Gw2Mumble.UI.IsMapOpen)
+            bool IsAlive(InspectorWindow w) => !w.Disposed && (w == this.defaultWindow || this.pinnedWindows.Contains(w));
+
+            var combatHides = CombatRule.ShouldHide(this.hideInCombat != null && this.hideInCombat.Value, GameService.Gw2Mumble.PlayerCharacter.IsInCombat);
+
+            var mapBlocks = !GameService.GameIntegration.Gw2Instance.IsInGame || GameService.Gw2Mumble.UI.IsMapOpen;
+
+            if (mapBlocks)
             {
                 foreach (var window in liveWindows)
                 {
-                    if (window.Visible && this.forciblyHidden.Add(window))
+                    if (window.Visible)
                     {
+                        this.forciblyHidden.HoldForMap(window);
                         window.Hide();
                     }
                 }
             }
-            else if (this.forciblyHidden.Count > 0)
+            else
             {
-                foreach (var window in this.forciblyHidden)
+                // The map closed: bring back what it hid, unless combat still wants those hidden too.
+                foreach (var window in this.forciblyHidden.ReleaseMap(IsAlive))
                 {
-                    window.Show();
+                    if (combatHides)
+                    {
+                        this.forciblyHidden.HoldForCombat(window);
+                    }
+                    else
+                    {
+                        window.Show();
+                    }
                 }
+            }
 
-                this.forciblyHidden.Clear();
+            if (combatHides)
+            {
+                // A window opened or shown again during combat (a click on a row) is hidden again too.
+                foreach (var window in liveWindows)
+                {
+                    if (window.Visible)
+                    {
+                        this.forciblyHidden.HoldForCombat(window);
+                        window.Hide();
+                    }
+                }
+            }
+            else
+            {
+                foreach (var window in this.forciblyHidden.ReleaseCombat(IsAlive))
+                {
+                    if (mapBlocks)
+                    {
+                        this.forciblyHidden.HoldForMap(window);
+                    }
+                    else
+                    {
+                        window.Show();
+                    }
+                }
             }
         }
 
         public void Dispose()
         {
+            this.forciblyHidden.Clear();
             this.defaultWindow?.Dispose();
             this.defaultWindow = null;
 

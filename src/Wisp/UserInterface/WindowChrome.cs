@@ -16,6 +16,11 @@ namespace Wisp.UserInterface
         public const int TitleBarHeight = 40;
         public const int GlyphSize = 20;
 
+        // 0.12.8: the textured panel both windows use (asset 155985, the main Wisp window's), with its regions.
+        public const int PanelAssetId = 155985;
+        public static readonly Rectangle PanelBackgroundRegion = new Rectangle(40, 26, 913, 691);
+        public static readonly Rectangle PanelContentRegion = new Rectangle(70, 71, 839, 605);
+
         // The overlay glyph sits left of the close button; its hit box and its painted rectangle are the same.
         public static Rectangle OverlayGlyphRect(int windowWidth) => new Rectangle(windowWidth - 64, 12, GlyphSize, GlyphSize);
 

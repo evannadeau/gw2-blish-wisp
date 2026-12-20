@@ -237,6 +237,16 @@ screen clamp, and `CanResize = true` with the size persisted in `Storage`. Two n
 
 ## 6. The Target List (Phase 43) — the compact window is the window
 
+*Window body and height (0.12.8).* Both windows sit on the main window's panel texture (asset 155985) by default; the
+settings "Target List background" and "Inspector background" switch each to the flat black body (Textured / Black), live.
+The regions are the same either way, so nothing moves. "Target List height" and "Inspector height" are Fit to content
+(default) or Fixed. Fit sets the window height to the content (rows, Here strip and session line; the Inspector's
+stacked content) plus the frame read off the window (Size.Y minus ContentRegion.Height), at least a minimum and at most
+85% of the screen height, then the content scrolls; the width stays the user's, the top edge stays put unless the window
+would run off the screen bottom, and the vertical resize handle does nothing. Fit never writes the window's own height as
+the saved one: the placement keeps the last Fixed height for when Fixed is chosen again. The maths is `WindowFit`
+(unit-tested). Height-fit idea adapted from Quarry PR #8 (Matsadura, MIT).
+
 *Window titles (0.12.6).* Blish's own title is a fixed 32 px, so the Target List and the Inspector leave it blank and
 draw their own (`WindowChrome.DrawTitle`) at the window's text size + 4 px (Small 16, Medium 18, Large 20, ExtraLarge
 22; bold), trimmed with an ellipsis to the room left of the title-bar buttons. Both windows have the same overlay mode
@@ -310,7 +320,7 @@ the two places.
 ## 7. The Inspector (Phase 45) — one detail pane, not N pop-outs
 
 The Inspector replaces both `AchievementDetailsWindow` and `SubPageInformationWindow` as the default
-detail surface. It's one fixed-size window, 320 x 490 px of content (since 0.12.4 on the main window's panel texture, with its position saved as screen fractions by `PlacementTracker`; text size follows the "Inspector text size" setting; since 0.12.6 the title is drawn by the window at body size + 4 and an overlay mode, the ◐ button and "Inspector overlay mode" / "Inspector overlay background opacity (%)" settings work as on the Target List). Content taller than that scrolls. It shows whatever was clicked last, either a whole achievement or one objective,
+detail surface. It's one fixed-size window, 320 x 490 px of content (since 0.12.4 on the main window's panel texture, with its position saved as screen fractions by `PlacementTracker`; text size follows the "Inspector text size" setting; since 0.12.6 the title is drawn by the window at body size + 4 and an overlay mode, the ◐ button and "Inspector overlay mode" / "Inspector overlay opacity (%)" settings work as on the Target List). Content taller than that scrolls. It shows whatever was clicked last, either a whole achievement or one objective,
 and a new click replaces it. "Close all Subpages" disappears, because nothing accumulates. It isn't inline
 expansion because a 300 px list can't hold a wiki image or three lines of notes and stay compact.
 

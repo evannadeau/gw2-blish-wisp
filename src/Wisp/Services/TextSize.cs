@@ -1,6 +1,7 @@
 // Pure text-size steps for the Target List and Inspector (0.12.4). Blish fonts are discrete, so a setting is a
 // small ladder of real sizes. No Blish types here, so the test project compiles this file directly.
 using System;
+using System.ComponentModel;
 
 namespace Wisp.Services
 {
@@ -9,6 +10,7 @@ namespace Wisp.Services
         Small = 0,
         Medium = 1,
         Large = 2,
+        [Description("Extra large")]
         ExtraLarge = 3,
     }
 
