@@ -1,0 +1,21 @@
+// The textured panel's regions as plain numbers (0.12.14), so the crop the Target List and the Inspector use can be
+// tested without Blish or MonoGame types. WindowChrome turns these into Rectangles.
+namespace Wisp.Services
+{
+    public static class PanelRegions
+    {
+        public const int TextureWidth = 913 + 40 + 40;   // the art is wider than the background region on each side
+        public const int TextureHeight = 26 + 691 + 26;
+
+        // x, y, width, height
+        public static readonly int[] Background = { 40, 26, 913, 691 };
+        public static readonly int[] Content = { 70, 71, 839, 605 };
+
+        // Content sits 4 px under the title bar in the cropped windows.
+        public const int CompactTopPad = 4;
+
+        public static int CompactTopTrim => Content[1] - Background[1] - CompactTopPad;
+
+        public static int[] CompactBackground => new[] { Background[0], Background[1] + CompactTopTrim, Background[2], Background[3] - CompactTopTrim };
+    }
+}

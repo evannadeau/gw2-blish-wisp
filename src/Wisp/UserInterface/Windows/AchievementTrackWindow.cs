@@ -137,6 +137,7 @@ namespace Wisp.UserInterface.Windows
             public string Distance;
             public string ObjectiveName;
             public string HintText;
+            public string Tooltip;
         }
         private int hereStripRequestSequence;
         private int hereStripDividerY;
@@ -290,6 +291,14 @@ namespace Wisp.UserInterface.Windows
         // backdrop (opacity 0-100, default 0 = fully transparent) so the rows float over the game.
         public void ConfigureLook(SettingEntry<bool> overlay, SettingEntry<int> opacity, SettingEntry<bool> showHere, SettingEntry<bool> showDirectionArrows = null, SettingEntry<TextSizeStep> textSize = null, SettingEntry<WindowBackgroundStyle> background = null, SettingEntry<WindowHeightMode> height = null, SettingEntry<bool> showDistance = null, SettingEntry<bool> guideHeading = null, SettingEntry<bool> guideToNearest = null, SettingEntry<TargetListRowLayout> rowLayout = null)
         {
+            // Every setting the rows depend on is assigned before anything can rebuild them (the text size below rebuilds
+            // the rows), so a saved "Two lines" is in force from the first row.
+            this.showArrows = showDirectionArrows;
+            this.showDistanceSetting = showDistance;
+            this.rowLayoutSetting = rowLayout;
+            this.headingSetting = guideHeading;
+            this.guideToNearestSetting = guideToNearest;
+
             if (this.textSizeSetting != null)
             {
                 this.textSizeSetting.SettingChanged -= this.TextSize_SettingChanged;
@@ -302,14 +311,10 @@ namespace Wisp.UserInterface.Windows
                 this.ApplyTextSize();
             }
 
-            this.showArrows = showDirectionArrows;
             if (showDirectionArrows != null)
             {
                 showDirectionArrows.SettingChanged += (s, e) => this.RefreshNearestObjectives();
             }
-
-            this.showDistanceSetting = showDistance;
-            this.rowLayoutSetting = rowLayout;
 
             if (rowLayout != null)
             {
@@ -319,9 +324,6 @@ namespace Wisp.UserInterface.Windows
                     this.RelayoutChildren();
                 };
             }
-
-            this.headingSetting = guideHeading;
-            this.guideToNearestSetting = guideToNearest;
 
             if (showDistance != null)
             {
@@ -462,6 +464,13 @@ namespace Wisp.UserInterface.Windows
                 arrow.Location = new Point(cols.ArrowX, y2 + 1);
             }
 
+            // Single line has no second line, so what it said (the objective, the hint or status) is the row's hover text.
+            // A locked item keeps its own lock tooltip on the name.
+            if (!this.achievementService.IsLocked(id, out _))
+            {
+                c.NameLabel.BasicTooltipText = single ? info?.Tooltip : null;
+            }
+
             if (single)
             {
                 c.NextLabel.Visible = false;
@@ -470,6 +479,7 @@ namespace Wisp.UserInterface.Windows
                 if (distanceLabel != null)
                 {
                     var text = info?.Distance;
+                    distanceLabel.BasicTooltipText = info?.Tooltip;
                     distanceLabel.Visible = text != null;
                     distanceLabel.Text = text ?? string.Empty;
                     distanceLabel.Width = cols.DistanceWidth;
@@ -513,8 +523,10 @@ namespace Wisp.UserInterface.Windows
 
         private bool ArrowsOn => this.showArrows is null || this.showArrows.Value;
 
-        // The distance column is as wide as the widest distance any row shows, so the columns line up (single line).
-        private void UpdateDistanceColumn()
+        // The distance column is as wide as the widest distance any row shows, never narrower than "9999 m", so the columns
+        // line up and nothing shifts when a number gains a digit. Between full layouts it only grows (reset = true, on a
+        // full layout, measures afresh), so names are not re-trimmed as distances change.
+        private void UpdateDistanceColumn(bool reset)
         {
             var widest = 0;
 
@@ -526,7 +538,12 @@ namespace Wisp.UserInterface.Windows
                 }
             }
 
-            this.distanceColumnWidth = widest;
+            if (widest > 0)
+            {
+                widest = Math.Max(widest, (int)this.BodyFont.MeasureString("9999 m").Width + 4);
+            }
+
+            this.distanceColumnWidth = reset ? widest : Math.Max(widest, this.distanceColumnWidth);
         }
 
         // Sizes a name label to the room left of the column at rightEdge and trims its full text to it.
@@ -1475,14 +1492,15 @@ namespace Wisp.UserInterface.Windows
             this.UpdateNearestWaypoint(bestObjective, bestAchievementId);
             var headingChanged = this.UpdateGuideHeading();
 
-            this.UpdateDistanceColumn();
+            var heightChanged = this.trackedAchievements.Values.Any(r => r.Height != this.CurrentRowHeight);
+            this.UpdateDistanceColumn(false);
 
             foreach (var controls in this.rowControlsById.Values)
             {
                 this.LayoutTrackRow(controls);
             }
 
-            if (headingChanged)
+            if (headingChanged || heightChanged)
             {
                 this.RelayoutChildren();
             }
@@ -1500,6 +1518,7 @@ namespace Wisp.UserInterface.Windows
 
             info.HintText = null;
             info.Distance = null;
+            info.Tooltip = null;
             info.ObjectiveName = null;
             info.Arrow = false;
             _ = this.guideTops.Remove(achievementId);
@@ -1552,6 +1571,7 @@ namespace Wisp.UserInterface.Windows
                 info.ObjectiveName = top.Name;
                 UiStyle.ApplyTextPrimary(rowControls.NextLabel);
                 rowControls.NextLabel.BasicTooltipText = AchievementProgress.FormatNearestText(nearest);
+                info.Tooltip = rowControls.NextLabel.BasicTooltipText;
             }
 
             return top;
@@ -1561,6 +1581,7 @@ namespace Wisp.UserInterface.Windows
         private void SetRowText(RowInfo info, (Panel Row, Label NameLabel, Label ProgressLabel, Label NextLabel, ContextMenuStrip Menu, Image DropEye) c, string text, string tooltip)
         {
             info.HintText = string.IsNullOrEmpty(text) ? null : text;
+            info.Tooltip = tooltip ?? info.HintText;
             UiStyle.ApplyShadow(c.NextLabel, UiStyle.Rank);
             c.NextLabel.BasicTooltipText = tooltip;
         }
@@ -2138,7 +2159,7 @@ namespace Wisp.UserInterface.Windows
             // row's *original* width and never moved when the row was later resized here -- on a
             // narrower row it ended up sitting over ground the row itself still claimed for its own
             // Click, so one click on the eye fired both the drop and the row's "open" handler.
-            this.UpdateDistanceColumn();
+            this.UpdateDistanceColumn(true);
 
             foreach (var entry in this.rowControlsById)
             {
