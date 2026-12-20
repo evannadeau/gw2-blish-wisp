@@ -95,6 +95,23 @@ namespace Wisp.Tests
         }
 
         [Fact]
+        public void ShouldClear_OnlyForTheUnpinnedDefaultWindow()
+        {
+            Assert.True(InspectorSelection.ShouldClear(true, false));
+            Assert.False(InspectorSelection.ShouldClear(true, true));
+            Assert.False(InspectorSelection.ShouldClear(false, false));
+        }
+
+        [Fact]
+        public void ClearVisible_StaysHiddenAfterPinThenUnpin()
+        {
+            Assert.True(InspectorSelection.ClearVisible(true, true, false));
+            Assert.False(InspectorSelection.ClearVisible(true, true, true)); // pinned, or unpinned again
+            Assert.False(InspectorSelection.ClearVisible(false, true, false)); // nothing shown
+            Assert.False(InspectorSelection.ClearVisible(true, false, false)); // not a default window
+        }
+
+        [Fact]
         public void ShowingAnother_ReplacesIt()
         {
             var selection = new InspectorSelection();

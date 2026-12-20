@@ -2,6 +2,14 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.12.11: Clear works (2026-12-20)
+
+- **Fixed:** the Inspector's "Clear" did nothing. The content panel covers the whole content area and was created after the
+  Pin and Clear labels, so it sat on top and took their clicks. The labels are now brought to the front after every
+  rebuild. A pinned copy shows no Clear and keeps what it shows.
+- **Changed:** "Pin" and "Clear" light up under the mouse so they read as clickable. Pin's tooltip says what it does:
+  "Freeze this Inspector and open a fresh one on the next click".
+
 ## Wisp 0.12.10: fit, trim, empty Inspector, ready Closest to done (2026-12-20)
 
 - **Fixed:** the Target List's fit-to-content height was a hair short, so a scroll bar showed (and sometimes flashed) as

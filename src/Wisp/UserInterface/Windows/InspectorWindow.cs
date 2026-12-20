@@ -84,6 +84,10 @@ namespace Wisp.UserInterface.Windows
         private double widthSettleSeconds = -1;
         private const double WidthSettleDelaySeconds = 0.3;
         private Label clearLabel;
+        // True from the first pin on, even if it is unpinned again: the manager has let go of this window as the default,
+        // so Clear (which acts on the default window) must stay hidden.
+        private bool leftDefault;
+        private bool createdAsDefault;
         private PlacementFractions savedPlacement = PlacementFractions.Unknown;
         private bool placementApplied;
         private AchievementTableEntry achievement;
@@ -129,6 +133,7 @@ namespace Wisp.UserInterface.Windows
             Blish_HUD.Settings.SettingEntry<WindowBackgroundStyle> backgroundStyle = null,
             Blish_HUD.Settings.SettingEntry<WindowHeightMode> heightMode = null)
         {
+            this.createdAsDefault = isDefault;
             this.backgroundStyle = backgroundStyle;
             this.heightMode = heightMode;
             this.overlayMode = overlayMode;
@@ -246,6 +251,8 @@ namespace Wisp.UserInterface.Windows
 
             UiStyle.ApplyShadow(this.clearLabel, UiStyle.TextSecondary);
             this.clearLabel.Click += (s, e) => this.manager.ClearDefault(this);
+            this.MakeHoverable(this.clearLabel, () => UiStyle.TextSecondary);
+            this.MakeHoverable(this.pinLabel, () => this.isPinned ? UiStyle.NearDone : UiStyle.TextSecondary);
 
             this.achievementService.PlayerAchievementsLoaded += this.AchievementService_DataOrStatusChanged;
             this.achievementService.ApiStatusChanged += this.AchievementService_DataOrStatusChanged;
@@ -532,6 +539,13 @@ namespace Wisp.UserInterface.Windows
             }
         }
 
+        // 0.12.11: the Pin and Clear labels light up under the mouse so they read as clickable.
+        private void MakeHoverable(Label label, Func<Color> normal)
+        {
+            label.MouseEntered += (s, e) => UiStyle.ApplyShadow(label, UiStyle.Accent);
+            label.MouseLeft += (s, e) => UiStyle.ApplyShadow(label, normal());
+        }
+
         private void TogglePin()
         {
             this.isPinned = !this.isPinned;
@@ -543,7 +557,8 @@ namespace Wisp.UserInterface.Windows
             }
 
             this.pinLabel.Text = this.isPinned ? "Pinned" : "Pin";
-            this.clearLabel.Visible = this.achievement != null && !this.isPinned;
+            this.leftDefault |= this.isPinned;
+            this.UpdateClearVisibility();
             UiStyle.ApplyShadow(this.pinLabel, this.isPinned ? UiStyle.NearDone : UiStyle.TextSecondary);
 
             if (this.isPinned)
@@ -556,6 +571,18 @@ namespace Wisp.UserInterface.Windows
         public const string PlaceholderText = "Select a target in the Target List to see its details here.";
 
         public bool IsEmpty => this.achievement is null;
+
+        // Pinned now, or pinned once and since unpinned (either way no longer the manager's default window).
+        public bool IsPinned => this.leftDefault;
+
+        private void UpdateClearVisibility()
+        {
+            var visible = InspectorSelection.ClearVisible(this.achievement != null, this.createdAsDefault, this.leftDefault);
+
+            // Back to the resting colour on every rebuild or hide, so a hover highlight cannot stay stuck.
+            UiStyle.ApplyShadow(this.clearLabel, UiStyle.TextSecondary);
+            this.clearLabel.Visible = visible;
+        }
 
         public void ShowPlaceholder()
         {
@@ -700,6 +727,11 @@ namespace Wisp.UserInterface.Windows
                 CanScroll = true,
             };
 
+            // The content panel covers the whole content area and is created after the Pin and Clear labels, so it sat on
+            // top of them and took their clicks (Clear did nothing; the labels only looked clickable). Bring them forward.
+            this.pinLabel.ZIndex = this.contentPanel.ZIndex + 10;
+            this.clearLabel.ZIndex = this.contentPanel.ZIndex + 10;
+
             this.builtContentWidth = this.ContentRegion.Width;
             this.widthSettleSeconds = -1;
             this.contentPanel.ChildAdded += this.Content_ChildAdded;
@@ -708,7 +740,8 @@ namespace Wisp.UserInterface.Windows
             // Pin and Clear only mean something while there is something shown.
             var hasContent = this.achievement != null;
             this.pinLabel.Visible = hasContent || this.isPinned;
-            this.clearLabel.Visible = hasContent && !this.isPinned;
+            this.UpdateClearVisibility();
+            UiStyle.ApplyShadow(this.pinLabel, this.isPinned ? UiStyle.NearDone : UiStyle.TextSecondary);
 
             if (!hasContent)
             {
