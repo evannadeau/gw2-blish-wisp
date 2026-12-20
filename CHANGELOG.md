@@ -2,6 +2,16 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.12.17: padding like Blish's own windows (2026-12-20)
+
+- **Changed:** content in the Wisp window, the Target List and the Inspector starts 20 px under the title bar (2 px in
+  0.12.16), matching Blish's own Settings window. The Wisp window's content also sits 20 px right of the tab sidebar (was 13).
+  One constant for both, `WindowTopLayout.ContentInset`.
+- **Changed:** half the side padding in the Target List (rows 15 px from the left edge and 30 px from the right, were 30 and
+  60) and the Inspector (text 20 and 24 px, were 40 and 48; the window is 44 px narrower for the same content width).
+- **Changed:** "Show direction arrows" moves from the Guide wisp settings to the top of the Target List settings, relabelled
+  "Show direction arrows (guide heading, list, Inspector)". Same setting, same saved value.
+
 ## Wisp 0.12.16: content flush under the title bar, Settings menu (2026-12-20)
 
 - **Fixed:** the empty band under the title bar in the Wisp window, the Target List and the Inspector. Blish placed the content

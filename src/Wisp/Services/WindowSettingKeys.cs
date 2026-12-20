@@ -15,6 +15,7 @@ namespace Wisp.Services
         // DefineSetting; they never change.
         public static readonly string[] TargetList =
         {
+            "ShowDirectionArrows",    // 0.12.17: from the Guide wisp group; the master arrow switch (heading, rows, Inspector)
             "TargetListOverlay",
             "TargetListOverlayOpacity",
             "TargetListTextSize",

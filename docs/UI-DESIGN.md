@@ -445,3 +445,19 @@ a Blish `Menu` of the five groups (Guide wisp, Target List, Inspector, General, 
 textures and the cog/map assets), and a scrolling page on the right with only the selected group's settings
 (`SettingGroups.KeysIn`; every key is on exactly one page). The menu is a quarter of the tab, 120 to 220 px
 (`SettingGroups.MenuWidth`). The group picked last is remembered for the session.
+
+**Padding like Blish's own windows (0.12.17).** After 0.12.16 in game ("add back just a little padding at the top") and a
+screenshot of Blish's own Settings window, whose menu sits about 21-24 logical px from both the title bar and the sidebar:
+one constant, `WindowTopLayout.ContentInset` = 20, is the top inset of all three windows (`ContentTop` 60) and the Wisp
+window's left inset from its tab sidebar (sidebar ends at x 47, content at 67; was 60). The bottom edge and the fit maths
+are unchanged (Fit reads the frame off the live content region). First content row: Target List 61 with the guide heading,
+60 without; Inspector 61; Wisp window 60. The sides come from the content rectangle passed to `ConstructWindow`
+(`WindowTopLayout.ContentRect(left, right)`): Blish sets `ContentRegion.X = content.X - windowRegion.X` and keeps
+`windowRegion.Right - content.Right` as the right margin through every resize, and draws the art from the window region
+alone, so the art does not change. The operator then asked for half the side padding on the Target List and the Inspector:
+Target List content region 30/44 to 15/14 px (rows, with their 16 px scroll reserve, 30/60 to 15/30 px from the edges;
+heading strip 32/46 to 17/16); Inspector 30/44 to 10/20 px (text, with its 10 px pad and 14 px scroll allowance, 40/48 to
+20/24 px), its content still 320 px wide so the window is 44 px narrower. The Wisp window's right margin stays 44 px.
+`WindowTopLayoutTests` checks all of these. "Show direction arrows" moved from the Guide wisp group to the first item of the
+Target List group (same key and value), relabelled "(guide heading, list, Inspector)" since it is the master switch for all
+three.

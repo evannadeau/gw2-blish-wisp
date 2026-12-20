@@ -24,7 +24,8 @@ namespace Wisp.Tests
                 Assert.Contains(SettingGroups.GroupOf(key), SettingGroups.Order);
             }
 
-            Assert.Equal("Guide wisp", SettingGroups.GroupOf("ShowDirectionArrows"));
+            Assert.Equal("Target List", SettingGroups.GroupOf("ShowDirectionArrows"));   // 0.12.17
+            Assert.Equal("Guide wisp", SettingGroups.GroupOf("GuideToNearest"));
             Assert.Equal("Target List", SettingGroups.GroupOf("ToggleTrackWindow"));
             Assert.Equal("Inspector", SettingGroups.GroupOf("InspectorHideInCombat"));
             Assert.Equal("Hunt & Esc", SettingGroups.GroupOf("EscClosesInspector"));
@@ -36,11 +37,11 @@ namespace Wisp.Tests
         [Fact]
         public void SectionsAreContiguousAndInOrder()
         {
-            var keys = new[] { "HereCap", "InspectorTextSize", "EscClosesOverview", "TargetListOverlay", "SomethingNew", "ShowDirectionArrows", "HuntMode" };
+            var keys = new[] { "HereCap", "InspectorTextSize", "EscClosesOverview", "TargetListOverlay", "SomethingNew", "GuideToNearest", "HuntMode" };
             var sorted = SettingGroups.Sorted(keys).ToList();
             var groups = sorted.Select(SettingGroups.GroupOf).ToList();
             Assert.Equal(groups.OrderBy(g => Array.IndexOf(SettingGroups.Order, g)), groups);
-            Assert.Equal("ShowDirectionArrows", sorted[0]);
+            Assert.Equal("GuideToNearest", sorted[0]);
             Assert.Equal("SomethingNew", sorted[sorted.IndexOf("HereCap") + 1]);
             Assert.Equal(sorted.Count, sorted.Distinct().Count());
         }
@@ -82,7 +83,7 @@ namespace Wisp.Tests
         public void MenuListsOnlyGroupsThatHaveSettingsInOrder()
         {
             Assert.Equal(SettingGroups.Order, SettingGroups.PresentGroups(GuideSettingKeys.All.Concat(WindowSettingKeys.All).Concat(SettingGroups.General).Concat(SettingGroups.HuntEsc)));
-            Assert.Equal(new[] { SettingGroups.GuideGroup, SettingGroups.HuntEscGroup }, SettingGroups.PresentGroups(new[] { "HuntMode", "ShowDirectionArrows" }));
+            Assert.Equal(new[] { SettingGroups.GuideGroup, SettingGroups.HuntEscGroup }, SettingGroups.PresentGroups(new[] { "HuntMode", "GuideToNearest" }));
         }
 
         [Fact]

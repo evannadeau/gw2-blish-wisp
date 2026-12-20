@@ -9,7 +9,7 @@ namespace Wisp.Tests
         [Fact]
         public void KeysAreUniqueAndNonEmpty()
         {
-            Assert.Equal(18, WindowSettingKeys.All.Length);
+            Assert.Equal(19, WindowSettingKeys.All.Length);   // 0.12.17: + ShowDirectionArrows
             Assert.Equal(WindowSettingKeys.All.Length, WindowSettingKeys.All.Distinct().Count());
             Assert.All(WindowSettingKeys.All, k => Assert.False(string.IsNullOrWhiteSpace(k)));
         }
@@ -23,9 +23,12 @@ namespace Wisp.Tests
         [Fact]
         public void EverythingElseStaysOnSettings()
         {
-            var other = new[] { "ShowCornerIcon", "EscClosesOverview", "HuntMode", "LimitAchievements", "HereCap", "StorySort", "HereToast", "ShowDirectionArrows" };
+            var other = new[] { "ShowCornerIcon", "EscClosesOverview", "HuntMode", "LimitAchievements", "HereCap", "StorySort", "HereToast" };
             Assert.All(other, k => Assert.False(WindowSettingKeys.IsWindow(k)));
             Assert.True(WindowSettingKeys.IsWindow("InspectorTextSize"));
+            // 0.12.17: the arrows master switch is first in the Target List group, ahead of the list-row switches.
+            Assert.Equal("ShowDirectionArrows", WindowSettingKeys.TargetList[0]);
+            Assert.True(System.Array.IndexOf(WindowSettingKeys.TargetList, "ShowDirectionArrows") < System.Array.IndexOf(WindowSettingKeys.TargetList, "ShowArrowOnListItems"));
             Assert.False(WindowSettingKeys.IsWindow(null));
         }
 
