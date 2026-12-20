@@ -123,7 +123,7 @@ namespace Wisp.Services
 
         public void ClearDefault(InspectorWindow window)
         {
-            if (window != this.defaultWindow)
+            if (!InspectorSelection.ShouldClear(window == this.defaultWindow, window.IsPinned))
             {
                 return;
             }

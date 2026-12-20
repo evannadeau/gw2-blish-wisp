@@ -46,6 +46,10 @@ namespace Wisp.Services
 
         public void Clear() => this.ShownId = null;
 
+        // Clear applies to the default Inspector only; a pinned copy (which also stops being the default) keeps what it
+        // shows, and shows no Clear button anyway.
+        public static bool ShouldClear(bool isDefaultWindow, bool isPinned) => isDefaultWindow && !isPinned;
+
         // True when the untracked id was the shown one, which is then cleared.
         public bool OnUntracked(int achievementId)
         {

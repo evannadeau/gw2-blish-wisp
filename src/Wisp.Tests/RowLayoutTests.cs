@@ -95,6 +95,14 @@ namespace Wisp.Tests
         }
 
         [Fact]
+        public void ShouldClear_OnlyForTheUnpinnedDefaultWindow()
+        {
+            Assert.True(InspectorSelection.ShouldClear(true, false));
+            Assert.False(InspectorSelection.ShouldClear(true, true));
+            Assert.False(InspectorSelection.ShouldClear(false, false));
+        }
+
+        [Fact]
         public void ShowingAnother_ReplacesIt()
         {
             var selection = new InspectorSelection();

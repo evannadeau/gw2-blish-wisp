@@ -246,6 +246,8 @@ namespace Wisp.UserInterface.Windows
 
             UiStyle.ApplyShadow(this.clearLabel, UiStyle.TextSecondary);
             this.clearLabel.Click += (s, e) => this.manager.ClearDefault(this);
+            this.MakeHoverable(this.clearLabel, () => UiStyle.TextSecondary);
+            this.MakeHoverable(this.pinLabel, () => this.isPinned ? UiStyle.NearDone : UiStyle.TextSecondary);
 
             this.achievementService.PlayerAchievementsLoaded += this.AchievementService_DataOrStatusChanged;
             this.achievementService.ApiStatusChanged += this.AchievementService_DataOrStatusChanged;
@@ -532,6 +534,13 @@ namespace Wisp.UserInterface.Windows
             }
         }
 
+        // 0.12.11: the Pin and Clear labels light up under the mouse so they read as clickable.
+        private void MakeHoverable(Label label, Func<Color> normal)
+        {
+            label.MouseEntered += (s, e) => UiStyle.ApplyShadow(label, UiStyle.Accent);
+            label.MouseLeft += (s, e) => UiStyle.ApplyShadow(label, normal());
+        }
+
         private void TogglePin()
         {
             this.isPinned = !this.isPinned;
@@ -556,6 +565,8 @@ namespace Wisp.UserInterface.Windows
         public const string PlaceholderText = "Select a target in the Target List to see its details here.";
 
         public bool IsEmpty => this.achievement is null;
+
+        public bool IsPinned => this.isPinned;
 
         public void ShowPlaceholder()
         {
@@ -699,6 +710,11 @@ namespace Wisp.UserInterface.Windows
                 OuterControlPadding = new Vector2(10, 10),
                 CanScroll = true,
             };
+
+            // The content panel covers the whole content area and is created after the Pin and Clear labels, so it sat on
+            // top of them and took their clicks (Clear did nothing; the labels only looked clickable). Bring them forward.
+            this.pinLabel.ZIndex = this.contentPanel.ZIndex + 10;
+            this.clearLabel.ZIndex = this.contentPanel.ZIndex + 10;
 
             this.builtContentWidth = this.ContentRegion.Width;
             this.widthSettleSeconds = -1;
