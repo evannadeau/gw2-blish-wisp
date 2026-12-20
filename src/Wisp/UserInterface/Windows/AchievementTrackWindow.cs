@@ -389,6 +389,97 @@ namespace Wisp.UserInterface.Windows
 
             this.windowSize = new Point(this.Size.X, this.Size.Y - WindowTitleBarHeight);
             this.RelayoutChildren();
+            this.NotePlacementChanged();
+        }
+
+        protected override void OnMoved(Blish_HUD.Controls.MovedEventArgs e)
+        {
+            base.OnMoved(e);
+            this.NotePlacementChanged();
+        }
+
+        // 0.12.3: screen-relative placement, clamped on-screen, saved ~1 s after the last move or resize.
+        // applyingPlacement guards our own Location/Size writes (load, screen resize); placementTracking stays
+        // false until the saved placement has been applied, so construction never saves a default.
+        private const double PlacementSaveDelaySeconds = 1.0;
+        private readonly SaveDebouncer placementDebouncer = new SaveDebouncer(PlacementSaveDelaySeconds);
+        private PlacementFractions placementIntent = PlacementFractions.Unknown;
+        private bool applyingPlacement;
+        private bool placementTracking;
+        private double placementClock;
+        private bool screenResizeHooked;
+
+        // Called when the placement has settled after a move or resize. The module saves.
+        public Action PlacementSettled { get; set; }
+
+        // Where the user wants the window, as fractions of the screen; null until placed.
+        public PlacementFractions? PlacementIntent => this.placementIntent.IsValid ? this.placementIntent : (PlacementFractions?)null;
+
+        public void ApplyStoredPlacement(Wisp.Models.Persistence.Storage storage)
+        {
+            var screen = GameService.Graphics.SpriteScreen.Size;
+            if (!WindowPlacement.IsUsableScreen(screen.X, screen.Y))
+            {
+                return;
+            }
+
+            var saved = new PlacementFractions(storage.TrackWindowLocationXFraction, storage.TrackWindowLocationYFraction, storage.TrackWindowWidthFraction, storage.TrackWindowHeightFraction);
+            var resolved = WindowPlacement.Resolve(saved, storage.TrackWindowLocationX, storage.TrackWindowLocationY, storage.TrackWindowCompactWidth, storage.TrackWindowCompactHeight, screen.X, screen.Y, WindowTitleBarHeight, DefaultWindowWidth, this.ComputeDefaultContentHeight(), MinWindowWidth, MinWindowHeight);
+            this.placementIntent = resolved.Intent;
+            this.ApplyRect(resolved.Rect);
+            this.placementDebouncer.Cancel();
+            this.placementTracking = true;
+
+            if (!this.screenResizeHooked)
+            {
+                this.screenResizeHooked = true;
+                GameService.Graphics.SpriteScreen.Resized += this.SpriteScreen_Resized;
+            }
+        }
+
+        private void ApplyRect(PixelRect r)
+        {
+            this.applyingPlacement = true;
+            try
+            {
+                this.Size = new Point(r.Width, r.Height);
+                this.Location = new Point(r.X, r.Y);
+            }
+            finally
+            {
+                this.applyingPlacement = false;
+            }
+        }
+
+        // Resolution or windowed/fullscreen change: re-derive the position from the user's intent (not from
+        // the last clamped pixels), so going back to the big screen restores the original spot.
+        private void SpriteScreen_Resized(object sender, Blish_HUD.Controls.ResizedEventArgs e)
+        {
+            var screen = e.CurrentSize;
+            if (!this.placementTracking || !WindowPlacement.IsUsableScreen(screen.X, screen.Y) || !this.placementIntent.IsValid)
+            {
+                return;
+            }
+
+            var rect = WindowPlacement.Clamp(WindowPlacement.RectOf(this.placementIntent, screen.X, screen.Y), screen.X, screen.Y, MinWindowWidth, MinWindowHeight);
+            this.ApplyRect(rect);
+        }
+
+        private void NotePlacementChanged()
+        {
+            if (!this.placementTracking || this.applyingPlacement || this.applyingSizeClamp)
+            {
+                return;
+            }
+
+            var screen = GameService.Graphics.SpriteScreen.Size;
+            if (!WindowPlacement.IsUsableScreen(screen.X, screen.Y))
+            {
+                return;
+            }
+
+            this.placementIntent = WindowPlacement.FractionsOf(new PixelRect(this.Location.X, this.Location.Y, this.Size.X, this.Size.Y), screen.X, screen.Y);
+            this.placementDebouncer.Notify(this.placementClock);
         }
 
         private void CreateRow(int achievementId)
@@ -880,6 +971,12 @@ namespace Wisp.UserInterface.Windows
         public override void UpdateContainer(GameTime gameTime)
         {
             base.UpdateContainer(gameTime);
+
+            this.placementClock += gameTime.ElapsedGameTime.TotalSeconds;
+            if (this.placementDebouncer.Poll(this.placementClock))
+            {
+                this.PlacementSettled?.Invoke();
+            }
 
             this.DrainPendingRebuild();
 
@@ -1506,7 +1603,7 @@ namespace Wisp.UserInterface.Windows
         }
 
         private void PersistWindowState()
-            => this.persistenceService.Save(this.Location.X, this.Location.Y, this.Visible, this.windowSize.X, this.windowSize.Y);
+            => this.persistenceService.Save(this.Location.X, this.Location.Y, this.Visible, this.windowSize.X, this.windowSize.Y, placement: this.PlacementIntent);
 
         private void UpdateSessionSummaryLabel()
         {
@@ -1542,6 +1639,11 @@ namespace Wisp.UserInterface.Windows
 
         protected override void DisposeControl()
         {
+            if (this.screenResizeHooked)
+            {
+                GameService.Graphics.SpriteScreen.Resized -= this.SpriteScreen_Resized;
+            }
+
             this.achievementTrackerService.AchievementTracked -= this.AchievementTrackerService_AchievementTracked;
             this.achievementTrackerService.AchievementUntracked -= this.AchievementTrackerService_AchievementUntracked;
             this.sessionSummaryService.Changed -= this.sessionSummaryChangedHandler;

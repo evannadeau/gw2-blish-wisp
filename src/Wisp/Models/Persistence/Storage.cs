@@ -36,6 +36,17 @@ namespace Wisp.Models.Persistence
 
         public int TrackWindowLocationY { get; set; } = -1;
 
+        // 0.12.3: the Target List's outer rectangle as fractions of the screen (top-left X/Y, width, height); -1 =
+        // not saved yet (an older file), in which case the pixel fields above are converted using the current
+        // screen. The pixel fields are still written, for compatibility.
+        public double TrackWindowLocationXFraction { get; set; } = -1;
+
+        public double TrackWindowLocationYFraction { get; set; } = -1;
+
+        public double TrackWindowWidthFraction { get; set; } = -1;
+
+        public double TrackWindowHeightFraction { get; set; } = -1;
+
         public bool ShowTrackWindow { get; set; } = false;
 
         public int TrackWindowCompactWidth { get; set; } = -1;
