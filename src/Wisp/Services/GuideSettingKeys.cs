@@ -11,7 +11,6 @@ namespace Wisp.Services
         public static readonly string[] All =
         {
             "ShowDirectionArrows",
-            "ShowDistance",
             "GuideToNearest",
             "GuideHideInCombat",
             "GuideStyle",

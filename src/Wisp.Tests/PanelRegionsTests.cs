@@ -10,11 +10,11 @@ namespace Wisp.Tests
         {
             var full = PanelRegions.Background;
             var compact = PanelRegions.CompactBackground;
-            Assert.Equal(41, PanelRegions.CompactTopTrim);
+            Assert.Equal(45, PanelRegions.CompactTopTrim);   // 0.12.15: pad 0
             Assert.Equal(full[0], compact[0]);
             Assert.Equal(full[2], compact[2]);
-            Assert.Equal(full[1] + 41, compact[1]);
-            Assert.Equal(full[3] - 41, compact[3]);
+            Assert.Equal(full[1] + PanelRegions.CompactTopTrim, compact[1]);
+            Assert.Equal(full[3] - PanelRegions.CompactTopTrim, compact[3]);
             // the bottom edge of the art is unchanged
             Assert.Equal(full[1] + full[3], compact[1] + compact[3]);
         }

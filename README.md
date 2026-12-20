@@ -11,7 +11,7 @@ A [Blish HUD](https://blishhud.com/) module for Guild Wars 2 that shows which ac
 - **Opening them:** right-click the Wisp corner icon for Open Wisp, Target List and Inspector, or use the two buttons in the Wisp window's title bar (the eye is the Target List, the "i" the Inspector). The Inspector reopens on the achievement shown last.
 - **Hunt mode** (off by default): turns on a marker pack's routes in the Pathing module for what you're tracking.
 
-The window has tabs for Story (the default), Here, Closest to done, All achievements, Guide, Windows (the Target List and Inspector options) and Settings. Achievements you cannot start yet (an expansion you do not own, unmet prerequisites, or one that needs unlocking) show a lock and the reason at the bottom of the Here and Closest to done lists. Wisp is English only.
+The window has tabs for Story (the default), Here, Closest to done, All achievements and Settings (one tab, with a section each for the guide wisp, the Target List, the Inspector, general options, and Hunt and Esc). Achievements you cannot start yet (an expansion you do not own, unmet prerequisites, or one that needs unlocking) show a lock and the reason at the bottom of the Here and Closest to done lists. Wisp is English only.
 
 ## Requirements
 

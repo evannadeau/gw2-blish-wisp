@@ -19,6 +19,10 @@ namespace Wisp.UserInterface.Views
         private const int ScrollBarReserve = 24;
         private const double SettleSeconds = 0.3;
 
+        // 0.12.15: tuning for the one Settings tab: room above the first section, and the small section headings.
+        private const int TopPadding = 2;
+        private const int HeadingHeight = 24;
+
         private readonly IReadOnlyList<SettingEntry> entries;
         private readonly Func<string, string> groupOf;
         private SettleFlowPanel flow;
@@ -45,7 +49,7 @@ namespace Wisp.UserInterface.Views
                 CanScroll = true,
                 FlowDirection = ControlFlowDirection.SingleTopToBottom,
                 ControlPadding = new Vector2(0, 4),
-                OuterControlPadding = new Vector2(6, 6),
+                OuterControlPadding = new Vector2(6, TopPadding),
             };
 
             this.flow.Settled = () =>
@@ -82,10 +86,10 @@ namespace Wisp.UserInterface.Views
                     {
                         Parent = this.flow,
                         Text = group,
-                        Font = GameService.Content.DefaultFont18,
+                        Font = GameService.Content.DefaultFont16,
                         TextColor = new Color(255, 214, 110),
                         Width = this.flow.Width - ScrollBarReserve,
-                        Height = 28,
+                        Height = HeadingHeight,
                         VerticalAlignment = VerticalAlignment.Bottom,
                     };
                 }

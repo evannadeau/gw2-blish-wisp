@@ -62,6 +62,7 @@ namespace Wisp
         private SettingEntry<bool> hereInTargetList;
         private SettingEntry<bool> showDirectionArrows;
         private SettingEntry<bool> showDistance;
+        private SettingEntry<bool> showArrowOnListItems;
         private SettingEntry<Wisp.Services.TargetListRowLayout> targetListRowLayout;
         private SettingEntry<bool> targetListGuideHeading;
         private SettingEntry<bool> guideToNearest;
@@ -172,7 +173,9 @@ namespace Wisp
             BearingArrow.Enabled = this.showDirectionArrows.Value;
             this.showDirectionArrows.SettingChanged += (s, e) => BearingArrow.Enabled = this.showDirectionArrows.Value;
 
-            this.showDistance = settings.DefineSetting("ShowDistance", true, () => "Show distance", () => "Show how far the nearest objective is (for example 233 m) in the Target List rows and its guide heading. Turn off to hide the number and keep only the arrow. The Inspector's Next line and the Here cards keep their own wording.");
+            // 0.12.15: list-rows-only. The guide heading always shows its arrow and distance. (Key kept so the stored value stays.)
+            this.showArrowOnListItems = settings.DefineSetting("ShowArrowOnListItems", true, () => "Show arrow on list items", () => "Show the small direction arrow on each Target List row. Turn off to leave it out (the row's name then starts at the left edge). The guide heading keeps its arrow, and \"Show direction arrows\" still switches arrows off everywhere.");
+            this.showDistance = settings.DefineSetting("ShowDistance", true, () => "Show distance on list items", () => "Show how far the nearest objective is (for example 233 m) on each Target List row. Turn off to hide the number on the rows. The guide heading always shows its distance. The Inspector's Next line and the Here cards keep their own wording.");
             this.targetListRowLayout = settings.DefineSetting("TargetListRowLayout", Wisp.Services.TargetListRowLayout.SingleLine, () => "Target List row layout", () => "Single line = each target is one line: arrow, name, distance, then the count, the eye and the wisp icon on the right; the name takes the leftover width. Two lines = the name on the first line, and the arrow, objective, distance, count, eye and wisp icon on the second.");
             this.targetListGuideHeading = settings.DefineSetting("TargetListGuideHeading", true, () => "Show guide heading in the Target List", () => "A highlighted strip under the Target List's title bar that says what the wisp is guiding you to right now (the nearest objective, or the one a row's wisp icon pinned). It takes no space while nothing is being guided to.");
 
@@ -332,7 +335,7 @@ namespace Wisp
 
                 this.window.OpenAll = () => { this.OpenOverview(); this.overviewWindow?.ShowAchievementsTab(); };
                 this.window.OpenNearby = () => { this.OpenOverview(); this.overviewWindow?.ShowHereTab(); };
-                this.window.ConfigureLook(this.targetListOverlay, this.targetListOverlayOpacity, this.hereInTargetList, this.showDirectionArrows, this.targetListTextSize, this.targetListBackground, this.targetListHeightMode, this.showDistance, this.targetListGuideHeading, this.guideToNearest, this.targetListRowLayout);
+                this.window.ConfigureLook(this.targetListOverlay, this.targetListOverlayOpacity, this.hereInTargetList, this.showDirectionArrows, this.targetListTextSize, this.targetListBackground, this.targetListHeightMode, this.showDistance, this.targetListGuideHeading, this.guideToNearest, this.targetListRowLayout, this.showArrowOnListItems);
 
                 var savedWindowLocation = this.dependencyInjectionContainer.PersistenceService.Get();
 

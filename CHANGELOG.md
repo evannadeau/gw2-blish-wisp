@@ -2,6 +2,15 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.12.15: tighter top, one Settings tab (2026-12-20)
+
+- **Changed:** less space above the content in the Wisp window, the Target List and the Inspector (title-bar gap, content
+  insets); the main window now crops the panel art's blank top band like the other two.
+- **Changed:** one Settings tab with a heading per section (Guide wisp, Target List, Inspector, General, Hunt & Esc) replaces
+  the Guide, Windows and Settings tabs. No setting or saved value moves.
+- **Added:** "Show arrow on list items"; "Show distance" is now "Show distance on list items". Both affect the Target List rows
+  only: the guide heading always shows its arrow and distance. Hidden columns take no room.
+
 ## Wisp 0.12.14: single-line rows, closer to the title bar (2026-12-20)
 
 - **Changed:** Target List rows are one line by default: arrow, name, distance, then the count, the eye and the wisp icon on

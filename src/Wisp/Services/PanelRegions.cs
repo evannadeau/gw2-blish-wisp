@@ -11,8 +11,9 @@ namespace Wisp.Services
         public static readonly int[] Background = { 40, 26, 913, 691 };
         public static readonly int[] Content = { 70, 71, 839, 605 };
 
-        // Content sits 4 px under the title bar in the cropped windows.
-        public const int CompactTopPad = 4;
+        // 0.12.15: content sits flush under the title bar in the cropped windows (was 4 in 0.12.14). Tune here: raise it
+        // if content touches the title bar's lower edge in game. All three windows (Wisp, Target List, Inspector) use it.
+        public const int CompactTopPad = 0;
 
         public static int CompactTopTrim => Content[1] - Background[1] - CompactTopPad;
 
