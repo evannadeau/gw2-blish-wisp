@@ -2,11 +2,13 @@
 // is eased toward that every render frame. No Blish or MonoGame types (plain floats), so the test project
 // compiles this file directly.
 //
-// The wisp is a radar of the ground bearing relative to the camera (0.12.2). rel = ground bearing to the
-// target minus camera yaw (DirectionMath.RelativeRadians, the arrows' angle), in (-pi, pi]: dead ahead sits in
-// the centre, 90 degrees right/left on the right/left edge, directly behind at the bottom edge. Elevation and
-// camera pitch only add a small secondary nudge, and only for a target whose height is known, so a camera that
-// is normally pitched down cannot bias the dot upward.
+// The wisp orbits the box centre (0.12.7, replacing the 0.12.2 radar mapping, which slid it along a straight
+// horizontal line while the target was ahead). rel = ground bearing to the target minus camera yaw
+// (DirectionMath.RelativeRadians, the arrows' angle), in (-pi, pi]; the wisp sits on an ellipse at that angle:
+// dead ahead at the top, 90 degrees right/left on the right/left edge, directly behind at the bottom, with no
+// flat stretch anywhere. The horizontal radius narrows smoothly toward the back (the area feels tighter behind)
+// and the wisp shrinks smoothly toward the back. Elevation minus camera pitch only adds a small vertical
+// nudge, and only for a target whose height is known, so a camera that is normally pitched down cannot bias the dot.
 //
 // Why a screen wisp: the world wisp is a 3D object positioned from Mumble data that only changes on the
 // game's ticks, so any residual step shows as jitter in the world. Here the camera input still steps, but the
@@ -60,6 +62,9 @@ namespace Wisp.Guide
         public const float VerticalNudgeFraction = 0.25f;
         public const float VerticalFullRadians = 0.7f;
         public const float BehindSizeFactor = 0.75f;
+
+        // Horizontal radius at the very back, as a fraction of the half-size (full width up to the side edges at 90 degrees, then narrowing smoothly, quadratically, so it is narrower behind than ahead).
+        public const float BehindWidthFactor = 0.7f;
 
         // Size grows as the target gets nearer, linear in distance between these, as a fraction of the screen height (times the size % setting).
         public const float NearMetres = 5f;
@@ -115,28 +120,34 @@ namespace Wisp.Guide
         public static float Elevation(float groundMetres, float? heightDelta)
             => heightDelta.HasValue ? (float)Math.Atan2(heightDelta.Value, Math.Max(groundMetres, 0.001f)) : 0f;
 
-        // The unsmoothed offset from the box centre. relativeRadians: ground bearing minus camera yaw,
-        // positive = target to the right. x = sin(rel) (0 ahead, the side edge at 90, back to 0 behind) and
-        // y = max(0, -cos(rel)) down (0 up to 90 degrees, the bottom edge directly behind), so the distance
-        // from the centre only grows with |rel| and reaches the edge at 90 degrees, sweeping round the bottom
-        // to 180. verticalRadians: elevation minus camera pitch, or null when the target's height is unknown
-        // (then no vertical term at all); positive = target above where the camera looks, nudging the dot up.
-        // behind: more than 90 degrees off.
-        public static void DesiredOffset(float relativeRadians, float? verticalRadians, float boxPx, out float x, out float y, out bool behind)
-        {
-            var half = boxPx * 0.5f;
-            var rel = relativeRadians;
-            behind = Math.Abs(rel) > (float)(Math.PI / 2.0);
-            var px = (float)Math.Sin(rel);
-            var py = Math.Max(0f, -(float)Math.Cos(rel));
+        // 0 dead ahead, 1 directly behind, smooth (cosine) in between; drives the width and size shrink.
+        public static float BehindAmount(float relativeRadians) => (1f - (float)Math.Cos(relativeRadians)) * 0.5f;
 
-            if (verticalRadians.HasValue)
+        // Sprite size factor for a bearing: 1 ahead down to BehindSizeFactor directly behind, no step.
+        public static float SizeFactor(float relativeRadians) => 1f - ((1f - BehindSizeFactor) * BehindAmount(relativeRadians));
+
+        // The vertical nudge as a fraction of the half-size, signed (positive = up). verticalRadians is
+        // elevation minus camera pitch, null when the target's height is unknown (then 0).
+        public static float NudgeFraction(float? verticalRadians)
+        {
+            if (!verticalRadians.HasValue || float.IsNaN(verticalRadians.Value))
             {
-                var v = Math.Max(-1f, Math.Min(1f, verticalRadians.Value / VerticalFullRadians));
-                py -= v * VerticalNudgeFraction;
+                return 0f;
             }
 
-            // Stay inside the circle of the box.
+            return Math.Max(-1f, Math.Min(1f, verticalRadians.Value / VerticalFullRadians)) * VerticalNudgeFraction;
+        }
+
+        // The offset from the box centre for an angle on the orbit: x = Rx(rel) sin(rel), y = -Ry cos(rel) (Y down,
+        // so ahead is up), Rx narrowing to BehindWidthFactor * half behind, Ry = half; nudgeFraction (up positive)
+        // is added to y and the result is kept inside the box circle. scale 0..1 pulls it toward the centre.
+        public static void OrbitOffset(float relativeRadians, float nudgeFraction, float scale, float boxPx, out float x, out float y)
+        {
+            var half = boxPx * 0.5f;
+            var back = Math.Max(0f, -(float)Math.Cos(relativeRadians));
+            var rx = 1f - ((1f - BehindWidthFactor) * back * back);
+            var px = rx * (float)Math.Sin(relativeRadians);
+            var py = -(float)Math.Cos(relativeRadians) - nudgeFraction;
             var len = (float)Math.Sqrt((px * px) + (py * py));
             if (len > 1f)
             {
@@ -144,18 +155,45 @@ namespace Wisp.Guide
                 py /= len;
             }
 
-            x = px * half;
-            y = py * half;
+            x = px * half * scale;
+            y = py * half * scale;
+        }
+
+        // The unsmoothed offset. relativeRadians: ground bearing minus camera yaw, positive = target to the right.
+        // behind: more than 90 degrees off. A non-finite input gives the centre.
+        public static void DesiredOffset(float relativeRadians, float? verticalRadians, float boxPx, out float x, out float y, out bool behind)
+        {
+            if (float.IsNaN(relativeRadians) || float.IsInfinity(relativeRadians))
+            {
+                x = 0f;
+                y = 0f;
+                behind = false;
+                return;
+            }
+
+            behind = Math.Abs(relativeRadians) > (float)(Math.PI / 2.0);
+            OrbitOffset(relativeRadians, NudgeFraction(verticalRadians), 1f, boxPx, out x, out y);
+        }
+
+        // Wraps an angle into (-pi, pi].
+        public static float WrapAngle(float a)
+        {
+            var twoPi = (float)(2.0 * Math.PI);
+            a -= twoPi * (float)Math.Floor((a + Math.PI) / twoPi);
+            return a;
         }
 
         private static float Clamp01(float v) => v < 0f ? 0f : (v > 1f ? 1f : v);
     }
 
-    // The easing and animation state for one on-screen wisp. Call Update once per rendered frame.
+    // The easing and animation state for one on-screen wisp. Call Update once per rendered frame. The angle on the
+    // orbit is eased by the shortest way round (so it glides across the bottom at 180 degrees and never flips),
+    // the position is derived from the eased angle, so the wisp always stays on the orbit.
     public sealed class ScreenWispMotion
     {
-        private float x;
-        private float y;
+        private float angle;
+        private float scale;
+        private float nudge;
         private float size;
         private float clock;
         private bool primed;
@@ -164,40 +202,65 @@ namespace Wisp.Guide
 
         public ScreenWispFrame Update(float dt, float smoothingMs, float relativeRadians, float? verticalRadians, float groundMetres, float distanceMetres, bool arrived, float boxPx, float spriteBasisPx)
         {
+            if (float.IsNaN(dt))
+            {
+                dt = 0f;
+            }
+
             dt = Math.Min(ScreenWispMath.MaxDtSeconds, Math.Max(0f, dt));
             this.clock += dt;
 
-            float tx = 0f;
-            float ty = 0f;
-            var pinned = false;
-            if (!arrived)
+            // A non-finite bearing holds the last angle instead of poisoning the state.
+            var finite = !(float.IsNaN(relativeRadians) || float.IsInfinity(relativeRadians));
+            var tAngle = finite ? relativeRadians : this.angle;
+            var tScale = arrived ? 0f : 1f;
+            var tNudge = ScreenWispMath.NudgeFraction(verticalRadians);
+            var tSize = ScreenWispMath.SizeFor(distanceMetres, spriteBasisPx);
+            if (float.IsNaN(tSize))
             {
-                ScreenWispMath.DesiredOffset(relativeRadians, verticalRadians, boxPx, out tx, out ty, out pinned);
+                tSize = this.size;
             }
 
-            var tSize = ScreenWispMath.SizeFor(distanceMetres, spriteBasisPx) * (pinned ? ScreenWispMath.BehindSizeFactor : 1f);
-
-            if (!this.primed || smoothingMs <= 0f)
+            if (!this.primed || smoothingMs <= 0f || !IsFinite(this.angle, this.scale, this.nudge, this.size))
             {
-                this.x = tx;
-                this.y = ty;
-                this.size = tSize;
+                this.angle = ScreenWispMath.WrapAngle(finite ? tAngle : 0f);
+                this.scale = tScale;
+                this.nudge = tNudge;
+                this.size = float.IsNaN(tSize) ? 0f : tSize;
                 this.primed = true;
             }
             else
             {
                 var a = 1f - (float)Math.Exp(-dt / (smoothingMs / 1000f));
-                this.x += (tx - this.x) * a;
-                this.y += (ty - this.y) * a;
+                var delta = ScreenWispMath.WrapAngle(tAngle - this.angle);
+                this.angle = ScreenWispMath.WrapAngle(this.angle + (delta * a));
+                this.scale += (tScale - this.scale) * a;
+                this.nudge += (tNudge - this.nudge) * a;
                 this.size += (tSize - this.size) * a;
             }
+
+            ScreenWispMath.OrbitOffset(this.angle, this.nudge, this.scale, boxPx, out var x, out var y);
+            var sizePx = this.size * ScreenWispMath.SizeFactor(this.angle);
 
             var bob = (float)Math.Sin(this.clock * ScreenWispMath.BobRadiansPerSecond) * ScreenWispMath.BobAmplitudeFraction * boxPx;
             var settled = arrived || groundMetres < ScreenWispMath.SettleGroundMetres;
             var pulse = settled ? 1f + (ScreenWispMath.PulseAmplitude * (float)Math.Sin(this.clock * ScreenWispMath.PulseRadiansPerSecond)) : 1f;
             var alpha = settled ? 0.85f + (0.15f * (float)Math.Sin(this.clock * ScreenWispMath.PulseRadiansPerSecond)) : 0.9f;
 
-            return new ScreenWispFrame(this.x, this.y + bob, this.size * pulse, alpha);
+            return new ScreenWispFrame(x, y + bob, sizePx * pulse, alpha);
+        }
+
+        private static bool IsFinite(params float[] v)
+        {
+            foreach (var f in v)
+            {
+                if (float.IsNaN(f) || float.IsInfinity(f))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
     }
 }

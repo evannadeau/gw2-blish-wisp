@@ -2,6 +2,16 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.12.7: the screen wisp orbits you (2026-12-20)
+
+- **Changed:** the screen guide wisp now goes around the middle of its area on a circle instead of sliding along a
+  horizontal line: target ahead = top, right = right edge, behind = bottom, left = left edge, with no flat stretch.
+  The sweep is narrower and the wisp smaller toward the back, smoothly (no step at 90 degrees). The old radar mapping
+  (centre when ahead) is replaced. Easing runs on the angle, so it glides across the bottom at 180 degrees without
+  flipping. The small up/down nudge for targets with a known height, arrival (centre and pulse within 3 m) and the
+  bob are unchanged. Settings are unchanged. The diagnostics log line now also shows the vertical term and nudge used.
+- **Fixed:** a NaN bearing or distance can no longer poison the wisp's smoothed state.
+
 ## Wisp 0.12.6: window titles follow the text size, Inspector overlay mode (2026-12-20)
 
 - **Changed:** the Target List and Inspector titles are now drawn at a size from their own text-size setting (body
