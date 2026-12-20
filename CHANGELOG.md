@@ -2,6 +2,16 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.12.5: a Guide settings tab, no more periodic auto save (2026-12-20)
+
+- **Added:** the main Wisp window has a "Guide" tab (before Settings) holding the guide-wisp settings: Show
+  direction arrows, Wisp guides to nearest tracked objective, Guide wisp style and all the Screen wisp settings.
+  The Settings tab shows everything else. Setting names and stored values are unchanged, so nobody's choices reset.
+- **Removed:** the setting "Also auto save every 5 minutes" and its timer. Window placement is saved about a second
+  after a change, tracked achievements, dismissed pins and the Story pin shortly after a change, and everything on
+  exit or when the module is disabled. A hide or snooze from Here is now also saved shortly after, where it used
+  to wait for exit or the periodic save. An old stored "AutoSave" value is ignored.
+
 ## Wisp 0.12.4: Inspector and Wisp window placement, Inspector look, text sizes (2026-12-20)
 
 - **Changed:** the Inspector (the default, unpinned one) and the main Wisp window now remember their position the

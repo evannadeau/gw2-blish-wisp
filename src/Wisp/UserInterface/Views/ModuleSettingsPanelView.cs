@@ -8,7 +8,7 @@ namespace Wisp.UserInterface.Views
 {
     // What Blish shows under Manage Modules > Wisp > Module Settings: large icon buttons that open
     // Wisp's own windows, the way Pathing's panel opens its settings window (Open Settings, ...).
-    // The settings themselves live in the main window's Settings tab.
+    // The settings themselves live in the main window's Guide and Settings tabs.
     public class ModuleSettingsPanelView : View
     {
         private const int IconSize = 128;

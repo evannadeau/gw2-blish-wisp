@@ -8,6 +8,7 @@ using Wisp.UserInterface.Views;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using System;
+using System.Linq;
 
 namespace Wisp.UserInterface.Windows
 {
@@ -99,7 +100,8 @@ namespace Wisp.UserInterface.Windows
             IBitAlignmentService bitAlignmentService,
             IObjectiveHintService objectiveHintService,
             Action openTrackedWindow,
-            Blish_HUD.Settings.SettingCollection moduleSettings)
+            Blish_HUD.Settings.SettingCollection moduleSettings,
+            System.Collections.Generic.IReadOnlyList<Blish_HUD.Settings.SettingEntry> guideSettings)
             : base(
                 // Asset 155985: the GW2 settings-window background Pathing's own window uses (id taken from
                 // memory of Pathing's source, unchecked); regions are Pathing's too.
@@ -150,17 +152,25 @@ namespace Wisp.UserInterface.Windows
                 () => new StoryView(storyService, achievementService, inspectorWindowManager, achievementTrackerService, textureService, bitAlignmentService, objectiveHintService, storySort),
                 "Story");
 
-            // Settings tab: Blish's own settings view over the module's settings, so every setting
-            // shows here as well as on the Manage Modules page. Asset 155052: the cog icon (unchecked).
+            // 0.12.5: the guide-wisp settings get a tab of their own (the Wisp icon the Target List rows use);
+            // the Settings tab shows every other setting. Both are views over the one module SettingCollection,
+            // so no setting key or stored value moves.
+            var guideTab = new Tab(
+                contentsManager.GetTexture("corner_icon_active.png"),
+                () => new SettingEntriesView(guideSettings),
+                "Guide");
+
+            // Settings tab: the module's other settings. Asset 155052: the cog icon (unchecked).
             var settingsTab = new Tab(
                 AsyncTexture2D.FromAssetId(155052),
-                () => new Blish_HUD.Settings.UI.Views.SettingsView(moduleSettings),
+                () => new SettingEntriesView(moduleSettings.Where(e => !guideSettings.Contains(e))),
                 "Settings");
 
             this.Tabs.Add(storyTab);
             this.Tabs.Add(hereTab);
             this.Tabs.Add(closestTab);
             this.Tabs.Add(achievementsTab);
+            this.Tabs.Add(guideTab);
             this.Tabs.Add(settingsTab);
             this.SelectedTab = storyTab;
             this.storyTabRef = storyTab;
