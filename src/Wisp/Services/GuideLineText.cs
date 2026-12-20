@@ -4,19 +4,6 @@ using System;
 
 namespace Wisp.Services
 {
-    // How a tracked row shows its nearest objective.
-    public enum RowLineMode
-    {
-        // Nothing to say below or beside the name: one line, no second line.
-        OneLine,
-
-        // The objective only repeats the achievement name: its arrow and distance sit on the name's own line.
-        Inline,
-
-        // The objective has its own name: a second line (arrow, objective name, distance).
-        TwoLine,
-    }
-
     public static class GuideLineText
     {
         public const string PinnedText = "pinned";
@@ -36,11 +23,6 @@ namespace Wisp.Services
             return string.Equals(objective, (achievementName ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase);
         }
 
-        public static RowLineMode Decide(bool nameRepeats, bool arrowShown, bool distanceShown)
-            => !nameRepeats ? RowLineMode.TwoLine
-            : (arrowShown || distanceShown) ? RowLineMode.Inline
-            : RowLineMode.OneLine;
-
         // The distance as shown, or null when "Show distance" is off.
         public static string DistanceOrNull(bool showDistance, string distanceText)
             => showDistance && !string.IsNullOrWhiteSpace(distanceText) ? distanceText : null;
@@ -49,14 +31,10 @@ namespace Wisp.Services
         public static string DistanceSuffix(string distance)
             => string.IsNullOrEmpty(distance) ? string.Empty : Separator + distance;
 
-        // Whether the inline block (arrow and distance) fits after the name's text without trimming the name:
-        // the name's text, a gap, the block, all within the room left of the right-hand columns.
-        public static bool InlineFits(int nameTextWidth, int blockWidth, int roomWidth, int gap = 8)
-            => nameTextWidth + gap + blockWidth <= roomWidth;
-
-        // The line under the name when the objective has its own name: "Objective · 12 m" (the name is trimmed by the
-        // caller to the room left after this suffix).
-        public static string SecondLineSuffix(string distance) => DistanceSuffix(distance);
+        // Two-lines layout, line 2: the objective's own name (null when it only repeats the achievement's: only the
+        // distance then shows), trimmed by the caller to the room left after the suffix.
+        public static string SecondLineName(string objectiveName, string achievementName)
+            => NameRepeats(objectiveName, achievementName) ? null : objectiveName.Trim();
 
         // What the guide heading calls the target: the objective's name, or the achievement's when the objective only
         // repeats it.

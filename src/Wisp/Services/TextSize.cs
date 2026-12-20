@@ -35,6 +35,12 @@ namespace Wisp.Services
             }
         }
 
+        // 0.12.14: the Target List's guide heading is two px larger than the list text (14, 16, 18, 20 px); all four are
+        // real Menomonia sizes, and 20 is still a size the title already uses.
+        public const int HeadingExtraPx = 2;
+
+        public static int HeadingPx(TextSizeStep step) => BodyPx(step) + HeadingExtraPx;
+
         // The big bold numerals / "+" use the body size plus 4 (18 at Medium, as before).
         public static int NumeralPx(TextSizeStep step) => BodyPx(step) + 4;
 

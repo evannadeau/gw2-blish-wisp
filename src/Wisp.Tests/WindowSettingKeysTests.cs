@@ -9,7 +9,7 @@ namespace Wisp.Tests
         [Fact]
         public void KeysAreUniqueAndNonEmpty()
         {
-            Assert.Equal(17, WindowSettingKeys.All.Length);
+            Assert.Equal(16, WindowSettingKeys.All.Length);
             Assert.Equal(WindowSettingKeys.All.Length, WindowSettingKeys.All.Distinct().Count());
             Assert.All(WindowSettingKeys.All, k => Assert.False(string.IsNullOrWhiteSpace(k)));
         }
@@ -27,6 +27,23 @@ namespace Wisp.Tests
             Assert.All(other, k => Assert.False(WindowSettingKeys.IsWindow(k)));
             Assert.True(WindowSettingKeys.IsWindow("InspectorTextSize"));
             Assert.False(WindowSettingKeys.IsWindow(null));
+        }
+
+        [Fact]
+        public void TheThreeEscOptionsStayTogetherOnSettings()
+        {
+            Assert.Equal(3, WindowSettingKeys.Escape.Length);
+            Assert.All(WindowSettingKeys.Escape, k => Assert.False(WindowSettingKeys.IsWindow(k)));
+            Assert.All(WindowSettingKeys.Escape, k => Assert.False(GuideSettingKeys.IsGuide(k)));
+            Assert.Contains("TargetListRowLayout", WindowSettingKeys.TargetList);
+        }
+
+        [Fact]
+        public void EveryKeyIsOnExactlyOneTab()
+        {
+            var tabs = new[] { GuideSettingKeys.All, WindowSettingKeys.All, WindowSettingKeys.Escape };
+            var all = tabs.SelectMany(t => t).ToList();
+            Assert.Equal(all.Count, all.Distinct().Count());
         }
 
         [Fact]

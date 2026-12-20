@@ -42,6 +42,9 @@ namespace Wisp.UserInterface
         public static BitmapFont BodyFontFor(Wisp.Services.TextSizeStep step)
             => GameService.Content.GetFont(ContentService.FontFace.Menomonia, BodyFontSize(step), ContentService.FontStyle.Regular);
 
+        public static BitmapFont HeadingFontFor(Wisp.Services.TextSizeStep step)
+            => GameService.Content.GetFont(ContentService.FontFace.Menomonia, FontSizeOf(Wisp.Services.TextSize.HeadingPx(step)), ContentService.FontStyle.Regular);
+
         public static BitmapFont SectionFontFor(Wisp.Services.TextSizeStep step)
             => GameService.Content.GetFont(ContentService.FontFace.Menomonia, BodyFontSize(step), ContentService.FontStyle.Bold);
 
