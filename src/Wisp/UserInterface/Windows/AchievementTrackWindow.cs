@@ -153,6 +153,7 @@ namespace Wisp.UserInterface.Windows
             }
 
             this.textStep = step;
+            this.Invalidate(); // the title is drawn at a size from the step
 
             if (this.flowPanel is null)
             {
@@ -322,7 +323,7 @@ namespace Wisp.UserInterface.Windows
             }
 
             yield return (this.openWispIcon.Texture, new Rectangle(w - 108, 12, WaypointIconSize, WaypointIconSize), Microsoft.Xna.Framework.Color.White);
-            yield return (this.overlayGlyph.Texture, new Rectangle(w - 64, 12, WaypointIconSize, WaypointIconSize), Color.White);
+            yield return (this.overlayGlyph.Texture, WindowChrome.OverlayGlyphRect(w), Color.White);
         }
 
         protected override void OnLeftMouseButtonReleased(Blish_HUD.Input.MouseEventArgs e)
@@ -343,7 +344,7 @@ namespace Wisp.UserInterface.Windows
             {
                 (this.OpenNearby ?? this.openOverview)();
             }
-            else if (new Rectangle(w - 64, 12, WaypointIconSize, WaypointIconSize).Contains(m) && this.overlayMode != null)
+            else if (WindowChrome.OverlayGlyphRect(w).Contains(m) && this.overlayMode != null)
             {
                 this.overlayMode.Value = !this.overlayMode.Value;
             }
@@ -386,19 +387,15 @@ namespace Wisp.UserInterface.Windows
             }
 
             // Smaller than the native 32px title so it stays inside the title bar; kept in overlay mode too.
-            spriteBatch.DrawStringOnCtrl(this, "Target List", UiStyle.SectionFont, new Rectangle(58, 6, 200, 26), UiStyle.TextPrimary);
+            // 0.12.6: sized from the Target List text size (body + 4), trimmed to leave the title-bar icons free.
+            WindowChrome.DrawTitle(spriteBatch, this, "Target List", this.textStep, 140);
         }
 
         public override void PaintBeforeChildren(SpriteBatch spriteBatch, Rectangle bounds)
         {
             if (this.IsOverlay)
             {
-                var alpha = (this.overlayOpacity?.Value ?? 0) / 100f;
-                if (alpha > 0f)
-                {
-                    spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, WindowBodyPainter.BodyRegion(this), new Color(12, 11, 9) * alpha);
-                }
-
+                WindowChrome.PaintOverlayBackdrop(spriteBatch, this, this.overlayOpacity?.Value ?? 0);
                 return;
             }
 

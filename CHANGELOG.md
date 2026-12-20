@@ -2,6 +2,15 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.12.6: window titles follow the text size, Inspector overlay mode (2026-12-20)
+
+- **Changed:** the Target List and Inspector titles are now drawn at a size from their own text-size setting (body
+  size + 4: 16, 18, 20 or 22 px), live. With the defaults the Inspector title is much smaller than before (it was
+  Blish's fixed 32 px) and the Target List title larger (it was 14 px). Long titles are trimmed with an ellipsis.
+- **Added:** Inspector overlay mode: a ◐ button on the Inspector and the settings "Inspector overlay mode" and
+  "Inspector overlay background opacity (%)" (default 0), working like the Target List's. Pinned Inspectors follow
+  the setting too.
+
 ## Wisp 0.12.5: a Guide settings tab, no more periodic auto save (2026-12-20)
 
 - **Added:** the main Wisp window has a "Guide" tab (before Settings) holding the guide-wisp settings: Show

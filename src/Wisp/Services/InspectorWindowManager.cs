@@ -31,6 +31,8 @@ namespace Wisp.Services
         private readonly ITextureService textureService;
         private readonly System.Func<IPersistenceService> persistence;
         private readonly Blish_HUD.Settings.SettingEntry<TextSizeStep> textSize;
+        private readonly Blish_HUD.Settings.SettingEntry<bool> overlay;
+        private readonly Blish_HUD.Settings.SettingEntry<int> overlayOpacity;
         private readonly List<InspectorWindow> pinnedWindows = new List<InspectorWindow>();
 
         // ArranPell, 2026-09-13: windows Update() hid for the world-map-open rule, not by the user closing
@@ -57,8 +59,12 @@ namespace Wisp.Services
             IObjectiveHintService objectiveHintService,
             ITextureService textureService,
             System.Func<IPersistenceService> persistence = null,
-            Blish_HUD.Settings.SettingEntry<TextSizeStep> textSize = null)
+            Blish_HUD.Settings.SettingEntry<TextSizeStep> textSize = null,
+            Blish_HUD.Settings.SettingEntry<bool> overlay = null,
+            Blish_HUD.Settings.SettingEntry<int> overlayOpacity = null)
         {
+            this.overlay = overlay;
+            this.overlayOpacity = overlayOpacity;
             this.persistence = persistence;
             this.textSize = textSize;
             this.objectiveHintService = objectiveHintService;
@@ -147,7 +153,9 @@ namespace Wisp.Services
                 isDefault: true,
                 textSizeSetting: this.textSize,
                 persistenceService: this.persistence?.Invoke(),
-                placementSettled: () => this.PlacementSettled?.Invoke())
+                placementSettled: () => this.PlacementSettled?.Invoke(),
+                overlayMode: this.overlay,
+                overlayOpacity: this.overlayOpacity)
             {
                 Parent = this.graphicsService.SpriteScreen,
                 CanCloseWithEscape = this.canCloseWithEscape,
