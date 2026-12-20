@@ -34,6 +34,10 @@ namespace Wisp.Services
     {
         public const int EdgePad = 4;
 
+        // 0.12.16: the arrow slot (the arrow plus a 4 px gap), reserved on every row whether the arrow shows or not, so the
+        // name (single line) and the second line's text (two lines) start at the same x either way.
+        public static int ArrowSlot(int arrowSide) => Math.Max(arrowSide, 0) + 4;
+
         // Single line, left to right: [arrow slot][name][distance] ... [count][eye][wisp icon]. The icon column is always
         // reserved, so every row's name starts and ends in the same places; the distance column is as wide as the widest
         // distance on any row (0 when none shows). The name takes everything left over, never below the minimum.

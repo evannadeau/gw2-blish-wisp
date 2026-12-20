@@ -168,6 +168,11 @@ namespace Wisp.UserInterface.Windows
                 WindowChrome.CompactBackgroundRegion,
                 new Rectangle(100, 71, 809, 605))
         {
+            // 0.12.16: Blish puts the content region 40 px under the title bar (WindowTopLayout); move it up to just under.
+            var blishRegion = this.ContentRegion;
+            var flushed = WindowTopLayout.Flush(blishRegion.Y, blishRegion.Height);
+            this.ContentRegion = new Rectangle(blishRegion.X, flushed.Y, blishRegion.Width, flushed.Height);
+
             this.openTargetList = openTrackedWindow;
             this.inspectorManager = inspectorWindowManager;
             this.targetListIcon = contentsManager.GetTexture("track_enabled.png");

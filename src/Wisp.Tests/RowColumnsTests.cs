@@ -51,10 +51,17 @@ namespace Wisp.Tests
             Assert.True(c.ProgressX + c.ProgressWidth < c.EyeX);
         }
 
+        // 0.12.16: the arrow slot is reserved whether the arrow shows or not (the operator wants the name at a fixed indent),
+        // so the slot width does not depend on any switch: it is the arrow's side plus its gap, never 0.
         [Fact]
-        public void NoArrowSlotShiftsTheTextLeft()
+        public void ArrowSlotIsAlwaysReserved()
         {
-            Assert.Equal(18, RowLayout.TwoLines(300, 18, 40, 14, 16).DistanceX - RowLayout.TwoLines(300, 0, 40, 14, 16).DistanceX);
+            Assert.Equal(18, RowLayout.ArrowSlot(14));
+            var single = RowLayout.SingleLine(300, RowLayout.ArrowSlot(14), 50, 40, 14, 16);
+            Assert.Equal(RowLayout.EdgePad + 18, single.NameX);
+            var two = RowLayout.TwoLines(300, RowLayout.ArrowSlot(14), 40, 14, 16);
+            Assert.Equal(RowLayout.EdgePad, two.NameX);
+            Assert.Equal(RowLayout.EdgePad + 18, two.DistanceX);
         }
 
         [Fact]

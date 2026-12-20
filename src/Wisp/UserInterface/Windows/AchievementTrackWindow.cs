@@ -68,7 +68,8 @@ namespace Wisp.UserInterface.Windows
         // Mirrors WindowBase2's own private STANDARD_TITLEBAR_HEIGHT -- ConstructWindow's 3-arg overload
         // adds this to the windowRegion height to get the resulting Size.Y, and since Size is now set
         // directly (see ApplyWindowFrame) rather than through ConstructWindow, it has to be added here too.
-        private const int WindowTitleBarHeight = 40;
+        private const int WindowTitleBarHeight = WindowTopLayout.TitleBarHeight;
+        private static readonly Point ParkedChildLocation = new Point(0, -10000);
 
         private readonly ContentsManager contentsManager;
         private readonly IAchievementTrackerService achievementTrackerService;
@@ -438,7 +439,8 @@ namespace Wisp.UserInterface.Windows
             this.rowArrows.TryGetValue(id, out var arrow);
             this.inlineLabels.TryGetValue(id, out var distanceLabel);
 
-            var arrowSlot = this.ArrowsOn ? BearingArrow.Side + 4 : 0;
+            // 0.12.16: reserved even with the arrow hidden, so the name keeps a fixed indent.
+            var arrowSlot = RowLayout.ArrowSlot(BearingArrow.Side);
             var lineH = this.S(16);
             var cols = single
                 ? RowLayout.SingleLine(rowWidth, arrowSlot, this.distanceColumnWidth, progressWidth, DropEyeSize, GuideIconSize)
@@ -698,6 +700,40 @@ namespace Wisp.UserInterface.Windows
 
             yield return (this.openWispIcon.Texture, new Rectangle(w - 108, 12, WaypointIconSize, WaypointIconSize), Microsoft.Xna.Framework.Color.White);
             yield return (this.overlayGlyph.Texture, WindowChrome.OverlayGlyphRect(w), Color.White);
+        }
+
+        // 0.12.16: the painted title-bar icons' tooltips, which their parked holder controls can no longer show.
+        protected override void OnMouseMoved(Blish_HUD.Input.MouseEventArgs e)
+        {
+            base.OnMouseMoved(e);
+
+            var m = this.RelativeMousePosition;
+            var w = this.Width;
+            string tip = null;
+
+            if (m.Y >= 0 && m.Y < WindowTitleBarHeight)
+            {
+                if (this.nearestWaypointIcon.Visible && new Rectangle(w - 130, 12, WaypointIconSize, WaypointIconSize).Contains(m))
+                {
+                    tip = this.nearestWaypointIcon.BasicTooltipText;
+                }
+                else if (new Rectangle(w - 108, 12, WaypointIconSize, WaypointIconSize).Contains(m))
+                {
+                    tip = this.openWispIcon.BasicTooltipText;
+                }
+                else if (WindowChrome.OverlayGlyphRect(w).Contains(m))
+                {
+                    tip = this.overlayGlyph.BasicTooltipText;
+                }
+            }
+
+            this.BasicTooltipText = tip;
+        }
+
+        protected override void OnMouseLeft(Blish_HUD.Input.MouseEventArgs e)
+        {
+            base.OnMouseLeft(e);
+            this.BasicTooltipText = null;
         }
 
         protected override void OnLeftMouseButtonReleased(Blish_HUD.Input.MouseEventArgs e)
@@ -1677,7 +1713,7 @@ namespace Wisp.UserInterface.Windows
                 return;
             }
 
-            this.headingPanel.Location = new Point(2, 1);
+            this.headingPanel.Location = new Point(2, WindowTopLayout.TargetListHeadingY);
             this.headingPanel.Width = Math.Max(this.ContentRegion.Width - 4, 60);
             this.headingPanel.Height = this.HeadingHeight;
             this.headingLabel.Font = this.HeadingFont;
@@ -1869,6 +1905,11 @@ namespace Wisp.UserInterface.Windows
 
             this.ConstructWindow(this.panelBackground, WindowChrome.CompactBackgroundRegion, WindowChrome.PanelContentRegion);
 
+            // 0.12.16: Blish puts the content region 40 px under the title bar (WindowTopLayout); move it up to just under.
+            var blishRegion = this.ContentRegion;
+            var flushed = WindowTopLayout.Flush(blishRegion.Y, blishRegion.Height);
+            this.ContentRegion = new Rectangle(blishRegion.X, flushed.Y, blishRegion.Width, flushed.Height);
+
             // ArranPell, 2026-09-13, after confirming it works well on the Wisp window (Phase 42): the same
             // drag-resize handle here. OnResized re-lays out the rows the same way a track/untrack does.
             this.CanResize = true;
@@ -1884,7 +1925,7 @@ namespace Wisp.UserInterface.Windows
                 Parent = this,
                 Width = WaypointIconSize,
                 Height = WaypointIconSize,
-                Location = new Point(this.ContentRegion.Width - 72, 4),
+                Location = ParkedChildLocation,
                 Texture = this.contentsManager.GetTexture("link.png"),
                 Visible = false,
                 BasicTooltipText = "Copy the waypoint nearest the closest objective",
@@ -1900,7 +1941,7 @@ namespace Wisp.UserInterface.Windows
                 Parent = this,
                 Width = WaypointIconSize,
                 Height = WaypointIconSize,
-                Location = new Point(this.ContentRegion.Width - 46, 4),
+                Location = ParkedChildLocation,
                 Texture = this.contentsManager.GetTexture("achievement_icon.png"),
                 Tint = Microsoft.Xna.Framework.Color.White,
                 BasicTooltipText = "Open Wisp",
@@ -2102,10 +2143,13 @@ namespace Wisp.UserInterface.Windows
                 return;
             }
 
-            this.nearestWaypointIcon.Location = new Point(this.ContentRegion.Width - 108, -28);
-            this.openWispIcon.Location = new Point(this.ContentRegion.Width - 86, -28);
+            // 0.12.16: these three only hold the textures the window paints in the title bar (TitleBarIcons) and hit-tests
+            // itself. Blish hit-tests children by their bounds even where it clips their drawing, so they are parked above
+            // the window: at y -28 they would now cover the painted title-bar icons with the wrong click handlers.
+            this.nearestWaypointIcon.Location = ParkedChildLocation;
+            this.openWispIcon.Location = ParkedChildLocation;
             this.menuGlyph.Location = new Point(this.ContentRegion.Width - 40, 0);
-            this.overlayGlyph.Location = new Point(this.ContentRegion.Width - 64, -28);
+            this.overlayGlyph.Location = ParkedChildLocation;
 
             // Phase 35: everything below the top bar is now laid out bottom-up over what's actually
             // showing, rather than the top bar/flowPanel/summary-line's fixed three-way split -- a
