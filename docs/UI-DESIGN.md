@@ -304,8 +304,7 @@ the two places.
 ## 7. The Inspector (Phase 45) — one detail pane, not N pop-outs
 
 The Inspector replaces both `AchievementDetailsWindow` and `SubPageInformationWindow` as the default
-detail surface. It's one window, ~320 px of content wide (since 0.12.4 on the main window's panel texture, and its position saved as screen fractions by `PlacementTracker`; text size follows the "Inspector text size" setting), with its content height growing up to a
-clamp and then scrolling. It shows whatever was clicked last, either a whole achievement or one objective,
+detail surface. It's one fixed-size window, 320 x 490 px of content (since 0.12.4 on the main window's panel texture, with its position saved as screen fractions by `PlacementTracker`; text size follows the "Inspector text size" setting). Content taller than that scrolls. It shows whatever was clicked last, either a whole achievement or one objective,
 and a new click replaces it. "Close all Subpages" disappears, because nothing accumulates. It isn't inline
 expansion because a 300 px list can't hold a wiki image or three lines of notes and stay compact.
 

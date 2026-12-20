@@ -141,6 +141,8 @@ namespace Wisp.UserInterface.Windows
 
         private int S(int px) => TextSize.Scale(px, this.textStep);
 
+        private void TextSize_SettingChanged(object sender, ValueChangedEventArgs<TextSizeStep> e) => this.ApplyTextSize();
+
         private void ApplyTextSize()
         {
             var step = TextSize.Normalize(this.textSizeSetting?.Value ?? TextSize.TargetListDefault);
@@ -243,10 +245,15 @@ namespace Wisp.UserInterface.Windows
         // backdrop (opacity 0-100, default 0 = fully transparent) so the rows float over the game.
         public void ConfigureLook(SettingEntry<bool> overlay, SettingEntry<int> opacity, SettingEntry<bool> showHere, SettingEntry<bool> showDirectionArrows = null, SettingEntry<TextSizeStep> textSize = null)
         {
+            if (this.textSizeSetting != null)
+            {
+                this.textSizeSetting.SettingChanged -= this.TextSize_SettingChanged;
+            }
+
             this.textSizeSetting = textSize;
             if (textSize != null)
             {
-                textSize.SettingChanged += (s, e) => this.ApplyTextSize();
+                textSize.SettingChanged += this.TextSize_SettingChanged;
                 this.ApplyTextSize();
             }
 
@@ -578,7 +585,7 @@ namespace Wisp.UserInterface.Windows
             var nameLabel = new Label()
             {
                 Parent = row,
-                Text = StringUtils.TrimNameToWidth(achievement.Name.Trim(), nameWidth),
+                Text = StringUtils.TrimNameToWidth(achievement.Name.Trim(), nameWidth, this.BodyFont),
                 Width = nameWidth,
                 Height = this.S(16),
                 Location = new Point(4, 2),
@@ -974,7 +981,7 @@ namespace Wisp.UserInterface.Windows
             var nameLabel = new Label()
             {
                 Parent = row,
-                Text = StringUtils.TrimNameToWidth(achievement.Name.Trim(), nameWidth),
+                Text = StringUtils.TrimNameToWidth(achievement.Name.Trim(), nameWidth, this.BodyFont),
                 Width = nameWidth,
                 Height = HereRowHeight,
                 Location = new Point(4, 0),
@@ -1117,7 +1124,7 @@ namespace Wisp.UserInterface.Windows
             {
                 this.SetRowArrow(achievementId, rowControls.Row, rowControls.NextLabel, null);
                 this.SetRowGuide(achievementId, false);
-                rowControls.NextLabel.Text = StringUtils.TrimNameToWidth(hint?.Text ?? string.Empty, Math.Max(rowControls.NextLabel.Width - 10, 20));
+                rowControls.NextLabel.Text = StringUtils.TrimNameToWidth(hint?.Text ?? string.Empty, Math.Max(rowControls.NextLabel.Width - 10, 20), this.BodyFont);
                 UiStyle.ApplyShadow(rowControls.NextLabel, UiStyle.Rank);
                 rowControls.NextLabel.BasicTooltipText = hint?.Tooltip ?? hint?.Text;
             }
@@ -1127,7 +1134,7 @@ namespace Wisp.UserInterface.Windows
                 this.SetRowGuide(achievementId, top.Precision != ObjectivePrecision.Area && !this.achievementService.IsLocked(achievementId, out _));
                 var suffix = $" · {DistanceText.Format(top, player)}";
                 var nameWidth = Math.Max(rowControls.NextLabel.Width - (int)this.BodyFont.MeasureString(suffix).Width - 10, 20);
-                rowControls.NextLabel.Text = $"{StringUtils.TrimNameToWidth(top.Name, nameWidth)}{suffix}";
+                rowControls.NextLabel.Text = $"{StringUtils.TrimNameToWidth(top.Name, nameWidth, this.BodyFont)}{suffix}";
                 UiStyle.ApplyTextPrimary(rowControls.NextLabel);
                 rowControls.NextLabel.BasicTooltipText = AchievementProgress.FormatNearestText(nearest);
             }
@@ -1686,6 +1693,11 @@ namespace Wisp.UserInterface.Windows
 
         protected override void DisposeControl()
         {
+            if (this.textSizeSetting != null)
+            {
+                this.textSizeSetting.SettingChanged -= this.TextSize_SettingChanged;
+            }
+
             if (this.screenResizeHooked)
             {
                 GameService.Graphics.SpriteScreen.Resized -= this.SpriteScreen_Resized;

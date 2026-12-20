@@ -25,6 +25,8 @@ namespace Wisp.UserInterface
         private bool tracking;
         private bool hooked;
         private double clock;
+        private bool pendingApply;
+        private PlacementFractions pendingSaved = PlacementFractions.Unknown;
 
         // min/max <= 0 mean no limit. fixedSize keeps the window's current size and only places it.
         public PlacementTracker(WindowBase2 window, bool fixedSize, Point min, Point max, Action<PlacementFractions> commit)
@@ -46,14 +48,24 @@ namespace Wisp.UserInterface
 
             if (!WindowPlacement.IsUsableScreen(screen.X, screen.Y))
             {
+                // Screen not sized yet (minimised, loading): try again at the next screen resize.
+                this.pendingSaved = saved;
+                this.pendingApply = true;
+                this.Hook();
                 return;
             }
 
+            this.pendingApply = false;
             this.intent = saved.IsValid ? saved : PlacementFractions.Unknown;
             this.ApplyRect(this.Resolve(screen));
             this.debouncer.Cancel();
             this.tracking = true;
 
+            this.Hook();
+        }
+
+        private void Hook()
+        {
             if (!this.hooked)
             {
                 this.hooked = true;
@@ -106,6 +118,7 @@ namespace Wisp.UserInterface
         {
             this.Flush();
             this.tracking = false;
+            this.pendingApply = false;
 
             if (this.hooked)
             {
@@ -156,6 +169,12 @@ namespace Wisp.UserInterface
         private void SpriteScreen_Resized(object sender, ResizedEventArgs e)
         {
             var screen = e.CurrentSize;
+
+            if (this.pendingApply && WindowPlacement.IsUsableScreen(screen.X, screen.Y))
+            {
+                this.Apply(this.pendingSaved);
+                return;
+            }
 
             if (!this.tracking || !WindowPlacement.IsUsableScreen(screen.X, screen.Y))
             {

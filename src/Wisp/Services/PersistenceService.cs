@@ -131,7 +131,14 @@ namespace Wisp.Services
                 System.IO.File.GetLastWriteTimeUtc(file) > this.lastKnownFileWriteTimeUtc.Value)
             {
                 this.logger.Info($"{SAVE_FILE_NAME} changed on disk since our last save (likely an external edit) -- merging before writing.");
+                var inMemory = this.storage;
                 this.Reload();
+
+                // Window placements not yet written must survive the reload.
+                if (inMemory != null && this.storage != null)
+                {
+                    CopyWindowPlacements(inMemory, this.storage);
+                }
             }
 
             try
@@ -248,6 +255,18 @@ namespace Wisp.Services
                 current.OverviewWidthFraction = f.W;
                 current.OverviewHeightFraction = f.H;
             }
+        }
+
+        private static void CopyWindowPlacements(Storage from, Storage to)
+        {
+            to.InspectorXFraction = from.InspectorXFraction;
+            to.InspectorYFraction = from.InspectorYFraction;
+            to.InspectorWidthFraction = from.InspectorWidthFraction;
+            to.InspectorHeightFraction = from.InspectorHeightFraction;
+            to.OverviewXFraction = from.OverviewXFraction;
+            to.OverviewYFraction = from.OverviewYFraction;
+            to.OverviewWidthFraction = from.OverviewWidthFraction;
+            to.OverviewHeightFraction = from.OverviewHeightFraction;
         }
 
         public Storage Get()

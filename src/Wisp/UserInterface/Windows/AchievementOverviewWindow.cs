@@ -196,8 +196,6 @@ namespace Wisp.UserInterface.Windows
                 return;
             }
 
-            this.placement?.NoteChanged();
-
             var clamped = new Point(
                 MathHelper.Clamp(this.Size.X, MinWindowSize.X, MaxWindowSize.X),
                 MathHelper.Clamp(this.Size.Y, MinWindowSize.Y, MaxWindowSize.Y));
@@ -208,6 +206,9 @@ namespace Wisp.UserInterface.Windows
                 this.Size = clamped;
                 this.applyingSizeClamp = false;
             }
+
+            // After the clamp, so the remembered size is the one the window really has.
+            this.placement?.NoteChanged();
         }
 
         // Phase 41: window_blank.png made the base stretch invisible; this is what actually paints the

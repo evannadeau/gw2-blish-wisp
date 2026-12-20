@@ -65,6 +65,8 @@ namespace Wisp.UserInterface.Windows
         private readonly PlacementTracker placement;
         private readonly Blish_HUD.Settings.SettingEntry<TextSizeStep> textSizeSetting;
         private TextSizeStep textStep = TextSize.InspectorDefault;
+        private PlacementFractions savedPlacement = PlacementFractions.Unknown;
+        private bool placementApplied;
         private AchievementTableEntry achievement;
         private int? objectiveIndex;
         private string chipSignature = string.Empty;
@@ -139,7 +141,7 @@ namespace Wisp.UserInterface.Windows
                     placementSettled?.Invoke();
                 });
                 var saved = persistenceService.Get();
-                this.placement.Apply(new PlacementFractions(saved.InspectorXFraction, saved.InspectorYFraction, saved.InspectorWidthFraction, saved.InspectorHeightFraction));
+                this.savedPlacement = new PlacementFractions(saved.InspectorXFraction, saved.InspectorYFraction, saved.InspectorWidthFraction, saved.InspectorHeightFraction);
             }
 
             if (this.textSizeSetting != null)
@@ -188,6 +190,19 @@ namespace Wisp.UserInterface.Windows
             }
 
             base.PaintBeforeChildren(spriteBatch, bounds);
+        }
+
+        // The stored placement is applied (and tracking starts) on the first Show, after Blish has placed the
+        // window, so nothing Blish does while showing it can override the saved spot or be saved as the user's.
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+
+            if (this.placement != null && !this.placementApplied)
+            {
+                this.placementApplied = true;
+                this.placement.Apply(this.savedPlacement);
+            }
         }
 
         protected override void OnMoved(Blish_HUD.Controls.MovedEventArgs e)
