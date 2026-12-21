@@ -1,0 +1,115 @@
+# Pack items: design
+
+Status: proposed, 2026-12-20. Design only; no code lands with this doc.
+
+## Why
+
+Path packs are for when I'm stuck, not a spoiler layer I wear all the time. Today it's all or nothing:
+Hunt mode on turns on every tracked achievement's routes, and Hunt mode off also takes away the one-off
+"show me this one" click. I want everything off by default and a quick, obvious way to show one route
+when I need it.
+
+## Current behavior
+
+- **The setting.** `HuntMode`, a bool, default off (`Module.cs:125`), listed under Hunt & Esc
+  (`SettingGroups.cs:36`) and passed into `HuntService` (`DependencyInjectionContainer.cs:148`).
+- **Tracked.** With Hunt mode on, tracking an achievement enables its route (`HuntService.cs:202-213`);
+  untracking reverts it (`:215-221`); turning Hunt mode on applies every tracked id, turning it off
+  reverts everything (`:223-241`). Records persist in `Storage.HuntEnabledNamespaces` (`Storage.cs:25`).
+- **Peek.** `Peek` (`HuntService.cs:154-170`) enables a route under an in-memory record. It's reverted
+  on the next map change (`:243-254`), and tracking the same id takes the record over (`:261-276`). It's
+  offered on the Here card's Guided badge (`AchievementCard.cs:253-257`, `:279-282`), the Target List
+  menu (`AchievementTrackWindow.cs:1105-1109`) and the Inspector (`InspectorWindow.cs:1700-1711`). All
+  three are gated on `CanPeek`, which needs Hunt mode on (`HuntService.cs:50`). There's no way to hide
+  a peek again, and the badge looks the same before and after the click.
+- **Only what Wisp enabled.** `ApplyNamespaces` records a namespace only if Pathing reported it
+  inactive and Wisp flipped it (`:297`). Anything the user already had on is never recorded, so it's
+  never turned off. Reverts skip a namespace another record still needs (`:369-375`), and a failed
+  revert stays in the record and is retried (`:317-367`).
+- **Parents.** `WalkAncestors` (`:379-386`) yields the leaf, then each ancestor, and every inactive one
+  is enabled. Note the order is leaf first, not root first. Pathing's "enable all parents?" prompt
+  lives in its own menu click handler; Wisp calls `CategoryStates.SetInactive` through reflection
+  (`PathingBridge.cs:117-135`), so the prompt never fires. Enabling every ancestor is what keeps the
+  leaf visible, since Pathing hides a category when any ancestor is off.
+
+## Proposed setting
+
+`PackItems`, an enum setting (same pattern as `HereGuidanceFilter`), labelled "Pack items", replacing
+`HuntMode` in the Hunt & Esc group:
+
+| Value | Wisp does |
+|---|---|
+| **Off** (default) | Nothing on its own. A reveal click shows one route; Wisp reverts it. |
+| **Tracked** | Today's Hunt mode, plus reveal for untracked items. |
+| **Leave alone** | Never touches Pathing. No reveal controls. |
+
+`CanPeek` becomes `mode != LeaveAlone && pathingBridge.IsAvailable`. The "only what Wisp enabled" rule
+holds in every mode, so there's no separate toggle for fishing, hero points or other non-achievement
+categories: Wisp never recorded them and never touches them.
+
+Switching modes: to Off, revert the tracked records and keep reveals; to Tracked, apply every tracked
+id; to Leave alone, revert everything Wisp holds, then stop. That last revert is Wisp cleaning up its
+own changes, not touching the user's.
+
+**Migration.** On load, if `HuntMode` is true, set `PackItems = Tracked` and write `HuntMode = false`.
+That's idempotent with no marker. `HuntMode` stays defined for a release so Blish can still read it,
+but it's dropped from `SettingGroups.HuntEsc` and filtered out of the page. Hunt mode off maps to Off:
+nothing turns on without a click, so nothing changes for those users until they ask. Downgrading after
+migrating loses Hunt mode; acceptable.
+
+## Reveal UX
+
+- **Where.** The Here card's Guided badge stays the main control. Its tooltip says "Click to show this
+  route in Pathing"; once revealed, the badge reads "Showing" in a distinct color and the tooltip says
+  "Click to hide". The Target List menu item and Inspector button toggle the same way ("Show route in
+  Pathing" / "Hide route in Pathing").
+- **API.** Add `IsRevealed(id)` and `Hide(id)` to `IHuntService`; `Peek` keeps its name and becomes
+  idempotent.
+- **Reverting.** Click again to hide; changing maps hides every reveal (today's rule); completing the
+  achievement reverts it (`RevertForCompletion`, `Module.cs:643`).
+- **Tracking.** In Tracked mode, tracking a revealed id takes over its record (today's takeover), so
+  the route stays on and untracking reverts it. In Off mode, tracking doesn't touch the reveal.
+
+## Edge cases
+
+- **Pathing missing or not ready.** `CanPeek` is false, so the badge falls back to the "Pathing isn't
+  available" hint (`AchievementCard.cs:248-252`). In Tracked mode, an id tracked before Pathing was ready
+  is never applied today (`HuntService.cs:263`). Fix: the first time the bridge turns available, run
+  one apply pass over the tracked ids. Only once, so a route the user turned off in Pathing isn't
+  forced back on at every map change.
+- **Pack not loaded or partly tagged.** A route only covers what the pack tags. Namespaces Pathing
+  doesn't know read as active (`PathingBridge.cs:61-65`), so they're never flipped or recorded. The
+  existing PackNotLoaded hint stays. Wiki-only items get no reveal control (`AchievementCard.cs:215`).
+- **User toggles in Pathing while Wisp holds state.** Turning off something Wisp holds: the later
+  revert is a no-op. Turning on something Wisp didn't record: never touched. Turning on something Wisp
+  already holds: Wisp can't tell, so the revert turns it off. Known limit; documented, not fixed.
+- **Restart.** Pathing persists category state, but reveals are in memory, so a reveal open at
+  shutdown stays on forever today. Fix: persist reveals in a new `Storage.PackItemsRevealed` and revert
+  them on the first map change after load with Pathing ready. `HuntRevertOnUnload` covers both records.
+
+## Test plan
+
+There are no `HuntService` tests or fakes today. The test project links only Blish-free files
+(`Wisp.Tests.csproj:11-33`), and `HuntService` takes a Blish `SettingEntry` and `Logger`. Step one is a
+seam: pass `Func<PackItemsMode>` plus a `ModeChanged(old, new)` call from the wiring, and an
+`Action<string>` for logging. Then link `HuntService.cs`, its interfaces and `MarkerPackIndex.cs` into
+the test project and add four fakes: a Pathing bridge (inactive map, known-category set, call log,
+availability and failure switches), a pack index, a tracker and a map service.
+
+1. Off: tracking enables nothing; Peek enables leaf plus inactive ancestors; Hide reverts exactly those.
+2. Tracked: today's tracked/untracked/takeover behavior, one test each.
+3. Leave alone: no `TrySetInactive` calls from track, Peek or map change; switching to it reverts all.
+4. Already-active namespaces are never recorded or turned off, in every mode.
+5. Parents: for each leaf, the call log holds a `false` set for every ancestor that was inactive, and
+   none for an ancestor that was already active.
+6. Migration: `HuntMode` true gives Tracked and clears the bool; false gives Off; a second run is a no-op.
+7. Restart: a persisted reveal is reverted on the first map change with Pathing available.
+8. Pathing unavailable: reverts stay pending and retry; the one-time apply pass runs when it returns.
+
+## Open questions
+
+1. Should Hunt mode off migrate to Off (reveal clicks appear) or Leave alone (exactly today)?
+2. Should a reveal survive a map change, so a multi-map achievement stays shown until you hide it?
+3. Is "Showing" the right badge text once a route is revealed?
+4. Switching to Leave alone reverts what Wisp turned on (proposed). Or should it leave those on?
+5. Switching Tracked to Off hides the tracked routes right away (proposed). Or keep them until untracked?
