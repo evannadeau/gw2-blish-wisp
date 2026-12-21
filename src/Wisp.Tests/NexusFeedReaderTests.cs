@@ -129,7 +129,7 @@ namespace Wisp.Tests
         [InlineData(NexusFeedStatus.NotFound, "addon not found")]
         [InlineData(NexusFeedStatus.WrongVersion, "addon found, wrong version")]
         [InlineData(NexusFeedStatus.Stale, "addon found, no fresh data")]
-        [InlineData(NexusFeedStatus.Fresh, "addon found, data fresh")]
+        [InlineData(NexusFeedStatus.Fresh, "addon found, data fresh, units unchecked")]
         public void StatusText_IsPlain(NexusFeedStatus status, string expected)
         {
             Assert.Equal(expected, NexusFeedStatusText.For(status));

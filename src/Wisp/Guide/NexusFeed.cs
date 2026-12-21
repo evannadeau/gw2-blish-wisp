@@ -200,7 +200,7 @@ namespace Wisp.Guide
             switch (status)
             {
                 case NexusFeedStatus.Fresh:
-                    return "addon found, data fresh";
+                    return "addon found, data fresh, units unchecked";
                 case NexusFeedStatus.Stale:
                     return "addon found, no fresh data";
                 case NexusFeedStatus.WrongVersion:
@@ -211,12 +211,13 @@ namespace Wisp.Guide
         }
 
         // The setting's label, so its row says what the addon is doing right now (refreshed each time the page shows).
+        // "units unchecked": RTAPI's units and axes aren't confirmed to be Mumble's yet; NexusFeedFrame falls back if not.
         public static string SettingName(NexusFeedStatus status) => "Use Nexus addon camera data (" + For(status) + ")";
     }
 
     // Owns the view: opens it lazily, retries a missing mapping at most every RetrySeconds, drops a view that fails.
     // Never throws. Poll is cheap (two 4-byte reads and a 128-byte copy), so the wisp calls it every frame while the
-    // setting is on; nothing opens the mapping while it's off except the settings label.
+    // setting is on. While it's off only the settings label polls, and the view it opens stays open (read-only, harmless).
     public sealed class NexusFeedReader : IDisposable
     {
         public const double RetrySeconds = 2.0;
