@@ -1,6 +1,6 @@
 # Versioning
 
-Wisp uses `MAJOR.MINOR.PATCH`, set in `src/Wisp/manifest.json` and `src/Wisp/Wisp.csproj`, and the same number heads the
+Wisp uses `MAJOR.MINOR.PATCH`, set in `src/Wisp/manifest.json`, and the same number heads the
 CHANGELOG entry. It's a 0.x module, so there is no 1.0 yet; 1.0 means the Blish module catalogue release.
 
 ## Rules
