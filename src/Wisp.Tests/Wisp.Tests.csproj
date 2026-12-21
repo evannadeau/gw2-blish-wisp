@@ -29,6 +29,7 @@
     <Compile Include="..\Wisp\Services\HereStatusText.cs" Link="HereStatusText.cs" />
     <Compile Include="..\Wisp\Services\HeadingBarLayout.cs" Link="HeadingBarLayout.cs" />
     <Compile Include="..\Wisp\Services\MainWindowTabs.cs" Link="MainWindowTabs.cs" />
+    <Compile Include="..\Wisp\Services\ModuleSettingsButtons.cs" Link="ModuleSettingsButtons.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />

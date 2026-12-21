@@ -355,13 +355,34 @@ namespace Wisp
         }
 
         // Blish's Manage Modules > Wisp > Module Settings: icon buttons that open our windows, like Pathing's.
+        // 0.12.22: three buttons (ModuleSettingsButtons): Settings, Story, Here. The Target List and All achievements stay
+        // reachable from the corner icon, its menu, the keybinds and the Wisp window.
         public override IView GetSettingsView()
         {
-            return new ModuleSettingsPanelView(
-                ("Open Settings", Blish_HUD.Content.AsyncTexture2D.FromAssetId(156027), () => this.overviewWindow?.ShowSettingsTab()),
-                ("Open Wisp", Blish_HUD.Content.AsyncTexture2D.FromAssetId(157123), () => { this.OpenOverview(); this.overviewWindow?.ShowHereTab(); }),
-                ("All Achievements", this.ContentsManager.GetTexture("achievement_tab_icon.png"), () => { this.OpenOverview(); this.overviewWindow?.ShowAchievementsTab(); }),
-                ("Open Target List", this.ContentsManager.GetTexture("track_enabled.png"), () => this.ToggleTrackWindow()));
+            return new ModuleSettingsPanelView(ModuleSettingsButtons.All
+                .Select(b => (b.Label, this.SettingsPanelIcon(b.Tab), (Action)(() => this.OpenOverviewTab(b.Tab))))
+                .ToArray());
+        }
+
+        // The same icon as the tab's own in the Wisp window sidebar; Settings keeps the panel's original icon.
+        private Blish_HUD.Content.AsyncTexture2D SettingsPanelIcon(string tab)
+        {
+            switch (tab)
+            {
+                case MainWindowTabs.Story: return this.ContentsManager.GetTexture("story_tab_icon.png");
+                case MainWindowTabs.Here: return Blish_HUD.Content.AsyncTexture2D.FromAssetId(157123);
+                default: return Blish_HUD.Content.AsyncTexture2D.FromAssetId(156027);
+            }
+        }
+
+        private void OpenOverviewTab(string tab)
+        {
+            switch (tab)
+            {
+                case MainWindowTabs.Story: this.overviewWindow?.ShowStoryTab(); break;
+                case MainWindowTabs.Here: this.overviewWindow?.ShowHereTab(); break;
+                default: this.overviewWindow?.ShowSettingsTab(); break;
+            }
         }
 
         private void OpenOverview()

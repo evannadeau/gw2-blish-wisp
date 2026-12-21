@@ -127,7 +127,7 @@ namespace Wisp.UserInterface.Windows
         private readonly Tab hereTabRef;
         private readonly Tab storyTabRef;
 
-        // Opened from Blish's Module Settings panel ("Open Settings").
+        // ShowSettingsTab, ShowStoryTab and ShowHereTab back Blish's Module Settings panel (ModuleSettingsButtons).
         public void ShowAchievementsTab() { this.SelectedTab = this.achievementsTabRef; this.Show(); this.BringWindowToFront(); }
 
         public void ShowStoryTab() { this.SelectedTab = this.storyTabRef; this.Show(); this.BringWindowToFront(); }

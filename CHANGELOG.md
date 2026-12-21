@@ -2,6 +2,12 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.12.22: Module Settings opens Story and Here (2026-12-20)
+
+- **Changed:** Blish HUD's Manage Modules > Wisp > Module Settings panel has three buttons: Open Settings, Open Story
+  and Open Here, each opening the Wisp window on that tab. Open Wisp, All Achievements and Open Target List are gone from
+  the panel; the corner icon, its right-click menu and the keybinds still open the Wisp window and the Target List.
+
 ## Wisp 0.12.21: one heading box (2026-12-20)
 
 - **Fixed:** the heading box on each Wisp window tab showed a hard-edged dark box inside the title-bar art. The art's
