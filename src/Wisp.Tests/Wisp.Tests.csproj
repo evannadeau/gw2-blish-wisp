@@ -13,6 +13,7 @@
     <Compile Include="..\Wisp\Guide\PlayerMotion.cs" Link="PlayerMotion.cs" />
     <Compile Include="..\Wisp\Guide\PositionSource.cs" Link="PositionSource.cs" />
     <Compile Include="..\Wisp\Guide\CameraRelativeSmoother.cs" Link="CameraRelativeSmoother.cs" />
+    <Compile Include="..\Wisp\Guide\NexusFeed.cs" Link="NexusFeed.cs" />
     <Compile Include="..\Wisp\Guide\ScreenWispMath.cs" Link="ScreenWispMath.cs" />
     <Compile Include="..\Wisp\Services\WindowPlacement.cs" Link="WindowPlacement.cs" />
     <Compile Include="..\Wisp\Services\TextSize.cs" Link="TextSize.cs" />
