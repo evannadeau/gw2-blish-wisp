@@ -9,7 +9,7 @@ namespace Wisp.Tests
         [Fact]
         public void KeysAreUniqueAndNonEmpty()
         {
-            Assert.Equal(19, WindowSettingKeys.All.Length);   // 0.12.17: + ShowDirectionArrows
+            Assert.Equal(21, WindowSettingKeys.All.Length);   // 0.14.0: - ShowDirectionArrows, + 2 guide heading switches + ShowInspectorArrow
             Assert.Equal(WindowSettingKeys.All.Length, WindowSettingKeys.All.Distinct().Count());
             Assert.All(WindowSettingKeys.All, k => Assert.False(string.IsNullOrWhiteSpace(k)));
         }
@@ -26,9 +26,15 @@ namespace Wisp.Tests
             var other = new[] { "ShowCornerIcon", "EscClosesOverview", "HuntMode", "LimitAchievements", "HereCap", "StorySort", "HereToast" };
             Assert.All(other, k => Assert.False(WindowSettingKeys.IsWindow(k)));
             Assert.True(WindowSettingKeys.IsWindow("InspectorTextSize"));
-            // 0.12.17: the arrows master switch is first in the Target List group, ahead of the list-row switches.
-            Assert.Equal("ShowDirectionArrows", WindowSettingKeys.TargetList[0]);
-            Assert.True(System.Array.IndexOf(WindowSettingKeys.TargetList, "ShowDirectionArrows") < System.Array.IndexOf(WindowSettingKeys.TargetList, "ShowArrowOnListItems"));
+            // 0.14.0: the old master arrows switch is gone; the heading's two switches sit directly under the heading switch.
+            Assert.False(WindowSettingKeys.IsWindow("ShowDirectionArrows"));
+            var t = WindowSettingKeys.TargetList;
+            var heading = System.Array.IndexOf(t, "TargetListGuideHeading");
+            Assert.Equal("ShowArrowOnGuideHeading", t[heading + 1]);
+            Assert.Equal("ShowDistanceOnGuideHeading", t[heading + 2]);
+            Assert.Contains("ShowArrowOnListItems", t);
+            Assert.Contains("ShowDistance", t);
+            Assert.Contains("ShowInspectorArrow", WindowSettingKeys.Inspector);
             Assert.False(WindowSettingKeys.IsWindow(null));
         }
 

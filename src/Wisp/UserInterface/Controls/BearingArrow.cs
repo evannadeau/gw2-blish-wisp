@@ -19,10 +19,6 @@ namespace Wisp.UserInterface.Controls
     {
         public const int Side = 14;
 
-        // The "Show direction arrows" setting, mirrored here so the Inspector and the cards need no setting
-        // plumbing. The Target List also keeps its own reference to the setting.
-        public static bool Enabled { get; set; } = true;
-
         private const float Thickness = 2f;
         private const float HeadAngle = 0.55f;
 
@@ -54,7 +50,7 @@ namespace Wisp.UserInterface.Controls
 
         protected override void Paint(SpriteBatch spriteBatch, Rectangle bounds)
         {
-            if (!Enabled || !this.hasTarget || !GameService.Gw2Mumble.IsAvailable)
+            if (!this.hasTarget || !GameService.Gw2Mumble.IsAvailable)
             {
                 return;
             }

@@ -61,7 +61,9 @@ namespace Wisp
         private SettingEntry<Wisp.Services.WindowHeightMode> targetListHeightMode;
         private SettingEntry<Wisp.Services.WindowHeightMode> inspectorHeightMode;
         private SettingEntry<bool> hereInTargetList;
-        private SettingEntry<bool> showDirectionArrows;
+        private SettingEntry<bool> showArrowOnGuideHeading;
+        private SettingEntry<bool> showDistanceOnGuideHeading;
+        private SettingEntry<bool> showInspectorArrow;
         private SettingEntry<bool> showDistance;
         private SettingEntry<bool> showArrowOnListItems;
         private SettingEntry<Wisp.Services.TargetListRowLayout> targetListRowLayout;
@@ -178,6 +180,7 @@ namespace Wisp
             this.targetListHideInCombat = settings.DefineSetting("TargetListHideInCombat", false, () => "Hide the Target List in combat", () => "Hide the Target List while in combat and bring it back afterwards.");
 
             this.inspectorHideInCombat = settings.DefineSetting("InspectorHideInCombat", false, () => "Hide the Inspector in combat", () => "Hide the Inspector (the main one and any pinned ones) while in combat and bring back the ones it hid afterwards. A window you close yourself stays closed.");
+            this.showInspectorArrow = settings.DefineSetting("ShowInspectorArrow", true, () => "Show arrow on the Next line", () => "Show a small arrow at the left of the Inspector's Next line, pointing the way to the nearest objective, relative to where your camera looks. It turns smoothly with the camera, becomes a dot within 3 m, and is dimmer for wiki-sourced positions. Areas (no exact spot) get no arrow. Turn off to leave it out.");
 
             this.targetListBackground = settings.DefineSetting("TargetListBackground", Wisp.Services.WindowBackgroundStyle.Textured, () => "Target List background", () => "Textured = the game's panel texture, like the main Wisp window. Black = the flat black body. Overlay mode hides both. Applies at once.");
 
@@ -195,20 +198,17 @@ namespace Wisp
             this.hereInTargetList = settings.DefineSetting("HereInTargetList", true, () => "Show Here in the Target List", () => "Show the Here section at the bottom of the Target List. Turn off to keep it out of the way; Here is still in the main window's Here tab.");
 
 
-            this.showDirectionArrows = settings.DefineSetting("ShowDirectionArrows", true, () => "Show direction arrows (guide heading, list, Inspector)", () => "Show a small arrow (the Target List's guide heading and rows, the Inspector) pointing the way to the nearest objective, relative to where your camera looks. It turns smoothly with the camera, becomes a dot within 3 m, and is dimmer for wiki-sourced positions, which are only good to the ground plane. Areas (no exact spot) get no arrow.");
-
-            BearingArrow.Enabled = this.showDirectionArrows.Value;
-            this.showDirectionArrows.SettingChanged += (s, e) => BearingArrow.Enabled = this.showDirectionArrows.Value;
-
-            // 0.12.15: list-rows-only. The guide heading always shows its arrow and distance. (Key kept so the stored value stays.)
-            this.showArrowOnListItems = settings.DefineSetting("ShowArrowOnListItems", true, () => "Show arrow on list items", () => "Show the small direction arrow on each Target List row. Turn off to leave it out (the row's name then starts at the left edge). The guide heading keeps its arrow, and \"Show direction arrows\" still switches arrows off everywhere.");
-            this.showDistance = settings.DefineSetting("ShowDistance", true, () => "Show distance on list items", () => "Show how far the nearest objective is (for example 233 m) on each Target List row. Turn off to hide the number on the rows. The guide heading always shows its distance. The Inspector's Next line and the Here cards keep their own wording.");
+            // 0.12.15: list-rows-only (the guide heading has its own two switches since 0.14.0). Key kept so the stored value stays.
+            this.showArrowOnListItems = settings.DefineSetting("ShowArrowOnListItems", true, () => "Show arrow on list items", () => "Show the small direction arrow on each Target List row. Turn off to leave it out (the row's name then starts at the left edge). The guide heading has its own arrow switch.");
+            this.showDistance = settings.DefineSetting("ShowDistance", true, () => "Show distance on list items", () => "Show how far the nearest objective is (for example 233 m) on each Target List row. Turn off to hide the number on the rows. The guide heading has its own distance switch. The Inspector's Next line and the Here cards keep their own wording.");
             this.targetListRowLayout = settings.DefineSetting("TargetListRowLayout", Wisp.Services.TargetListRowLayout.SingleLine, () => "Target List row layout", () => "Single line = each target is one line: arrow, name, distance, then the count, the eye and the wisp icon on the right; the name takes the leftover width. Two lines = the name on the first line, and the arrow, objective, distance, count, eye and wisp icon on the second.");
             this.targetListGuideHeading = settings.DefineSetting("TargetListGuideHeading", true, () => "Show guide heading in the Target List", () => "A highlighted strip under the Target List's title bar that says what the wisp is guiding you to right now (the nearest objective, or the one a row's wisp icon pinned). It takes no space while nothing is being guided to.");
+            this.showArrowOnGuideHeading = settings.DefineSetting("ShowArrowOnGuideHeading", true, () => "Show arrow on guide heading", () => "Show the small direction arrow at the left of the Target List's guide heading, pointing the way to the objective the wisp is guiding you to, relative to where your camera looks. It turns smoothly with the camera, becomes a dot within 3 m, and is dimmer for wiki-sourced positions, which are only good to the ground plane. Areas (no exact spot) get no arrow. Turn off to leave it out.");
+            this.showDistanceOnGuideHeading = settings.DefineSetting("ShowDistanceOnGuideHeading", true, () => "Show distance on guide heading", () => "Show how far the objective is (for example 233 m) at the end of the Target List's guide heading. Turn off to hide the number.");
 
             this.guideToNearest = settings.DefineSetting("GuideToNearest", false, () => "Guide to nearest objective", () => "Wisp guides to the nearest tracked objective. A small blue wisp floats ahead of you in the world and leads the way to the nearest remaining objective across everything you track (locked items and objectives with no exact spot are skipped). Off by default. A Target List row's wisp icon overrides this while it is on.");
 
-            this.guideHideInCombat = settings.DefineSetting("GuideHideInCombat", false, () => "Hide the guide wisp in combat", () => "Hide the guide wisp (the world wisp and the screen wisp) while in combat and bring it back afterwards, still leading to the same target. The direction arrows in the Target List, Inspector and Here cards are not part of the wisp and are not hidden; they follow \"Show direction arrows\".");
+            this.guideHideInCombat = settings.DefineSetting("GuideHideInCombat", false, () => "Hide the guide wisp in combat", () => "Hide the guide wisp (the world wisp and the screen wisp) while in combat and bring it back afterwards, still leading to the same target. The direction arrows in the Target List, Inspector and Here cards are not part of the wisp and are not hidden; they follow their own arrow settings.");
 
             this.useNexusFeed = settings.DefineSetting("UseNexusFeed", false, () => Wisp.Guide.NexusFeedStatusText.SettingName(this.ProbeNexusFeed()), () => "Experimental, off by default. With Wisp's Nexus addon and RTAPI installed in the game, the world wisp uses the game's own per-frame character and camera position instead of Mumble's, so it doesn't need smoothing. When the addon isn't there, isn't sending, or sends something that doesn't match Mumble, Wisp quietly uses Mumble as before. The status in brackets is from when this page opened. World style only.");
 
@@ -276,6 +276,7 @@ namespace Wisp
                 this.dependencyInjectionContainer.InspectorBackground = this.inspectorBackground;
                 this.dependencyInjectionContainer.InspectorHeightMode = this.inspectorHeightMode;
                 this.dependencyInjectionContainer.InspectorHideInCombat = this.inspectorHideInCombat;
+                this.dependencyInjectionContainer.InspectorArrow = this.showInspectorArrow;
                 await this.dependencyInjectionContainer.InitializeAsync(this.limitAchievements, this.packItems, this.hereGuidanceFilter, this.hereCap, token);
 
                 // 0.12.10: rank the closest-to-done list in the background as soon as the account's progress is in, so the tab
@@ -367,7 +368,7 @@ namespace Wisp
                 this.window.PathingHideService = this.dependencyInjectionContainer.PathingHideService;
                 this.window.OpenAll = () => { this.OpenOverview(); this.overviewWindow?.ShowAchievementsTab(); };
                 this.window.OpenNearby = () => { this.OpenOverview(); this.overviewWindow?.ShowHereTab(); };
-                this.window.ConfigureLook(this.targetListOverlay, this.targetListOverlayOpacity, this.hereInTargetList, this.showDirectionArrows, this.targetListTextSize, this.targetListBackground, this.targetListHeightMode, this.showDistance, this.targetListGuideHeading, this.guideToNearest, this.targetListRowLayout, this.showArrowOnListItems);
+                this.window.ConfigureLook(this.targetListOverlay, this.targetListOverlayOpacity, this.hereInTargetList, this.targetListTextSize, this.targetListBackground, this.targetListHeightMode, this.showDistance, this.targetListGuideHeading, this.guideToNearest, this.targetListRowLayout, this.showArrowOnListItems, this.showArrowOnGuideHeading, this.showDistanceOnGuideHeading);
 
                 var savedWindowLocation = this.dependencyInjectionContainer.PersistenceService.Get();
 

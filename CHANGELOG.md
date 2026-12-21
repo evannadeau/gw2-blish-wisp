@@ -2,6 +2,15 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.14.0: arrow and distance switches per place (2026-12-21)
+
+- **Removed:** the blended "Show direction arrows (guide heading, list, Inspector)" setting. If you had it off, turn off
+  the arrows you don't want below; each one is now its own checkbox.
+- **New:** under "Show guide heading in the Target List", **Show arrow on guide heading** and **Show distance on guide
+  heading** (both on by default).
+- **New:** **Show arrow on the Next line** on the Inspector page of Settings (on by default).
+- "Show arrow on list items" and "Show distance on list items" are unchanged.
+
 ## Wisp 0.13.0: No Spoilers buttons for Pathing (2026-12-21)
 
 - **New:** three buttons under Pack items (Settings > Hunt & Esc), also in the Target List's window menu.
