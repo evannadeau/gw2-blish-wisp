@@ -44,55 +44,48 @@ namespace Wisp.Tests
         {
             Assert.True(HeadingBarLayout.BodyTop > HeadingBarLayout.Height);
         }
-            // 0.12.20: the band is the GW2 title-bar box (Blish's "titlebar-inactive" + "window-topright" textures), cut the
-        // way WindowBase2 shows it in a window's 40 px title bar: textures drawn at y -11, the left piece at x -2, the
-        // right cap 16 px past the edge. The textures here are made-up sizes; the real ones are read at run time.
+            // 0.12.21: the band is the left title-bar texture ("titlebar-inactive") alone, across the full width, showing the
+        // same 40 rows a window's title bar shows (drawn from y -11, x -2). 0.12.20 also drew the right cap
+        // ("window-topright"), which is the window's top-right frame corner: inside a tab it read as a second box.
+        // The texture sizes here are made up; the real ones are read at run time.
         [Fact]
         public void ArtShowsTheSameRowsAsAWindowTitleBar()
         {
-            var art = HeadingBarLayout.TitleArt(800, 1024, 64, 128, 64);
-            Assert.Equal((2, 11, art.LeftDest.W, 40), art.LeftSrc);
-            Assert.Equal((0, 11, 112, 40), art.RightSrc);
-            Assert.Equal(0, art.LeftDest.Y);
-            Assert.Equal(40, art.LeftDest.H);
-            Assert.Equal((800 - 112, 0, 112, 40), art.RightDest);
+            var art = HeadingBarLayout.TitleArt(800, 1024, 64);
+            Assert.Equal((2, 11, 800, 40), art.Src);
+            Assert.Equal((0, 0, 800, 40), art.Dest);
         }
 
         [Fact]
-        public void LeftPieceEndsWhereBlishEndsIt()
+        public void ArtFillsTheWholeBandWithNoRightCap()
         {
-            // WindowBase2: left width = min(leftW, rightCapX - 2) from x -2; right cap at barWidth - rightW + 16.
-            var art = HeadingBarLayout.TitleArt(800, 1024, 64, 128, 64);
-            var rightCapX = 800 - 128 + 16;
-            Assert.Equal((0, 0, rightCapX - 2 - 2, 40), art.LeftDest);
+            var art = HeadingBarLayout.TitleArt(1094, 1024, 64);
+            Assert.Equal(0, art.Dest.X);
+            Assert.Equal(1094, art.Dest.W);
         }
 
         [Fact]
-        public void NarrowLeftTextureIsStretchedToTheBarWidth()
+        public void NarrowTextureIsStretchedToTheBarWidth()
         {
-            // A bar wider than the left texture: the whole texture (less its 2 px) is stretched rather than leaving a gap.
-            var art = HeadingBarLayout.TitleArt(1400, 1024, 64, 128, 64);
-            Assert.Equal(1022, art.LeftSrc.W);
-            Assert.Equal(1400 - 112 - 4, art.LeftDest.W);
+            var art = HeadingBarLayout.TitleArt(1400, 1024, 64);
+            Assert.Equal(1022, art.Src.W);
+            Assert.Equal(1400, art.Dest.W);
         }
 
         [Fact]
         public void ShortTextureIsNotReadPastItsBottom()
         {
-            var art = HeadingBarLayout.TitleArt(800, 1024, 40, 128, 40);
-            Assert.Equal(29, art.LeftSrc.H);
-            Assert.Equal(29, art.LeftDest.H);
-            Assert.Equal(29, art.RightDest.H);
+            var art = HeadingBarLayout.TitleArt(800, 1024, 40);
+            Assert.Equal(29, art.Src.H);
+            Assert.Equal(29, art.Dest.H);
         }
 
         [Fact]
-        public void TinyBarDrawsNothingNegative()
+        public void ZeroWidthDrawsNothing()
         {
-            // Narrower than the right cap: the cap keeps its right end, the left piece is empty.
-            var art = HeadingBarLayout.TitleArt(50, 1024, 64, 128, 64);
-            Assert.Equal((0, 0, 50, 40), art.RightDest);
-            Assert.Equal((112 - 50, 11, 50, 40), art.RightSrc);
-            Assert.Equal(0, art.LeftDest.W);
+            var art = HeadingBarLayout.TitleArt(0, 1024, 64);
+            Assert.Equal(0, art.Dest.W);
+            Assert.Equal(0, art.Src.W);
         }
     }
 }

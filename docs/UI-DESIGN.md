@@ -489,3 +489,8 @@ edge (`HeadingBarLayout.TitleArt`, which works on the textures' run-time sizes a
 ever wider than it). Same 40 px height, title inset, button centring and body offsets as 0.12.19; the translucent band
 and the line are no longer drawn. The Wisp window's content moves to 62 px from its left edge (`WispSideInset` 15;
 rectangle 102, 71, 807, 605); at 900 px that is a 794 px grid, 766 usable, 2 px short, so the minimum width is 902.
+
+**One heading box (0.12.21).** Operator, after 0.12.20 in game: "it looks like the previous box was left in place as
+well". The second box was `window-topright`, the right cap of a window's title bar, which is the window's top-right frame
+corner (lighter, with an edge). `HeadingBar` now draws `titlebar-inactive` alone across the full width
+(`HeadingBarLayout.TitleArt(barWidth, textureWidth, textureHeight)`), same 40 rows from y 11.

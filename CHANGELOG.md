@@ -2,6 +2,12 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.12.21: one heading box (2026-12-20)
+
+- **Fixed:** the heading box on each Wisp window tab showed a second, lighter box at its right end. That was the title
+  bar's right cap, which is the window's top-right frame corner; the heading now uses the title-bar art alone, across
+  the full width.
+
 ## Wisp 0.12.20: title-bar heading boxes, 62 px left padding (2026-12-20)
 
 - **Changed:** the heading box at the top of each Wisp window tab uses the same GW2 title-bar box as the Target List and
