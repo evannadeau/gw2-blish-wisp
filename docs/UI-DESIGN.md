@@ -491,6 +491,8 @@ and the line are no longer drawn. The Wisp window's content moves to 62 px from 
 rectangle 102, 71, 807, 605); at 900 px that is a 794 px grid, 766 usable, 2 px short, so the minimum width is 902.
 
 **One heading box (0.12.21).** Operator, after 0.12.20 in game: "it looks like the previous box was left in place as
-well". The second box was `window-topright`, the right cap of a window's title bar, which is the window's top-right frame
-corner (lighter, with an edge). `HeadingBar` now draws `titlebar-inactive` alone across the full width
-(`HeadingBarLayout.TitleArt(barWidth, textureWidth, textureHeight)`), same 40 rows from y 11.
+well", then: the ragged edges and the bit at the far right are the art and stay; the extra box is "the darker area on the
+left and the hard end near the right". `titlebar-inactive` (1024 x 64) is dark on the left and fades out over its right
+third; 0.12.20 cut it off where the cap starts, as `WindowBase2` does, which at a tab's width ends it while still dark.
+`HeadingBarLayout.TitleArt` now scales it whole into the space left of the `window-topright` cap, with no seam, so it
+fades into the cap.

@@ -9,15 +9,17 @@ namespace Wisp.UserInterface.Controls
     // 0.12.19: the heading box at the top of each Wisp window tab, the width of the tab, the title inset on the left.
     // 0.12.20: drawn with the GW2 title-bar art the Target List and the Inspector show in their title bar (Blish's own
     // "titlebar-inactive" and "window-topright" textures, cut the way WindowBase2 cuts them; HeadingBarLayout.TitleArt).
-    // 0.12.21: the left texture only, across the full width; the right cap is the window's frame corner and read as a
-    // second box in a tab.
+    // 0.12.21: the left texture is scaled whole into the space left of the cap instead of cut off, so it fades out into
+    // the cap rather than ending in a hard-edged dark box.
     // Numbers in Services/HeadingBarLayout. The title is a Label so a tab can still trim it and give it a tooltip (Here,
     // Story); a tab's own buttons sit over the band's right end as siblings added after it (later siblings take the mouse
     // first in Blish's Container), with RightReserve keeping the title clear of them.
     public class HeadingBar : Container
     {
-        // Blish's own title-bar texture, the inactive (not hovered) one WindowBase2 paints on the left.
-        private static readonly Texture2D Art = GameService.Content.GetTexture("titlebar-inactive");
+        // Blish's own title-bar textures, the inactive (not hovered) pair WindowBase2 paints.
+        private static readonly Texture2D ArtLeft = GameService.Content.GetTexture("titlebar-inactive");
+
+        private static readonly Texture2D ArtRight = GameService.Content.GetTexture("window-topright");
 
         private int rightReserve;
 
@@ -73,13 +75,14 @@ namespace Wisp.UserInterface.Controls
 
         public override void PaintBeforeChildren(SpriteBatch spriteBatch, Rectangle bounds)
         {
-            if (Art is null)
+            if (ArtLeft is null || ArtRight is null)
             {
                 return;
             }
 
-            var art = HeadingBarLayout.TitleArt(this.Width, Art.Width, Art.Height);
-            Draw(spriteBatch, Art, art.Src, art.Dest);
+            var art = HeadingBarLayout.TitleArt(this.Width, ArtLeft.Width, ArtLeft.Height, ArtRight.Width, ArtRight.Height);
+            Draw(spriteBatch, ArtLeft, art.LeftSrc, art.LeftDest);
+            Draw(spriteBatch, ArtRight, art.RightSrc, art.RightDest);
         }
 
         private void Draw(SpriteBatch spriteBatch, Texture2D texture, (int X, int Y, int W, int H) src, (int X, int Y, int W, int H) dest)

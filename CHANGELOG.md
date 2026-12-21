@@ -4,9 +4,9 @@ Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
 ## Wisp 0.12.21: one heading box (2026-12-20)
 
-- **Fixed:** the heading box on each Wisp window tab showed a second, lighter box at its right end. That was the title
-  bar's right cap, which is the window's top-right frame corner; the heading now uses the title-bar art alone, across
-  the full width.
+- **Fixed:** the heading box on each Wisp window tab showed a hard-edged dark box inside the title-bar art. The art's
+  left part was cut off where the right cap starts, while still dark; it is now scaled to fit, so it fades out into the
+  cap. The ragged edges and the right cap stay.
 
 ## Wisp 0.12.20: title-bar heading boxes, 62 px left padding (2026-12-20)
 

@@ -31,23 +31,39 @@ namespace Wisp.Services
         // the title and the centred controls 1 px off the band's bottom, as in 0.12.19.
         public static (int Y, int Height) Line => (Height - LineThickness, LineThickness);
 
-        // 0.12.20: Blish 1.0.0's WindowBase2 draws a window's 40 px title bar from "titlebar-inactive" (left, from x -2)
-        // and "window-topright" (right cap, 16 px past the edge), both from y -11 (decompiled, RecalculateLayout).
-        // 0.12.21: operator, after 0.12.20 in game, "it looks like the previous box was left in place as well": the right
-        // cap is the window's top-right frame corner, lighter and edged, so inside a tab it read as a second box at the
-        // band's right end. The band is now the left texture alone, the same 40 rows, across the full width.
+        // 0.12.20: Blish 1.0.0's WindowBase2 draws a window's 40 px title bar from "titlebar-inactive" (left, from x -2,
+        // cut off 2 px short of the cap) and "window-topright" (right cap, 16 px past the edge), both from y -11
+        // (decompiled, RecalculateLayout). 0.12.21: operator, after 0.12.20 in game, "it looks like the previous box was
+        // left in place as well": the ragged edges and the cap are right, the extra box is "the darker area on the left
+        // and the hard end near the right". titlebar-inactive (1024 x 64) is dark on the left and fades out over its right
+        // third; cut off at a tab's width it ends while still dark, a hard-edged dark box. It is now scaled whole into the
+        // space left of the cap, so it fades out into the cap the way the art is drawn.
         public const int ArtTopOffset = 11;
         public const int ArtLeftOffset = 2;
+        public const int ArtRightOverhang = 16;
 
-        // Source and destination rectangles (x, y, w, h) for the left title-bar texture in a band barWidth wide, its
-        // size read at run time. Stretched when the band is wider than the texture.
-        public static ((int X, int Y, int W, int H) Src, (int X, int Y, int W, int H) Dest)
-            TitleArt(int barWidth, int textureWidth, int textureHeight)
+        // Source and destination rectangles (x, y, w, h) for the two textures in a band barWidth wide, the textures'
+        // sizes read at run time.
+        public static ((int X, int Y, int W, int H) LeftSrc, (int X, int Y, int W, int H) LeftDest,
+            (int X, int Y, int W, int H) RightSrc, (int X, int Y, int W, int H) RightDest)
+            TitleArt(int barWidth, int leftWidth, int leftHeight, int rightWidth, int rightHeight)
         {
             barWidth = Math.Max(barWidth, 0);
-            var h = Clamp(textureHeight - ArtTopOffset, 0, Height);
-            var srcW = Math.Min(barWidth, Math.Max(textureWidth - ArtLeftOffset, 0));
-            return ((ArtLeftOffset, ArtTopOffset, srcW, h), (0, 0, barWidth, h));
+
+            var leftH = Clamp(leftHeight - ArtTopOffset, 0, Height);
+            var rightH = Clamp(rightHeight - ArtTopOffset, 0, Height);
+
+            // The right cap's part inside the band, its right end kept when the band is narrower than it.
+            var capShown = Math.Max(rightWidth - ArtRightOverhang, 0);
+            var capW = Math.Min(capShown, barWidth);
+            var rightSrc = (capShown - capW, ArtTopOffset, capW, rightH);
+            var rightDest = (barWidth - capW, 0, capW, rightH);
+
+            // The left texture, whole (less WindowBase2's 2 px), scaled into everything left of the cap.
+            var leftSrc = (ArtLeftOffset, ArtTopOffset, Math.Max(leftWidth - ArtLeftOffset, 0), leftH);
+            var leftDest = (0, 0, barWidth - capW, leftH);
+
+            return (leftSrc, leftDest, rightSrc, rightDest);
         }
 
         private static int Clamp(int value, int min, int max) => Math.Min(Math.Max(value, min), max);
