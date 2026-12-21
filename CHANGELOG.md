@@ -2,6 +2,21 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.13.0: No Spoilers buttons for Pathing (2026-12-21)
+
+- **New:** three buttons under Pack items (Settings > Hunt & Esc), also in the Target List's window menu.
+  **Hide all** turns off every Pathing category. **Hide story items** turns off only story categories: story folders
+  and Story Journal achievements (Living World map achievements count; mastery insights don't). **Restore** turns back
+  on what was on before, and never turns anything off. Packs stay loaded, so Show route in Pathing and Tracked still
+  turn single routes on.
+- Before hiding, Wisp saves what was on to `wisp/pathing_snapshot.json`, so Restore works across restarts. Open
+  reveals and tracked routes stay on after a hide. The buttons are greyed out while Pathing is loading and while Pack
+  items is Leave alone; a short line says what happened ("Hid 2,638 items").
+- **Changed:** switching Pack items to Leave alone now also restores what the buttons hid. Nothing happens to Pathing
+  until you press a button.
+- **Changed:** when Wisp shows a route, it reads each Pathing category's own on/off state instead of the inherited one.
+  A category you had on under a folder you'd turned off is no longer turned off when the route is hidden again.
+
 ## Wisp 0.12.29: shorter Pack items tooltip (2026-12-21)
 
 - **Changed:** the tooltip on the Pack items dropdown is now four short lines saying what Off, Tracked and Leave alone

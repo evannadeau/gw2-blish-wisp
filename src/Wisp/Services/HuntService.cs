@@ -313,6 +313,91 @@ namespace Wisp.Services
             });
         }
 
+        public IReadOnlyCollection<string> HeldNamespaces
+        {
+            get
+            {
+                lock (this.stateLock)
+                {
+                    return new HashSet<string>(
+                        this.enabledNamespacesByAchievementId.Values.Concat(this.peekNamespacesByAchievementId.Values).SelectMany(v => v),
+                        StringComparer.OrdinalIgnoreCase);
+                }
+            }
+        }
+
+        // 0.13.0 (docs/NO-SPOILERS-DESIGN.md): a hide pass just turned every category in its scope off, Wisp's routes
+        // included. Turn open reveals and, in Tracked mode, tracked routes back on. What this turns on joins the record,
+        // so hiding the route later turns it off again (the snapshot has it as "was off" or Restore drops it).
+        public void ReapplyAfterHide()
+        {
+            if (!this.pathingBridge.IsAvailable || this.mode() == PackItemsMode.LeaveAlone)
+            {
+                return;
+            }
+
+            this.Locked(() =>
+            {
+                foreach (var id in this.peekNamespacesByAchievementId.Keys.ToList())
+                {
+                    if (!this.pendingHides.Contains(id))
+                    {
+                        this.peekNamespacesByAchievementId[id] = this.peekNamespacesByAchievementId[id].Concat(this.EnableRoute(id)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                    }
+                }
+
+                if (this.mode() != PackItemsMode.Tracked)
+                {
+                    return;
+                }
+
+                foreach (var id in this.achievementTrackerService.ActiveAchievements.ToList())
+                {
+                    if (this.peekNamespacesByAchievementId.ContainsKey(id))
+                    {
+                        continue;
+                    }
+
+                    var flipped = this.EnableRoute(id);
+                    if (flipped.Count == 0)
+                    {
+                        continue;
+                    }
+
+                    this.enabledNamespacesByAchievementId[id] = this.enabledNamespacesByAchievementId.TryGetValue(id, out var held)
+                        ? held.Concat(flipped).Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+                        : flipped;
+                }
+            });
+        }
+
+        public void DropFromRecords(ICollection<string> namespaces)
+        {
+            if (namespaces is null || namespaces.Count == 0)
+            {
+                return;
+            }
+
+            var drop = new HashSet<string>(namespaces, StringComparer.OrdinalIgnoreCase);
+
+            this.Locked(() =>
+            {
+                foreach (var dict in new[] { this.enabledNamespacesByAchievementId, this.peekNamespacesByAchievementId })
+                {
+                    foreach (var id in dict.Keys.ToList())
+                    {
+                        dict[id] = dict[id].Where(ns => !drop.Contains(ns)).ToList();
+
+                        // An empty tracked record means nothing to revert; an empty reveal still reads as revealed.
+                        if (dict == this.enabledNamespacesByAchievementId && dict[id].Count == 0)
+                        {
+                            _ = dict.Remove(id);
+                        }
+                    }
+                }
+            });
+        }
+
         private void RevertAll()
         {
             foreach (var id in this.enabledNamespacesByAchievementId.Keys.ToList())
@@ -439,7 +524,11 @@ namespace Wisp.Services
                         continue;
                     }
 
-                    if (this.pathingBridge.TryGetInactive(ns, out var inactive) && inactive && this.pathingBridge.TrySetInactive(ns, false))
+                    // 0.13.0: the category's own state, not Pathing's evaluated view. The evaluated view lags a burst
+                    // of writes (a hide pass) by up to 100 ms, and it reads a leaf as off when only its parent is, which
+                    // made Wisp record (and later turn off) a leaf the player had on. Every inactive ancestor is walked
+                    // anyway, so the raw state is enough to make the leaf visible.
+                    if (this.pathingBridge.TryGetRawInactive(ns, out var inactive) && inactive && this.pathingBridge.TrySetInactive(ns, false))
                     {
                         flipped.Add(ns);
                     }

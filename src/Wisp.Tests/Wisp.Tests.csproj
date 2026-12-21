@@ -43,6 +43,13 @@
     <Compile Include="..\Wisp\Models\Markers\MarkerPackIndex.cs" Link="MarkerPackIndex.cs" />
     <Compile Include="..\Wisp\Models\PackItemsMode.cs" Link="PackItemsMode.cs" />
     <Compile Include="..\Wisp\Services\PackItemsMigration.cs" Link="PackItemsMigration.cs" />
+    <Compile Include="..\Wisp\Models\PathingCategoryInfo.cs" Link="PathingCategoryInfo.cs" />
+    <Compile Include="..\Wisp\Services\StoryCategoryRule.cs" Link="StoryCategoryRule.cs" />
+    <Compile Include="..\Wisp\Services\PathingSnapshot.cs" Link="PathingSnapshot.cs" />
+    <Compile Include="..\Wisp\Services\ChunkedPass.cs" Link="ChunkedPass.cs" />
+    <Compile Include="..\Wisp\Services\PathingHideService.cs" Link="PathingHideService.cs" />
+    <Compile Include="..\Wisp\Interfaces\IPathingHideService.cs" Link="IPathingHideService.cs" />
+    <Compile Include="..\Wisp\Interfaces\IPathingSnapshotStore.cs" Link="IPathingSnapshotStore.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />

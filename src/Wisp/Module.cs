@@ -364,6 +364,7 @@ namespace Wisp
                     Parent = GameService.Graphics.SpriteScreen,
                 };
 
+                this.window.PathingHideService = this.dependencyInjectionContainer.PathingHideService;
                 this.window.OpenAll = () => { this.OpenOverview(); this.overviewWindow?.ShowAchievementsTab(); };
                 this.window.OpenNearby = () => { this.OpenOverview(); this.overviewWindow?.ShowHereTab(); };
                 this.window.ConfigureLook(this.targetListOverlay, this.targetListOverlayOpacity, this.hereInTargetList, this.showDirectionArrows, this.targetListTextSize, this.targetListBackground, this.targetListHeightMode, this.showDistance, this.targetListGuideHeading, this.guideToNearest, this.targetListRowLayout, this.showArrowOnListItems);
@@ -776,7 +777,8 @@ namespace Wisp
                 this.dependencyInjectionContainer.BitAlignmentService,
                 this.dependencyInjectionContainer.ObjectiveHintService,
                 this.ToggleTrackWindow,
-                this.SettingsManager.ModuleSettings)
+                this.SettingsManager.ModuleSettings,
+                this.dependencyInjectionContainer.PathingHideService)
             {
                 Parent = GameService.Graphics.SpriteScreen,
                 Location = new Point(100, 100),
@@ -820,6 +822,10 @@ namespace Wisp
         protected override void Update(GameTime gameTime)
         {
             this.dependencyInjectionContainer?.InspectorWindowManager?.Update();
+
+            // 0.13.0: one chunk of a hide or restore pass per frame, and a restore owed once Pathing is ready.
+            (this.dependencyInjectionContainer?.PathingBridge as PathingBridge)?.Update();
+            this.dependencyInjectionContainer?.PathingHideService?.Update();
             this.escapeForwardingService?.Update();
             this.guideService?.Update(gameTime);
             this.window?.ApplyCombatVisibility(this.targetListHideInCombat.Value, GameService.Gw2Mumble.PlayerCharacter.IsInCombat);
@@ -857,7 +863,11 @@ namespace Wisp
 
         /// <inheritdoc />
         private void PackItems_SettingChanged(object sender, ValueChangedEventArgs<PackItemsMode> e)
-            => this.dependencyInjectionContainer.HuntService?.ModeChanged(e.PreviousValue, e.NewValue);
+        {
+            // Hunt first: switching to Leave alone reverts Wisp's routes, then the hide service restores its snapshot.
+            this.dependencyInjectionContainer.HuntService?.ModeChanged(e.PreviousValue, e.NewValue);
+            this.dependencyInjectionContainer.PathingHideService?.ModeChanged(e.PreviousValue, e.NewValue);
+        }
 
         protected override void Unload()
         {
@@ -906,6 +916,9 @@ namespace Wisp
             }
 
             this.dependencyInjectionContainer.HuntService?.Dispose();
+
+            // A pass still running ends here; what didn't run stays in the snapshot for Restore.
+            (this.dependencyInjectionContainer.PathingBridge as PathingBridge)?.CancelPasses();
 
             // CurrentMapService subscribes to the Blish-wide static Gw2Mumble.CurrentMap.MapChanged event;
             // without unsubscribing here, that handler (and everything it closes over -- this Module

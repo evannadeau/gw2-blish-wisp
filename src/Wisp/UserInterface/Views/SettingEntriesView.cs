@@ -33,6 +33,7 @@ namespace Wisp.UserInterface.Views
 
         private readonly IReadOnlyList<SettingEntry> entries;
         private readonly Func<string, AsyncTexture2D> groupIcon;
+        private readonly Func<string, int, Control> rowAfter;
         private Panel menuPanel;
         private Menu menu;
         private SettleFlowPanel flow;
@@ -40,8 +41,11 @@ namespace Wisp.UserInterface.Views
         private string shownGroup;
 
         // groupIcon (optional): the icon a group's menu item shows, like Blish's own Settings menu.
-        public SettingEntriesView(IEnumerable<SettingEntry> entries, Func<string, AsyncTexture2D> groupIcon = null)
+        // rowAfter (optional, 0.13.0): a control to show right under a setting's row (key, width), or null. The No Spoilers
+        // buttons sit under Pack items this way.
+        public SettingEntriesView(IEnumerable<SettingEntry> entries, Func<string, AsyncTexture2D> groupIcon = null, Func<string, int, Control> rowAfter = null)
         {
+            this.rowAfter = rowAfter;
             // Same filter as Blish's own SettingsView: only settings this version defines, so stored keys no longer
             // defined (AutoSave, the 0.12.3 test settings) do not show as rows.
             this.entries = entries.Where(e => e.SessionDefined).ToList();
@@ -185,6 +189,12 @@ namespace Wisp.UserInterface.Views
                 };
 
                 container.Show(settingView);
+
+                var extra = this.rowAfter?.Invoke(entry.EntryKey, this.flow.Width - ScrollBarReserve);
+                if (extra != null)
+                {
+                    extra.Parent = this.flow;
+                }
             }
 
         }
