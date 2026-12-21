@@ -26,7 +26,6 @@ namespace Wisp.Tests
 
             Assert.Equal("Target List", SettingGroups.GroupOf("ShowArrowOnGuideHeading"));   // 0.14.0
             Assert.Equal("Target List", SettingGroups.GroupOf("ShowDistanceOnGuideHeading"));
-            Assert.Equal("Inspector", SettingGroups.GroupOf("ShowInspectorArrow"));
             Assert.Equal("Guide wisp", SettingGroups.GroupOf("GuideToNearest"));
             Assert.Equal("Target List", SettingGroups.GroupOf("ToggleTrackWindow"));
             Assert.Equal("Inspector", SettingGroups.GroupOf("InspectorHideInCombat"));

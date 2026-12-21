@@ -9,7 +9,7 @@ namespace Wisp.Tests
         [Fact]
         public void KeysAreUniqueAndNonEmpty()
         {
-            Assert.Equal(21, WindowSettingKeys.All.Length);   // 0.14.0: - ShowDirectionArrows, + 2 guide heading switches + ShowInspectorArrow
+            Assert.Equal(20, WindowSettingKeys.All.Length);   // 0.14.0: - ShowDirectionArrows, + 2 guide heading switches; 0.15.0: no Inspector arrow
             Assert.Equal(WindowSettingKeys.All.Length, WindowSettingKeys.All.Distinct().Count());
             Assert.All(WindowSettingKeys.All, k => Assert.False(string.IsNullOrWhiteSpace(k)));
         }
@@ -34,7 +34,8 @@ namespace Wisp.Tests
             Assert.Equal("ShowDistanceOnGuideHeading", t[heading + 2]);
             Assert.Contains("ShowArrowOnListItems", t);
             Assert.Contains("ShowDistance", t);
-            Assert.Contains("ShowInspectorArrow", WindowSettingKeys.Inspector);
+            Assert.DoesNotContain("ShowInspectorArrow", WindowSettingKeys.Inspector);   // 0.15.0: the Inspector has no arrow
+            Assert.False(WindowSettingKeys.IsWindow("ShowInspectorArrow"));
             Assert.False(WindowSettingKeys.IsWindow(null));
         }
 
