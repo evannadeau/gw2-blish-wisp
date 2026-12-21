@@ -177,27 +177,17 @@ namespace Wisp.Services
             var hasRoute = false;
             var hasTrail = false;
 
+            // A dismissed or gathered untagged pin is not left, so a fully cleaned trail is no route (0.12.26).
             if (this.markerPackIndexService.TryGet(achievementId, out var route))
             {
-                foreach (var objective in route.Objectives)
-                {
-                    if (objective.MapId != mapId)
-                    {
-                        continue;
-                    }
-
-                    if (objective.Bit < 0)
-                    {
-                        hasRoute = true;
-                        hasTrail |= objective.IsTrail;
-                        continue;
-                    }
-
-                    if (!this.achievementService.HasFinishedBitIndex(achievementId, objective.Bit))
-                    {
-                        remainingTagged++;
-                    }
-                }
+                var tally = RouteTally.Count(
+                    route.Objectives,
+                    mapId,
+                    bit => this.achievementService.HasFinishedBitIndex(achievementId, bit),
+                    pin => this.dismissedPinService.IsDismissed(achievementId, pin) || this.gatheredPinService.IsGathered(pin.Guid));
+                remainingTagged = tally.RemainingTagged;
+                hasRoute = tally.HasRoute;
+                hasTrail = tally.HasTrail;
             }
 
             // Tagged wins whenever anything tagged is actually left; once it's all done, an untagged

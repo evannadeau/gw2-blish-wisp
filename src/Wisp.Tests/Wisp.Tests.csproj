@@ -31,6 +31,8 @@
     <Compile Include="..\Wisp\Services\MainWindowTabs.cs" Link="MainWindowTabs.cs" />
     <Compile Include="..\Wisp\Services\ModuleSettingsButtons.cs" Link="ModuleSettingsButtons.cs" />
     <Compile Include="..\Wisp\Services\StoryPinRule.cs" Link="StoryPinRule.cs" />
+    <Compile Include="..\Wisp\Services\RouteTally.cs" Link="RouteTally.cs" />
+    <Compile Include="..\Wisp\Models\Markers\MarkerPackIndex.cs" Link="MarkerPackIndex.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
