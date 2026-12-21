@@ -1,11 +1,13 @@
-// Phase 48. Reads the two hosted wiki-data files the module already downloads and emits one small,
+// Phase 48. Reads two wiki-data files and emits one small,
 // purpose-built file -- derived_subpages.json -- carrying only what Wisp actually
 // reads out of subPages.json (70 MB): WikiLocationService's coordinates/place-names/Title, and the
 // Inspector's Description/ImageUrl for pages an achievement objective can actually link to. See
 // Phase 48 in docs/COMPLETED.md for why these fields and not others.
 //
-// Run: dotnet run --project src/DerivedSubpageGenerator -- [output-path]
-// Defaults to src/Wisp/ref/derived_subpages.json, which ships in the .bhm (Phase 48's
+// Run: dotnet run --project src/DerivedSubpageGenerator -- <subPages.json> [output-path]
+// achievement_data.json comes from our data repo (the same file the module downloads). subPages.json is
+// not hosted anywhere we control, so pass a local copy (Gw2WikiDownloader writes one).
+// The output defaults to src/Wisp/ref/derived_subpages.json, which ships in the .bhm (Phase 48's
 // embed decision, DECISIONS.md 2026-09-13/14) -- so refreshing this file means rebuilding the module,
 // not a runtime download.
 
@@ -14,8 +16,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-const string AchievementDataUrl = "https://bhm.blishhud.com/Denrage.AchievementTrackerModule/data/achievement_data.json";
-const string SubPagesUrl = "https://bhm.blishhud.com/Denrage.AchievementTrackerModule/data/subPages.json";
+const string AchievementDataUrl = "https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp-data/main/data/achievement_data.json";
 
 // WikiLocationService.cs:44 -- keep in sync; this is the module's real place-name key set, not the
 // 7-key set the first-pass measurement doc used.
@@ -26,8 +27,21 @@ var placeNameKeys = new HashSet<string>(StringComparer.Ordinal) { "Zone", "Locat
 // the module's own TODO comments confirm <b>/<small>/<big>/<h3> etc. render as plain text today).
 var visualTags = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "a", "i", "s", "img", "br" };
 
-var outputPath = args.Length > 0
-    ? args[0]
+if (args.Length < 1)
+{
+    Console.Error.WriteLine("Usage: DerivedSubpageGenerator <subPages.json> [output-path]");
+    return 1;
+}
+
+var subPagesPath = Path.GetFullPath(args[0]);
+if (!File.Exists(subPagesPath))
+{
+    Console.Error.WriteLine($"subPages.json not found: {subPagesPath}");
+    return 1;
+}
+
+var outputPath = args.Length > 1
+    ? args[1]
     : Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "Wisp", "ref", "derived_subpages.json");
 outputPath = Path.GetFullPath(outputPath);
 
@@ -37,8 +51,8 @@ Console.WriteLine($"Downloading {AchievementDataUrl} ...");
 var achievementDataBytes = await http.GetByteArrayAsync(AchievementDataUrl);
 Console.WriteLine($"  {achievementDataBytes.Length / 1024.0 / 1024.0:F1} MB");
 
-Console.WriteLine($"Downloading {SubPagesUrl} ...");
-var subPagesBytes = await http.GetByteArrayAsync(SubPagesUrl);
+Console.WriteLine($"Reading {subPagesPath} ...");
+var subPagesBytes = await File.ReadAllBytesAsync(subPagesPath);
 Console.WriteLine($"  {subPagesBytes.Length / 1024.0 / 1024.0:F1} MB");
 
 static string NormalizeLink(string link)
@@ -172,6 +186,7 @@ using (var gz = new GZipStream(gzipMs, CompressionLevel.Optimal, true))
 
 Console.WriteLine($"Wrote {outputPath}");
 Console.WriteLine($"  raw {jsonBytes.Length / 1024.0 / 1024.0:F2} MB, gzip {gzipMs.Length / 1024.0 / 1024.0:F2} MB");
+return 0;
 
 class DerivedSubpageRecord
 {

@@ -1,6 +1,6 @@
 # Changelog
 
-Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
+Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
 ## Wisp 0.12.27: the world wisp can read the Nexus addon's camera data (2026-12-21)
 

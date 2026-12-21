@@ -24,10 +24,10 @@ source that day.*
 
 ### Observability: the Sentry pass — scheduled
 
-Moved to PLAN.md as Batch I, Phase 58 (2026-09-23), triggered by `ArranPell/Quarry#5`. Two follow-ups
+Moved to PLAN.md as Batch I, Phase 58 (2026-09-23), triggered by the duplicate-ids bug (CHANGELOG 2.0.4). Two follow-ups
 turned up while doing it. Neither is scheduled yet:
 
-- **The player-achievements refresh catch is Warn for everything.** That's why Quarry#5 never reached
+- **The player-achievements refresh catch is Warn for everything.** That's why the duplicate-ids bug never reached
   Sentry: a coding error (`ArgumentException` from `ToDictionary`) was logged at the same level as a
   flaky API. Split it the way Phase 58 split the data download: Gw2Sharp's `RequestException` family and
   cancellation stay Warn, and anything else goes to Error. It needs a once-per-session flag, because the
@@ -262,13 +262,10 @@ privately since 2026-09-14. The contingency-hooks half shipped in Batch H Phase 
     quarterly) and festivals, not continuously. A monthly scheduled run plus an on-demand run after each
     release is plenty. The hosted files are `last-modified 2026-04-22`, which is what months of drift looks
     like. Add a `generated` timestamp to `version.json` so staleness is visible instead of guessed at.
-  - How: a scheduled GitHub Action in our repo runs `Gw2WikiDownloader` and commits the output to the
-    `bhud-static/<namespace>` branch, which SSRD deploys by webhook. There's no server to run. The access
-    half is in place as of 2026-09-20: the repo is public, the SSRD account exists, the webhook is
-    configured, and `bhud-static/ArranPell.Quarry` is live and serving. So access is no longer the
-    blocker. The only blocker is that the scraper can't yet produce what the module verifies against (see
-    the next point). An Action that commits to that branch would work today if it had something correct
-    to commit.
+  - How: a scheduled GitHub Action runs `Gw2WikiDownloader` and commits the output to
+    `evannadeau/gw2-blish-wisp-data`, which the module already downloads from. There's no server to run,
+    and access is in place. The only blocker is that the scraper can't yet produce what the module
+    verifies against (see the next point).
   - What the plan still has to solve, found 2026-09-13 by reading the scraper (review §4.4). It scrapes
     rendered HTML, not `api.php`. `Program.cs:21-29` requires a `cookies.txt` at startup, unguarded. The
     achievement-data and tables paths are commented out at `Program.cs:117-123`, so a run as committed
@@ -299,17 +296,11 @@ privately since 2026-09-14. The contingency-hooks half shipped in Batch H Phase 
 *Batch H (Phases 49–56) took the README, the rename, `Persistence` and the `data/` purge. The release
 build and CHANGELOG shipped with 2.0.0. The four NuGet warnings are tracked privately.*
 
-- **Other upstream PRs (optional, 2026-09-08).** The rule: tag an item `upstream-candidate` here when a fix
-  is (a) a bug his users hit too, (b) in still-shared code, and (c) one self-contained change. To port one,
-  make a fresh branch off `upstream/main` in a separate worktree, re-apply the fix against his layout and
-  build it against his project. The test is that `git diff upstream/main -- <file>` is mostly the fix
-  itself. Expect relevance to fall off as the UI diverges. The data layer stays shared longest.
-
 ## Known quirks / bugs
 
-*Open bugs live on the public tracker: `ArranPell/Quarry#3` (Target List position resets on restart) and
-`#4` (partially-tagged-pack suppression). How they got there (filed privately 2026-09-14, refiled publicly
-2026-09-20) is in COMPLETED.md. Below are quirks and known issues that aren't filed.*
+*Filed bugs live in this repo's GitHub issues. Two carried over from before Wisp and not refiled yet: the
+Target List position resetting on restart, and partially-tagged-pack suppression. Below are quirks and
+known issues that aren't filed.*
 
 - **A pack's category-level `achievementId` can put an achievement on maps it doesn't cover (2026-09-24).**
   Lady Elyssa's AP pack tags its parent `goggles` category with Dive Master (335), so every diving goggle
@@ -337,15 +328,13 @@ build and CHANGELOG shipped with 2.0.0. The four NuGet warnings are tracked priv
   delete `src/Wisp/bin` before trusting the `.bhm`.** Every Release build should start from a clean tree
   for the same reason.
 
-- **A Blish HUD engine bug (found 2026-09-15, the cold-install crash).** It's filed as a note here, not
-  tagged `upstream-candidate`: that tag is for Denrage's module, and this is the Blish HUD engine.
+- **A Blish HUD engine bug (found 2026-09-15, the cold-install crash).** It's filed as a note here.
   `Label { WrapText = true, HorizontalAlignment != Left }` overflows the stack every time Blish draws it.
   `SpriteBatchExtensions.DrawStringOnCtrl`'s per-line recursive call (Blish HUD source, commit `8aa65ba1`)
   passes `wrap` and the alignment through unchanged, against a rectangle that never shrinks, so it never
   terminates. Wisp's fix, in `AchievementTrackWindow`'s empty-state label, hard-wraps the text with a
   literal `\n` and sets `WrapText = false`. It's worth reporting against `blish-hud/Blish-HUD` at
-  some point, since any module hits it the same way. That's a different repo and maintainer from
-  Denrage's, so it doesn't fit the upstream-PR workflow above.
+  some point, since any module hits it the same way.
 
 - **The guidance badge hides a wiki tier whenever any bit on the same achievement is pack-tagged (found
   testing Phase 29, 2026-09-11).** `GetGuidance` returns `Tagged` as soon as `remainingTagged > 0` on the
@@ -375,23 +364,18 @@ build and CHANGELOG shipped with 2.0.0. The four NuGet warnings are tracked priv
 
 ## Risks
 
-- **Wiki data came from Denrage's URLs. The serving half closed 2026-09-20 (2.0.2).** The three files are
-  mirrored on our own orphan `bhud-static/ArranPell.Quarry` branch and served from
-  `https://bhm.blishhud.com/ArranPell.Quarry/data/`. `AchievementService` points there as of commit
-  `cf3bfae`. If Denrage's files were pulled from the package repo, fresh installs would still get data.
-  The full record, including the Windows/LF `.gitattributes` hazard that guards it, is ROADMAP
-  publish-gate item 6.
-  - What remains is staleness, and it's the only part of this risk left. The mirrors are byte-for-byte
-    copies of files dated `last-modified: Wed, 22 Apr 2026`, with `version.json` still at v9. That's five
+- **Wiki data hosting: the serving half is closed.** `AchievementService` downloads from our own public
+  data repo, `evannadeau/gw2-blish-wisp-data`, so fresh installs get data whatever happens upstream.
+  - What remains is staleness, and it's the only part of this risk left. The files started as
+    byte-for-byte copies of the build dated `last-modified: Wed, 22 Apr 2026`, with `version.json` still at v9. That's five
     months of drift so far, and measured 2026-09-24: 268 live achievements are missing (ROADMAP 2.1). We
     serve the files but can't regenerate them: `Gw2WikiDownloader` as
     committed can't rebuild them (the cadence entry under Performance / robustness says what it can't
     do). Nothing is broken today, and it will stay the same until someone writes the generation half.
   - The vendored-snapshot fallback is still worth having and isn't affected by this change. It covers
     offline and AV-blocked first runs, which our own hosting does nothing for. Still unscheduled.
-  - A smaller loose end: `DerivedSubpageGenerator` still reads `subPages.json` (70 MB) from Denrage's
-    namespace. It's build-time only and not mirrored on purpose. Archiving a local copy is cheap
-    insurance.
+  - A smaller loose end: `DerivedSubpageGenerator` takes `subPages.json` (70 MB) as a local file, because
+    no host we control serves it. It's build-time only. Keep an archived copy.
 
   *(Original entry 2026-09-06; updated 2026-09-08, 2026-09-09 and 2026-09-20.)*
 

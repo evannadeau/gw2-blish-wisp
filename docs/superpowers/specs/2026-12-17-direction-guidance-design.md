@@ -138,9 +138,8 @@ gets its own settings.
 
 ## Test plan
 
-The repo has no test project and no CI workflow. Propose `src/Wisp.Tests` (xUnit, net472, as Quarry's
-`Quarry.Tests` does), compiling only `DirectionMath.cs` by link, so it needs no Blish reference and runs
-with `dotnet test` on any machine. Cases: the three #8 cases (ahead, left, right), behind, all eight
+The repo has no test project and no CI workflow. Propose `src/Wisp.Tests` (xUnit, net472), compiling only
+`DirectionMath.cs` by link, so it needs no Blish reference and runs with `dotnet test` on any machine. Cases: the three #8 cases (ahead, left, right), behind, all eight
 octants including boundaries, ground-only (no height), arrived and zero-length facing, height delta sign.
 Not tested: anything touching Mumble, Controls or services; those are checked in game (precision steps 1
 to 3 above) and noted in the PR. Cost: one csproj and one solution entry; the alternative (no tests)
@@ -157,7 +156,7 @@ coordinating service and a new settings area before anyone has seen the arrow wo
 the planned in-world wisp, which would replace `ScreenGuide`.
 
 C. Take #8's code largely verbatim. Fastest to get something on screen, but drags in the free-rotating
-arrow the backlog rejected and Quarry-shaped plumbing (cache, `GuidanceService` timing) that Wisp's
+arrow the backlog rejected and #8's plumbing (cache, `GuidanceService` timing) that Wisp's
 Target List does not need, and widens the credit and review surface.
 
 ## Licence and credit
