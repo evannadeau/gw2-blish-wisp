@@ -1,4 +1,4 @@
-﻿using Blish_HUD;
+using Blish_HUD;
 using Blish_HUD.Modules.Managers;
 using Blish_HUD.Settings;
 using Wisp.Interfaces;
@@ -145,7 +145,8 @@ namespace Wisp.Services
 
             // Constructed after AchievementTrackerService (Phase 16) -- needs it, MarkerPackIndexService
             // and PathingBridge, all already available above.
-            var huntService = new HuntService(this.PathingBridge, this.MarkerPackIndexService, this.AchievementTrackerService, this.CurrentMapService, huntMode, this.logger);
+            var huntService = new HuntService(this.PathingBridge, this.MarkerPackIndexService, this.AchievementTrackerService, this.CurrentMapService, () => huntMode.Value ? PackItemsMode.Tracked : PackItemsMode.Off, m => this.logger.Debug(m), m => this.logger.Info(m));
+            huntMode.SettingChanged += (s, e) => huntService.ModeChanged(e.PreviousValue ? PackItemsMode.Tracked : PackItemsMode.Off, e.NewValue ? PackItemsMode.Tracked : PackItemsMode.Off);
             this.HuntService = huntService;
 
             this.AchievementCardFactory = new AchievementCardFactory(this.AchievementTrackerService, this.AchievementService, this.TextureService, this.HuntService, this.NearestObjectiveService, this.CurrentMapService, this.ObjectiveHintService);
@@ -173,7 +174,7 @@ namespace Wisp.Services
             _ = Task.Run(() => this.StoryService.LoadAsync(cancellationToken), cancellationToken);
 
             achievementTrackerService.Load(this.PersistenceService);
-            huntService.Load(this.PersistenceService);
+            huntService.Load(this.PersistenceService.Get().HuntEnabledNamespaces);
             hereExclusionService.Load(this.PersistenceService);
             dismissedPinService.Load(this.PersistenceService);
         }

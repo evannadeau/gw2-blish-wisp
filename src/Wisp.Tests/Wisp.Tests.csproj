@@ -31,6 +31,14 @@
     <Compile Include="..\Wisp\Services\MainWindowTabs.cs" Link="MainWindowTabs.cs" />
     <Compile Include="..\Wisp\Services\ModuleSettingsButtons.cs" Link="ModuleSettingsButtons.cs" />
     <Compile Include="..\Wisp\Services\StoryPinRule.cs" Link="StoryPinRule.cs" />
+    <Compile Include="..\Wisp\Services\HuntService.cs" Link="HuntService.cs" />
+    <Compile Include="..\Wisp\Interfaces\IHuntService.cs" Link="IHuntService.cs" />
+    <Compile Include="..\Wisp\Interfaces\IPathingBridge.cs" Link="IPathingBridge.cs" />
+    <Compile Include="..\Wisp\Interfaces\IMarkerPackIndexService.cs" Link="IMarkerPackIndexService.cs" />
+    <Compile Include="..\Wisp\Interfaces\IAchievementTrackerService.cs" Link="IAchievementTrackerService.cs" />
+    <Compile Include="..\Wisp\Interfaces\IMapChangedSource.cs" Link="IMapChangedSource.cs" />
+    <Compile Include="..\Wisp\Models\Markers\MarkerPackIndex.cs" Link="MarkerPackIndex.cs" />
+    <Compile Include="..\Wisp\Models\PackItemsMode.cs" Link="PackItemsMode.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />

@@ -1,6 +1,5 @@
-﻿using Blish_HUD;
-using Blish_HUD.Settings;
 using Wisp.Interfaces;
+using Wisp.Models;
 using Wisp.Models.Markers;
 using System;
 using System.Collections.Generic;
@@ -18,9 +17,10 @@ namespace Wisp.Services
         private readonly IPathingBridge pathingBridge;
         private readonly IMarkerPackIndexService markerPackIndexService;
         private readonly IAchievementTrackerService achievementTrackerService;
-        private readonly ICurrentMapService currentMapService;
-        private readonly SettingEntry<bool> huntMode;
-        private readonly Logger logger;
+        private readonly IMapChangedSource mapChangedSource;
+        private readonly Func<PackItemsMode> mode;
+        private readonly Action<string> logDebug;
+        private readonly Action<string> logInfo;
 
         // Both dictionaries are reached from two threads: the UI thread (track/untrack clicks, the Here
         // card's peek, the hunt-mode setting) and a threadpool continuation (OnMapChanged, which
@@ -47,30 +47,32 @@ namespace Wisp.Services
             }
         }
 
-        public bool CanPeek => this.huntMode.Value && this.pathingBridge.IsAvailable;
+        public bool CanPeek => this.mode() == PackItemsMode.Tracked && this.pathingBridge.IsAvailable;
 
-        public HuntService(IPathingBridge pathingBridge, IMarkerPackIndexService markerPackIndexService, IAchievementTrackerService achievementTrackerService, ICurrentMapService currentMapService, SettingEntry<bool> huntMode, Logger logger)
+        // 0.12.25: Blish-free so the test project can link it. The mode is read through a Func and a change is
+        // pushed in with ModeChanged by whoever owns the setting (Module); logging goes through two Actions.
+        public HuntService(IPathingBridge pathingBridge, IMarkerPackIndexService markerPackIndexService, IAchievementTrackerService achievementTrackerService, IMapChangedSource mapChangedSource, Func<PackItemsMode> mode, Action<string> logDebug, Action<string> logInfo)
         {
             this.pathingBridge = pathingBridge;
             this.markerPackIndexService = markerPackIndexService;
             this.achievementTrackerService = achievementTrackerService;
-            this.currentMapService = currentMapService;
-            this.huntMode = huntMode;
-            this.logger = logger;
+            this.mapChangedSource = mapChangedSource;
+            this.mode = mode;
+            this.logDebug = logDebug ?? (_ => { });
+            this.logInfo = logInfo ?? (_ => { });
 
             this.achievementTrackerService.AchievementTracked += this.OnAchievementTracked;
             this.achievementTrackerService.AchievementUntracked += this.OnAchievementUntracked;
-            this.currentMapService.Changed += this.OnMapChanged;
-            this.huntMode.SettingChanged += this.OnHuntModeChanged;
+            this.mapChangedSource.Changed += this.OnMapChanged;
         }
 
         // Restores the persisted bookkeeping only -- never touches Pathing here. Pathing persists its own
         // category state, so leaving routes on across a restart is the point (HuntRevertOnUnload default off).
-        public void Load(IPersistenceService persistenceService)
+        public void Load(IReadOnlyDictionary<int, List<string>> huntEnabledNamespaces)
         {
             lock (this.stateLock)
             {
-                foreach (var entry in persistenceService.Get().HuntEnabledNamespaces)
+                foreach (var entry in huntEnabledNamespaces ?? new Dictionary<int, List<string>>())
                 {
                     this.enabledNamespacesByAchievementId[entry.Key] = new List<string>(entry.Value);
                 }
@@ -94,7 +96,7 @@ namespace Wisp.Services
                 this.lastLoggedRouteStatus[achievementId] = status;
             }
 
-            this.logger.Info($"Route status for achievement {achievementId}: {status} (namespaces {namespaceCount}, readable in Pathing {readable}, present {found}).");
+            this.logInfo($"Route status for achievement {achievementId}: {status} (namespaces {namespaceCount}, readable in Pathing {readable}, present {found}).");
         }
 
         public RouteStatus GetRouteStatus(int achievementId, out string packName)
@@ -144,7 +146,7 @@ namespace Wisp.Services
             {
                 if (this.loggedUnloadedPacks.Add(packName))
                 {
-                    this.logger.Info($"Route for achievement {achievementId} is in pack \"{packName}\", which Pathing hasn't loaded.");
+                    this.logInfo($"Route for achievement {achievementId} is in pack \"{packName}\", which Pathing hasn't loaded.");
                 }
             }
 
@@ -201,7 +203,7 @@ namespace Wisp.Services
 
         private void OnAchievementTracked(int achievementId)
         {
-            if (!this.huntMode.Value)
+            if (this.mode() != PackItemsMode.Tracked)
             {
                 return;
             }
@@ -220,13 +222,13 @@ namespace Wisp.Services
             }
         }
 
-        private void OnHuntModeChanged(object sender, ValueChangedEventArgs<bool> e)
+        public void ModeChanged(PackItemsMode oldMode, PackItemsMode newMode)
         {
             lock (this.stateLock)
             {
                 this.RetryPendingReverts();
 
-                if (e.NewValue)
+                if (newMode == PackItemsMode.Tracked)
                 {
                     foreach (var id in this.achievementTrackerService.ActiveAchievements.ToList())
                     {
@@ -307,7 +309,7 @@ namespace Wisp.Services
             }
 
             target[achievementId] = flipped;
-            this.logger.Debug($"Hunt: on {achievementId} — enabled {flipped.Count} categories ({string.Join(", ", flipped.Take(3))}{(flipped.Count > 3 ? "…" : "")}).");
+            this.logDebug($"Hunt: on {achievementId} — enabled {flipped.Count} categories ({string.Join(", ", flipped.Take(3))}{(flipped.Count > 3 ? "…" : "")}).");
         }
 
         // Phase 56 (review item 8): the record used to be dropped before Pathing was asked, so an
@@ -343,7 +345,7 @@ namespace Wisp.Services
             else
             {
                 source[achievementId] = stillPending;
-                this.logger.Debug($"Hunt: {stillPending.Count} categorie(s) for {achievementId} couldn't be turned off (Pathing unavailable); will retry.");
+                this.logDebug($"Hunt: {stillPending.Count} categorie(s) for {achievementId} couldn't be turned off (Pathing unavailable); will retry.");
             }
         }
 
@@ -366,12 +368,34 @@ namespace Wisp.Services
             }
         }
 
+        // True when another record still needs ns. 0.12.25: that includes a record holding something under ns. A route
+        // enabled later finds the shared ancestor already on and doesn't record it, so reverting the first route used to
+        // hide the second. The ancestor is handed to that record instead, so it's turned off once nothing needs it.
         private bool IsNamespaceStillNeeded(string ns, int excludingAchievementId)
         {
-            bool ContainsNamespace(Dictionary<int, List<string>> dict)
-                => dict.Any(kv => kv.Key != excludingAchievementId && kv.Value.Any(x => string.Equals(x, ns, StringComparison.OrdinalIgnoreCase)));
+            bool Same(string x) => string.Equals(x, ns, StringComparison.OrdinalIgnoreCase);
+            bool Under(string x) => x.StartsWith(ns + ".", StringComparison.OrdinalIgnoreCase);
 
-            return ContainsNamespace(this.enabledNamespacesByAchievementId) || ContainsNamespace(this.peekNamespacesByAchievementId);
+            var dicts = new[] { this.enabledNamespacesByAchievementId, this.peekNamespacesByAchievementId };
+
+            if (dicts.Any(d => d.Any(kv => kv.Key != excludingAchievementId && kv.Value.Any(Same))))
+            {
+                return true;
+            }
+
+            foreach (var dict in dicts)
+            {
+                foreach (var kv in dict)
+                {
+                    if (kv.Key != excludingAchievementId && kv.Value.Any(Under))
+                    {
+                        kv.Value.Add(ns);
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
 
         // Namespace segments, "a.b.c" -> "a.b.c", "a.b", "a" -- Pathing treats a category as inactive when
@@ -389,8 +413,7 @@ namespace Wisp.Services
         {
             this.achievementTrackerService.AchievementTracked -= this.OnAchievementTracked;
             this.achievementTrackerService.AchievementUntracked -= this.OnAchievementUntracked;
-            this.currentMapService.Changed -= this.OnMapChanged;
-            this.huntMode.SettingChanged -= this.OnHuntModeChanged;
+            this.mapChangedSource.Changed -= this.OnMapChanged;
         }
     }
 }

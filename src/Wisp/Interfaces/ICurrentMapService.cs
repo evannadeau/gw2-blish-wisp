@@ -1,14 +1,12 @@
-﻿using System;
+using System;
 
 namespace Wisp.Interfaces
 {
-    public interface ICurrentMapService : IDisposable
+    public interface ICurrentMapService : IMapChangedSource, IDisposable
     {
         int MapId { get; }
 
         string MapName { get; }
-
-        event Action Changed;
 
         // Phase 28: continent coordinate -> world position on this map, false when the point isn't on
         // this map at all (which is also how a wiki coordinate's map is decided).
