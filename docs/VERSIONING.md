@@ -1,0 +1,21 @@
+# Versioning
+
+Wisp uses `MAJOR.MINOR.PATCH`, set in `src/Wisp/manifest.json` and `src/Wisp/Wisp.csproj`, and the same number heads the
+CHANGELOG entry. It's a 0.x module, so there is no 1.0 yet; 1.0 means the Blish module catalogue release.
+
+## Rules
+
+- **PATCH (0.12.x):** bug fixes, copy and docs changes, layout tweaks, small polish. Nothing the player has to learn.
+- **MINOR (0.x.0):** something new or different the player can see: a new setting, window, feature, or a changed
+  default or behavior. Resets PATCH to 0.
+- **MAJOR (x.0.0):** reserved. 1.0.0 is the first Blish catalogue release; after that, a break that discards saved
+  settings or data.
+- One PR, one bump. Never bump twice for one PR, and never reuse a number.
+- A saved-settings migration (for example Hunt mode becoming Pack items) is at least a MINOR.
+
+## History
+
+0.1 to 0.11 followed these rules roughly (a feature bumped MINOR). From 0.12.0 on, the UI polish builds went out as
+PATCH bumps, which is fine, but three later builds were features and should have been MINORs: 0.12.25 (Pack items),
+0.12.27 (Nexus camera feed) and 0.12.23 (new quest clears the story pin). We don't renumber released builds. The next
+feature build is **0.13.0**, and the scheme above applies from there.
