@@ -5,6 +5,7 @@ using Blish_HUD.Modules.Managers;
 using Wisp.Interfaces;
 using Wisp.Services;
 using Wisp.UserInterface;
+using Wisp.UserInterface.Controls;
 using Wisp.UserInterface.Views;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -159,7 +160,8 @@ namespace Wisp.UserInterface.Windows
             IBitAlignmentService bitAlignmentService,
             IObjectiveHintService objectiveHintService,
             Action openTrackedWindow,
-            Blish_HUD.Settings.SettingCollection moduleSettings)
+            Blish_HUD.Settings.SettingCollection moduleSettings,
+            IPathingHideService pathingHideService = null)
             : base(
                 // Asset 155985: the GW2 settings-window background Pathing's own window uses (id taken from
                 // memory of Pathing's source, unchecked); regions are Pathing's too.
@@ -242,7 +244,8 @@ namespace Wisp.UserInterface.Windows
                 AsyncTexture2D.FromAssetId(155052),
                 () => new SettingEntriesView(
                     moduleSettings.OrderBy(e => SettingGroups.SortKey(e.EntryKey)),
-                    g => g != null && groupIcons.TryGetValue(g, out var icon) ? icon : null),
+                    g => g != null && groupIcons.TryGetValue(g, out var icon) ? icon : null,
+                    (key, width) => key == "PackItems" && pathingHideService != null ? new PathingHideRow(pathingHideService, width) : null),
                 MainWindowTabs.Tooltip(MainWindowTabs.Settings));
 
             this.Tabs.Add(storyTab);

@@ -1,6 +1,7 @@
 # No Spoilers: design
 
-Status: proposed for 0.13.0 (2026-12-21). Refs #97, #99. Builds on `docs/PACK-ITEMS-DESIGN.md`.
+Status: built in 0.13.0 (2026-12-21) as three buttons; see "Decisions" at the end. Refs #97, #99. Builds on
+`docs/PACK-ITEMS-DESIGN.md`.
 
 ## Why
 
@@ -43,34 +44,50 @@ without an override: all of them. So every category in scope gets its own explic
 
 Yes, with three rules. (1) Enumerate the tree once from `RootCategory` (a `PathingCategory` is an enumerable of its
 children) and call the `SetInactive(PathingCategory, bool)` overload, so there's no `Find` per write. (2) Run the pass
-on Blish's main thread (`GameService.Overlay.QueueMainThreadUpdate`, already used at `Module.cs:559`), in chunks of
-about 2,000 per frame, because the tree listener touches UI controls. (3) After the pass, never decide from
+on Blish's main thread, in chunks of about 2,000 per frame (stepped from `Module.Update`; see "How it's built"),
+because the tree listener touches UI controls. (3) After the pass, never decide from
 `GetNamespaceInactive` until the next rebuild; anything that re-enables routes right after uses the raw state. Not
-measured in game: Phase 1 logs the pass time. The file grows to about 30,000 lines (about 2 MB), written once.
+measured in game yet: each pass logs its time and frame count. The file grows to about 30,000 lines (about 2 MB), written once.
 
-## Proposed setting
+## The buttons
 
-A second dropdown under Pack items in the Hunt & Esc group (`SettingGroups.cs:41-43`): **Hide in Pathing**, values
-**Nothing** (default), **Story items**, **Everything**. Pack items says what Wisp turns on; this says what starts off.
-It's disabled while Pack items is Leave alone, since that mode promises Wisp never touches Pathing.
+Three one-shot action buttons right under the Pack items dropdown on the Hunt & Esc page (`PathingHideRow`, added
+through `SettingEntriesView`'s row-after hook), and the same three in the Target List's window menu:
+
+- **Hide all**: every category in Pathing's tree gets an explicit off.
+- **Restore**: turns back on what the snapshot says was on and is still off. Never turns anything off.
+- **Hide story items**: the same as Hide all, scoped to story categories (below).
+
+Pack items (Off / Tracked / Leave alone) is unchanged: it says what Wisp turns on; the buttons turn things off when
+pressed. Nothing happens until a button is pressed, so installing or updating Wisp changes nothing in Pathing.
+The buttons are greyed out (with the reason in the tooltip) while Pathing isn't installed or is loading its packs,
+while Pack items is Leave alone (that mode promises Wisp never touches Pathing), and while a pass runs. Restore is
+also greyed out when there's nothing to restore. Under the buttons, a short line gives the last result ("Hid 2,638
+items", "Restored 2,638 items"); the menu shows it as a notification. The log gets the pass time and frame count.
 
 ## Snapshot and restore
 
 The snapshot is the record of what Wisp turned off, the mirror of today's rule that Wisp only reverts what it turned on.
 
 - **Stored** in `wisp/pathing_snapshot.json` next to `persistanceStorage.json`, not in `Storage`
-  (`Models/Persistence/Storage.cs`), because it can hold 30,000 namespaces. Shape: scope, `wasOn` list, `wasOff` list.
-  The union is the "known" set.
-- **Hiding** (a sweep): for each category in scope that isn't known, record its raw state (explicit or default; not
-  the inherited one), then set it off. A namespace held by a Wisp record (`HuntEnabledNamespaces`,
-  `PackItemsRevealed`) is recorded as `wasOff`, since it was on only because of Wisp. Afterwards, tracked routes (in
-  Tracked mode) and open reveals are re-applied, so they stay visible.
+  (`Models/Persistence/Storage.cs`), because it can hold 30,000 namespaces. Shape: `{"version":1,"wasOn":[...],
+  "wasOff":[...]}`, written to a temp file and moved into place. The union is the "known" set. Logic in
+  `PathingSnapshot` (pure, unit tested), file in `PathingSnapshotStore`.
+- **Hiding** (Hide all or Hide story items): for each category in scope, record its raw state (explicit or default;
+  not the inherited one), write the snapshot, and only then set every in-scope category that's on to off. If the
+  snapshot can't be written, nothing is hidden. A category on now that Wisp doesn't hold is recorded as `wasOn`, even
+  if an earlier press saw it off (the player turned it on since). A namespace held by a Wisp record
+  (`HuntEnabledNamespaces`, `PackItemsRevealed`) keeps what an earlier press saw, else is recorded as `wasOff`, since
+  it was on only because of Wisp. A category off now keeps what an earlier press saw, else is `wasOff`. Afterwards,
+  tracked routes (in Tracked mode) and open reveals are re-applied (`HuntService.ReapplyAfterHide`), so they stay
+  visible. Hide story items snapshots the same way, so Restore undoes it.
 - **Restoring** turns on every `wasOn` namespace that is still off, and turns nothing off. Anything the player turned
   on meanwhile stays on. A namespace whose pack isn't loaded is skipped and kept, because the string overload would
   write a permanent override. Then any namespace in a Wisp record that the snapshot says was on is dropped from that
-  record, so a later Hide doesn't turn off something the player had on.
-- **Scope changes**: Story to Everything sweeps the rest. Everything to Story restores the non-story part. Nothing
-  restores all and deletes the file.
+  record (`HuntService.DropFromRecords`), so a later route hide doesn't turn off something the player had on. Every
+  loaded namespace is then forgotten (except a failed write); the file is deleted once it's empty.
+- **Pressing again**: Hide story items then Hide all hides the rest; the first press's record stands for what it saw.
+  There is no "un-hide just the non-story part": Restore restores everything Wisp hid.
 
 ## What counts as a story category
 
@@ -102,57 +119,62 @@ count ("Hid 2,638 story categories"), not reliable enough to promise.
 
 ## UI
 
-- **Settings:** the dropdown above with a one-line tooltip (#99 asks for short ones). Nothing is the restore.
-- **Target List:** the window menu (`AchievementTrackWindow.cs:1995-2007`) gets "Hide story items in Pathing", "Hide
-  all pack items in Pathing" and "Restore Pathing", checked to match the setting.
-- **Reveal badge:** no change. Under Everything, every route reads "Click to show". Under Story items, a non-story
-  route may already be on; a reveal then records nothing and reads "Showing", as today (`HuntService.cs:217-218`).
+- **Settings:** the three buttons above with one-line tooltips (#99 asks for short ones) and a result line.
+- **Target List:** the window menu gets "Hide all pack items in Pathing", "Restore Pathing" and "Hide story items in
+  Pathing", enabled by the same rules when the menu opens.
+- **Reveal badge:** no change. After Hide all, every route reads "Click to show". After Hide story items, a non-story
+  route may already be on; a reveal then records nothing and reads "Showing", as today.
 
 ## Interaction with Pack items modes
 
 - **Off:** reveals work as today; hidden categories make reveal the normal way to see a route.
 - **Tracked:** the sweep re-applies tracked routes, so tracking still shows them.
-- **Leave alone:** switching to it restores the snapshot first (Wisp undoing its own change), then locks the dropdown.
+- **Leave alone:** switching to it reverts Wisp's routes (as today), then restores the snapshot (Wisp undoing its own
+  change), and the buttons grey out. If Pathing isn't ready at that moment, the restore runs once it is.
 - `HuntRevertOnUnload` does not restore. Hidden is the state the player chose and Pathing keeps it across restarts.
 
 ## Edge cases
 
-- **Pathing not ready, or its tree not built yet:** the setting is the desired state and the sweep waits, like
-  `EnsureInitialApply` (`HuntService.cs:362-380`). An empty tree must never be read as "nothing to hide".
-- **Pack added or updated later:** new namespaces aren't known, so the next sweep hides them. Sweeps run on Pathing's
-  `PackInitiator.LoadMapFromEachPackFinished` (public, noted in `docs/PATHING-PR.md`), added to `PathingBridge` so it
-  stays the only reflection, with Wisp's map change as a fallback. New categories can show for a moment until then.
-- **Renamed namespaces:** the old ones sit unused in the snapshot (restore skips them); the new ones are swept.
-- **Snapshot file missing or unreadable:** restore can't know the old state. It offers "Turn every category back to
-  its pack default" behind a confirm, and logs why.
+- **Pathing not ready, or its tree not built yet:** the buttons are greyed out (`PathingBridge.IsTreeReady`: Pathing
+  up, root has categories, `PackInitiator.IsLoading` false). An empty tree is never read as "nothing to hide".
+- **Pack added or updated later:** nothing happens on its own (the buttons are one-shot). Pressing Hide all again
+  hides the new categories and records them.
+- **Renamed namespaces:** the old ones sit unused in the snapshot (restore skips them as not loaded).
+- **Snapshot file missing or unreadable:** Restore says "Nothing to restore" and the log says why. A "turn every
+  category back to its pack default" fallback is not built.
 
-## Phased plan
+## How it's built
 
-1. **Bridge:** `TryGetCategories` (namespace, display name, achievement id, raw inactive, loaded) and a chunked
-   main-thread `TrySetInactiveMany`, with a timing log. Fake bridge gains a parent-inheritance model and a 100 ms
-   stale evaluated view.
-2. **Hide service** (`PathingHideService`, Blish-free, linked into `Wisp.Tests` like `HuntService`): sweep, snapshot,
-   restore, scope changes, plus a `HuntService.ReapplyAfterHide` hook under its lock.
-3. **Story rule:** `StoryCategoryRule` (pure) and the data file.
-4. **UI and setting**, CHANGELOG 0.13.0.
+- **Bridge** (`PathingBridge`, still the only reflection): `IsTreeReady`, `TryGetCategories` (namespace, display
+  name, own `achievementid` attribute, raw inactive via `GetCategoryInactive(Category)`, and the category object as a
+  handle), `TryGetRawInactive`, and `SetInactiveManyAsync`, which writes through `SetInactive(Category, bool)` in
+  chunks of 2,000, one chunk per frame from `Module.Update` (`ChunkedPass`). Blish's `QueueMainThreadUpdate` can't
+  spread the chunks: it drains its queue in a loop, so a re-queued call runs in the same frame.
+- **Raw state:** `HuntService.EnableRoute` now reads each category's own state (`TryGetRawInactive`) instead of
+  Pathing's evaluated view, which lags a hide pass by up to 100 ms. It walks every ancestor anyway, so this still makes
+  the leaf visible, and it no longer records (and later turns off) a leaf the player had on under an unticked parent.
+- **Hide service** (`PathingHideService`, Blish-free, linked into `Wisp.Tests`): the three buttons, the snapshot, the
+  Leave alone restore. Each operation hops to the main thread first; one runs at a time.
+- **Story list:** `StoryJournalSource` fetches `story_journal_achievements.json` (a JSON array of the 1,912 Story
+  Journal achievement ids, from the wisp-data repo) on the first Hide story items press and caches it for a week. If
+  it can't be had, Hide story items uses story folders only and the result line says so.
 
-Tests:
+Tests (`PathingHideServiceTests`, `PathingSnapshotTests`, `StoryCategoryRuleTests`, `ChunkedPassTests`): explicit offs
+on every category and the start state recorded; snapshot written before any write, and nothing hidden if it fails;
+a reveal after Hide all turns on the leaf and its ancestors only; tracked routes and open reveals stay visible, even
+with a stale evaluated view; Wisp-held namespaces snapshot as `wasOff`; Restore never turns anything off, keeps what
+the player turned on, skips unloaded packs and keeps them, and drops was-on namespaces from Wisp's records; the story
+rule on a fixture tree (folders and Story Journal ids hit, "history" and "Insight" don't, topmost takes its subtree);
+folders-only fallback; nothing recorded while Pathing isn't ready; Leave alone greys the buttons and restores, now or
+once Pathing is ready.
 
-1. Everything sets an explicit off on every category; `wasOn`/`wasOff` match the start state. A reveal then turns on
-   the leaf and its ancestors only; siblings stay off. Tracked routes stay visible, even with a stale evaluated view.
-2. Restore from the `data.bak` 265 offs: those stay off, the rest comes back. It never turns anything off, and a
-   category the player turned on stays on. Wisp-held namespaces snapshot as `wasOff`; records lose any that were on.
-3. A new category after a sweep is hidden and recorded; a known one the player turned on is left alone.
-4. Pathing unavailable or tree empty: nothing recorded; sweep and restore run once it's ready.
-5. Story rule on a fixture tree: folders and Story Journal ids hit, "history" and "Insight" don't, topmost only.
-6. Scope changes Story, Everything, Story, Nothing, and Leave alone restoring then locking.
+## Decisions
 
-## Decisions needed from the tester
+The tester's answers to the five questions (2026-12-21):
 
-1. **Shape:** a separate "Hide in Pathing" dropdown (recommended, it works with Off and Tracked) or new Pack items values.
-2. **Story means** folders plus Story Journal achievements, without mastery insights (recommended), or folders only
-   (precise, misses half), or also insights.
-3. **LW map achievements** (for example "Rock Collector") count as story? Recommend yes: the game files them under
-   the episode.
-4. **Switching to Leave alone restores Pathing?** Recommend yes, same as it reverts Wisp's routes today.
-5. **Default** for new installs: Nothing (recommended), so installing Wisp changes nothing until asked.
+1. **Shape:** not a dropdown. Three one-shot action buttons, Hide all, Restore and Hide story items, with Pack items
+   in Settings and in the Target List window menu. Pack items keeps Off / Tracked / Leave alone.
+2. **Story means** story folders plus Story Journal achievement ids, without mastery insights.
+3. **LW map achievements** count as story.
+4. **Switching to Leave alone restores Pathing**, as it reverts Wisp's routes.
+5. **No new default behavior:** nothing happens until a button is pressed.

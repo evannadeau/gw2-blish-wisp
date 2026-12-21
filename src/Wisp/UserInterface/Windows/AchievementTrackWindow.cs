@@ -160,6 +160,9 @@ namespace Wisp.UserInterface.Windows
         // The status text the strip is showing (NoPermission/ApiUnreachable), else null.
         private string hereStripStatusText;
         private ContextMenuStrip windowMenu;
+
+        // 0.13.0: set by the module after construction; the window menu's No Spoilers items read it on open and click.
+        public IPathingHideService PathingHideService { get; set; }
         private Point windowSize;
         private EventHandler<Blish_HUD.Input.MouseEventArgs> currentNearestWaypointHandler;
 
@@ -2005,6 +2008,51 @@ namespace Wisp.UserInterface.Windows
                 this.PersistWindowState();
                 ScreenNotification.ShowNotification("Tracked achievements saved");
             };
+
+            // 0.13.0 (docs/NO-SPOILERS-DESIGN.md): the No Spoilers buttons, the same three as under Pack items in
+            // Settings. Their state is read when the menu opens; the result shows as a notification.
+            var hideAll = this.windowMenu.AddMenuItem("Hide all pack items in Pathing");
+            var restorePathing = this.windowMenu.AddMenuItem("Restore Pathing");
+            var hideStory = this.windowMenu.AddMenuItem("Hide story items in Pathing");
+            var hideItems = new[]
+            {
+                (Item: hideAll, Tooltip: PathingHideRow.HideAllTooltip, Run: (Func<IPathingHideService, Task<string>>)(h => h.HideAllAsync())),
+                (Item: restorePathing, Tooltip: PathingHideRow.RestoreTooltip, Run: (Func<IPathingHideService, Task<string>>)(h => h.RestoreAsync())),
+                (Item: hideStory, Tooltip: PathingHideRow.HideStoryTooltip, Run: (Func<IPathingHideService, Task<string>>)(h => h.HideStoryAsync())),
+            };
+
+            this.windowMenu.Shown += (s, e) =>
+            {
+                var hide = this.PathingHideService;
+                var why = hide is null ? "Needs the Pathing module." : hide.Unavailable;
+
+                foreach (var entry in hideItems)
+                {
+                    entry.Item.Enabled = why is null;
+                    entry.Item.BasicTooltipText = why is null ? entry.Tooltip : $"{entry.Tooltip}\n{why}";
+                }
+
+                if (why is null && !hide.HasSnapshot)
+                {
+                    restorePathing.Enabled = false;
+                    restorePathing.BasicTooltipText = PathingHideRow.RestoreTooltip + "\nNothing to restore yet.";
+                }
+            };
+
+            foreach (var entry in hideItems)
+            {
+                var run = entry.Run;
+                entry.Item.Click += async (s, e) =>
+                {
+                    var hide = this.PathingHideService;
+                    if (hide is null || hide.Unavailable != null)
+                    {
+                        return;
+                    }
+
+                    ScreenNotification.ShowNotification(await run(hide));
+                };
+            }
 
             this.menuGlyph.Click += (s, e) => this.windowMenu.Show(GameService.Input.Mouse.Position);
 
