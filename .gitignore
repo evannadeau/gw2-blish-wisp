@@ -403,19 +403,16 @@ Properties/
 *.clef
 
 cookies.txt
-# Local Claude Code settings / desktop app output copies, and the whole .claude/ folder --
-# never ships, contains skillset/config info that isn't public (ArranPell, 2026-09-14)
+# Local Claude Code settings and desktop app output copies: machine-local, never committed
 .claude/
 Claude outputs/
-
-# CLAUDE.md is tracked here (so it keeps its history) but never ships: .gitattributes marks it
-# export-ignore, and the public repo is seeded from a `git archive` (ArranPell, 2026-09-14).
 
 # Local secrets (never commit) - GW2 API key for manual testing
 .secrets/
 
-# Wiki-derived data snapshot -- the module downloads these from bhm.blishhud.com at runtime; never tracked again (Batch H Phase 49)
+# Local copies of the wiki-derived data: the module downloads it from evannadeau/gw2-blish-wisp-data at runtime
 data/
+subPages.json
 
 # Python scratch output (docs/analysis/*.py)
 __pycache__/

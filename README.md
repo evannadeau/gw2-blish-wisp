@@ -30,6 +30,10 @@ Questions, or no GitHub account? Visit the [#help](https://discord.gg/qJdUhdG) c
 
 Wisp is built on [Quarry](https://github.com/ArranPell/Quarry) by ArranPell, which grew out of [Achievement Tracker](https://github.com/Denrage/AchievementTrackerModule) by Denrage and Atzie. The direction arrow is adapted from Matsadura's [Quarry PR #8](https://github.com/ArranPell/Quarry/pull/8). Thanks also to the marker pack authors and the Guild Wars 2 Wiki.
 
+## History
+
+Wisp started in December 2026 as a fork of Quarry 2.0.7, renamed and developed on its own since. The Quarry releases (2.0.0 to 2.0.7) are kept in [`CHANGELOG.md`](CHANGELOG.md) as history; Wisp's own versions are 0.x.
+
 ## Licence
 
 MIT, see [`LICENSE`](LICENSE).

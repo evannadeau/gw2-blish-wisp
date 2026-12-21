@@ -29,19 +29,15 @@ on a date. The product rule is unchanged: bounded sessions, not completeness.
 ## Where we are
 
 ```
-Upstream PR ✅  →  RC1 ✅  →  RC2 ✅  →  RC3 ✅ (Batches D, F, G, E)  →  Batch H ✅  →  publish gate ✅ (2.0.0)
-  →  2.0.1 ✅  →  2.0.2 ✅ (own hosting)  →  2.0.3 ✅ (in-game repository)  →  2.0.4/2.0.5 ✅ (Quarry#5)
-  ← HERE: 2.0.x maintenance  →  2.1 (fresh data and polish, planned)  →  2.2 (was RC4, candidate)
+Upstream PR ✅  →  RC1 ✅  →  RC2 ✅  →  RC3 ✅ (Batches D, F, G, E)  →  Batch H ✅  →  publish gate ✅
+  →  Quarry 2.0.x (history)  →  Wisp 0.x ← HERE  →  2.1 (fresh data and polish, planned)  →  2.2 (was RC4, candidate)
 ```
 
-- Every milestone through the publish gate is done and confirmed in-game. PLAN.md lists the releases
-  since. The public repo is `ArranPell/Quarry`, and Quarry installs from Blish's in-game module repository
-  as of 2.0.3.
-- Upstream PR #8 (Phase 23 bit alignment) is still open, waiting for Denrage's review:
-  https://github.com/Denrage/AchievementTrackerModule/pull/8. That keeps the promise from issue #7.
-- Next: 2.0.x keeps taking bug fixes (the open public bugs `ArranPell/Quarry#3` and `#4`, and what's
-  left at the top of BACKLOG.md). The longer-running work is 2.1 below, settled 2026-09-24. RC4 is now
-  2.2 and is still a candidate, not a commitment.
+- Every milestone through the publish gate is done and confirmed in-game. Those milestones were built
+  under the Quarry name, before Wisp started from it (README, History). Wisp versions are 0.x, and 1.0.0
+  is the first Blish module catalogue release (`docs/VERSIONING.md`).
+- Bugs and ideas live in this repo's GitHub issues and BACKLOG.md. The 2.1 and 2.2 sections below are
+  still the longer-running plan; 2.2 is a candidate, not a commitment.
 
 What each batch built, and its load-test rounds, is in COMPLETED.md under the batch name. The reasoning is
 in DECISIONS.md under its date. The milestone sections below say what each RC contained.
@@ -288,7 +284,7 @@ children (Phase 42) avoid the failing code path. Width is computed from `Content
 pass instead of being assigned once. I confirmed drag-resize "works perfectly" on both the Wisp and
 Target List windows. The root cause is still unexplained, since nobody attached a debugger, but nothing
 depends on it any more. The full story is in COMPLETED.md's "Resolved backlog items". The intermittent
-corner-reset-on-restart bug this was paired with is still open, as `ArranPell/Quarry#3`.
+corner-reset-on-restart bug this was paired with is still open (BACKLOG, Known quirks / bugs).
 
 ## Data independence — Batch G, Phases 46–48 — done, confirmed in-game 2026-09-14
 
@@ -299,10 +295,9 @@ the Inspector: 9,051 hand-written hunter notes, 0.22 MB gzipped. Phase 48, the d
 data-independence phase proper. `subPages.json`'s 70 MB runtime download is gone, replaced by a ~1.2 MB file
 embedded in the `.bhm`. The full record, including the load-test round, is in COMPLETED.md.
 
-Half the hosting risk closed on 2026-09-20 (2.0.2). The three files are now served from our own
-`bhud-static/ArranPell.Quarry` branch instead of Denrage's namespace (see publish-gate item 6). They're
-byte-for-byte mirrors, though, so the staleness half is untouched: `last-modified 2026-04-22`, still v9,
-five months of drift. We serve the files but can't regenerate them. What the review changed:
+Half the hosting risk is closed: the data files are served from our own public data repo,
+`evannadeau/gw2-blish-wisp-data` (raw.githubusercontent.com). They started as byte-for-byte mirrors of the
+April 2026 build (v9), so hosting alone fixed nothing about staleness. What the review changed:
 
 - **Making the data leaner is a smaller job than this section claimed, and a different one.** The
   Inspector reads two subpage fields (`Description`, `ImageUrl`). The location index reads coordinates
@@ -317,118 +312,27 @@ five months of drift. We serve the files but can't regenerate them. What the rev
   plus an on-demand run after each release, and a `generated` stamp in `version.json`. BACKLOG keeps it.
 
 Still in BACKLOG.md and still unscheduled: a vendored snapshot fallback in the `.bhm`; the disk-persisted
-API cache and the AP tie-break follow-up; retry/backoff on batch failures. SSRD `bhud-static` hosting left
-this list on 2026-09-20, done as gate item 6.
+API cache and the AP tie-break follow-up; retry/backoff on batch failures.
 
 ## Publish gate — separate from the RCs — ✅ closed 2026-09-20
 
-Taken when an RC feels worth showing someone (Denrage, the Blish Discord), not tied to a number. Every
-item is in BACKLOG.md Housekeeping. This is the checklist.
+The first public release (2.0.0, under the Quarry name) went through this gate. Its release mechanics, a
+private working repo snapshotted into a public one and data hosted on a Blish static branch, are retired:
+Wisp is developed and published from this repo, and its data comes from `evannadeau/gw2-blish-wisp-data`.
+What still holds from the gate:
 
-Reconciled 2026-09-14: items 1, 2, 4, 5 and 8 moved into Batch H and aren't specified here. Batch H's Phases
-49–56 covered them, and their records are in COMPLETED.md. What's left below is release mechanics. Those
-belong at the gate because they depend on the repo already being public, or on a decision only the release
-forces.
-
-0. **Go public from a fresh repo instead of flipping this one.** Decided 2026-09-14 (DECISIONS). It's
-   first because items 6 and 7 both need a public repo to exist. The plan: create a new public repo under
-   the name Phase 52 settles, seeded with one initial commit of the Batch H end state.
-   `ArranPell/AchievementTrackerPlus` stays private and frozen as the working archive. The new repo
-   becomes the working repo, so there are never two live ones.
-
-   This solves three problems at once. It keeps private correspondence in this repo's history out of the
-   public one (Phase 49). It drops a history that's mostly Denrage's commits, with `main` still tracking
-   upstream, which contradicts our position that this is a different module and not a fork. And it fixes
-   the repo name. The cost is granular public commit history. In this project that history lives in
-   `COMPLETED.md` and `DECISIONS.md` rather than in commit messages, and both stay in the archive. Losing
-   the `upstream` remote costs nothing: the documented way to send Denrage a PR already uses a separate
-   `prfork` clone of his repo.
-
-   What ships in that initial commit is settled. It's the trimmed set: `src/`, `LICENSE`, `.gitignore`,
-   `README.md`, `CHANGELOG.md` (item 7) and `docs/{PLAN,ROADMAP,BACKLOG,UI-DESIGN,PATHING-PR}.md`, since
-   joined by `CONTRIBUTING.md`, `SECURITY.md` and the `.github/` issue templates. The private working docs
-   stay private: `DECISIONS.md`, `COMPLETED.md`, and the working notes and analysis kept alongside them for
-   backup and history. The manifest `url` changes to the new repo in the same commit (Phase 56 item 34).
-
-   Done (2026-09-15): `ArranPell/Quarry`, one commit, seeded this way. One refinement (DECISIONS
-   2026-09-15): the new repo can't be the working repo, because the never-ship docs need to keep living
-   somewhere versioned. So this private repo stays the working repo, and the public one gets a fresh
-   snapshot commit per release.
-
-   The seed is mechanical, not a checklist. `.gitattributes` marks every never-ship path `export-ignore`,
-   and `git archive` honours it. From this repo, on `fork`:
-
-   ```
-   git archive --format=tar --prefix=quarry/ fork | tar -x -C <somewhere outside this repo>
-   git archive fork | tar -t | grep -E 'CLAUDE|\.claude|DECISIONS|COMPLETED|handoff|PROJECT-HANDOFF|SESSION-|analysis|private|secrets'
-   ```
-
-   **The second line must print nothing.** If it prints anything, a never-ship file would go public. Then,
-   in the extracted folder: edit the manifest `url`, add `CHANGELOG.md` (item 7), `git init`, make one
-   commit and push to the new public repo. Don't copy the working folder instead of archiving: that ships
-   everything.
-1. Module rename (Batch H Phase 52). Done (2026-09-14): the module is Quarry, namespace
-   `ArranPell.Quarry`, collision-checked against `blish-hud/bhud-pkgs` (1,105 manifests, no "quarr"). The
-   public repo took the name at item 0, and the manifest `url` changed then (Phase 56 item 34).
-2. README and module description (Batch H Phase 55). Done (2026-09-14, Phases 51 and 55): the description
-   carries the "Based on Denrage's Achievement Tracker (MIT)" line and link, `README.md` exists, and
-   `LICENSE` carries both notices. Never drop his.
-3. `HuntMode` default. Done (2026-09-15): it stays off. Someone installing for the first time shouldn't
-   find their Pathing categories changing under them (DECISIONS 2026-09-09). The README and the setting's
-   description both say how to turn it on.
-4. Divergence housekeeping (Batch H Phases 49, 50 and 53). Done (2026-09-14). `Gw2WikiDownloader` stays
-   in-tree, because it's the only route to regenerating the hosted files. `Wisp.WikiData` stays a
-   separate project because `Gw2WikiDownloader` references it. Phase 48 did *not* extend
-   `Gw2WikiDownloader`; `DerivedSubpageGenerator` is standalone. `Persistance` → `Persistence` was done
-   in Phase 53.
-5. Contingency hooks and log-level audit (Batch H Phase 54). Done (2026-09-14) as Phase 56 items 12–15
-   and 27: `Blish_HUD.Debug.Contingency` at the three denied-write / no-network sites, and the log cut to
-   12 Info lines per start (GitHub issue #13).
-6. SSRD static hosting of the data files. Done (2026-09-20), shipped in 2.0.2. The contributor account
-   arrived 2026-09-19. `ArranPell/Quarry` is registered in SSRD with a push webhook. The three files live
-   on an orphan `bhud-static/ArranPell.Quarry` branch and are served at
-   `https://bhm.blishhud.com/ArranPell.Quarry/data/`. `AchievementService`'s three URLs were repointed in
-   2.0.2 (commit `cf3bfae`) and cold-install tested. The served copies were re-downloaded and hashed.
-   They're byte-for-byte identical to Denrage's originals, with md5s matching what `version.json`
-   publishes.
-
-   Hosting our own copies means fresh installs keep working if Denrage's namespace ever goes away. It
-   doesn't make the data any newer. The files are still the April build (v9, `last-modified 2026-04-22`),
-   and `Gw2WikiDownloader` can't rebuild them yet (see Data independence). If Denrage publishes v10, his
-   users get it and ours don't. Existing installs paid nothing on upgrade: `version.json` still reports
-   Version 9 and the cached md5s still match, so the download path never runs. That also means a warm test
-   proves nothing. Only a cold install is evidence.
-
-   Embedding the other files too is costed, and not ruled out. Raw, the three files are 28.1 MB
-   (`version.json` 201 B, `achievement_data.json` 8.4 MB, `achievement_tables.json` 19.7 MB). The `.bhm`
-   is a zip, though, so raw bytes are the wrong comparison. Measured 2026-09-20, they deflate 13.8:1 to
-   2.0 MB (8.4 → 0.85 MB, 19.7 → 1.18 MB), which would take the `.bhm` from 2.2 MB to roughly 4.2 MB.
-   That's close to the "~2.2 → ~6 MB" estimate in DECISIONS 2026-09-15. Embedding would also remove
-   ~28 MB of first-run download per user, the md5 verification machinery, and the hosting dependency. The
-   one thing hosting offers over embedding is refreshing data without a module release, and that's worth
-   nothing while the data can't be regenerated. It's a live option for a 2.x, and it deserves its own
-   decision.
-
-   **Warning: the static branch must keep `* -text` as its first commit.** SSRD builds on Windows (its
-   Sentry stack paths are `C:\BhApps\BhudRequestFor\work\...`), and the data files are LF-only, with
-   585,648 newlines in `achievement_tables.json`. Any line-ending conversion on SSRD's clone would change
-   every byte count and fail the md5 check. `DownloadFile` would use up its three retries and leave fresh
-   installs with no data. It would fail silently, with the branch looking perfect. So the static branch's
-   first commit is a `.gitattributes` containing `* -text`. Never remove it, and never add a data file to
-   that branch ahead of it.
-
-   Still on Denrage's URLs: `DerivedSubpageGenerator`'s `subPages.json` source (70 MB, build-time only).
-   It isn't mirrored, because re-cloning 70 MB on every webhook push is out of proportion for a tool run
-   twice a year. Archiving a local copy is cheap insurance if that dependency ever matters.
-7. Release build and `CHANGELOG.md`, keyed by manifest version. Done (2026-09-15): 2.0.0. `CHANGELOG.md`
-   is at the repo root, keyed by the manifest version. `dotnet build -c Release` writes
-   `src\Wisp\bin\Release\net4.7.2\Wisp.bhm` (2.2 MB, pdb included so Blish crash reports keep line
-   numbers). It was dev-loaded before release, and GitHub release `v2.0.0` on the public repo carries it.
-8. Public-readiness code review (Batch H Phase 54), with its findings as Phase 56. Done (2026-09-14): a
-   six-lens review, 69 confirmed findings and 41 fix items, all landed except the manifest `url` (item
-   0's).
-
-Every gate item is now done: 0, 3 and 7 on 2026-09-15, and 6 on 2026-09-20.
+- `LICENSE` carries the upstream copyright notices, and the README credits them. Never drop either.
+- Pack items is off by default (it replaced `HuntMode`): someone installing for the first time shouldn't
+  find their Pathing categories changing under them (DECISIONS 2026-09-09).
+- `Gw2WikiDownloader` stays in-tree, because it's the only route to regenerating the source data.
+  `Wisp.WikiData` stays a separate project because `Gw2WikiDownloader` references it.
+  `DerivedSubpageGenerator` is standalone; it reads `achievement_data.json` from the data repo and a
+  local `subPages.json` (which isn't hosted anywhere we control).
+- `dotnet build -c Release` writes `src\Wisp\bin\Release\net4.7.2\Wisp.bhm`, pdb included so Blish
+  crash reports keep line numbers. Start from a clean `bin/` (BACKLOG, Known quirks / bugs).
+- Embedding the downloaded data in the `.bhm` instead of hosting it is costed and not ruled out:
+  measured 2026-09-20, the files deflate to about 2 MB, taking the `.bhm` from 2.2 MB to roughly 4.2 MB
+  and removing the first-run download and md5 machinery. It deserves its own decision.
 
 ## Code review — two scoped reviews at the gates
 
@@ -446,7 +350,7 @@ about to change.
   so it would run over the tree as it would ship. The scope was the whole repo: dead code and upstream
   remnants, log levels, anything embarrassing in a public tree, and the Phases 18–23 code that landed
   after the 06 Sept review. Six lenses, 69 confirmed findings and 41 fix items, all landed as Phase 56
-  (publish-gate item 8). The brief and results are in COMPLETED.md under Batch H.
+  (publish gate). The brief and results are in COMPLETED.md under Batch H.
 
 Carried from the 06 Sept review and not re-reviewed: item 18 (optional main-thread marshalling) and
 item 33 (sync `ReadAllText` on load; do nothing unless it hangs).
@@ -455,48 +359,19 @@ item 33 (sync `ReadAllText` on load; do nothing unless it hangs).
 
 Everything in BACKLOG.md's Closed and Explicitly out of scope sections: meta-event timers, Wizard's Vault,
 WvW/PvP, drawing our own markers, raising the tracked cap, and regenerating wiki data as a product feature.
-Also not planned: taking over or merging back into Denrage's module (DECISIONS 2026-09-08). Further upstream
-PRs stay optional under the `upstream-candidate` rule (BACKLOG, Housekeeping). The promised one is done.
+Also not planned: merging back into an upstream module.
 
-## Releasing — the snapshot-per-release loop (from 2.0.0, 2026-09-15)
+## Releasing
 
-This private repo is the working repo. The public repo, `ArranPell/Quarry`, holds one commit per release.
-Each is a `git archive` snapshot of this tree, so the `.gitattributes` `export-ignore` set never ships.
-The steps, from this repo on `fork` with a clean tree:
+Wisp installs from Blish HUD's in-game module repository. The steps:
 
-1. Bump `version` in `src/Wisp/manifest.json`. Check that `contributors` is still there, because
-   Blish's repo downloader requires it (DECISIONS 2026-09-21). Add the release's section to
-   `CHANGELOG.md` and commit.
-2. `dotnet build src/Wisp/Wisp.csproj -c Release`; dev-load `bin\Release\net4.7.2\Wisp.bhm` once.
-   This checks the source, not the file users get: SSRD builds its own `.bhm` from the public repo
-   (step 5).
-3. Snapshot into a clone of the public repo and push:
-
-   ```
-   git clone https://github.com/ArranPell/Quarry <scratch>\Quarry && cd <scratch>\Quarry
-   git rm -rq . && git archive --format=tar <private-repo-commit> | tar -x
-   git add -A && git commit -m "Quarry <version>" && git push
-   ```
-
-   `git rm -rq .` comes first so that files deleted since the last release disappear from the snapshot
-   too. From Linux (a cloud session), run `git config core.autocrlf input` in the public clone first:
-   some private-repo blobs are CRLF and the public ones are LF, and without it every such file shows
-   as rewritten (2.0.6, 2026-09-25). **The public commit message is exactly `Quarry <version>`, with no trailers.** No
-   `Co-Authored-By`, no session links. An AI session's default attribution lines put a private session
-   URL into public history. 2.0.4's `cbc3bb8` went out with both (2026-09-23). Author it as
-   `ArranPell <35847740+ArranPell@users.noreply.github.com>` (DECISIONS 2026-09-20).
-4. **Optional.** `gh release create v<version> src\Wisp\bin\Release\net4.7.2\Wisp.bhm --repo ArranPell/Quarry --title "Quarry <version>" --notes-file <the CHANGELOG section>`.
-   The GitHub release is for people browsing the repo. Nothing in the install path reads it (step 5).
-   From a cloud session: the git proxy refuses tag pushes (2.0.4, 2026-09-23), so the tag gets created
-   along with the release, targeting the snapshot commit.
-5. The in-game module repository. Quarry has been listed there since 2.0.3 (2026-09-21). The listing went
-   in 2026-09-20, but 2.0.2's manifest lacked `contributors` and the downloader failed on it. The listing
-   takes its description from the public repo's metadata, so keep Discussions on. **A new version
-   reaches it by a manual SSRD submission** (recorded at 2.0.4, 2026-09-23). SSRD builds the `.bhm`
-   fresh from the public repo's source, so no uploaded file is involved. A submission can be flagged
-   **pre-release**, which reaches only users who opt in. That's the way to hand a fix to a bug reporter
-   to confirm before everyone gets it. 2.0.4 went out that way first. **A version number used on the
-   pre-release track isn't reused for the normal branch:** 2.0.5 is 2.0.4 with only the version bumped,
-   submitted to the normal branch, and the `v2.0.4` GitHub release is marked Pre-release to match.
-
-Never push this repo's branches to the public repo. Keeping that history private is why item 0 exists.
+1. Bump the version per `docs/VERSIONING.md`: `src/Wisp/manifest.json`, `src/Wisp/Wisp.csproj` and a
+   `CHANGELOG.md` entry, in the same PR. Check that the manifest's `contributors` is still there, because
+   Blish's repo downloader requires it (DECISIONS 2026-09-21).
+2. `dotnet build src/Wisp/Wisp.csproj -c Release` from a clean `bin/`, and dev-load the `.bhm` once. This
+   checks the source, not the file users get: the module repository builds its own `.bhm` from this
+   repo's source when a version is submitted.
+3. Submit the new version to the module repository. A submission can be flagged **pre-release**, which
+   reaches only users who opt in; that's the way to hand a fix to a bug reporter to confirm before
+   everyone gets it. **A version number used on the pre-release track isn't reused for the normal
+   branch:** bump again and submit that.

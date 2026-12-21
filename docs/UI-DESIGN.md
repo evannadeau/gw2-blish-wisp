@@ -397,20 +397,14 @@ control factories). The Inspector is one control with two shapes over those, wit
 
 ---
 
-## 8. Naming (Phase 41 for window copy; manifest rename stays a publish-gate item)
+## 8. Naming (Phase 41 for window copy)
 
-- **Module:** Quarry, for me to confirm. Check blishhud.com/modules for a collision before the manifest
-  changes. It's one word, the hunting sense fits, and it doesn't say "achievement", which is the point of
-  the rename (ROADMAP publish gate item 1). Rejected: *Achievement Hunter* (an existing brand),
-  *Pathfinder* (collides with Pathing) and *Compass*. Alternatives if Quarry doesn't sit right: *Hunter's
-  Mark*, *Trailhead*, *Nearly There*.
+- **Module:** Wisp (manifest namespace `schmevn.wisp`).
 - **Windows:** the overview window is titled Wisp, the tracked window is Target List, and the detail
   pane is Inspector.
 - **Tabs:** *Here* (kept; it's the product's own word) and *All* for the category tree.
 - **Verbs:** the header button is *Target these (N)* / *Target list full*. The eye's tooltips are *Target
   this* / *Drop this*. The Here card's menu keeps *Not today* / *Not interested* / *Unhide*.
-- The manifest `name`, namespace and data directory don't change in Batch F. That's the publish-gate
-  rename: expensive after publishing and cheap before, but a separate commit of its own.
 
 ---
 
