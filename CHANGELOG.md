@@ -2,6 +2,16 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.12.27: the world wisp can read the Nexus addon's camera data (2026-12-21)
+
+- **New (experimental, off by default):** "Use Nexus addon camera data", under Guide wisp. With Wisp's Nexus addon and
+  RTAPI loaded in the game, the world wisp takes the character and camera from the frame the game is drawing, instead
+  of Mumble's, and skips its smoothing. The setting's label shows what the addon is doing when the page opens: not
+  found, found with fresh data, found with no fresh data, or found with the wrong version.
+- If the addon isn't installed, stops sending, or sends something that doesn't line up with Mumble (another map, a
+  position far from Mumble's, a field of view that isn't in radians), the wisp quietly goes back to Mumble and its
+  smoothing. Nothing changes for anyone who leaves the setting off.
+
 ## Wisp 0.12.26: a cleaned-up trail stops showing as a route (2026-12-21)
 
 - **Fixed:** for an achievement whose marker pack trail has no achievement bits, the "~ Route" badge stayed after you

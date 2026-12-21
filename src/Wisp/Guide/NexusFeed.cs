@@ -235,7 +235,12 @@ namespace Wisp.Guide
 
         public NexusFeedStatus LastStatus { get; private set; } = NexusFeedStatus.NotFound;
 
-        // nowSeconds: any steady clock, for the retry gap. The rest as in NexusFeedFreshness.IsFresh.
+        // What the module calls: the retry gap is measured on the same QPC clock, so every caller agrees on it.
+        public NexusFeedStatus Poll(long nowTimestamp, long frequency, uint expectedProcessId, out NexusFeedSnapshot snapshot)
+            => this.Poll(frequency > 0 ? nowTimestamp / (double)frequency : 0, nowTimestamp, frequency, expectedProcessId, out snapshot);
+
+        // nowSeconds: the clock for the retry gap; every caller must use the same one. The rest as in
+        // NexusFeedFreshness.IsFresh.
         public NexusFeedStatus Poll(double nowSeconds, long nowTimestamp, long frequency, uint expectedProcessId, out NexusFeedSnapshot snapshot)
         {
             lock (this.gate)

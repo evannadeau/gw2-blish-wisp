@@ -31,6 +31,8 @@ namespace Wisp.Guide
         private readonly SettingEntry<int> screenSmoothingMs;
         private readonly SettingEntry<bool> screenDiagnostics;
         private readonly SettingEntry<bool> hideInCombat;
+        private readonly SettingEntry<bool> useNexusFeed;
+        private readonly NexusFeedReader nexusFeed;
         private readonly Logger logger;
 
         private WispGuideEntity entity;
@@ -56,7 +58,9 @@ namespace Wisp.Guide
             SettingEntry<int> screenSmoothingMs,
             SettingEntry<bool> screenDiagnostics,
             Logger logger,
-            SettingEntry<bool> hideInCombat = null)
+            SettingEntry<bool> hideInCombat = null,
+            SettingEntry<bool> useNexusFeed = null,
+            NexusFeedReader nexusFeed = null)
         {
             this.nearestObjectiveService = nearestObjectiveService;
             this.trackerService = trackerService;
@@ -74,6 +78,8 @@ namespace Wisp.Guide
             this.screenDiagnostics = screenDiagnostics;
             this.logger = logger;
             this.hideInCombat = hideInCombat;
+            this.useNexusFeed = useNexusFeed;
+            this.nexusFeed = nexusFeed;
 
             this.trackerService.AchievementUntracked += this.TrackerService_AchievementUntracked;
         }
@@ -183,7 +189,7 @@ namespace Wisp.Guide
 
             if (this.entity is null)
             {
-                this.entity = new WispGuideEntity(this.textureService.GetRefTexture(IconFile));
+                this.entity = new WispGuideEntity(this.textureService.GetRefTexture(IconFile), this.useNexusFeed, this.nexusFeed);
                 GameService.Graphics.World.AddEntity(this.entity);
                 this.logger.Info("Wisp guide: entity added");
             }

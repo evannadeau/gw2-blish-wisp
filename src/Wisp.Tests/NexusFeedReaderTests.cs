@@ -28,6 +28,20 @@ namespace Wisp.Tests
         }
 
         [Fact]
+        public void TimestampOverload_MeasuresTheRetryGapOnTheSameClock()
+        {
+            var opens = 0;
+            using (var r = new NexusFeedReader(() => { opens++; return null; }))
+            {
+                r.Poll(Now, Freq, 1234, out _);
+                r.Poll(Now + (Freq * 19 / 10), Freq, 1234, out _); // 1.9 s later
+                Assert.Equal(1, opens);
+                r.Poll(Now + (Freq * 2), Freq, 1234, out _);
+                Assert.Equal(2, opens);
+            }
+        }
+
+        [Fact]
         public void AnOpenThatThrows_IsNotFound()
         {
             using (var r = new NexusFeedReader(() => throw new UnauthorizedAccessException()))
