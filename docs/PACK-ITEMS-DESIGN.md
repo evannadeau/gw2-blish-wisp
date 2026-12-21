@@ -27,7 +27,7 @@ when I need it.
   never turned off. Reverts skip a namespace another record still needs (`:369-375`), and a failed
   revert stays in the record and is retried (`:317-367`).
 - **Parents.** `WalkAncestors` (`:379-386`) yields the leaf, then each ancestor, and every inactive one
-  is enabled. Note the order is leaf first, not root first. Pathing's "enable all parents?" prompt
+  is enabled. Since 0.13.1 (#105) the order is root first, then down to the leaf. Pathing's "enable all parents?" prompt
   lives in its own menu click handler; Wisp calls `CategoryStates.SetInactive` through reflection
   (`PathingBridge.cs:117-135`), so the prompt never fires. Enabling every ancestor is what keeps the
   leaf visible, since Pathing hides a category when any ancestor is off.

@@ -51,9 +51,16 @@ namespace Wisp.Services
             return toHide;
         }
 
-        // What Restore turns on: loaded categories that were on and are off now. Never one to turn off.
+        // What Restore turns on: loaded categories that were on and are off now. Never one to turn off. Parents come before
+        // their children (#105; a stable sort by depth, so Pathing's tree order is kept within a level), and the pass
+        // writes in this order. An ancestor the player had off before the hide stays off: Restore only puts back what was.
         public List<PathingCategoryInfo> PlanRestore(IEnumerable<PathingCategoryInfo> loaded)
-            => (loaded ?? Enumerable.Empty<PathingCategoryInfo>()).Where(c => c.RawInactive && this.WasOn.Contains(c.Namespace)).ToList();
+            => (loaded ?? Enumerable.Empty<PathingCategoryInfo>())
+                .Where(c => c.RawInactive && this.WasOn.Contains(c.Namespace))
+                .OrderBy(c => Depth(c.Namespace))
+                .ToList();
+
+        private static int Depth(string categoryNamespace) => (categoryNamespace ?? string.Empty).Count(ch => ch == '.');
 
         // After a restore: forgets every loaded namespace except one whose turn-on failed. A namespace whose pack isn't
         // loaded stays for a later restore (writing it now would leave a permanent override in Pathing).

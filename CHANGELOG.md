@@ -2,6 +2,15 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.13.1: Pathing parents and Insights under story folders (2026-12-21)
+
+- **Fixed:** when Wisp turns a Pathing category on (Show route in Pathing, Tracked, Restore), it now turns on the
+  folders above it first, top down, then the category. Restore never turns on a folder you had off before the hide.
+- **Fixed:** Hide story items no longer hides mastery insights inside a story folder, as 0.13.0 said. The insight, its
+  markers and the folders above it stay on; everything else in the story folder is still hidden.
+- **Fixed:** an unreadable `wisp/pathing_snapshot.json` is kept as `pathing_snapshot.json.bak` instead of being
+  overwritten by the next hide.
+
 ## Wisp 0.13.0: No Spoilers buttons for Pathing (2026-12-21)
 
 - **New:** three buttons under Pack items (Settings > Hunt & Esc), also in the Target List's window menu.

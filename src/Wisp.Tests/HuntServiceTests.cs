@@ -118,6 +118,19 @@ namespace Wisp.Tests
             Assert.DoesNotContain("a.b", enables);
         }
 
+        // #105: an inactive ancestor is turned on before anything under it, root first, so a child is never switched
+        // on under an off parent.
+        [Fact]
+        public void Parents_AreEnabledTopDownBeforeTheLeaf()
+        {
+            using var hunt = this.Create();
+
+            _ = this.tracker.TrackAchievement(A);
+
+            var enables = this.pathing.Sets.Where(s => !s.Inactive).Select(s => s.Namespace).ToList();
+            Assert.Equal(new[] { "a", "a.b", "a.b.c", "a.b.d" }, enables);
+        }
+
         [Fact]
         public void PathingUnavailable_UntrackRevertStaysPendingAndRetriesOnMapChange()
         {

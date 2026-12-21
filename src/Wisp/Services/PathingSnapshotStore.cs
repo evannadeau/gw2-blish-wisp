@@ -17,6 +17,7 @@ namespace Wisp.Services
 
         private readonly DirectoriesManager directoriesManager;
         private readonly Logger logger;
+        private bool refuseSave;
 
         public PathingSnapshotStore(DirectoriesManager directoriesManager, Logger logger)
         {
@@ -45,13 +46,31 @@ namespace Wisp.Services
             }
             catch (Exception ex)
             {
-                this.logger.Warn(ex, $"Pathing hide: {FileName} is unreadable; Restore has nothing to go on.");
+                // 0.13.1: keep the unreadable file. Moved aside, the next hide starts a fresh snapshot; if it can't be
+                // moved, saving is refused, so a hide never overwrites the only record of what was on.
+                try
+                {
+                    var bak = SnapshotFileGuard.MoveAside(this.FilePath);
+                    this.logger.Warn(ex, $"Pathing hide: {FileName} is unreadable; kept as {Path.GetFileName(bak)}. Restore has nothing to go on.");
+                }
+                catch (Exception moveEx)
+                {
+                    this.refuseSave = true;
+                    this.logger.Warn(ex, $"Pathing hide: {FileName} is unreadable and couldn't be moved aside ({moveEx.Message}); hides are refused until it is fixed or removed.");
+                }
+
                 return null;
             }
         }
 
         public bool Save(PathingSnapshot snapshot)
         {
+            if (this.refuseSave)
+            {
+                this.logger.Warn($"Pathing hide: not writing {FileName}: the unreadable one couldn't be moved aside.");
+                return false;
+            }
+
             try
             {
                 var path = this.FilePath;
