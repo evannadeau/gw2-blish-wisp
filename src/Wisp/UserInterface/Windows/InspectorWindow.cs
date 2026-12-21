@@ -1422,7 +1422,7 @@ namespace Wisp.UserInterface.Windows
                 return;
             }
 
-            var show = target != null && target.Precision != ObjectivePrecision.Area && this.arrowSetting is null || this.arrowSetting.Value;
+            var show = target != null && target.Precision != ObjectivePrecision.Area && (this.arrowSetting is null || this.arrowSetting.Value);
 
             if (show)
             {
