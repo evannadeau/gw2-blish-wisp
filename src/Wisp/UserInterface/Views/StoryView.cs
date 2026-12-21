@@ -1507,6 +1507,7 @@ namespace Wisp.UserInterface.Views
                     lines.AppendLine(story.TotalQuests > 0 ? "Click to show its quests. Click \"I'm here\" (right) to pick this as the story you're on."
                         : node.Children.Count > 0 ? "Click to show its related achievements. Click \"I'm here\" (right) to pick this as the story you're on."
                         : "Click \"I'm here\" (right) to pick this as the story you're on.");
+                    lines.AppendLine("Your pick stays until the character gets a new quest.");
                     if (story.IsBranching)
                     {
                         lines.AppendLine(Wrap($"This story branches by race and choices: the API lists all {story.TotalQuests} quests across every branch, with nothing saying which ones a character gets, so Wisp shows no total."));

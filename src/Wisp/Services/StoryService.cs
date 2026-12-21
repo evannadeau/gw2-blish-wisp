@@ -645,13 +645,14 @@ namespace Wisp.Services
         }
 
         // 0.3.0: compares this refresh's quest ids with the last one saved for the character. New ids move
-        // the auto guess to their story; the first refresh for a character only records the set.
+        // the auto guess to their story and, since 0.12.23, clear the "I'm here" pin; the first refresh for a
+        // character only records the set.
         private void TrackNewQuests(string name, StoryProgressSnapshot snapshot, IReadOnlyList<int> ids, IReadOnlyList<int> previousFallback)
         {
             bool changed;
             int newCount;
             (int StoryId, string Reason)? move;
-            bool pinned;
+            int? clearedPin = null;
 
             lock (this.stateLock)
             {
@@ -661,7 +662,6 @@ namespace Wisp.Services
                 var previous = state.SeenQuestIds ?? previousFallback?.ToList();
                 newCount = previous is null ? 0 : ids.Count(id => !previous.Contains(id));
                 move = StoryProgressCalculator.DetectMove(snapshot, previous, ids);
-                pinned = state.PinnedStoryId.HasValue;
 
                 changed = previous is null || previous.Count != ids.Count || newCount > 0;
                 state.SeenQuestIds = ids.ToList();
@@ -671,13 +671,22 @@ namespace Wisp.Services
                     state.DetectedStoryId = move.Value.StoryId;
                     state.DetectedReason = move.Value.Reason;
                     changed = true;
+
+                    // 0.12.23: a new quest clears the "I'm here" pin, so the detected move takes effect. A pin set
+                    // after this stays until the next new quest.
+                    if (StoryPinRule.NewQuestClearsPin(state.PinnedStoryId, previous, ids, newQuestMovesStory: true))
+                    {
+                        clearedPin = state.PinnedStoryId;
+                        state.PinnedStoryId = null;
+                        state.DetectedReason = StoryPinRule.ClearedReason(move.Value.Reason);
+                    }
                 }
             }
 
             if (newCount > 0)
             {
                 this.logger.Info(move.HasValue
-                    ? $"Story: {newCount} new quest id(s) since the last refresh. {move.Value.Reason}{(pinned ? " The user's pin still wins." : string.Empty)}"
+                    ? $"Story: {newCount} new quest id(s) since the last refresh. {move.Value.Reason}{(clearedPin.HasValue ? $" Pin cleared by the new quest (was id {clearedPin})." : string.Empty)}"
                     : $"Story: {newCount} new quest id(s) since the last refresh, none in a story this tab shows; auto guess unchanged.");
             }
 

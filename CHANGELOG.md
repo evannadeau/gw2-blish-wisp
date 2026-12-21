@@ -2,6 +2,13 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.12.23: a new quest clears the Story pin (2026-12-20)
+
+- **Changed:** on the Story tab, the "I'm here" pin lasts until the character gets a new quest. When a refresh finds a
+  new quest in a story the tab shows, the pin is cleared and the tab moves to that story, as it does without a pin. The
+  status line says so ("Pin cleared by this new quest."). Pinning again works as before, until the next new quest. The
+  first refresh for a character, and quests outside any story the tab shows, leave the pin alone.
+
 ## Wisp 0.12.22: Module Settings opens Story and Here (2026-12-20)
 
 - **Changed:** Blish HUD's Manage Modules > Wisp > Module Settings panel has three buttons: Open Settings, Open Story

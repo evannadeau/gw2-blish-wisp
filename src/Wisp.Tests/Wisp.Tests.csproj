@@ -30,6 +30,7 @@
     <Compile Include="..\Wisp\Services\HeadingBarLayout.cs" Link="HeadingBarLayout.cs" />
     <Compile Include="..\Wisp\Services\MainWindowTabs.cs" Link="MainWindowTabs.cs" />
     <Compile Include="..\Wisp\Services\ModuleSettingsButtons.cs" Link="ModuleSettingsButtons.cs" />
+    <Compile Include="..\Wisp\Services\StoryPinRule.cs" Link="StoryPinRule.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
