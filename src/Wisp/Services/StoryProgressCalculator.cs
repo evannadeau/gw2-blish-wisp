@@ -233,7 +233,8 @@ namespace Wisp.Services
             return (hit.story.Id, $"Moved to {hit.story.Name} after completing a quest ({hit.quest.Name}).");
         }
 
-        // 0.3.0: an explicit pin always wins, then a detected move, then the heuristic guess. A pin or a
+        // 0.3.0: an explicit pin wins, then a detected move, then the heuristic guess. Since 0.12.23 a new quest clears
+        // the pin (StoryPinRule), so a pin wins only until the next new quest. A pin or a
         // detection pointing at a story this snapshot doesn't show (another race's, say) is skipped.
         public static StorySelection Resolve(StoryProgressSnapshot snapshot, int? pinnedStoryId, int? detectedStoryId, string detectedReason)
         {

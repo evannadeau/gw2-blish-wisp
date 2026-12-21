@@ -37,7 +37,7 @@ namespace Wisp.Interfaces
         IReadOnlyDictionary<int, IReadOnlyList<StoryItem>> InstanceItems { get; }
 
         // 0.3.0: the story the tab treats as current for the snapshot's character: a pin beats a detected
-        // move, which beats the heuristic guess.
+        // move, which beats the heuristic guess. 0.12.23: a new quest clears the pin (StoryPinRule).
         StorySelection Selection { get; }
 
         // 0.3.0: raised when per-character state worth saving changed (pin, detected move, seen quests).
