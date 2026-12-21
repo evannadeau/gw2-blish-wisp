@@ -69,6 +69,8 @@ namespace Wisp.Services
 
         public bool Ready { get; private set; }
 
+        public bool HasPacks { get; private set; }
+
         public event Action Changed;
 
         public MarkerPackIndexService(DirectoriesManager directoriesManager, Logger logger)
@@ -143,7 +145,7 @@ namespace Wisp.Services
             // install) there's nothing there to find.
             if (cached != null && PacksMatch(cached.Packs, packCacheEntries))
             {
-                this.ApplyIndex(cached.AchievementsById);
+                this.ApplyIndex(cached.AchievementsById, packCacheEntries.Count > 0);
                 this.logger.Info($"MarkerPackIndexService: cache hit for {packCacheEntries.Count} pack(s) ({cached.AchievementsById.Count} achievement(s)), {stopwatch.ElapsedMilliseconds} ms.");
                 return;
             }
@@ -160,7 +162,7 @@ namespace Wisp.Services
 
             this.IndexPack(() => Pack.FromDirectory(markersDir, options), $"{markersDir} (unpacked)", achievementsById, cancellationToken, quietIfEmpty: true);
 
-            this.ApplyIndex(achievementsById);
+            this.ApplyIndex(achievementsById, packFiles.Count > 0);
 
             try
             {
@@ -183,7 +185,7 @@ namespace Wisp.Services
             this.logger.Info($"MarkerPackIndexService: indexed {packFiles.Count} pack(s), {achievementsById.Count} achievement(s) total, {stopwatch.ElapsedMilliseconds} ms.");
         }
 
-        private void ApplyIndex(IReadOnlyDictionary<int, AchievementRoute> newAchievementsById)
+        private void ApplyIndex(IReadOnlyDictionary<int, AchievementRoute> newAchievementsById, bool packFilesFound)
         {
             var byMapId = new Dictionary<int, HashSet<int>>();
 
@@ -205,6 +207,8 @@ namespace Wisp.Services
             {
                 this.achievementsById = newAchievementsById;
                 this.achievementIdsByMapId = byMapId.ToDictionary(kv => kv.Key, kv => (IReadOnlyCollection<int>)kv.Value);
+                // An unpacked pack has no file to count; one that indexed achievements counts as installed.
+                this.HasPacks = packFilesFound || newAchievementsById.Count > 0;
                 this.Ready = true;
             }
 

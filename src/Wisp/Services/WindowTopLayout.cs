@@ -17,8 +17,8 @@ namespace Wisp.Services
         // WindowBase2's private STANDARD_TITLEBAR_HEIGHT: the title bar (drag area, title, emblem, close) is y 0 to 40.
         public const int TitleBarHeight = 40;
 
-        // Tune here: the inset between the title bar's bottom edge and the first content row, in all three windows, and
-        // between the Wisp window's tab sidebar and its content. 0.12.17: 2 -> 20, after the operator's screenshot of
+        // Tune here: the inset between the title bar's bottom edge and the first content row in the Target List and the
+        // Inspector (the Wisp window has its own, WispContentInset, since 0.12.18). 0.12.17: 2 -> 20, after the operator's screenshot of
         // Blish's own Settings window, whose menu sits about 21-24 logical px from both the title bar and the sidebar.
         public const int ContentInset = 20;
 
@@ -36,18 +36,27 @@ namespace Wisp.Services
 
         // The content region moved up to ContentTop, its bottom edge kept: (y, height) from Blish's (y, height).
         public static (int Y, int Height) Flush(int blishY, int blishHeight)
-            => (ContentTop, Math.Max(blishHeight + (blishY - ContentTop), 0));
+            => Flush(blishY, blishHeight, ContentTop);
+
+        // The same, to a given top (the Wisp window uses WispContentTop).
+        public static (int Y, int Height) Flush(int blishY, int blishHeight, int top)
+            => (top, Math.Max(blishHeight + (blishY - top), 0));
 
         // 0.12.17: the sides. Blish takes the content region's left and right margins from the content rectangle passed to
         // ConstructWindow (ContentRegion.X = content.X - windowRegion.X; right margin = windowRegion.Right -
         // content.Right, which OnResized keeps), so each window passes ContentRect(left, right) and the art, drawn from the
         // window region alone, does not change.
 
-        // The Wisp window: its tab sidebar ends at x 47 (WindowBase2: title-bar art at x -2, sidebar 3 px in, 46 wide);
-        // the content starts ContentInset right of it (was 60, 13 px from the sidebar). Right margin unchanged.
+        // The Wisp window: its tab sidebar ends at x 47 (WindowBase2: title-bar art at x -2, sidebar 3 px in, 46 wide).
+        // 0.12.18: operator, after 0.12.17 in game ("too much padding"): the sides go back to 0.12.16 (content 60 px from
+        // the left edge, 13 px right of the sidebar; 0.12.17's 20 px also cost "Closest to done" its second column at the
+        // 900 px minimum width), and the top inset matches that 13 px. Its own constant: the Target List and the
+        // Inspector keep ContentInset (20) at the top.
+        public const int WispContentInset = 13;
         public const int WispSidebarRight = -2 + 3 + 46;
-        public const int WispContentLeft = WispSidebarRight + ContentInset;
+        public const int WispContentLeft = WispSidebarRight + WispContentInset;
         public const int WispContentRight = 44;
+        public const int WispContentTop = TitleBarHeight + WispContentInset;
 
         // Target List and Inspector (operator, 0.12.17: "left and right padding reduced, half of what it is now"). Tune
         // here. Target List: content region 30/44 -> 15/14, so the rows (which keep TargetListRowScrollReserve on the
@@ -91,7 +100,7 @@ namespace Wisp.Services
         public static int InspectorFirstRowY => ContentTop + InspectorContentInset;
 
         // The Wisp window's tab views put their first control at the content's top.
-        public static int WispFirstRowY => ContentTop;
+        public static int WispFirstRowY => WispContentTop;
 
         // Where WindowBase2 draws the art's content edge (contentRegion.Top in the texture) once the window is
         // windowHeight tall and its content region has been flushed: the same arithmetic as ConstructWindow and

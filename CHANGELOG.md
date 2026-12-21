@@ -2,6 +2,17 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.12.18: fixes from the 0.12.17 test (2026-12-20)
+
+- **Fixed:** the Story tab follows the Wisp window's width live; its header, toolbar and rows used to keep the old width
+  until you switched tabs and back.
+- **Fixed:** "Closest to done" shows two columns again. 0.12.17's wider left inset dropped it to one at the 900 px
+  minimum width.
+- **Changed:** the Wisp window's side padding is back to 0.12.16 (content 13 px from the tab sidebar), and its top
+  padding is 13 px to match (was 20). The Target List and the Inspector keep 0.12.17's padding.
+- **Changed:** with no path packs installed, the Here tab says so and suggests installing some, instead of
+  "only guided achievements shown here".
+
 ## Wisp 0.12.17: padding like Blish's own windows (2026-12-20)
 
 - **Changed:** content in the Wisp window, the Target List and the Inspector starts 20 px under the title bar (2 px in

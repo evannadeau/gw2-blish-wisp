@@ -555,7 +555,7 @@ namespace Wisp.Services
 
             if (candidateIds.Count == 0)
             {
-                return new HereResult { Reason = HereResultReason.NoCategoryForMap, IndexReady = this.markerPackIndexService.Ready };
+                return new HereResult { Reason = HereResultReason.NoCategoryForMap, IndexReady = this.markerPackIndexService.Ready, PacksInstalled = this.markerPackIndexService.HasPacks };
             }
 
             var categorySupported = matchedCategories.Count > 0;

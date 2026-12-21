@@ -45,6 +45,10 @@ namespace Wisp.Models
         // exists, even on a run with 0 guided candidates on this particular map.
         public bool IndexReady { get; set; }
 
+        // 0.12.18: whether any path pack is installed (IMarkerPackIndexService.HasPacks). Only meaningful when
+        // Reason == NoCategoryForMap and IndexReady.
+        public bool PacksInstalled { get; set; }
+
         // 0.8.8: this map's achievements that can't be started yet (expansion not owned, prerequisites unmet,
         // or locked), ranked like the rest and listed below Candidates. Deliberately apart from Candidates and
         // RankedUncapped, which feed the toast, the Target List strip and "Track these": nothing locked is

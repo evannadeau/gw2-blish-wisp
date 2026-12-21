@@ -64,8 +64,27 @@ namespace Wisp.Tests
         public void WispWindowFirstRow()
         {
             // The tab views (Settings menu, Story toolbar, Here header, All search bar) start at the content's top.
-            Assert.Equal(60, WindowTopLayout.WispFirstRowY);
-            Assert.InRange(WindowTopLayout.WispFirstRowY, IntendedFirstRow - Tolerance, IntendedFirstRow + Tolerance);
+            // 0.12.18: the Wisp window's top inset matches its side inset (13 px, the 0.12.16 gap off the tab sidebar),
+            // not the 20 px the Target List and the Inspector keep.
+            Assert.Equal(53, WindowTopLayout.WispFirstRowY);
+            Assert.Equal(WindowTopLayout.TitleBarHeight + WindowTopLayout.WispContentInset, WindowTopLayout.WispContentTop);
+            Assert.Equal(WindowTopLayout.WispContentLeft - WindowTopLayout.WispSidebarRight, WindowTopLayout.WispContentTop - WindowTopLayout.TitleBarHeight);
+        }
+
+        [Fact]
+        public void WispFlushUsesItsOwnTop()
+        {
+            var blishTop = WindowTopLayout.BlishContentTop(Compact[1], Content[1]);
+            var (y, height) = WindowTopLayout.Flush(blishTop, 300, WindowTopLayout.WispContentTop);
+            Assert.Equal(WindowTopLayout.WispContentTop, y);
+            Assert.Equal(blishTop + 300, y + height);
+        }
+
+        [Fact]
+        public void TargetListAndInspectorTopIsUnchanged()
+        {
+            Assert.Equal(20, WindowTopLayout.ContentInset);
+            Assert.Equal(60, WindowTopLayout.ContentTop);
         }
 
         // 0.12.17: what Blish makes of ContentRect (ConstructWindow: X = content.X - windowRegion.X, right margin =
@@ -74,13 +93,17 @@ namespace Wisp.Tests
             => (content[0] - Compact[0], (Compact[0] + Compact[2]) - (content[0] + content[2]));
 
         [Fact]
-        public void WispContentSitsOneInsetRightOfTheSidebar()
+        public void WispContentSidesAreBackToTheirOldValues()
         {
+            // 0.12.18: back to 0.12.16's content rectangle (100, 71, 809, 605 on the art): 60 px from the left edge, 13 px
+            // right of the tab sidebar, 44 px right margin.
             Assert.Equal(47, WindowTopLayout.WispSidebarRight);
-            var sides = BlishSides(WindowTopLayout.ContentRect(WindowTopLayout.WispContentLeft, WindowTopLayout.WispContentRight));
-            Assert.Equal(67, sides.X);
-            Assert.Equal(WindowTopLayout.ContentInset, sides.X - WindowTopLayout.WispSidebarRight);
-            Assert.Equal(44, sides.RightMargin);   // unchanged
+            var rect = WindowTopLayout.ContentRect(WindowTopLayout.WispContentLeft, WindowTopLayout.WispContentRight);
+            Assert.Equal(new[] { 100, 71, 809, 605 }, rect);
+            var sides = BlishSides(rect);
+            Assert.Equal(60, sides.X);
+            Assert.Equal(WindowTopLayout.WispContentInset, sides.X - WindowTopLayout.WispSidebarRight);
+            Assert.Equal(44, sides.RightMargin);
         }
 
         [Fact]

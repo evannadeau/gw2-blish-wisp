@@ -3,6 +3,7 @@ using Microsoft.Xna.Framework;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Wisp.Services;
 
 namespace Wisp.UserInterface.Controls
 {
@@ -24,26 +25,21 @@ namespace Wisp.UserInterface.Controls
     {
         // Phase 44: folded in from the retired CardLayout -- CardGrid was already its only real caller.
 
-        // Phase 40: 380 gives the place row ("Arborstone · 172 m") the width it needs; two columns from
-        // ~770 px usable, which the 900 px minimum window always has.
-        public const int MinCardWidth = 380;
+        // 0.12.18: the numbers live in Services/CardColumns so the tests can check them.
+        public const int MinCardWidth = CardColumns.MinCardWidth;
 
         // Phase 40: AchievementCard's fixed height (UI-DESIGN §3) -- three ~20px lines plus 8px padding.
         public const int CardHeight = 92;
 
-        // Breathing room between cards and between rows.
-        public const int Gutter = 8;
+        public const int Gutter = CardColumns.Gutter;
 
-        // Panel parents its scrollbar to the panel's *parent* and straddles the right edge
-        // (Scrollbar.Right = panel.Right - Width / 2), so roughly half of it sits over the content.
-        public const int ScrollbarAllowance = 12;
+        public const int ScrollbarAllowance = CardColumns.ScrollbarAllowance;
 
         // Smallest card we'll produce rather than returning something unusable on a very narrow panel.
         private const int AbsoluteMinCardWidth = 120;
 
         /// <param name="usableWidth">Row width already net of the scrollbar and outer padding.</param>
-        private static int ColumnsFor(int usableWidth)
-            => Math.Max(1, (usableWidth + Gutter) / (MinCardWidth + Gutter));
+        private static int ColumnsFor(int usableWidth) => CardColumns.ColumnsFor(usableWidth);
 
         /// <param name="usableWidth">Row width already net of the scrollbar and outer padding.</param>
         public static int CardWidth(int usableWidth, int columns)
@@ -82,7 +78,7 @@ namespace Wisp.UserInterface.Controls
 
         // The panel's scrollbar is parented to the panel's *parent* and straddles the right edge
         // (Scrollbar.Right = panel.Right - Width / 2), so about half of it sits over our content.
-        private int UsableWidth => this.ContentRegion.Width - ScrollbarAllowance - Gutter;
+        private int UsableWidth => CardColumns.UsableWidthFromContent(this.ContentRegion.Width);
 
         /// <param name="fullWidth">
         /// A section row — a category name, the "Also on this map" line, the "Anywhere:" header. Starts
