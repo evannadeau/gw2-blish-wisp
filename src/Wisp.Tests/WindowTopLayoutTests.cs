@@ -94,15 +94,15 @@ namespace Wisp.Tests
             => (content[0] - Compact[0], (Compact[0] + Compact[2]) - (content[0] + content[2]));
 
         [Fact]
-        public void WispContentLeftIsSixtyFiveFromTheEdge()
+        public void WispContentLeftIsSixtyTwoFromTheEdge()
         {
-            // 0.12.19: operator, "make the left edge 65 px from the window edge" (0.12.18: 60). Content rectangle on the art
-            // (105, 71, 804, 605): 65 px from the left edge, 18 px right of the tab sidebar, 44 px right margin unchanged.
+            // 0.12.20: operator, "62 px from the window edge" (0.12.19: 65, 0.12.18: 60). Content rectangle on the art
+            // (102, 71, 807, 605): 62 px from the left edge, 15 px right of the tab sidebar, 44 px right margin unchanged.
             Assert.Equal(47, WindowTopLayout.WispSidebarRight);
             var rect = WindowTopLayout.ContentRect(WindowTopLayout.WispContentLeft, WindowTopLayout.WispContentRight);
-            Assert.Equal(new[] { 105, 71, 804, 605 }, rect);
+            Assert.Equal(new[] { 102, 71, 807, 605 }, rect);
             var sides = BlishSides(rect);
-            Assert.Equal(65, sides.X);
+            Assert.Equal(62, sides.X);
             Assert.Equal(WindowTopLayout.WispSideInset, sides.X - WindowTopLayout.WispSidebarRight);
             Assert.Equal(44, sides.RightMargin);
         }

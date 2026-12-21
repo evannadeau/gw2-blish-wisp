@@ -6,16 +6,18 @@ using Wisp.Services;
 
 namespace Wisp.UserInterface.Controls
 {
-    // 0.12.19: the heading box at the top of each Wisp window tab, after the header of Blish HUD's own module settings page:
-    // a slightly lighter translucent band the width of the tab, the title inset on the left, a thin darker line under it.
+    // 0.12.19: the heading box at the top of each Wisp window tab, the width of the tab, the title inset on the left.
+    // 0.12.20: drawn with the GW2 title-bar art the Target List and the Inspector show in their title bar (Blish's own
+    // "titlebar-inactive" and "window-topright" textures, cut the way WindowBase2 cuts them; HeadingBarLayout.TitleArt).
     // Numbers in Services/HeadingBarLayout. The title is a Label so a tab can still trim it and give it a tooltip (Here,
     // Story); a tab's own buttons sit over the band's right end as siblings added after it (later siblings take the mouse
     // first in Blish's Container), with RightReserve keeping the title clear of them.
     public class HeadingBar : Container
     {
-        public static readonly Color Band = new Color(238, 233, 217) * 0.08f;
+        // Blish's own title-bar textures, the inactive (not hovered) pair WindowBase2 paints.
+        private static readonly Texture2D ArtLeft = GameService.Content.GetTexture("titlebar-inactive");
 
-        public static readonly Color Line = Color.Black * 0.55f;
+        private static readonly Texture2D ArtRight = GameService.Content.GetTexture("window-topright");
 
         private int rightReserve;
 
@@ -71,9 +73,24 @@ namespace Wisp.UserInterface.Controls
 
         public override void PaintBeforeChildren(SpriteBatch spriteBatch, Rectangle bounds)
         {
-            var line = HeadingBarLayout.Line;
-            spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(0, 0, this.Width, line.Y), Band);
-            spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(0, line.Y, this.Width, line.Height), Line);
+            if (ArtLeft is null || ArtRight is null)
+            {
+                return;
+            }
+
+            var art = HeadingBarLayout.TitleArt(this.Width, ArtLeft.Width, ArtLeft.Height, ArtRight.Width, ArtRight.Height);
+            Draw(spriteBatch, ArtLeft, art.LeftSrc, art.LeftDest);
+            Draw(spriteBatch, ArtRight, art.RightSrc, art.RightDest);
+        }
+
+        private void Draw(SpriteBatch spriteBatch, Texture2D texture, (int X, int Y, int W, int H) src, (int X, int Y, int W, int H) dest)
+        {
+            if (src.W <= 0 || src.H <= 0 || dest.W <= 0 || dest.H <= 0)
+            {
+                return;
+            }
+
+            spriteBatch.DrawOnCtrl(this, texture, new Rectangle(dest.X, dest.Y, dest.W, dest.H), new Rectangle(src.X, src.Y, src.W, src.H));
         }
     }
 }

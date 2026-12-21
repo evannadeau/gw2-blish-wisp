@@ -2,6 +2,14 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.12.20: title-bar heading boxes, 62 px left padding (2026-12-20)
+
+- **Changed:** the heading box at the top of each Wisp window tab uses the same GW2 title-bar box as the Target List and
+  the Inspector (Blish HUD's own title-bar art) instead of the translucent band. Same place, height and buttons.
+- **Changed:** the Wisp window's content starts 62 px from its left edge (was 65). Top and right padding unchanged.
+- **Changed:** the Wisp window's minimum width is 902 px (was 905), still the smallest that keeps two "Closest to done"
+  columns.
+
 ## Wisp 0.12.19: heading boxes, tab tooltips, wider left padding (2026-12-20)
 
 - **Changed:** each tab of the Wisp window opens with a heading box, like Blish HUD's own module settings page: a slightly

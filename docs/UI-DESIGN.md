@@ -480,3 +480,12 @@ bodies from y 44), after the header of Blish's own module settings page. Story a
 their buttons over its right end; All achievements and Settings show the tab name and drop their menu panels' titles. Tab
 tooltips: Blish 1.0.0's `Tab` has no tooltip and `TabbedWindow2` shows the hovered tab's `Name` as one, so each `Name` is
 `MainWindowTabs.Tooltip`: the tab name, then one sentence.
+
+**Title-bar heading boxes, 62 px left (0.12.20).** Operator: the heading box should be "the same box that is used for the
+title bar on the Target List and Inspector". `HeadingBar` now paints Blish's own title-bar textures (`titlebar-inactive`
+and `window-topright`, from `GameService.Content.GetTexture`), cut as Blish 1.0.0's `WindowBase2` cuts them for a window's
+40 px title bar: drawn from y -11, the left piece from x -2 up to 2 px short of the right cap, the right cap 16 px past the
+edge (`HeadingBarLayout.TitleArt`, which works on the textures' run-time sizes and stretches the left piece if a band is
+ever wider than it). Same 40 px height, title inset, button centring and body offsets as 0.12.19; the translucent band
+and the line are no longer drawn. The Wisp window's content moves to 62 px from its left edge (`WispSideInset` 15;
+rectangle 102, 71, 807, 605); at 900 px that is a 794 px grid, 766 usable, 2 px short, so the minimum width is 902.
