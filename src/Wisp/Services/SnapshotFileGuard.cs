@@ -2,7 +2,7 @@ using System.IO;
 
 namespace Wisp.Services
 {
-    // 0.13.1 (#103 review note): a pathing_snapshot.json that can't be read is moved to pathing_snapshot.json.bak, so
+    // 0.14.1 (#103 review note): a pathing_snapshot.json that can't be read is moved to pathing_snapshot.json.bak, so
     // the next hide writes a fresh file instead of overwriting the only copy. Pure file IO, so the test project links it.
     public static class SnapshotFileGuard
     {

@@ -46,7 +46,7 @@ namespace Wisp.Services
             }
             catch (Exception ex)
             {
-                // 0.13.1: keep the unreadable file. Moved aside, the next hide starts a fresh snapshot; if it can't be
+                // 0.14.1: keep the unreadable file. Moved aside, the next hide starts a fresh snapshot; if it can't be
                 // moved, saving is refused, so a hide never overwrites the only record of what was on.
                 try
                 {
