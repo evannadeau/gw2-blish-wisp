@@ -12,8 +12,10 @@ namespace Wisp.Services
     //    or "Story Achievements". Anchored, because a plain substring catches "A History Most Violent".
     // B. Story achievement: the category's own achievement id is in the API's Story Journal group
     //    (story_journal_achievements.json). Living World map achievements count: the game files them under the episode.
-    // Excluded: a display name containing "Insight" (mastery insights sit in the same API categories).
-    // The topmost match takes its whole subtree.
+    // Excluded: a display name containing "Insight" (mastery insights sit in the same API categories), with everything
+    // under it (the insight markers themselves). The topmost match takes its whole subtree, except an excluded category
+    // inside it and the folders between that category and the match (#103): Pathing hides a category when any ancestor
+    // is off, so those folders stay on and their other children are turned off one by one.
     public static class StoryCategoryRule
     {
         public static bool IsStoryFolder(string categoryNamespace, string displayName)
@@ -53,7 +55,9 @@ namespace Wisp.Services
         public static List<PathingCategoryInfo> Scope(IReadOnlyList<PathingCategoryInfo> categories, ICollection<int> journalIds)
         {
             var inScope = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var result = new List<PathingCategoryInfo>();
+            var excluded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var keepOn = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var candidates = new List<PathingCategoryInfo>();
 
             foreach (var category in categories ?? Array.Empty<PathingCategoryInfo>())
             {
@@ -62,14 +66,33 @@ namespace Wisp.Services
                     continue;
                 }
 
-                if (Ancestors(category.Namespace).Any(inScope.Contains) || Matches(category, journalIds))
+                var ancestors = Ancestors(category.Namespace).ToList();
+                if (ancestors.Any(excluded.Contains))
+                {
+                    _ = excluded.Add(category.Namespace);
+                    continue;
+                }
+
+                if (ancestors.Any(inScope.Contains))
+                {
+                    if (IsExcluded(category.DisplayName))
+                    {
+                        _ = excluded.Add(category.Namespace);
+                        keepOn.UnionWith(ancestors);
+                        continue;
+                    }
+
+                    _ = inScope.Add(category.Namespace);
+                    candidates.Add(category);
+                }
+                else if (Matches(category, journalIds))
                 {
                     _ = inScope.Add(category.Namespace);
-                    result.Add(category);
+                    candidates.Add(category);
                 }
             }
 
-            return result;
+            return keepOn.Count == 0 ? candidates : candidates.Where(c => !keepOn.Contains(c.Namespace)).ToList();
         }
 
         // "a.b.c" -> "a.b", "a".

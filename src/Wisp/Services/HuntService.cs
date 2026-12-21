@@ -503,7 +503,7 @@ namespace Wisp.Services
             }
         }
 
-        // Turns on the route's leaves and every inactive ancestor; returns what Wisp actually flipped.
+        // Turns on every inactive ancestor, top down, then the route's leaves; returns what Wisp actually flipped.
         private List<string> EnableRoute(int achievementId)
         {
             var flipped = new List<string>();
@@ -666,10 +666,12 @@ namespace Wisp.Services
 
         // Namespace segments, "a.b.c" -> "a.b.c", "a.b", "a" -- Pathing treats a category as inactive when
         // it or any ancestor is inactive, so enabling a leaf under an unticked parent shows nothing.
+        // The root first, then each level down to the leaf itself (#105): a child is never turned on while a parent above
+        // it is still off.
         private static IEnumerable<string> WalkAncestors(string ns)
         {
             var parts = ns.Split('.');
-            for (var i = parts.Length; i >= 1; i--)
+            for (var i = 1; i <= parts.Length; i++)
             {
                 yield return string.Join(".", parts.Take(i));
             }

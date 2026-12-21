@@ -98,7 +98,9 @@ Rule (checkable, applied to the topmost match, which hides its whole subtree):
 - **B. Story achievement:** the category's own `achievementId` is in the API's Story Journal group
   (`/v2/achievements/groups`), shipped as a new `story_journal_achievements.json` in `gw2-blish-wisp-data` (1,912 ids).
   Wisp's existing `story_achievements.json` covers only 1,547 of them (and adds 265 that aren't Story Journal).
-- **Excluded:** categories whose display name contains "Insight" (mastery insights).
+- **Excluded:** categories whose display name contains "Insight" (mastery insights), with everything under them. Since
+  0.14.1 (#103) this holds inside a matched story folder too: the Insight and the folders above it up to the match stay
+  on (an off ancestor would hide it), and their other children are turned off one by one.
 
 How reliable it is on these packs:
 

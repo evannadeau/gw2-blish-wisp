@@ -64,7 +64,32 @@ namespace Wisp.Tests
 
             var scope = StoryCategoryRule.Scope(tree, new HashSet<int> { 1, 2 }).Select(c => c.Namespace).ToList();
 
-            Assert.Equal(new[] { "p.story", "p.story.e1", "p.story.e1.ins", "p.m", "p.m.c" }, scope);
+            // #103: the Insight under the story folder stays out, and so do the folders above it (an off ancestor would
+            // hide it anyway); their other children are turned off one by one.
+            Assert.Equal(new[] { "p.m", "p.m.c" }, scope);
+        }
+
+        // #103: an Insight under a story folder is never hidden, nor its own children (the insight markers), nor the
+        // folders between it and the story folder. Its siblings and the rest of the folder still are.
+        [Fact]
+        public void Scope_InsightUnderStoryFolder_StaysVisible()
+        {
+            var tree = new List<PathingCategoryInfo>
+            {
+                C("p", "Pack"),
+                C("p.story", "Story"),
+                C("p.story.e1", "Episode 1"),
+                C("p.story.e1.ins", "Mastery Insights"),
+                C("p.story.e1.ins.a", "Lookout"),
+                C("p.story.e1.ach", "Chapter 1"),
+                C("p.story.e1.ach.x", "Step"),
+                C("p.story.e2", "Episode 2"),
+                C("p.story.e2.a", "Chapter 2"),
+            };
+
+            var scope = StoryCategoryRule.Scope(tree, null).Select(c => c.Namespace).ToList();
+
+            Assert.Equal(new[] { "p.story.e1.ach", "p.story.e1.ach.x", "p.story.e2", "p.story.e2.a" }, scope);
         }
     }
 }

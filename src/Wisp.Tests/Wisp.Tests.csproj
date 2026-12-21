@@ -50,6 +50,7 @@
     <Compile Include="..\Wisp\Services\PathingHideService.cs" Link="PathingHideService.cs" />
     <Compile Include="..\Wisp\Interfaces\IPathingHideService.cs" Link="IPathingHideService.cs" />
     <Compile Include="..\Wisp\Interfaces\IPathingSnapshotStore.cs" Link="IPathingSnapshotStore.cs" />
+    <Compile Include="..\Wisp\Services\SnapshotFileGuard.cs" Link="SnapshotFileGuard.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />

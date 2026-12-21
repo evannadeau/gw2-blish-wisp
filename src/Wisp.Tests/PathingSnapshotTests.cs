@@ -61,6 +61,19 @@ namespace Wisp.Tests
             Assert.Equal(new[] { "a" }, plan.Select(c => c.Namespace));
         }
 
+        // #105: Restore turns parents on before their children, whatever order it was given.
+        [Fact]
+        public void PlanRestore_ParentsBeforeChildren()
+        {
+            var s = new PathingSnapshot();
+            s.WasOn.UnionWith(new[] { "p", "p.a", "p.a.b", "q" });
+
+            var plan = s.PlanRestore(new[] { C("p.a.b", true), C("q", true), C("p.a", true), C("p", true) });
+
+            Assert.True(plan.FindIndex(c => c.Namespace == "p") < plan.FindIndex(c => c.Namespace == "p.a"));
+            Assert.True(plan.FindIndex(c => c.Namespace == "p.a") < plan.FindIndex(c => c.Namespace == "p.a.b"));
+        }
+
         [Fact]
         public void CommitRestore_KeepsUnloadedAndFailed()
         {
