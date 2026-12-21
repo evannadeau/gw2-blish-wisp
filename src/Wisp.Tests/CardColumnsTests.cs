@@ -27,13 +27,19 @@ namespace Wisp.Tests
         }
 
         [Fact]
-        public void SixtyFiveLeftAtTheOldNineHundredMinimumIsFivePxShort()
+        public void SixtyTwoLeftAtNineHundredIsTwoPxShort()
         {
-            // 0.12.19: with content 65 px in, a 900 px window gives a 791 px grid, 763 usable; two columns need 768.
+            // 0.12.20: with content 62 px in, a 900 px window gives a 794 px grid, 766 usable; two columns need 768.
             var usable = CardColumns.UsableWidth(900 - WindowTopLayout.WispContentLeft - WindowTopLayout.WispContentRight);
-            Assert.Equal(763, usable);
-            Assert.Equal(5, (2 * CardColumns.MinCardWidth) + CardColumns.Gutter - usable);
+            Assert.Equal(766, usable);
+            Assert.Equal(2, (2 * CardColumns.MinCardWidth) + CardColumns.Gutter - usable);
             Assert.Equal(1, CardColumns.ColumnsFor(usable));
+        }
+
+        [Fact]
+        public void MinimumWidthIsNineHundredTwo()
+        {
+            Assert.Equal(902, WindowTopLayout.WispMinWindowWidth);
         }
 
         [Fact]

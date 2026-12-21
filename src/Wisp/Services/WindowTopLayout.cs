@@ -56,8 +56,10 @@ namespace Wisp.Services
         // (content 60 -> 65 px from the left edge); the top inset stays 13 and the right margin stays 44. The 5 px it takes
         // from the content width cost "Closest to done" its second column at 900 px, so the minimum width is now 905
         // (WispMinWindowWidth, CardColumnsTests).
+        // 0.12.20: operator, "62 px from the window edge": side inset 18 -> 15 (content 65 -> 62 px in); top 13 and right
+        // 44 unchanged. Two "Closest to done" columns now fit from 902 px, so the minimum width goes 905 -> 902.
         public const int WispContentInset = 13;
-        public const int WispSideInset = 18;
+        public const int WispSideInset = 15;
         public const int WispSidebarRight = -2 + 3 + 46;
         public const int WispContentLeft = WispSidebarRight + WispSideInset;
         public const int WispContentRight = 44;
@@ -65,7 +67,8 @@ namespace Wisp.Services
 
         // The Wisp window's resize clamp, here so the tests can check its card columns (AchievementOverviewWindow).
         // 0.12.19: 900 -> 905, the smallest width that keeps two "Closest to done" columns with content 65 px in.
-        public const int WispMinWindowWidth = 905;
+        // 0.12.20: 905 -> 902, the same rule with content 62 px in (operator: never below 900).
+        public const int WispMinWindowWidth = 902;
         public const int WispDefaultWindowWidth = 913;
         public const int WispMaxWindowWidth = 1200;
 
