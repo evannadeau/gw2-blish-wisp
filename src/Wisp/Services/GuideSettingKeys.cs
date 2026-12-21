@@ -14,6 +14,7 @@ namespace Wisp.Services
             "GuideToNearest",
             "GuideHideInCombat",
             "GuideStyle",
+            "UseNexusFeed",   // 0.12.27: World style only, so it sits under the style
             "GuideScreenBoxPct",
             "GuideScreenSpritePct",
             "GuideScreenOffsetX",

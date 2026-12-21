@@ -52,9 +52,16 @@ namespace Wisp.Guide
         private readonly LogGate logGate = new LogGate(LogEverySeconds);
         private float drawOrder;
 
-        public WispGuideEntity(AsyncTexture2D texture)
+        // 0.12.27: the Nexus addon feed (NexusFeed.cs), used only while the setting is on and the feed is fresh.
+        private readonly SettingEntry<bool> useNexusFeed;
+        private readonly NexusFeedReader nexusFeed;
+        private bool usedFeedLastFrame;
+
+        public WispGuideEntity(AsyncTexture2D texture, SettingEntry<bool> useNexusFeed = null, NexusFeedReader nexusFeed = null)
         {
             this.texture = texture;
+            this.useNexusFeed = useNexusFeed;
+            this.nexusFeed = nexusFeed;
         }
 
         public float DrawOrder => this.drawOrder;
@@ -170,6 +177,26 @@ namespace Wisp.Guide
             var rawMumble = mumble.RawClient.AvatarPosition;
             var raw = MumbleSpace.ToWorld(rawMumble.X, rawMumble.Y, rawMumble.Z);
             var player = this.resolver.Resolve(source, smoothed, raw, now, (int)mumble.RawClient.Tick, (float)mumble.TimeSinceTick.TotalSeconds);
+
+            // 0.12.27: with a fresh addon feed, the character and the camera both come from the frame the game is
+            // presenting, so the wisp is drawn with the feed's camera (built the way Blish builds PlayerCamera) and
+            // needs no smoothing. Anything else falls back to the Mumble path above, silently.
+            var useFeed = this.TryFeedFrame(mumble, raw, out var feed);
+            if (useFeed)
+            {
+                player = feed.Player;
+                camPos = new Vector3(feed.Camera.X, feed.Camera.Y, feed.Camera.Z);
+                camFwd = new Vector3(feed.Forward.X, feed.Forward.Y, feed.Forward.Z);
+                view = Matrix.CreateLookAt(camPos, camPos + camFwd, VectorUtil.UpVectorFromCameraForward(camFwd));
+                projection = Matrix.CreatePerspectiveFieldOfView(feed.FieldOfView, GameService.Graphics.AspectRatio, cam.NearPlaneRenderDistance, cam.FarPlaneRenderDistance);
+            }
+
+            if (useFeed != this.usedFeedLastFrame)
+            {
+                this.usedFeedLastFrame = useFeed;
+                this.smoother.Reset(); // re-snap when Mumble takes over again
+                Logger.Debug(useFeed ? "Wisp guide: using the Nexus addon feed" : "Wisp guide: back to Mumble");
+            }
             var mounted = mumble.PlayerCharacter.CurrentMount != MountType.None;
 
             this.direction.Update(player, this.target, out var dirX, out var dirY);
@@ -177,11 +204,11 @@ namespace Wisp.Guide
 
             // Camera-relative smoothing (0.11.3), read live; 0 ms is an exact bypass. The offset from the camera
             // is filtered, so a camera step moves the wisp by the same step in the same frame.
-            var smoothMs = this.SmoothingMilliseconds();
-            var sm = this.smoother.Apply(dt, smoothMs / 1000f, p, new GuidePoint(camPos.X, camPos.Y, camPos.Z), raw);
+            var smoothMs = useFeed ? 0 : this.SmoothingMilliseconds();
+            var sm = useFeed ? p : this.smoother.Apply(dt, smoothMs / 1000f, p, new GuidePoint(camPos.X, camPos.Y, camPos.Z), raw);
             var position = new Vector3(sm.X, sm.Y, sm.Z);
-            this.ObserveSteps(graphicsDevice, now, position, raw, view, projection);
-            this.LogDiagnostics(now, mounted, source, smoothMs);
+            this.ObserveSteps(graphicsDevice, now, position, useFeed ? feed.Player : raw, view, projection);
+            this.LogDiagnostics(now, mounted, source, smoothMs, useFeed);
 
             // Camera-facing quad axes: right = Cross(fwd, Z), up = Cross(right, fwd) (same as Blish's own camera up).
             Vector3 cr = Vector3.Cross(camFwd, Vector3.Backward);
@@ -231,6 +258,20 @@ namespace Wisp.Guide
 
         private int SmoothingMilliseconds() => FixedSmoothingMs;
 
+        // True when the setting is on and this frame's feed is fresh and agrees with Mumble (NexusFeedFrame.TryUse).
+        private bool TryFeedFrame(Blish_HUD.Gw2MumbleService mumble, GuidePoint raw, out NexusFeedFrame frame)
+        {
+            frame = default;
+            if (this.nexusFeed == null || this.useNexusFeed == null || !this.useNexusFeed.Value)
+            {
+                return false;
+            }
+
+            var status = this.nexusFeed.Poll(Stopwatch.GetTimestamp(), Stopwatch.Frequency, mumble.Info.ProcessId, out var snapshot);
+            var mapId = mumble.CurrentMap.Id;
+            return status == NexusFeedStatus.Fresh && NexusFeedFrame.TryUse(snapshot, raw, mapId > 0 ? (uint)mapId : 0u, out frame);
+        }
+
         // Smoothness metric, the same for every source so the modes compare. The reference is the game's raw
         // player position (where the character model is drawn). Each frame we take d = wispPosition - rawPlayer
         // and record |d - dPreviousFrame|: in world metres, and in screen pixels after projecting both points
@@ -256,14 +297,14 @@ namespace Wisp.Guide
 
         // "Wisp guide:" line: on the first frame and then at most every LogEverySeconds, with the Mumble tick
         // interval stats, so the log shows whether jitter is bound by the game's tick rate.
-        private void LogDiagnostics(double now, bool mounted, PositionSource source, int smoothMs)
+        private void LogDiagnostics(double now, bool mounted, PositionSource source, int smoothMs, bool usingFeed)
         {
             if (!this.logGate.TryPass(now))
             {
                 return;
             }
 
-            var line = "Wisp guide: source " + source + ", smoothing " + smoothMs + " ms, mounted " + mounted + ", ahead " + GuideMath.Ahead(mounted).ToString("F0") + " m, height "
+            var line = "Wisp guide: source " + (usingFeed ? "NexusFeed" : source.ToString()) + ", smoothing " + smoothMs + " ms, mounted " + mounted + ", ahead " + GuideMath.Ahead(mounted).ToString("F0") + " m, height "
                 + GuideMath.Height(mounted).ToString("F0") + " m";
             if (this.tickStats.TryGet(now, out var min, out var mean, out var max))
             {
