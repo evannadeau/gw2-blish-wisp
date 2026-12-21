@@ -2,6 +2,11 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.12.29: shorter Pack items tooltip (2026-12-21)
+
+- **Changed:** the tooltip on the Pack items dropdown is now four short lines saying what Off, Tracked and Leave alone
+  do. The setting itself works the same.
+
 ## Wisp 0.12.28: Module Settings labels show in full (2026-12-21)
 
 - **Fixed:** in Blish HUD's Manage Modules > Wisp > Module Settings, the labels under the three buttons were cut off at
