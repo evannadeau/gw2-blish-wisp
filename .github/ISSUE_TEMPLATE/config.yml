@@ -1,5 +1,1 @@
 blank_issues_enabled: false
-contact_links:
-  - name: Ideas and questions
-    url: https://github.com/evannadeau/gw2-blish-wisp/issues/new?title=Idea%3A+&labels=idea
-    about: Feature ideas, questions, and anything that isn't a bug or a data error.

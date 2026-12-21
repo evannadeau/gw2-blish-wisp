@@ -1,0 +1,36 @@
+name: Idea or question
+description: A feature idea, a suggestion, or a question about how Wisp works.
+title: "Idea: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is this?
+      options:
+        - Feature idea
+        - Change to something that exists
+        - Question
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like, or what do you want to know?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why does it matter to you?
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: false
+  - type: input
+    id: module-version
+    attributes:
+      label: Wisp version
+      description: Manage Modules → Wisp. Leave blank if it doesn't apply.
+      placeholder: e.g. 0.12.27
+    validations:
+      required: false
