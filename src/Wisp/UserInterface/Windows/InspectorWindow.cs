@@ -1690,24 +1690,34 @@ namespace Wisp.UserInterface.Windows
             var guidance = this.nearestObjectiveService.GetGuidance(this.achievement.Id, this.currentMapService.MapId);
             var packBacked = guidance.Tier == GuidanceTier.Tagged || guidance.Tier == GuidanceTier.Route;
 
-            // Load-test 2026-09-13: every achievement the Inspector opens from the Target List is
-            // already tracked, and HuntService.Peek is a deliberate no-op for an already-tracked
-            // achievement (its routes are already on if hunt mode is -- Peek would just re-enable
-            // something that's already enabled). Showing the button there produced "nothing happens" on
-            // click, correctly, but with no way to tell why. Only offer it for something not tracked yet.
-            var alreadyTracked = this.achievementTrackerService.IsBeingTracked(this.achievement.Id);
+            // Load-test 2026-09-13: a tracked achievement's routes are already on in Pack items Tracked, so
+            // Peek is a no-op there and the button produced "nothing happens". CanReveal leaves it out in that
+            // case (0.12.25); in Off mode a tracked achievement can be shown like any other. The button toggles.
+            var revealed = this.huntService.IsRevealed(this.achievement.Id) && this.huntService.CanPeek;
 
-            if (this.huntService.CanPeek && packBacked && !alreadyTracked)
+            if (packBacked && (revealed || this.huntService.CanReveal(this.achievement.Id)))
             {
                 var peekButton = new StandardButton
                 {
                     Parent = actionsPanel,
-                    Text = "Show route in Pathing",
+                    Text = revealed ? "Hide route in Pathing" : "Show route in Pathing",
                     Width = 150,
                     Height = 26,
                 };
 
-                peekButton.Click += (s, e) => this.huntService.Peek(this.achievement.Id);
+                peekButton.Click += (s, e) =>
+                {
+                    if (this.huntService.IsRevealed(this.achievement.Id))
+                    {
+                        this.huntService.Hide(this.achievement.Id);
+                    }
+                    else
+                    {
+                        this.huntService.Peek(this.achievement.Id);
+                    }
+
+                    peekButton.Text = this.huntService.IsRevealed(this.achievement.Id) ? "Hide route in Pathing" : "Show route in Pathing";
+                };
             }
 
             if (this.nearestObjectiveService.HasAnyObjectives(this.achievement.Id))

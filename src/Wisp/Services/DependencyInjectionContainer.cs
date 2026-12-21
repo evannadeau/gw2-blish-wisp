@@ -1,4 +1,4 @@
-using Blish_HUD;
+﻿using Blish_HUD;
 using Blish_HUD.Modules.Managers;
 using Blish_HUD.Settings;
 using Wisp.Interfaces;
@@ -100,7 +100,7 @@ namespace Wisp.Services
             this.graphicsService = graphicsService;
         }
 
-        public async Task InitializeAsync(SettingEntry<bool> limitAchievement, SettingEntry<bool> huntMode, SettingEntry<HereGuidanceFilter> hereGuidanceFilter, SettingEntry<int> hereCap, CancellationToken cancellationToken = default)
+        public async Task InitializeAsync(SettingEntry<bool> limitAchievement, SettingEntry<PackItemsMode> packItems, SettingEntry<HereGuidanceFilter> hereGuidanceFilter, SettingEntry<int> hereCap, CancellationToken cancellationToken = default)
         {
             this.ExternalImageService = new ExternalImageService(this.graphicsService, this.logger);
             this.TextureService = new TextureService(this.contentService, this.contentsManager);
@@ -145,8 +145,8 @@ namespace Wisp.Services
 
             // Constructed after AchievementTrackerService (Phase 16) -- needs it, MarkerPackIndexService
             // and PathingBridge, all already available above.
-            var huntService = new HuntService(this.PathingBridge, this.MarkerPackIndexService, this.AchievementTrackerService, this.CurrentMapService, () => huntMode.Value ? PackItemsMode.Tracked : PackItemsMode.Off, m => this.logger.Debug(m), m => this.logger.Info(m));
-            huntMode.SettingChanged += (s, e) => huntService.ModeChanged(e.PreviousValue ? PackItemsMode.Tracked : PackItemsMode.Off, e.NewValue ? PackItemsMode.Tracked : PackItemsMode.Off);
+            // Module pushes PackItems changes in with ModeChanged (and unsubscribes on unload).
+            var huntService = new HuntService(this.PathingBridge, this.MarkerPackIndexService, this.AchievementTrackerService, this.CurrentMapService, () => packItems.Value, m => this.logger.Debug(m), m => this.logger.Info(m));
             this.HuntService = huntService;
 
             this.AchievementCardFactory = new AchievementCardFactory(this.AchievementTrackerService, this.AchievementService, this.TextureService, this.HuntService, this.NearestObjectiveService, this.CurrentMapService, this.ObjectiveHintService);
@@ -174,7 +174,7 @@ namespace Wisp.Services
             _ = Task.Run(() => this.StoryService.LoadAsync(cancellationToken), cancellationToken);
 
             achievementTrackerService.Load(this.PersistenceService);
-            huntService.Load(this.PersistenceService.Get().HuntEnabledNamespaces);
+            huntService.Load(this.PersistenceService.Get().HuntEnabledNamespaces, this.PersistenceService.Get().PackItemsRevealed);
             hereExclusionService.Load(this.PersistenceService);
             dismissedPinService.Load(this.PersistenceService);
         }

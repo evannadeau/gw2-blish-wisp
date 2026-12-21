@@ -94,6 +94,7 @@ namespace Wisp.Services
                 storage.TrackedAchievements.AddRange(trackedAchievements);
 
                 storage.HuntEnabledNamespaces = this.huntService.HuntEnabledNamespaces.ToDictionary(kv => kv.Key, kv => new List<string>(kv.Value));
+                storage.PackItemsRevealed = this.huntService.PackItemsRevealed.ToDictionary(kv => kv.Key, kv => new List<string>(kv.Value));
 
                 // Phase 31: contributed from the service, not carried over from the previous Storage --
                 // this method rebuilds Storage from scratch every time.

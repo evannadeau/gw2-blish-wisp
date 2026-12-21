@@ -39,6 +39,7 @@
     <Compile Include="..\Wisp\Interfaces\IMapChangedSource.cs" Link="IMapChangedSource.cs" />
     <Compile Include="..\Wisp\Models\Markers\MarkerPackIndex.cs" Link="MarkerPackIndex.cs" />
     <Compile Include="..\Wisp\Models\PackItemsMode.cs" Link="PackItemsMode.cs" />
+    <Compile Include="..\Wisp\Services\PackItemsMigration.cs" Link="PackItemsMigration.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />

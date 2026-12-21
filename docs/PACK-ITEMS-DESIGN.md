@@ -1,6 +1,6 @@
 # Pack items: design
 
-Status: proposed, 2026-12-20. Design only; no code lands with this doc.
+Status: built in 0.12.25 (2026-12-20). The open questions are decided; see the end of this doc.
 
 ## Why
 
@@ -106,10 +106,25 @@ availability and failure switches), a pack index, a tracker and a map service.
 7. Restart: a persisted reveal is reverted on the first map change with Pathing available.
 8. Pathing unavailable: reverts stay pending and retry; the one-time apply pass runs when it returns.
 
-## Open questions
+## Decisions
 
-1. Should Hunt mode off migrate to Off (reveal clicks appear) or Leave alone (exactly today)?
-2. Should a reveal survive a map change, so a multi-map achievement stays shown until you hide it?
-3. Is "Showing" the right badge text once a route is revealed?
-4. Switching to Leave alone reverts what Wisp turned on (proposed). Or should it leave those on?
-5. Switching Tracked to Off hides the tracked routes right away (proposed). Or keep them until untracked?
+The five open questions, decided by the operator on 2026-12-21 (Discord DM, "Yes to your picks"):
+
+1. Hunt mode off migrates to **Off**, so reveal clicks appear. Hunt mode on migrates to Tracked.
+2. A reveal **survives a map change** and stays until you hide it (or finish the achievement, or switch to Leave
+   alone). This replaces "changing maps hides every reveal" under Reveal UX.
+3. The badge reads **"Showing"** while a route is revealed.
+4. Switching to **Leave alone reverts** what Wisp turned on.
+5. Switching **Tracked to Off hides tracked routes right away**. Reveals stay.
+
+What changed in the build because of decision 2:
+
+- **Restart.** Reveals are persisted in `Storage.PackItemsRevealed` as planned, but since a map change no longer
+  ends a reveal, a reveal open at shutdown comes back as a reveal after a restart (the badge reads "Showing" and a
+  click hides it) instead of being reverted on the first map change. Test 7 checks that.
+- **Failed hide.** A hide that Pathing can't apply stays in the reveal record so it's retried on the next map change
+  or mode change, but it no longer shows as revealed.
+
+Also found while building: when two routes share an ancestor, the second finds it already on and doesn't record
+it, so reverting the first used to hide the second. The ancestor is now handed to the record that still needs it
+and turned off once nothing does.
