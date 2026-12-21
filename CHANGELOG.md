@@ -2,6 +2,12 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.12.28: Module Settings labels show in full (2026-12-21)
+
+- **Fixed:** in Blish HUD's Manage Modules > Wisp > Module Settings, the labels under the three buttons were cut off at
+  the bottom on a 4K display. Each label now gets the font's full line height, placed under its icon.
+- **Changed:** the first button reads "Settings" instead of "Open Settings". "Open Story" and "Open Here" are unchanged.
+
 ## Wisp 0.12.27: the world wisp can read the Nexus addon's camera data (2026-12-21)
 
 - **New (experimental, off by default):** "Use Nexus addon camera data", under Guide wisp. With Wisp's Nexus addon and

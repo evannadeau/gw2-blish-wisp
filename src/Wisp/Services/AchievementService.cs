@@ -21,7 +21,7 @@ namespace Wisp.Services
     public class AchievementService : IAchievementService, IDisposable
     {
         // Served from our own public data repo (evannadeau/gw2-blish-wisp-data), 2026-12-15 --
-        // byte-identical mirrors of Denrage's files, so cached installs re-verify without redownloading.
+        // byte-identical to the files cached installs already hold, so they re-verify without redownloading.
         private const string DataVersionUrl = "https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp-data/main/data/version.json";
         private const string AchievementDataUrl = "https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp-data/main/data/achievement_data.json";
         private const string AchievementTablesUrl = "https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp-data/main/data/achievement_tables.json";
@@ -1073,7 +1073,7 @@ namespace Wisp.Services
             }
         }
 
-        // Quarry#5: account/achievements can list the same id twice (seen for the Raid Mentor: Decima and
+        // account/achievements can list the same id twice (seen for the Raid Mentor: Decima and
         // Ura achievements, 8462 and 8469). ToDictionary threw on that, so every refresh failed and no
         // progress ever showed. Keep one entry per id: Done beats not done, then higher Current, then the
         // later entry -- the reporter's in-game Hero Panel matched the second of the two.

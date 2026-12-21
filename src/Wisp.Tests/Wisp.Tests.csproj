@@ -31,6 +31,7 @@
     <Compile Include="..\Wisp\Services\HeadingBarLayout.cs" Link="HeadingBarLayout.cs" />
     <Compile Include="..\Wisp\Services\MainWindowTabs.cs" Link="MainWindowTabs.cs" />
     <Compile Include="..\Wisp\Services\ModuleSettingsButtons.cs" Link="ModuleSettingsButtons.cs" />
+    <Compile Include="..\Wisp\Services\ModuleSettingsLayout.cs" Link="ModuleSettingsLayout.cs" />
     <Compile Include="..\Wisp\Services\StoryPinRule.cs" Link="StoryPinRule.cs" />
     <Compile Include="..\Wisp\Services\RouteTally.cs" Link="RouteTally.cs" />
     <Compile Include="..\Wisp\Services\HuntService.cs" Link="HuntService.cs" />

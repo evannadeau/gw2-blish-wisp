@@ -1340,7 +1340,7 @@ namespace Wisp.UserInterface.Windows
             UiStyle.ApplyShadow(label, UiStyle.NearDone);
         }
 
-        // An arrow beside the line, as in Quarry #8. The text is a wrapping label refreshed once a second; the
+        // An arrow beside the line pointing at the target. The text is a wrapping label refreshed once a second; the
         // arrow is its own control in a row with it, so a text refresh never touches it, and it repaints every
         // frame (only its target is set at the refresh). Distance text is shared (DistanceText).
         private void BuildNextLine(int? bitIndex)
