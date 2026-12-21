@@ -2,6 +2,22 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.12.25: Pack items, routes off until you ask (2026-12-20)
+
+- **Changed:** the Hunt mode setting is now **Pack items**, under Hunt & Esc, with three choices. **Off** (the default)
+  means Wisp doesn't turn on any routes by itself. **Tracked** is the old Hunt mode: tracking an achievement shows its
+  routes and dropping it hides them. **LeaveAlone** means Wisp never changes Pathing at all. If you had Hunt mode on,
+  you're moved to Tracked; if it was off, you're on Off.
+- **New:** in Off and Tracked you can show one route when you're stuck. Click a guided Here card's badge, or use Show
+  route in Pathing in the Target List menu or the Inspector. The badge then reads "Showing" in cyan, and clicking it
+  again hides the route. A shown route stays through map changes and restarts until you hide it or finish the
+  achievement.
+- **Changed:** switching to Off hides the routes Tracked turned on, and switching to LeaveAlone turns off everything
+  Wisp turned on. Wisp still only turns off what it turned on, never what you had on yourself.
+- **Fixed:** an achievement tracked before Pathing or the marker packs finished loading now gets its routes once
+  they're ready. Before, it got nothing until you tracked it again.
+- **Fixed:** when two routes share a parent category, hiding one no longer hides the other.
+
 ## Wisp 0.12.24: a shorter README and a new module description (2026-12-20)
 
 - **Changed:** the module description in Blish HUD's module repository now says who Wisp is for: players going

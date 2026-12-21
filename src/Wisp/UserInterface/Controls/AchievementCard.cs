@@ -206,6 +206,7 @@ namespace Wisp.UserInterface.Controls
             ShowPackHint,
             ShowPathingHint,
             Peek,
+            Hide,
         }
 
         private void BuildChildren()
@@ -250,7 +251,12 @@ namespace Wisp.UserInterface.Controls
                         badgeAction = BadgeAction.ShowPathingHint;
                         this.badgeLabel.BasicTooltipText = baseDescription + "\n\nPathing isn't available, so routes can't be shown in the world.\n\nClick for details.";
                     }
-                    else if (this.huntService.CanPeek && packBackedCard)
+                    else if (packBackedCard && this.huntService.IsRevealed(this.achievement.Id) && this.huntService.CanPeek)
+                    {
+                        badgeAction = BadgeAction.Hide;
+                        this.badgeLabel.BasicTooltipText = baseDescription + "\n\nShowing this route in Pathing. Click to hide.";
+                    }
+                    else if (packBackedCard && this.huntService.CanReveal(this.achievement.Id))
                     {
                         badgeAction = BadgeAction.Peek;
                         this.badgeLabel.BasicTooltipText = baseDescription + "\n\nClick to show this route in Pathing.";
@@ -260,6 +266,11 @@ namespace Wisp.UserInterface.Controls
                         badgeAction = BadgeAction.None;
                         this.badgeLabel.BasicTooltipText = baseDescription;
                     }
+
+                    // 0.12.25: a revealed route reads "Showing" in its own color until it's hidden.
+                    var showing = badgeAction == BadgeAction.Hide;
+                    this.badgeLabel.Text = showing ? "Showing" : this.guidance.Label;
+                    UiStyle.ApplyShadow(this.badgeLabel, showing ? UiStyle.RouteShowing : this.guidance.Color);
                 }
 
                 RefreshBadge();
@@ -279,6 +290,12 @@ namespace Wisp.UserInterface.Controls
                     else if (badgeAction == BadgeAction.Peek)
                     {
                         this.huntService.Peek(this.achievement.Id);
+                        RefreshBadge();
+                    }
+                    else if (badgeAction == BadgeAction.Hide)
+                    {
+                        this.huntService.Hide(this.achievement.Id);
+                        RefreshBadge();
                     }
                 };
             }

@@ -24,6 +24,10 @@ namespace Wisp.Models.Persistence
         // namespaces *we* enabled (leaf + inactive ancestors), so untracking reverts only what we touched.
         public Dictionary<int, List<string>> HuntEnabledNamespaces { get; set; } = new Dictionary<int, List<string>>();
 
+        // 0.12.25: the same for reveals (Pack items' "show this route" click), so a reveal open at shutdown can still be
+        // hidden after a restart. Defaults empty so older files load.
+        public Dictionary<int, List<string>> PackItemsRevealed { get; set; } = new Dictionary<int, List<string>>();
+
         // Unlabelled marker-pack pins the player dismissed, per achievement id. Owned at runtime by
         // DismissedPinService; this is only its on-disk shape. Defaults empty so older files load.
         public Dictionary<int, List<DismissedPin>> DismissedPins { get; set; } = new Dictionary<int, List<DismissedPin>>();

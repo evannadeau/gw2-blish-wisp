@@ -31,9 +31,16 @@ namespace Wisp.Services
             "BitAlignmentValidation",
         };
 
-        public static readonly string[] HuntEsc =
+        // 0.12.25: keys still defined (so Blish can read the stored value) but never shown. HuntMode is migrated to
+        // PackItems on load and kept for a release.
+        public static readonly string[] Hidden =
         {
             "HuntMode",
+        };
+
+        public static readonly string[] HuntEsc =
+        {
+            "PackItems",
             "AutoUntrackCompleted",
             "HuntRevertOnUnload",
             "EscClosesOverview",
@@ -82,12 +89,14 @@ namespace Wisp.Services
         // 0.12.16: the Settings tab is a left menu of these groups (like Blish's own Settings window) and a page on the
         // right showing one group. KeysIn is one page, in display order; every key is on exactly one page.
         public static IEnumerable<string> KeysIn(IEnumerable<string> keys, string group)
-            => Sorted(keys).Where(k => string.Equals(GroupOf(k), group, StringComparison.Ordinal));
+            => Sorted(keys).Where(k => !IsHidden(k) && string.Equals(GroupOf(k), group, StringComparison.Ordinal));
+
+        public static bool IsHidden(string key) => key != null && Hidden.Contains(key, StringComparer.Ordinal);
 
         // The menu's items: the groups that have at least one of the keys, in Order.
         public static IReadOnlyList<string> PresentGroups(IEnumerable<string> keys)
         {
-            var groups = new HashSet<string>(keys.Select(GroupOf).Where(g => g != null), StringComparer.Ordinal);
+            var groups = new HashSet<string>(keys.Where(k => !IsHidden(k)).Select(GroupOf).Where(g => g != null), StringComparer.Ordinal);
             return Order.Where(groups.Contains).ToList();
         }
 
