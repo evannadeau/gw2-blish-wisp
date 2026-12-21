@@ -6,7 +6,7 @@ Wisp is a Blish HUD module for players who are going through the GW2 story and d
 
 - [Blish HUD](https://blishhud.com/) 1.0.0 or later.
 - An API key with `account` and `progression`, plus `characters` for the Story tab.
-- Optional: the [Pathing](https://blishhud.com/modules/?module=bh.community.pathing) module, for marker pack routes.
+- Optional, but highly recommended: the [Pathing](https://blishhud.com/modules/?module=bh.community.pathing) module and marker packs. Wisp is designed to work with them, and it's pretty boring without.
 
 ## Install
 
@@ -14,7 +14,7 @@ In Blish HUD, open Manage Modules, find Wisp in the module repository and enable
 
 ## Recommended marker packs
 
-Wisp's routes come from your installed marker packs, and these three cover the most achievements together:
+Optional, but highly recommended. Wisp's routes come from your installed marker packs, and these three cover the most achievements together:
 
 | Pack | Achievements with a route | What it adds in this order |
 | --- | --- | --- |
