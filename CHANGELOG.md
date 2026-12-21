@@ -2,6 +2,13 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.12.24: a shorter README and a new module description (2026-12-20)
+
+- **Changed:** the module description in Blish HUD's module repository now says who Wisp is for: players going
+  through the story who don't want to miss the hidden extras. The credit line and links moved out of it; credits live
+  in the README and `LICENSE`. The README is shorter: requirements, install, recommended marker packs, credits and
+  licence.
+
 ## Wisp 0.12.23: a new quest clears the Story pin (2026-12-20)
 
 - **Changed:** on the Story tab, the "I'm here" pin lasts until the character gets a new quest. When a refresh finds a

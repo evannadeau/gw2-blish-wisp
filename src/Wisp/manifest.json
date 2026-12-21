@@ -1,11 +1,11 @@
 {
   "name": "Wisp",
-  "version": "0.12.23",
+  "version": "0.12.24",
   "namespace": "schmevn.wisp",
   "package": "Wisp.dll",
   "manifest_version": 1,
 
-  "description": "Shows which achievements you can finish on the map you're on, what's left on each, and the nearest objective to walk to. Includes waypoint suggestions, a small Target List, and Hunt mode, which turns on a marker pack's routes for what you're hunting (needs the Pathing module).\nBuilt on ArranPell's Quarry and Denrage's Achievement Tracker (both MIT): https://github.com/ArranPell/Quarry and https://github.com/Denrage/AchievementTrackerModule",
+  "description": "Wisp is a Blish HUD module for players who are going through the GW2 story and don't want to miss the hidden extras. It tracks your story progress and highlights achievements as you go, with friendly, spoiler-free guidance (turn-by-turn is an option). It's also a full achievement tracker, dailies included.",
   "dependencies": {
     "bh.blishhud": ">=1.0.0"
   },
