@@ -2,6 +2,13 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.12.26: a cleaned-up trail stops showing as a route (2026-12-21)
+
+- **Fixed:** for an achievement whose marker pack trail has no achievement bits, the "~ Route" badge stayed after you
+  had dismissed or gathered every pin on the map, and the achievement stayed on the Here tab. Wisp now counts only the
+  pins you haven't dismissed in the Inspector or gathered in Pathing. Once none are left, the badge goes and Here drops
+  the achievement as it does for one with nothing left to guide.
+
 ## Wisp 0.12.25: Pack items, routes off until you ask (2026-12-20)
 
 - **Changed:** the Hunt mode setting is now **Pack items**, under Hunt & Esc, with three choices. **Off** (the default)
