@@ -78,6 +78,7 @@ namespace Wisp.UserInterface.Windows
         // 0.12.8: background style (textured panel or the flat black body) and height (fixed, or following the content).
         private readonly Blish_HUD.Settings.SettingEntry<WindowBackgroundStyle> backgroundStyle;
         private readonly Blish_HUD.Settings.SettingEntry<WindowHeightMode> heightMode;
+        private readonly Blish_HUD.Settings.SettingEntry<bool> arrowSetting;
         private readonly AsyncTexture2D blankBackground;
         private const int MinFitContentHeight = 160;
         private const double FitPollSeconds = 0.25;
@@ -141,7 +142,8 @@ namespace Wisp.UserInterface.Windows
             Blish_HUD.Settings.SettingEntry<bool> overlayMode = null,
             Blish_HUD.Settings.SettingEntry<int> overlayOpacity = null,
             Blish_HUD.Settings.SettingEntry<WindowBackgroundStyle> backgroundStyle = null,
-            Blish_HUD.Settings.SettingEntry<WindowHeightMode> heightMode = null)
+            Blish_HUD.Settings.SettingEntry<WindowHeightMode> heightMode = null,
+            Blish_HUD.Settings.SettingEntry<bool> arrowSetting = null)
         {
             this.createdAsDefault = isDefault;
             this.backgroundStyle = backgroundStyle;
@@ -163,6 +165,7 @@ namespace Wisp.UserInterface.Windows
             this.textureService = textureService;
 
             this.textSizeSetting = textSizeSetting;
+            this.arrowSetting = arrowSetting;
             this.textStep = TextSize.Normalize(textSizeSetting?.Value ?? TextSize.InspectorDefault);
 
             // 0.12.4: the main Wisp window's panel texture and regions, so the two look alike. If the asset isn't
@@ -200,6 +203,11 @@ namespace Wisp.UserInterface.Windows
             if (this.textSizeSetting != null)
             {
                 this.textSizeSetting.SettingChanged += this.TextSize_SettingChanged;
+            }
+
+            if (this.arrowSetting != null)
+            {
+                this.arrowSetting.SettingChanged += this.Arrow_SettingChanged;
             }
 
             if (this.overlayMode != null)
@@ -711,6 +719,11 @@ namespace Wisp.UserInterface.Windows
             if (this.textSizeSetting != null)
             {
                 this.textSizeSetting.SettingChanged -= this.TextSize_SettingChanged;
+            }
+
+            if (this.arrowSetting != null)
+            {
+                this.arrowSetting.SettingChanged -= this.Arrow_SettingChanged;
             }
 
             if (this.overlayMode != null)
@@ -1400,6 +1413,8 @@ namespace Wisp.UserInterface.Windows
         private RemainingObjective lastNextTarget;
 
         // Shows the arrow (and moves the label out of its way) when the line has a point to aim at.
+        private void Arrow_SettingChanged(object sender, Blish_HUD.ValueChangedEventArgs<bool> e) => this.SetNextArrow(this.lastNextTarget);
+
         private void SetNextArrow(RemainingObjective target)
         {
             if (this.nextArrow is null || this.nextLabel is null)
@@ -1407,7 +1422,7 @@ namespace Wisp.UserInterface.Windows
                 return;
             }
 
-            var show = target != null && target.Precision != ObjectivePrecision.Area && BearingArrow.Enabled;
+            var show = target != null && target.Precision != ObjectivePrecision.Area && (this.arrowSetting is null || this.arrowSetting.Value);
 
             if (show)
             {

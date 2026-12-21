@@ -15,17 +15,18 @@ namespace Wisp.Services
         // DefineSetting; they never change.
         public static readonly string[] TargetList =
         {
-            "ShowDirectionArrows",    // 0.12.17: from the Guide wisp group; the master arrow switch (heading, rows, Inspector)
             "TargetListOverlay",
             "TargetListOverlayOpacity",
             "TargetListTextSize",
             "TargetListBackground",
             "TargetListHeightMode",
             "TargetListRowLayout",
-            "ShowArrowOnListItems",   // 0.12.15: list rows only; the guide heading always shows its arrow and distance
+            "ShowArrowOnListItems",   // 0.12.15: list rows only; the guide heading has its own two (below)
             "ShowDistance",           // 0.12.15: now "Show distance on list items" (list rows only); key unchanged so the saved value stays
             "TargetListHideInCombat",
             "TargetListGuideHeading",
+            "ShowArrowOnGuideHeading",    // 0.14.0: directly under the heading switch
+            "ShowDistanceOnGuideHeading", // 0.14.0
             "HereInTargetList",
             "ToggleTrackWindow",
         };
@@ -37,6 +38,7 @@ namespace Wisp.Services
             "InspectorTextSize",
             "InspectorBackground",
             "InspectorHeightMode",
+            "ShowInspectorArrow",     // 0.14.0: the Next line's arrow (was part of the old master switch)
             "InspectorHideInCombat",
         };
 

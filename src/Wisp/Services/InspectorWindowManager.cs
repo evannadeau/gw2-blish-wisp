@@ -36,6 +36,7 @@ namespace Wisp.Services
         private readonly Blish_HUD.Settings.SettingEntry<WindowBackgroundStyle> background;
         private readonly Blish_HUD.Settings.SettingEntry<WindowHeightMode> heightMode;
         private readonly Blish_HUD.Settings.SettingEntry<bool> hideInCombat;
+        private readonly Blish_HUD.Settings.SettingEntry<bool> arrow;
         private readonly List<InspectorWindow> pinnedWindows = new List<InspectorWindow>();
 
         // ArranPell, 2026-09-13: windows Update() hid for the world-map-open rule, not by the user closing
@@ -69,11 +70,13 @@ namespace Wisp.Services
             Blish_HUD.Settings.SettingEntry<int> overlayOpacity = null,
             Blish_HUD.Settings.SettingEntry<WindowBackgroundStyle> background = null,
             Blish_HUD.Settings.SettingEntry<WindowHeightMode> heightMode = null,
-            Blish_HUD.Settings.SettingEntry<bool> hideInCombat = null)
+            Blish_HUD.Settings.SettingEntry<bool> hideInCombat = null,
+            Blish_HUD.Settings.SettingEntry<bool> arrow = null)
         {
             this.background = background;
             this.heightMode = heightMode;
             this.hideInCombat = hideInCombat;
+            this.arrow = arrow;
             this.overlay = overlay;
             this.overlayOpacity = overlayOpacity;
             this.persistence = persistence;
@@ -247,7 +250,8 @@ namespace Wisp.Services
                 overlayMode: this.overlay,
                 overlayOpacity: this.overlayOpacity,
                 backgroundStyle: this.background,
-                heightMode: this.heightMode)
+                heightMode: this.heightMode,
+                arrowSetting: this.arrow)
             {
                 Parent = this.graphicsService.SpriteScreen,
                 CanCloseWithEscape = this.canCloseWithEscape,
