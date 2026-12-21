@@ -63,7 +63,6 @@ namespace Wisp
         private SettingEntry<bool> hereInTargetList;
         private SettingEntry<bool> showArrowOnGuideHeading;
         private SettingEntry<bool> showDistanceOnGuideHeading;
-        private SettingEntry<bool> showInspectorArrow;
         private SettingEntry<bool> showDistance;
         private SettingEntry<bool> showArrowOnListItems;
         private SettingEntry<Wisp.Services.TargetListRowLayout> targetListRowLayout;
@@ -180,7 +179,6 @@ namespace Wisp
             this.targetListHideInCombat = settings.DefineSetting("TargetListHideInCombat", false, () => "Hide the Target List in combat", () => "Hide the Target List while in combat and bring it back afterwards.");
 
             this.inspectorHideInCombat = settings.DefineSetting("InspectorHideInCombat", false, () => "Hide the Inspector in combat", () => "Hide the Inspector (the main one and any pinned ones) while in combat and bring back the ones it hid afterwards. A window you close yourself stays closed.");
-            this.showInspectorArrow = settings.DefineSetting("ShowInspectorArrow", true, () => "Show arrow on the Next line", () => "Show a small arrow at the left of the Inspector's Next line, pointing the way to the nearest objective, relative to where your camera looks. It turns smoothly with the camera, becomes a dot within 3 m, and is dimmer for wiki-sourced positions. Areas (no exact spot) get no arrow. Turn off to leave it out.");
 
             this.targetListBackground = settings.DefineSetting("TargetListBackground", Wisp.Services.WindowBackgroundStyle.Textured, () => "Target List background", () => "Textured = the game's panel texture, like the main Wisp window. Black = the flat black body. Overlay mode hides both. Applies at once.");
 
@@ -208,7 +206,7 @@ namespace Wisp
 
             this.guideToNearest = settings.DefineSetting("GuideToNearest", false, () => "Guide to nearest objective", () => "Wisp guides to the nearest tracked objective. A small blue wisp floats ahead of you in the world and leads the way to the nearest remaining objective across everything you track (locked items and objectives with no exact spot are skipped). Off by default. A Target List row's wisp icon overrides this while it is on.");
 
-            this.guideHideInCombat = settings.DefineSetting("GuideHideInCombat", false, () => "Hide the guide wisp in combat", () => "Hide the guide wisp (the world wisp and the screen wisp) while in combat and bring it back afterwards, still leading to the same target. The direction arrows in the Target List, Inspector and Here cards are not part of the wisp and are not hidden; they follow their own arrow settings.");
+            this.guideHideInCombat = settings.DefineSetting("GuideHideInCombat", false, () => "Hide the guide wisp in combat", () => "Hide the guide wisp (the world wisp and the screen wisp) while in combat and bring it back afterwards, still leading to the same target. The direction arrows in the Target List and Here cards are not part of the wisp and are not hidden; they follow their own arrow settings.");
 
             this.useNexusFeed = settings.DefineSetting("UseNexusFeed", false, () => Wisp.Guide.NexusFeedStatusText.SettingName(this.ProbeNexusFeed()), () => "Experimental, off by default. With Wisp's Nexus addon and RTAPI installed in the game, the world wisp uses the game's own per-frame character and camera position instead of Mumble's, so it doesn't need smoothing. When the addon isn't there, isn't sending, or sends something that doesn't match Mumble, Wisp quietly uses Mumble as before. The status in brackets is from when this page opened. World style only.");
 
@@ -276,7 +274,6 @@ namespace Wisp
                 this.dependencyInjectionContainer.InspectorBackground = this.inspectorBackground;
                 this.dependencyInjectionContainer.InspectorHeightMode = this.inspectorHeightMode;
                 this.dependencyInjectionContainer.InspectorHideInCombat = this.inspectorHideInCombat;
-                this.dependencyInjectionContainer.InspectorArrow = this.showInspectorArrow;
                 await this.dependencyInjectionContainer.InitializeAsync(this.limitAchievements, this.packItems, this.hereGuidanceFilter, this.hereCap, token);
 
                 // 0.12.10: rank the closest-to-done list in the background as soon as the account's progress is in, so the tab

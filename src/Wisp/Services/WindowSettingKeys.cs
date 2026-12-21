@@ -38,7 +38,6 @@ namespace Wisp.Services
             "InspectorTextSize",
             "InspectorBackground",
             "InspectorHeightMode",
-            "ShowInspectorArrow",     // 0.14.0: the Next line's arrow (was part of the old master switch)
             "InspectorHideInCombat",
         };
 

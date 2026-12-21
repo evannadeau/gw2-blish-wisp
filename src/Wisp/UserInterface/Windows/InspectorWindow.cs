@@ -78,7 +78,6 @@ namespace Wisp.UserInterface.Windows
         // 0.12.8: background style (textured panel or the flat black body) and height (fixed, or following the content).
         private readonly Blish_HUD.Settings.SettingEntry<WindowBackgroundStyle> backgroundStyle;
         private readonly Blish_HUD.Settings.SettingEntry<WindowHeightMode> heightMode;
-        private readonly Blish_HUD.Settings.SettingEntry<bool> arrowSetting;
         private readonly AsyncTexture2D blankBackground;
         private const int MinFitContentHeight = 160;
         private const double FitPollSeconds = 0.25;
@@ -114,8 +113,6 @@ namespace Wisp.UserInterface.Windows
         // case where "Stop guiding" hides what the line shows.
         private bool nextLineIsUntaggedPin;
         private Label nextLabel;
-        private Panel nextRow;
-        private BearingArrow nextArrow;
         private int? nextLineBitIndex;
         private double nextRefreshAccumulator;
         private const double NextRefreshIntervalSeconds = 1.0;
@@ -142,8 +139,7 @@ namespace Wisp.UserInterface.Windows
             Blish_HUD.Settings.SettingEntry<bool> overlayMode = null,
             Blish_HUD.Settings.SettingEntry<int> overlayOpacity = null,
             Blish_HUD.Settings.SettingEntry<WindowBackgroundStyle> backgroundStyle = null,
-            Blish_HUD.Settings.SettingEntry<WindowHeightMode> heightMode = null,
-            Blish_HUD.Settings.SettingEntry<bool> arrowSetting = null)
+            Blish_HUD.Settings.SettingEntry<WindowHeightMode> heightMode = null)
         {
             this.createdAsDefault = isDefault;
             this.backgroundStyle = backgroundStyle;
@@ -165,7 +161,6 @@ namespace Wisp.UserInterface.Windows
             this.textureService = textureService;
 
             this.textSizeSetting = textSizeSetting;
-            this.arrowSetting = arrowSetting;
             this.textStep = TextSize.Normalize(textSizeSetting?.Value ?? TextSize.InspectorDefault);
 
             // 0.12.4: the main Wisp window's panel texture and regions, so the two look alike. If the asset isn't
@@ -203,11 +198,6 @@ namespace Wisp.UserInterface.Windows
             if (this.textSizeSetting != null)
             {
                 this.textSizeSetting.SettingChanged += this.TextSize_SettingChanged;
-            }
-
-            if (this.arrowSetting != null)
-            {
-                this.arrowSetting.SettingChanged += this.Arrow_SettingChanged;
             }
 
             if (this.overlayMode != null)
@@ -721,11 +711,6 @@ namespace Wisp.UserInterface.Windows
                 this.textSizeSetting.SettingChanged -= this.TextSize_SettingChanged;
             }
 
-            if (this.arrowSetting != null)
-            {
-                this.arrowSetting.SettingChanged -= this.Arrow_SettingChanged;
-            }
-
             if (this.overlayMode != null)
             {
                 this.overlayMode.SettingChanged -= this.Overlay_SettingChanged;
@@ -790,10 +775,7 @@ namespace Wisp.UserInterface.Windows
             if (!hasContent)
             {
                 this.nextLabel = null;
-                this.nextRow = null;
-                this.nextArrow = null;
                 this.nextLineIsUntaggedPin = false;
-                this.lastNextTarget = null;
                 this.BuildPlaceholder();
             }
             else if (this.objectiveIndex.HasValue)
@@ -1353,15 +1335,11 @@ namespace Wisp.UserInterface.Windows
             UiStyle.ApplyShadow(label, UiStyle.NearDone);
         }
 
-        // An arrow beside the line pointing at the target. The text is a wrapping label refreshed once a second; the
-        // arrow is its own control in a row with it, so a text refresh never touches it, and it repaints every
-        // frame (only its target is set at the refresh). Distance text is shared (DistanceText).
+        // The Next line: a wrapping label refreshed once a second (the nearest step can change as you move).
         private void BuildNextLine(int? bitIndex)
         {
             this.nextLineIsUntaggedPin = false;
             this.nextLabel = null;
-            this.nextRow = null;
-            this.nextArrow = null;
             this.nextLineBitIndex = bitIndex;
             this.nextRefreshAccumulator = 0;
 
@@ -1375,28 +1353,9 @@ namespace Wisp.UserInterface.Windows
             var contentWidth = (this.contentPanel.ContentRegion.Width - ContentScrollbarAllowance);
             var (text, hasTarget, tooltip) = this.ComputeNextLine(bitIndex);
 
-            // A plain panel laid out by hand (SetNextArrow): it grows with the wrapped label, and with the
-            // arrow hidden the label sits at the left edge with nothing reserved (a flow row left a blank gap
-            // there). The arrow is centred on the label's first line.
-            this.nextRow = new Panel
-            {
-                Parent = this.contentPanel,
-                Width = contentWidth,
-                CanScroll = false,
-                HeightSizingMode = SizingMode.AutoSize,
-            };
-
-            this.nextArrow = new BearingArrow
-            {
-                Parent = this.nextRow,
-                Location = new Point(0, ArrowTop()),
-                Visible = false,
-            };
-
             this.nextLabel = new Label
             {
-                Parent = this.nextRow,
-                Location = new Point(0, 0),
+                Parent = this.contentPanel,
                 Text = text,
                 Font = this.BodyFont,
                 WrapText = true,
@@ -1405,48 +1364,8 @@ namespace Wisp.UserInterface.Windows
                 BasicTooltipText = tooltip,
             };
 
-            this.SetNextArrow(this.lastNextTarget);
-
             UiStyle.ApplyShadow(this.nextLabel, hasTarget ? UiStyle.TextPrimary : UiStyle.Rank);
         }
-
-        private RemainingObjective lastNextTarget;
-
-        // Shows the arrow (and moves the label out of its way) when the line has a point to aim at.
-        private void Arrow_SettingChanged(object sender, Blish_HUD.ValueChangedEventArgs<bool> e) => this.SetNextArrow(this.lastNextTarget);
-
-        private void SetNextArrow(RemainingObjective target)
-        {
-            if (this.nextArrow is null || this.nextLabel is null)
-            {
-                return;
-            }
-
-            var show = target != null && target.Precision != ObjectivePrecision.Area && (this.arrowSetting is null || this.arrowSetting.Value);
-
-            if (show)
-            {
-                this.nextArrow.SetTarget(target.Position, target.Precision == ObjectivePrecision.Exact, target.Precision != ObjectivePrecision.Exact);
-            }
-            else
-            {
-                this.nextArrow.ClearTarget();
-            }
-
-            this.nextArrow.Visible = show;
-            var indent = show ? BearingArrow.Side + 4 : 0;
-            var width = this.nextRow.Width - indent;
-
-            this.nextLabel.Location = new Point(indent, 0);
-
-            if (this.nextLabel.Width != width)
-            {
-                this.nextLabel.Width = width;
-            }
-        }
-
-        // Top of the arrow so it is vertically centred on the label's first line.
-        private int ArrowTop() => System.Math.Max((this.BodyFont.LineHeight - BearingArrow.Side) / 2, 0);
 
         // Sets nextLineIsUntaggedPin as a side effect; the text and whether there is a target come back.
         private (string Text, bool HasTarget, string Tooltip) ComputeNextLine(int? bitIndex)
@@ -1467,7 +1386,6 @@ namespace Wisp.UserInterface.Windows
                     : nearest.FirstOrDefault();
 
             this.nextLineIsUntaggedPin = !bitIndex.HasValue && target != null && target.Bit < 0;
-            this.lastNextTarget = null;
 
             if (unresolved)
             {
@@ -1482,11 +1400,10 @@ namespace Wisp.UserInterface.Windows
                 return (hint.Text, false, hint.Tooltip);
             }
 
-            this.lastNextTarget = target;
-            return ($"{target.Name} · {DistanceText.Format(target, player)}", true, null);
+            return (target.Name, true, null);
         }
 
-        // The Next line is a live distance: refresh it in place about once a second. A change in whether
+        // The Next line follows the nearest step: refresh it in place about once a second. A change in whether
         // it shows an unlabelled pin changes which buttons exist, so that one case rebuilds the content.
         public override void UpdateContainer(GameTime gameTime)
         {
@@ -1552,7 +1469,6 @@ namespace Wisp.UserInterface.Windows
             }
 
             this.nextLabel.BasicTooltipText = tooltip;
-            this.SetNextArrow(this.lastNextTarget);
         }
 
         // A parent achievement's children: unfinished first, each with its progress and an eye; a click on

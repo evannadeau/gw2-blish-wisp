@@ -2,6 +2,13 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.15.0: no arrow or distance in the Inspector (2026-12-21)
+
+- **Removed:** the arrow and the distance on the Inspector's Next line. The Inspector can't know which point is
+  done until the API reports it, so the Target List and Here give the guidance instead. The Next line still names
+  the nearest step.
+- **Removed:** the **Show arrow on the Next line** setting that 0.14.0 added. A saved value is ignored.
+
 ## Wisp 0.14.1: Pathing parents and Insights under story folders (2026-12-21)
 
 - **Fixed:** when Wisp turns a Pathing category on (Show route in Pathing, Tracked, Restore), it now turns on the
