@@ -25,8 +25,8 @@ namespace Wisp.UserInterface.Windows
         // WindowBase2's SIDEBAR_WIDTH (46) plus its 3px offset.
         private const int TabSidebarWidth = 49;
         private const int SidebarOverlap = 8;
-        private static readonly Point MinWindowSize = new Point(900, 680);
-        private static readonly Point MaxWindowSize = new Point(1200, 1100);
+        private static readonly Point MinWindowSize = new Point(WindowTopLayout.WispMinWindowWidth, 680);
+        private static readonly Point MaxWindowSize = new Point(WindowTopLayout.WispMaxWindowWidth, 1100);
 
         // Slack left around the window so it can't open with its edges off-screen at Module's default
         // (100, 100) location.
@@ -167,7 +167,7 @@ namespace Wisp.UserInterface.Windows
                 // 0.12.15: the same top-band crop the Target List and the Inspector use (WindowChrome.CompactBackgroundRegion),
                 // so the tabs start right under the title bar instead of 45 px below it. Content region unchanged.
                 WindowChrome.CompactBackgroundRegion,
-                // 0.12.18: content back at x 60 (13 px right of the tab sidebar, as in 0.12.16); right margin unchanged.
+                // 0.12.19: content at x 65 (18 px right of the tab sidebar; 0.12.18: 60); right margin unchanged.
                 WindowChrome.ContentRect(WindowTopLayout.WispContentLeft, WindowTopLayout.WispContentRight))
         {
             // 0.12.16: Blish puts the content region 40 px under the title bar (WindowTopLayout); move it up to just under.
@@ -197,30 +197,34 @@ namespace Wisp.UserInterface.Windows
             // confirm; the size clamp and content-height sizing below don't depend on it working.
             this.CanResize = true;
 
+            // 0.12.19: Blish shows a tab's Name only as its sidebar tooltip (TabbedWindow2 copies the hovered tab's Name to
+            // the window's tooltip every update; Tab has no tooltip of its own), so each Name is the tooltip: the tab name,
+            // then one sentence on what it shows (MainWindowTabs).
+
             // Padded copy of the Wisp icon so it sits inside the sidebar like the Here and Settings icons.
             var achievementsTab = new Tab(
                 contentsManager.GetTexture("achievement_tab_icon.png"),
                 () => new AchievementTrackerView(achievementItemOverviewFactory, achievementService, textureService),
-                "All achievements");
+                MainWindowTabs.Tooltip(MainWindowTabs.AllAchievements));
 
             // Asset 157123: the icon Pathing uses for its own Map Settings tab.
             var hereTab = new Tab(
                 AsyncTexture2D.FromAssetId(157123),
                 () => new HereView(hereService, currentMapService, achievementCardFactory, hereExclusionService, achievementTrackerService, hereCap, objectiveHintService),
-                "Here");
+                MainWindowTabs.Tooltip(MainWindowTabs.Here));
 
             // 0.8.9: the old "Anywhere" block of Here, as a tab of its own.
             var closestTab = new Tab(
                 contentsManager.GetTexture("achievement_icon.png"),
                 () => new HereView(hereService, currentMapService, achievementCardFactory, hereExclusionService, achievementTrackerService, hereCap, objectiveHintService, closestToDone: true),
-                "Closest to done");
+                MainWindowTabs.Tooltip(MainWindowTabs.ClosestToDone));
 
             // 0.2.0: the current character's story progress (read-only groundwork for story-aware
             // suggestions). An open-book glyph.
             var storyTab = new Tab(
                 contentsManager.GetTexture("story_tab_icon.png"),
                 () => new StoryView(storyService, achievementService, inspectorWindowManager, achievementTrackerService, textureService, bitAlignmentService, objectiveHintService, storySort),
-                "Story");
+                MainWindowTabs.Tooltip(MainWindowTabs.Story));
 
             // 0.12.15: ONE Settings tab. 0.12.16: laid out like Blish's own Settings window, a left menu of the groups
             // (SettingGroups) and the selected group's settings on the right. All are views over the one module
@@ -239,7 +243,7 @@ namespace Wisp.UserInterface.Windows
                 () => new SettingEntriesView(
                     moduleSettings.OrderBy(e => SettingGroups.SortKey(e.EntryKey)),
                     g => g != null && groupIcons.TryGetValue(g, out var icon) ? icon : null),
-                "Settings");
+                MainWindowTabs.Tooltip(MainWindowTabs.Settings));
 
             this.Tabs.Add(storyTab);
             this.Tabs.Add(hereTab);
@@ -258,7 +262,7 @@ namespace Wisp.UserInterface.Windows
             // A saved size (from a previous resize) wins; otherwise the same screen-fraction default as
             // before Phase 42.
             // GW2 theme: the textured background is drawn stretched, so open at its natural size (as Pathing does).
-            var defaultSize = new Point(913, 691);
+            var defaultSize = new Point(WindowTopLayout.WispDefaultWindowWidth, 691);
 
             this.Size = storage.OverviewWindowWidth > 0 && storage.OverviewWindowHeight > 0
                 ? new Point(

@@ -52,11 +52,22 @@ namespace Wisp.Services
         // the left edge, 13 px right of the sidebar; 0.12.17's 20 px also cost "Closest to done" its second column at the
         // 900 px minimum width), and the top inset matches that 13 px. Its own constant: the Target List and the
         // Inspector keep ContentInset (20) at the top.
+        // 0.12.19: operator, "make the left edge 65 px from the window edge": the side inset off the sidebar goes 13 -> 18
+        // (content 60 -> 65 px from the left edge); the top inset stays 13 and the right margin stays 44. The 5 px it takes
+        // from the content width cost "Closest to done" its second column at 900 px, so the minimum width is now 905
+        // (WispMinWindowWidth, CardColumnsTests).
         public const int WispContentInset = 13;
+        public const int WispSideInset = 18;
         public const int WispSidebarRight = -2 + 3 + 46;
-        public const int WispContentLeft = WispSidebarRight + WispContentInset;
+        public const int WispContentLeft = WispSidebarRight + WispSideInset;
         public const int WispContentRight = 44;
         public const int WispContentTop = TitleBarHeight + WispContentInset;
+
+        // The Wisp window's resize clamp, here so the tests can check its card columns (AchievementOverviewWindow).
+        // 0.12.19: 900 -> 905, the smallest width that keeps two "Closest to done" columns with content 65 px in.
+        public const int WispMinWindowWidth = 905;
+        public const int WispDefaultWindowWidth = 913;
+        public const int WispMaxWindowWidth = 1200;
 
         // Target List and Inspector (operator, 0.12.17: "left and right padding reduced, half of what it is now"). Tune
         // here. Target List: content region 30/44 -> 15/14, so the rows (which keep TargetListRowScrollReserve on the

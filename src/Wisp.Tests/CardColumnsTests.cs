@@ -11,9 +11,9 @@ namespace Wisp.Tests
             => windowWidth - WindowTopLayout.WispContentLeft - WindowTopLayout.WispContentRight;
 
         [Theory]
-        [InlineData(900)]   // AchievementOverviewWindow.MinWindowSize.X
-        [InlineData(913)]   // its default width
-        [InlineData(1200)]  // MaxWindowSize.X
+        [InlineData(WindowTopLayout.WispMinWindowWidth)]
+        [InlineData(WindowTopLayout.WispDefaultWindowWidth)]
+        [InlineData(WindowTopLayout.WispMaxWindowWidth)]
         public void WispWindowShowsTwoColumnsAtEveryAllowedWidth(int windowWidth)
         {
             Assert.True(CardColumns.ColumnsForGrid(WispGridWidth(windowWidth)) >= 2);
@@ -24,6 +24,24 @@ namespace Wisp.Tests
         {
             // what 0.12.17 shipped: content 67 px from the left edge
             Assert.Equal(1, CardColumns.ColumnsForGrid(900 - 67 - 44));
+        }
+
+        [Fact]
+        public void SixtyFiveLeftAtTheOldNineHundredMinimumIsFivePxShort()
+        {
+            // 0.12.19: with content 65 px in, a 900 px window gives a 791 px grid, 763 usable; two columns need 768.
+            var usable = CardColumns.UsableWidth(900 - WindowTopLayout.WispContentLeft - WindowTopLayout.WispContentRight);
+            Assert.Equal(763, usable);
+            Assert.Equal(5, (2 * CardColumns.MinCardWidth) + CardColumns.Gutter - usable);
+            Assert.Equal(1, CardColumns.ColumnsFor(usable));
+        }
+
+        [Fact]
+        public void MinimumWidthIsTheSmallestWithTwoColumns()
+        {
+            var grid = WindowTopLayout.WispMinWindowWidth - WindowTopLayout.WispContentLeft - WindowTopLayout.WispContentRight;
+            Assert.Equal(2, CardColumns.ColumnsForGrid(grid));
+            Assert.Equal(1, CardColumns.ColumnsForGrid(grid - 1));
         }
 
         [Fact]

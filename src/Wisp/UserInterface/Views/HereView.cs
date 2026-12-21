@@ -97,24 +97,18 @@ namespace Wisp.UserInterface.Views
 
         protected override void Build(Container buildPanel)
         {
-            this.headerLabel = new Label()
-            {
-                Text = this.closestToDone ? "Loading your closest-to-done achievements..." : $"Loading achievements for {this.currentMapService.MapName ?? "the current map"}...",
-                Parent = buildPanel,
-                Font = UiStyle.HeaderFont,
-                // Leaves room for the Phase 32 button and the Phase 31 toggle at the right of the row.
-                Width = buildPanel.ContentRegion.Width - HeaderControlsWidth,
-                Height = 30,
-                WrapText = true,
-            };
-
-            UiStyle.ApplyTextPrimary(this.headerLabel);
+            // 0.12.19: the status line sits in the shared heading box. RightReserve leaves room for the Phase 32 button and
+            // the Phase 31 toggle over the band's right end.
+            var heading = new HeadingBar(buildPanel) { RightReserve = HeaderControlsWidth };
+            this.headerLabel = heading.Title;
+            this.headerLabel.Text = this.closestToDone ? "Loading your closest-to-done achievements..." : $"Loading achievements for {this.currentMapService.MapName ?? "the current map"}...";
+            this.headerLabel.WrapText = true;
 
             this.flowPanel = new CardGrid()
             {
                 ShowBorder = true,
                 Parent = buildPanel,
-                Location = new Point(0, this.headerLabel.Height),
+                Location = new Point(0, HeadingBarLayout.BodyTop),
                 // Phase 42: Fill instead of a fixed pixel Size, so the grid tracks the window's
                 // ContentRegion when the user drags the Wisp window's corner (CanResize, Phase 42).
                 WidthSizingMode = SizingMode.Fill,
@@ -128,7 +122,7 @@ namespace Wisp.UserInterface.Views
                 Text = "Target these",
                 Width = 130,
                 Height = 26,
-                Location = new Point(buildPanel.ContentRegion.Width - 134, 2),
+                Location = new Point(buildPanel.ContentRegion.Width - 134, HeadingBarLayout.CenteredY(26)),
                 Visible = false,
             };
 
@@ -140,7 +134,7 @@ namespace Wisp.UserInterface.Views
                 Text = "Show hidden",
                 Width = 130,
                 Height = 20,
-                Location = new Point(buildPanel.ContentRegion.Width - 360, 6),
+                Location = new Point(buildPanel.ContentRegion.Width - 360, HeadingBarLayout.CenteredY(20)),
                 Visible = false,
             };
 

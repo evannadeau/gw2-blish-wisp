@@ -68,7 +68,8 @@ namespace Wisp.Tests
             // not the 20 px the Target List and the Inspector keep.
             Assert.Equal(53, WindowTopLayout.WispFirstRowY);
             Assert.Equal(WindowTopLayout.TitleBarHeight + WindowTopLayout.WispContentInset, WindowTopLayout.WispContentTop);
-            Assert.Equal(WindowTopLayout.WispContentLeft - WindowTopLayout.WispSidebarRight, WindowTopLayout.WispContentTop - WindowTopLayout.TitleBarHeight);
+            // 0.12.19: the sides moved to 18 px off the sidebar; the top stays at 13.
+            Assert.Equal(13, WindowTopLayout.WispContentTop - WindowTopLayout.TitleBarHeight);
         }
 
         [Fact]
@@ -93,16 +94,16 @@ namespace Wisp.Tests
             => (content[0] - Compact[0], (Compact[0] + Compact[2]) - (content[0] + content[2]));
 
         [Fact]
-        public void WispContentSidesAreBackToTheirOldValues()
+        public void WispContentLeftIsSixtyFiveFromTheEdge()
         {
-            // 0.12.18: back to 0.12.16's content rectangle (100, 71, 809, 605 on the art): 60 px from the left edge, 13 px
-            // right of the tab sidebar, 44 px right margin.
+            // 0.12.19: operator, "make the left edge 65 px from the window edge" (0.12.18: 60). Content rectangle on the art
+            // (105, 71, 804, 605): 65 px from the left edge, 18 px right of the tab sidebar, 44 px right margin unchanged.
             Assert.Equal(47, WindowTopLayout.WispSidebarRight);
             var rect = WindowTopLayout.ContentRect(WindowTopLayout.WispContentLeft, WindowTopLayout.WispContentRight);
-            Assert.Equal(new[] { 100, 71, 809, 605 }, rect);
+            Assert.Equal(new[] { 105, 71, 804, 605 }, rect);
             var sides = BlishSides(rect);
-            Assert.Equal(60, sides.X);
-            Assert.Equal(WindowTopLayout.WispContentInset, sides.X - WindowTopLayout.WispSidebarRight);
+            Assert.Equal(65, sides.X);
+            Assert.Equal(WindowTopLayout.WispSideInset, sides.X - WindowTopLayout.WispSidebarRight);
             Assert.Equal(44, sides.RightMargin);
         }
 

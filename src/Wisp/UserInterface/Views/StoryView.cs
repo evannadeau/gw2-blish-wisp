@@ -73,7 +73,8 @@ namespace Wisp.UserInterface.Views
         private Container buildPanel;
         private int listBorderWidth;
 
-        private const int ToolbarY = 76;
+        // 0.12.19: everything under the heading box moved down 10 px with it (its 40 px band replaced a 30 px label).
+        private const int ToolbarY = HeadingBarLayout.Height + 46;
         private const int ToolbarButtonWidth = 100;
         private const int ToolbarSortWidth = 140;
         private int expandClicks;
@@ -122,14 +123,8 @@ namespace Wisp.UserInterface.Views
         {
             var width = buildPanel.ContentRegion.Width;
 
-            this.headerLabel = new Label()
-            {
-                Parent = buildPanel,
-                Font = UiStyle.HeaderFont,
-                Height = 30,
-            };
-
-            UiStyle.ApplyTextPrimary(this.headerLabel);
+            // 0.12.19: the title sits in the shared heading box; Refresh sits over its right end.
+            this.headerLabel = new HeadingBar(buildPanel) { RightReserve = 110 }.Title;
 
             this.refreshButton = new StandardButton()
             {
@@ -144,7 +139,7 @@ namespace Wisp.UserInterface.Views
             {
                 Parent = buildPanel,
                 Font = UiStyle.BodyFont,
-                Location = new Point(0, 32),
+                Location = new Point(0, HeadingBarLayout.Height + 2),
                 Height = 40,
                 WrapText = true,
                 BasicTooltipText = CountsHint,
@@ -240,10 +235,9 @@ namespace Wisp.UserInterface.Views
         // The header row and the toolbar, from the tab's current content width.
         private void LayoutToolbar(int width)
         {
-            this.headerLabel.Width = Math.Max(width - 110, 0);
-            this.refreshButton.Location = new Point(width - 100, 2);
+            this.refreshButton.Location = new Point(width - 100, HeadingBarLayout.CenteredY(this.refreshButton.Height));
             this.selectionLabel.Width = Math.Max(width - 140, 0);
-            this.unpinButton.Location = new Point(width - 140, 38);
+            this.unpinButton.Location = new Point(width - 140, HeadingBarLayout.Height + 8);
             this.filterBox.Location = new Point(0, ToolbarY);
             this.filterBox.Width = Math.Max(width - (2 * ToolbarButtonWidth) - ToolbarSortWidth - 25, 60);
             this.sortDropdown.Location = new Point(this.filterBox.Right + 5, ToolbarY);

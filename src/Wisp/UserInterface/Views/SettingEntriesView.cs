@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Wisp.Services;
+using Wisp.UserInterface.Controls;
 
 namespace Wisp.UserInterface.Views
 {
@@ -52,12 +53,15 @@ namespace Wisp.UserInterface.Views
             var keys = this.entries.Select(e => e.EntryKey).ToList();
             var groups = SettingGroups.PresentGroups(keys);
 
+            // 0.12.19: the shared heading box, as on the other tabs. It replaces the menu's "Settings" panel title, which
+            // would only repeat it.
+            _ = new HeadingBar(buildPanel, MainWindowTabs.Settings);
+
             this.menuPanel = new Panel
             {
                 Parent = buildPanel,
-                Title = "Settings",
                 ShowBorder = true,
-                Location = new Point(0, 0),
+                Location = new Point(0, HeadingBarLayout.BodyTop),
                 CanScroll = true,
             };
 
@@ -131,15 +135,18 @@ namespace Wisp.UserInterface.Views
             }
         }
 
-        // The menu takes a quarter of the tab (SettingGroups.MenuWidth), the page the rest, both the tab's full height.
+        // The menu takes a quarter of the tab (SettingGroups.MenuWidth), the page the rest, both the tab's full height under
+        // the heading box.
         private void LayoutRegions(Container buildPanel)
         {
             var region = buildPanel.ContentRegion;
+            var top = HeadingBarLayout.BodyTop;
+            var height = Math.Max(region.Height - top, 0);
             var menuWidth = SettingGroups.MenuWidth(region.Width);
-            this.menuPanel.Size = new Point(menuWidth, region.Height);
+            this.menuPanel.Size = new Point(menuWidth, height);
             this.menu.Size = this.menuPanel.ContentRegion.Size;
-            this.flow.Location = new Point(menuWidth + SettingGroups.MenuGap, 0);
-            this.flow.Size = new Point(Math.Max(region.Width - menuWidth - SettingGroups.MenuGap, 0), region.Height);
+            this.flow.Location = new Point(menuWidth + SettingGroups.MenuGap, top);
+            this.flow.Size = new Point(Math.Max(region.Width - menuWidth - SettingGroups.MenuGap, 0), height);
         }
 
         private void ShowGroup(string group)

@@ -470,3 +470,13 @@ for two 380 px cards (`CardColumns`: 4 + 4 border, 12 scroll allowance, 8 gutter
 inset of 67 left 789. `CardColumnsTests` checks two columns at 900, 913 and 1200. The Story tab re-lays its header,
 toolbar and rows when the window resizes (it kept the width it was built at). The Here tab's no-category line says when
 no path pack is installed (`IMarkerPackIndexService.HasPacks`, `HereStatusText`).
+
+**Heading boxes, tab tooltips, 65 px left (0.12.19).** The Wisp window's content moves to 65 px from its left edge
+(`WispSideInset` 18 off the sidebar; rectangle 105, 71, 804, 605); the top stays 13 and the right 44. At the old 900 px
+minimum that leaves a 791 px grid, 763 usable, 5 px short of the 768 two cards need, so the minimum width is now 905
+(`WindowTopLayout.WispMinWindowWidth`; `CardColumnsTests` checks it is the smallest with two columns). Each tab opens with
+`HeadingBar` (`HeadingBarLayout`: a 40 px band of `(238, 233, 217) * 0.08`, title 10 px in, a 1 px `Black * 0.55` line,
+bodies from y 44), after the header of Blish's own module settings page. Story and Here put their status label in it with
+their buttons over its right end; All achievements and Settings show the tab name and drop their menu panels' titles. Tab
+tooltips: Blish 1.0.0's `Tab` has no tooltip and `TabbedWindow2` shows the hovered tab's `Name` as one, so each `Name` is
+`MainWindowTabs.Tooltip`: the tab name, then one sentence.

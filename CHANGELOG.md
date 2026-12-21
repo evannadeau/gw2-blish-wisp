@@ -2,6 +2,16 @@
 
 Keyed by the `version` in `src/Quarry/manifest.json`. Dates are release dates.
 
+## Wisp 0.12.19: heading boxes, tab tooltips, wider left padding (2026-12-20)
+
+- **Changed:** each tab of the Wisp window opens with a heading box, like Blish HUD's own module settings page: a slightly
+  lighter band across the tab with the title on the left and a thin dark line under it. Story and Here keep their status
+  line as the title; All achievements and Settings get one (their menu panels lose the title it would repeat).
+- **Added:** hovering a tab in the Wisp window's sidebar shows its name and one line on what it shows.
+- **Changed:** the Wisp window's content starts 65 px from its left edge (was 60). Top and right padding unchanged.
+- **Changed:** the Wisp window's minimum width is 905 px (was 900), so "Closest to done" keeps two columns with the
+  wider left padding.
+
 ## Wisp 0.12.18: fixes from the 0.12.17 test (2026-12-20)
 
 - **Fixed:** the Story tab follows the Wisp window's width live; its header, toolbar and rows used to keep the old width

@@ -2,6 +2,8 @@
 using Blish_HUD.Controls;
 using Blish_HUD.Graphics.UI;
 using Wisp.Interfaces;
+using Wisp.Services;
+using Wisp.UserInterface.Controls;
 using Wisp.WikiData.Achievement;
 using Gw2Sharp.WebApi.V2.Models;
 using Microsoft.Xna.Framework;
@@ -47,10 +49,16 @@ namespace Wisp.UserInterface.Views
 
         protected override void Build(Container buildPanel)
         {
+            // 0.12.19: the shared heading box, as on the other tabs. It replaces the category menu's "Achievements" panel
+            // title, which would only repeat it.
+            _ = new HeadingBar(buildPanel, MainWindowTabs.AllAchievements);
+            var top = HeadingBarLayout.BodyTop;
+
             this.searchBar = new TextBox()
             {
                 PlaceholderText = "Search...",
                 Width = Panel.MenuStandard.Size.X,
+                Location = new Point(0, top),
                 Parent = buildPanel,
             };
 
@@ -58,11 +66,10 @@ namespace Wisp.UserInterface.Views
 
             var menuPanel = new Panel()
             {
-                Title = "Achievements",
                 ShowBorder = true,
                 Width = Panel.MenuStandard.Size.X,
-                Height = buildPanel.ContentRegion.Height - this.searchBar.Height - 10,
-                Location = new Point(0, this.searchBar.Height + 10),
+                Height = buildPanel.ContentRegion.Height - top - this.searchBar.Height - 10,
+                Location = new Point(0, top + this.searchBar.Height + 10),
                 Parent = buildPanel,
                 CanScroll = true,
             };
@@ -79,8 +86,8 @@ namespace Wisp.UserInterface.Views
             {
                 FadeView = true,
                 Parent = buildPanel,
-                Size = new Point(buildPanel.ContentRegion.Width - menuPanel.Width, menuPanel.Height),
-                Location = new Point(menuPanel.Width, 0),
+                Size = new Point(buildPanel.ContentRegion.Width - menuPanel.Width, buildPanel.ContentRegion.Height - top),
+                Location = new Point(menuPanel.Width, top),
             };
 
             var apiErrorLabel = new Label()
