@@ -44,51 +44,50 @@ namespace Wisp.Tests
         {
             Assert.True(HeadingBarLayout.BodyTop > HeadingBarLayout.Height);
         }
-            // 0.12.20: the band is the GW2 title-bar box (Blish's "titlebar-inactive" + "window-topright" textures), cut the
-        // way WindowBase2 shows it in a window's 40 px title bar: textures drawn at y -11, the left piece at x -2, the
-        // right cap 16 px past the edge. The textures here are made-up sizes; the real ones are read at run time.
+            // 0.12.21: the band is Blish's two title-bar textures, the same 40 rows a window's title bar shows (from y -11):
+        // "titlebar-inactive" (1024 x 64, dark on the left, fading out to the right) and the "window-topright" cap
+        // (128 x 64, drawn 16 px past the edge). 0.12.20 cut the left texture off where the cap starts, like WindowBase2,
+        // which at a tab's width stops it while still dark: a hard-edged dark box. It is now scaled, whole, into the space
+        // left of the cap, so its fade reaches the cap.
         [Fact]
-        public void ArtShowsTheSameRowsAsAWindowTitleBar()
+        public void LeftTextureIsScaledWholeIntoTheSpaceLeftOfTheCap()
         {
-            var art = HeadingBarLayout.TitleArt(800, 1024, 64, 128, 64);
-            Assert.Equal((2, 11, art.LeftDest.W, 40), art.LeftSrc);
+            var art = HeadingBarLayout.TitleArt(807, 1024, 64, 128, 64);
+            Assert.Equal((2, 11, 1022, 40), art.LeftSrc);
+            Assert.Equal((0, 0, 807 - 112, 40), art.LeftDest);
+        }
+
+        [Fact]
+        public void RightCapShowsWhatAWindowShows()
+        {
+            var art = HeadingBarLayout.TitleArt(807, 1024, 64, 128, 64);
             Assert.Equal((0, 11, 112, 40), art.RightSrc);
-            Assert.Equal(0, art.LeftDest.Y);
-            Assert.Equal(40, art.LeftDest.H);
-            Assert.Equal((800 - 112, 0, 112, 40), art.RightDest);
+            Assert.Equal((807 - 112, 0, 112, 40), art.RightDest);
         }
 
         [Fact]
-        public void LeftPieceEndsWhereBlishEndsIt()
+        public void NoGapBetweenTheTwoPieces()
         {
-            // WindowBase2: left width = min(leftW, rightCapX - 2) from x -2; right cap at barWidth - rightW + 16.
-            var art = HeadingBarLayout.TitleArt(800, 1024, 64, 128, 64);
-            var rightCapX = 800 - 128 + 16;
-            Assert.Equal((0, 0, rightCapX - 2 - 2, 40), art.LeftDest);
-        }
-
-        [Fact]
-        public void NarrowLeftTextureIsStretchedToTheBarWidth()
-        {
-            // A bar wider than the left texture: the whole texture (less its 2 px) is stretched rather than leaving a gap.
-            var art = HeadingBarLayout.TitleArt(1400, 1024, 64, 128, 64);
-            Assert.Equal(1022, art.LeftSrc.W);
-            Assert.Equal(1400 - 112 - 4, art.LeftDest.W);
+            foreach (var width in new[] { 600, 807, 1094 })
+            {
+                var art = HeadingBarLayout.TitleArt(width, 1024, 64, 128, 64);
+                Assert.Equal(art.RightDest.X, art.LeftDest.X + art.LeftDest.W);
+                Assert.Equal(width, art.RightDest.X + art.RightDest.W);
+            }
         }
 
         [Fact]
         public void ShortTextureIsNotReadPastItsBottom()
         {
-            var art = HeadingBarLayout.TitleArt(800, 1024, 40, 128, 40);
+            var art = HeadingBarLayout.TitleArt(807, 1024, 40, 128, 40);
             Assert.Equal(29, art.LeftSrc.H);
             Assert.Equal(29, art.LeftDest.H);
             Assert.Equal(29, art.RightDest.H);
         }
 
         [Fact]
-        public void TinyBarDrawsNothingNegative()
+        public void BarNarrowerThanTheCapKeepsTheCapsRightEnd()
         {
-            // Narrower than the right cap: the cap keeps its right end, the left piece is empty.
             var art = HeadingBarLayout.TitleArt(50, 1024, 64, 128, 64);
             Assert.Equal((0, 0, 50, 40), art.RightDest);
             Assert.Equal((112 - 50, 11, 50, 40), art.RightSrc);

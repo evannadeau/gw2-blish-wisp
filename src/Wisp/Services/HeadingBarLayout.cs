@@ -31,18 +31,19 @@ namespace Wisp.Services
         // the title and the centred controls 1 px off the band's bottom, as in 0.12.19.
         public static (int Y, int Height) Line => (Height - LineThickness, LineThickness);
 
-        // 0.12.20: how Blish 1.0.0's WindowBase2 places its title-bar textures ("titlebar-inactive" on the left,
-        // "window-topright" on the right) in a window's 40 px title bar (decompiled, RecalculateLayout): both drawn at
-        // y -11 at their own size, the left piece from x -2 and min(its width, right cap x - 2) wide, the right cap at
-        // width - its width + 16. Height is that same 40 px, so the heading shows the same rows of the same art.
+        // 0.12.20: Blish 1.0.0's WindowBase2 draws a window's 40 px title bar from "titlebar-inactive" (left, from x -2,
+        // cut off 2 px short of the cap) and "window-topright" (right cap, 16 px past the edge), both from y -11
+        // (decompiled, RecalculateLayout). 0.12.21: operator, after 0.12.20 in game, "it looks like the previous box was
+        // left in place as well": the ragged edges and the cap are right, the extra box is "the darker area on the left
+        // and the hard end near the right". titlebar-inactive (1024 x 64) is dark on the left and fades out over its right
+        // third; cut off at a tab's width it ends while still dark, a hard-edged dark box. It is now scaled whole into the
+        // space left of the cap, so it fades out into the cap the way the art is drawn.
         public const int ArtTopOffset = 11;
         public const int ArtLeftOffset = 2;
         public const int ArtRightOverhang = 16;
-        public const int ArtSeam = 2;
 
         // Source and destination rectangles (x, y, w, h) for the two textures in a band barWidth wide, the textures'
-        // sizes read at run time. The left piece is stretched when the band is wider than its texture (a window would
-        // show a gap; Blish's windows never get that wide).
+        // sizes read at run time.
         public static ((int X, int Y, int W, int H) LeftSrc, (int X, int Y, int W, int H) LeftDest,
             (int X, int Y, int W, int H) RightSrc, (int X, int Y, int W, int H) RightDest)
             TitleArt(int barWidth, int leftWidth, int leftHeight, int rightWidth, int rightHeight)
@@ -58,11 +59,9 @@ namespace Wisp.Services
             var rightSrc = (capShown - capW, ArtTopOffset, capW, rightH);
             var rightDest = (barWidth - capW, 0, capW, rightH);
 
-            // The left piece: from x -2 to (right cap x - 2) in window terms, i.e. 0 to capX - 4 here.
-            var leftDestW = Math.Max(barWidth - capW - ArtSeam - ArtLeftOffset, 0);
-            var leftSrcW = Math.Min(leftDestW, Math.Max(leftWidth - ArtLeftOffset, 0));
-            var leftSrc = (ArtLeftOffset, ArtTopOffset, leftSrcW, leftH);
-            var leftDest = (0, 0, leftDestW, leftH);
+            // The left texture, whole (less WindowBase2's 2 px), scaled into everything left of the cap.
+            var leftSrc = (ArtLeftOffset, ArtTopOffset, Math.Max(leftWidth - ArtLeftOffset, 0), leftH);
+            var leftDest = (0, 0, barWidth - capW, leftH);
 
             return (leftSrc, leftDest, rightSrc, rightDest);
         }

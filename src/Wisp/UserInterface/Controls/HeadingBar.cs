@@ -9,6 +9,8 @@ namespace Wisp.UserInterface.Controls
     // 0.12.19: the heading box at the top of each Wisp window tab, the width of the tab, the title inset on the left.
     // 0.12.20: drawn with the GW2 title-bar art the Target List and the Inspector show in their title bar (Blish's own
     // "titlebar-inactive" and "window-topright" textures, cut the way WindowBase2 cuts them; HeadingBarLayout.TitleArt).
+    // 0.12.21: the left texture is scaled whole into the space left of the cap instead of cut off, so it fades out into
+    // the cap rather than ending in a hard-edged dark box.
     // Numbers in Services/HeadingBarLayout. The title is a Label so a tab can still trim it and give it a tooltip (Here,
     // Story); a tab's own buttons sit over the band's right end as siblings added after it (later siblings take the mouse
     // first in Blish's Container), with RightReserve keeping the title clear of them.
