@@ -3,16 +3,15 @@ using Blish_HUD.Controls;
 using Blish_HUD.Graphics.UI;
 using Microsoft.Xna.Framework;
 using System;
+using Wisp.Services;
 
 namespace Wisp.UserInterface.Views
 {
     // What Blish shows under Manage Modules > Wisp > Module Settings: large icon buttons that open
-    // Wisp's own windows, the way Pathing's panel opens its settings window (Open Settings, ...).
+    // Wisp's own windows, the way Pathing's panel opens its settings window (Settings, Story, Here).
     // The settings themselves live in the main window's Guide and Settings tabs.
     public class ModuleSettingsPanelView : View
     {
-        private const int IconSize = 128;
-
         private readonly (string Label, AsyncTexture2D Icon, Action OnClick)[] buttons;
 
         public ModuleSettingsPanelView(params (string Label, AsyncTexture2D Icon, Action OnClick)[] buttons)
@@ -21,12 +20,14 @@ namespace Wisp.UserInterface.Views
         }
 
         // One full-height cell per button, side by side like Pathing's panel: a large icon over a gold
-        // label, and the whole cell darkens on hover.
+        // label, and the whole cell darkens on hover. Sizes and positions come from ModuleSettingsLayout (0.12.28, #88).
         protected override void Build(Container buildPanel)
         {
             var gold = new Color(255, 204, 119);
-            var cellHeight = buildPanel.Height > 150 ? buildPanel.Height : 260;
-            var cellWidth = Math.Max(150, buildPanel.Width / this.buttons.Length);
+            var font = Blish_HUD.GameService.Content.DefaultFont18;
+            var layout = ModuleSettingsLayout.Cell(buildPanel.Height, font.LineHeight);
+            var cellHeight = layout.Height;
+            var cellWidth = ModuleSettingsLayout.CellWidth(buildPanel.Width, this.buttons.Length);
             var x = 0;
 
             foreach (var (label, icon, onClick) in this.buttons)
@@ -42,20 +43,21 @@ namespace Wisp.UserInterface.Views
                 var image = new Image(icon)
                 {
                     Parent = cell,
-                    Size = new Point(IconSize, IconSize),
-                    Location = new Point((cellWidth - IconSize) / 2, (cellHeight - IconSize) / 2 - 30),
+                    Size = new Point(ModuleSettingsLayout.IconSize, ModuleSettingsLayout.IconSize),
+                    Location = new Point((cellWidth - ModuleSettingsLayout.IconSize) / 2, layout.IconY),
                     BasicTooltipText = label,
                 };
                 var text = new Label
                 {
                     Parent = cell,
                     Text = label,
-                    AutoSizeWidth = true,
-                    AutoSizeHeight = true,
+                    Size = new Point(cellWidth, layout.LabelHeight),
+                    Location = new Point(0, layout.LabelY),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Top,
                     TextColor = gold,
-                    Font = Blish_HUD.GameService.Content.DefaultFont18,
+                    Font = font,
                 };
-                text.Location = new Point((cellWidth - text.Width) / 2, (cellHeight - IconSize) / 2 + IconSize - 10);
 
                 var dark = Color.Black * 0.3f;
                 Action enter = () => { cell.BackgroundColor = dark; text.TextColor = Color.White; };

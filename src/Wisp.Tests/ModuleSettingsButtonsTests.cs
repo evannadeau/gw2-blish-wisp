@@ -10,7 +10,7 @@ namespace Wisp.Tests
         [Fact]
         public void ThreeButtonsInOrder()
         {
-            Assert.Equal(new[] { "Open Settings", "Open Story", "Open Here" }, ModuleSettingsButtons.All.Select(b => b.Label));
+            Assert.Equal(new[] { "Settings", "Open Story", "Open Here" }, ModuleSettingsButtons.All.Select(b => b.Label));
         }
 
         [Fact]
