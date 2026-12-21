@@ -153,8 +153,8 @@ achievement's shape (its bits) are all on the card. Two columns.
   `Arborstone · 172 m`. When nothing can place the achievement, it shows `no route on this map` in `Rank`
   colour. This is the line that makes it a hunter card. It costs one `INearestObjectiveService` lookup per
   candidate (ten, cached). Measure the first paint on a 10-card map before it becomes the default; BACKLOG
-  has the note. There is no bearing arrow on the card (0.10.0 removed the one 0.9.1 added). Arrows are on tracked items
-  only: the Target List rows (§6) and the Inspector's Next line.
+  has the note. There is no bearing arrow on the card (0.10.0 removed the one 0.9.1 added). Arrows are on the Target List
+  (guide heading and rows, §6) only; the Inspector has none (0.15.0).
 - **Numerals:** `NumeralFont`, `x / y`, in `NearDone` colour at 75 %+ and `TextPrimary` otherwise. When
   the achievement is done, "Complete" in `Complete`-green text replaces the numerals.
 - **Pips:** one per bit, 4 px tall with a 2 px gap, filling the space between the numerals and the badge.
@@ -298,8 +298,8 @@ the two places.
   the plumbing. The 3 px bar is gone, and the numerals carry progress.
 - **Bearing arrow:** the objective's direction relative to where the camera looks, drawn as one small
   stroked arrow that rotates freely (never emoji) and is redrawn every frame (0.9.1; the earlier eight-way
-  snap was dropped as jittery). Arrows are on tracked items only: the Target List rows and the Inspector's
-  Next line. The Here cards carry none (0.10.0).
+  snap was dropped as jittery). Arrows are on the Target List only (guide heading and rows). The Here cards
+  carry none (0.10.0) and the Inspector none (0.15.0).
 - **Guide icon (0.10.0):** at the right of line two, a small `corner_icon_active.png` (Wisp's icon). Click it
   and the in-world wisp (below) leads to that item's nearest remaining objective; click another row's to
   switch, the same one to stop. Lit blue while active, dim grey otherwise. Hidden for a locked item, for an
