@@ -1081,7 +1081,7 @@ namespace Wisp.UserInterface.Windows
         }
 
         // Right-click (or the row's own Menu, same control) -- "the same menu the Here card has where it
-        // applies": Drop, and Show route in Pathing when hunt mode can peek this achievement's route.
+        // applies": Drop, and Show or hide route in Pathing when it has objectives.
         private ContextMenuStrip BuildRowMenu(int achievementId)
         {
             var menu = new ContextMenuStrip();
@@ -1102,10 +1102,39 @@ namespace Wisp.UserInterface.Windows
                 }
             };
 
-            if (this.huntService.CanPeek && this.nearestObjectiveService.HasAnyObjectives(achievementId))
+            // 0.12.25: one item that shows or hides the route. The menu is built once per row, and the mode and Pathing
+            // can change after that, so the item is always there and its text and action are read when the menu opens
+            // and again on click.
+            if (this.nearestObjectiveService.HasAnyObjectives(achievementId))
             {
-                var peek = menu.AddMenuItem("Show route in Pathing");
-                peek.Click += (s, e) => this.huntService.Peek(achievementId);
+                var reveal = menu.AddMenuItem("Show route in Pathing");
+
+                void RefreshReveal()
+                {
+                    var revealed = this.huntService.IsRevealed(achievementId) && this.huntService.CanPeek;
+                    var canReveal = this.huntService.CanReveal(achievementId);
+                    reveal.Text = revealed ? "Hide route in Pathing" : "Show route in Pathing";
+                    reveal.Enabled = revealed || canReveal;
+                    reveal.BasicTooltipText = revealed || canReveal
+                        ? null
+                        : this.huntService.CanPeek
+                            ? "Pack items is set to Tracked, so this route is already shown while it's tracked."
+                            : "Needs the Pathing module, and Pack items set to Off or Tracked.";
+                }
+
+                RefreshReveal();
+                menu.Shown += (s, e) => RefreshReveal();
+                reveal.Click += (s, e) =>
+                {
+                    if (this.huntService.IsRevealed(achievementId) && this.huntService.CanPeek)
+                    {
+                        this.huntService.Hide(achievementId);
+                    }
+                    else if (this.huntService.CanReveal(achievementId))
+                    {
+                        this.huntService.Peek(achievementId);
+                    }
+                };
             }
 
             return menu;

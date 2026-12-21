@@ -44,6 +44,7 @@ namespace Wisp
         private SettingEntry<bool> huntMode;
         private SettingEntry<bool> autoUntrackCompleted;
         private SettingEntry<bool> huntRevertOnUnload;
+        private SettingEntry<PackItemsMode> packItems;
         private SettingEntry<bool> escClosesOverview;
         private SettingEntry<bool> escClosesTargetList;
         private SettingEntry<bool> targetListOverlay;
@@ -122,11 +123,26 @@ namespace Wisp
 
             this.escClosesInspector = settings.DefineSetting("EscClosesInspector", true, () => "Esc closes Inspector windows", () => "Pressing Esc closes Inspector windows, pinned ones included. Turn off to keep them open; close them with their X instead.");
 
-            this.huntMode = settings.DefineSetting("HuntMode", false, () => "Hunt mode", () => "Tracking a guided achievement turns its Pathing routes on; untracking (or completing it) turns off only what we turned on. Requires the Pathing module.");
+            // 0.12.25: HuntMode is kept for a release so the stored value can be read, but it's hidden (SettingGroups.Hidden)
+            // and migrated to PackItems here. Hunt mode on becomes Tracked; off leaves PackItems at Off.
+            this.huntMode = settings.DefineSetting("HuntMode", false, () => "Hunt mode (old)", () => "Replaced by Pack items.");
+
+            this.packItems = settings.DefineSetting("PackItems", PackItemsMode.Off, () => "Pack items", () => "What Wisp does with Pathing's marker pack routes. Off: nothing on its own. Click a guided achievement's badge, or Show route in Pathing, to show that one route, and click again to hide it. Tracked: tracking an achievement shows its routes and dropping it hides them, plus the same show and hide clicks. LeaveAlone: Wisp never changes Pathing. Wisp only ever turns off what it turned on. Needs the Pathing module.");
+
+            var migrated = PackItemsMigration.Migrate(this.huntMode.Value, this.packItems.Value);
+            if (migrated.Mode != this.packItems.Value)
+            {
+                this.packItems.Value = migrated.Mode;
+            }
+
+            if (migrated.HuntMode != this.huntMode.Value)
+            {
+                this.huntMode.Value = migrated.HuntMode;
+            }
 
             this.autoUntrackCompleted = settings.DefineSetting("AutoUntrackCompleted", true, () => "Untrack when completed", () => "Automatically untrack an achievement once it's Done, with a short \"Done: \" notification.");
 
-            this.huntRevertOnUnload = settings.DefineSetting("HuntRevertOnUnload", false, () => "Revert hunt routes on disable", () => "Turn off every route this module enabled when the module is disabled. Leave off to keep routes visible in Pathing across a restart.");
+            this.huntRevertOnUnload = settings.DefineSetting("HuntRevertOnUnload", false, () => "Turn off Wisp's routes on disable", () => "When the module is disabled, turn off every route Wisp turned on, tracked or shown with a click. Leave off to keep them in Pathing across a restart.");
 
             this.toggleTrackWindowKeyBind = settings.DefineSetting("ToggleTrackWindow", new KeyBinding(), () => "Toggle Target List", () => "Shows or hides the Target List.");
             this.toggleTrackWindowKeyBind.Value.BlockSequenceFromGw2 = true;
@@ -247,7 +263,7 @@ namespace Wisp
                 this.dependencyInjectionContainer.InspectorBackground = this.inspectorBackground;
                 this.dependencyInjectionContainer.InspectorHeightMode = this.inspectorHeightMode;
                 this.dependencyInjectionContainer.InspectorHideInCombat = this.inspectorHideInCombat;
-                await this.dependencyInjectionContainer.InitializeAsync(this.limitAchievements, this.huntMode, this.hereGuidanceFilter, this.hereCap, token);
+                await this.dependencyInjectionContainer.InitializeAsync(this.limitAchievements, this.packItems, this.hereGuidanceFilter, this.hereCap, token);
 
                 // 0.12.10: rank the closest-to-done list in the background as soon as the account's progress is in, so the tab
                 // opens on a finished answer. Never awaited: it must not hold up the rest of the load.
@@ -270,6 +286,8 @@ namespace Wisp
                 this.dependencyInjectionContainer.StoryService.StateChanged += () => this.DebounceSave(0);
                 // 0.12.5: with the periodic save gone, a hide/snooze from Here is saved soon after too.
                 this.dependencyInjectionContainer.HereExclusionService.Changed += () => this.DebounceSave(0);
+                this.dependencyInjectionContainer.HuntService.RevealsChanged += () => this.DebounceSave(0);
+                this.packItems.SettingChanged += this.PackItems_SettingChanged;
                 this.dependencyInjectionContainer.AchievementTrackerService.AchievementTracked += this.PrefetchBitAlignment;
                 this.dependencyInjectionContainer.SessionSummaryService.AchievementCompleted += this.SessionSummaryService_AchievementCompleted;
 
@@ -823,6 +841,9 @@ namespace Wisp
         }
 
         /// <inheritdoc />
+        private void PackItems_SettingChanged(object sender, ValueChangedEventArgs<PackItemsMode> e)
+            => this.dependencyInjectionContainer.HuntService?.ModeChanged(e.PreviousValue, e.NewValue);
+
         protected override void Unload()
         {
             // Position/visibility at the instant Unload starts, for GitHub issue #4 (the Track window
@@ -834,6 +855,7 @@ namespace Wisp
             this.cts?.Cancel();
 
             this.Gw2ApiManager.SubtokenUpdated -= this.Gw2ApiManager_SubtokenUpdated;
+            this.packItems.SettingChanged -= this.PackItems_SettingChanged;
 
             if (this.dependencyInjectionContainer.SessionSummaryService != null)
             {

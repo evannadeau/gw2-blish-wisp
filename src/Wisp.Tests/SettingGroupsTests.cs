@@ -37,7 +37,7 @@ namespace Wisp.Tests
         [Fact]
         public void SectionsAreContiguousAndInOrder()
         {
-            var keys = new[] { "HereCap", "InspectorTextSize", "EscClosesOverview", "TargetListOverlay", "SomethingNew", "GuideToNearest", "HuntMode" };
+            var keys = new[] { "HereCap", "InspectorTextSize", "EscClosesOverview", "TargetListOverlay", "SomethingNew", "GuideToNearest", "PackItems" };
             var sorted = SettingGroups.Sorted(keys).ToList();
             var groups = sorted.Select(SettingGroups.GroupOf).ToList();
             Assert.Equal(groups.OrderBy(g => Array.IndexOf(SettingGroups.Order, g)), groups);
@@ -83,7 +83,8 @@ namespace Wisp.Tests
         public void MenuListsOnlyGroupsThatHaveSettingsInOrder()
         {
             Assert.Equal(SettingGroups.Order, SettingGroups.PresentGroups(GuideSettingKeys.All.Concat(WindowSettingKeys.All).Concat(SettingGroups.General).Concat(SettingGroups.HuntEsc)));
-            Assert.Equal(new[] { SettingGroups.GuideGroup, SettingGroups.HuntEscGroup }, SettingGroups.PresentGroups(new[] { "HuntMode", "GuideToNearest" }));
+            Assert.Equal(new[] { SettingGroups.GuideGroup, SettingGroups.HuntEscGroup }, SettingGroups.PresentGroups(new[] { "PackItems", "GuideToNearest" }));
+            Assert.Equal(new[] { SettingGroups.GuideGroup }, SettingGroups.PresentGroups(new[] { "HuntMode", "GuideToNearest" }));
         }
 
         [Fact]
@@ -128,6 +129,18 @@ namespace Wisp.Tests
 
             var explicitKeys = GuideSettingKeys.All.Concat(WindowSettingKeys.All).Concat(SettingGroups.General).Concat(SettingGroups.HuntEsc);
             Assert.All(explicitKeys, k => Assert.Contains(k, keys));
+        }
+
+        [Fact]
+        public void HiddenKeysAreOnNoPage()
+        {
+            var keys = SettingGroups.HuntEsc.Concat(SettingGroups.Hidden).ToList();
+            foreach (var group in SettingGroups.Order)
+            {
+                Assert.DoesNotContain("HuntMode", SettingGroups.KeysIn(keys, group));
+            }
+
+            Assert.Equal("PackItems", SettingGroups.KeysIn(keys, SettingGroups.HuntEscGroup).First());
         }
     }
 }

@@ -17,8 +17,9 @@ namespace Wisp.Interfaces
     }
 
     /// <summary>
-    /// Phase 16: drives Pathing's category state from the tracked set when hunt mode is on -- tracking a
-    /// guided achievement turns its routes on, untracking (or completing) turns off only what we turned on.
+    /// Phase 16, reworked in 0.12.25 (docs/PACK-ITEMS-DESIGN.md): the only thing that changes Pathing's categories.
+    /// Pack items Tracked shows tracked achievements' routes; any mode but Leave alone offers a reveal for one route.
+    /// Wisp only ever turns off what it turned on.
     /// </summary>
     public interface IHuntService : IDisposable
     {
@@ -26,25 +27,43 @@ namespace Wisp.Interfaces
         // PersistenceService.Save() writes to Storage.HuntEnabledNamespaces.
         IReadOnlyDictionary<int, List<string>> HuntEnabledNamespaces { get; }
 
-        // True when hunt mode is on and Pathing is reachable -- gates the Here card's "Guided" label
-        // turning into a peek button.
+        // 0.12.25: the same for reveals -- Storage.PackItemsRevealed.
+        IReadOnlyDictionary<int, List<string>> PackItemsRevealed { get; }
+
+        // Raised (outside the service's lock, on whatever thread made the change) when a reveal starts or ends, so
+        // the module saves soon after.
+        event Action RevealsChanged;
+
+        // True when Pack items isn't Leave alone and Pathing is reachable.
         bool CanPeek { get; }
+
+        // True when a reveal control should be offered for achievementId: CanPeek, and not a tracked achievement in
+        // Tracked mode (its routes are already shown).
+        bool CanReveal(int achievementId);
+
+        // True while achievementId's route is revealed (and not waiting on a failed hide).
+        bool IsRevealed(int achievementId);
 
         // Whether achievementId's route can actually be shown in Pathing. packName is the display name of
         // the pack(s) the route comes from, set when the status is PackNotLoaded.
         RouteStatus GetRouteStatus(int achievementId, out string packName);
 
-        // One-off look at achievementId's routes: enables its namespaces under an in-memory (not
-        // persisted) key, reverted on the next map change or when the achievement gets tracked. No-op if
-        // CanPeek is false or the achievement has no route.
+        // Reveals achievementId's route: enables its namespaces under the reveal record, kept until Hide, completion
+        // or Leave alone. Idempotent; no-op if CanPeek is false or the achievement has no route.
         void Peek(int achievementId);
 
-        // Reverts achievementId's hunt namespaces (tracked or peek) regardless of current hunt-mode state
-        // -- called on completion, since a finished achievement has nothing left to hunt either way.
+        // Ends a reveal, turning off what it turned on.
+        void Hide(int achievementId);
+
+        // Reverts achievementId's namespaces (tracked or revealed) whatever the mode -- called on completion, since a
+        // finished achievement has nothing left to show either way.
         void RevertForCompletion(int achievementId);
 
-        // Reverts every namespace we've ever recorded (tracked + peek) -- called from Module.Unload()
-        // only when HuntRevertOnUnload is on.
+        // Reverts every namespace we've recorded (tracked + revealed) -- called from Module.Unload() only when
+        // HuntRevertOnUnload is on.
         void RevertAllForUnload();
+
+        // Called by the Pack items setting's owner when the mode changes.
+        void ModeChanged(Wisp.Models.PackItemsMode oldMode, Wisp.Models.PackItemsMode newMode);
     }
 }
