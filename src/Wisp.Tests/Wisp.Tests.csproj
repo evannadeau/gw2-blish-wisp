@@ -25,6 +25,8 @@
     <Compile Include="..\Wisp\Services\GuideLineText.cs" Link="GuideLineText.cs" />
     <Compile Include="..\Wisp\Services\TitleBarLayout.cs" Link="TitleBarLayout.cs" />
     <Compile Include="..\Wisp\Services\WindowTopLayout.cs" Link="WindowTopLayout.cs" />
+    <Compile Include="..\Wisp\Services\CardColumns.cs" Link="CardColumns.cs" />
+    <Compile Include="..\Wisp\Services\HereStatusText.cs" Link="HereStatusText.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />

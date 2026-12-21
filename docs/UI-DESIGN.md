@@ -461,3 +461,12 @@ heading strip 32/46 to 17/16); Inspector 30/44 to 10/20 px (text, with its 10 px
 `WindowTopLayoutTests` checks all of these. "Show direction arrows" moved from the Guide wisp group to the first item of the
 Target List group (same key and value), relabelled "(guide heading, list, Inspector)" since it is the master switch for all
 three.
+
+**Wisp window padding and the two-column grid (0.12.18).** After 0.12.17 in game ("too much padding"; "Closest to done" in
+one column): the Wisp window's own inset, `WindowTopLayout.WispContentInset` = 13, is both its gap from the tab sidebar
+(content at x 60, the 0.12.16 rectangle 100, 71, 809, 605) and its top (`WispContentTop` 53). The Target List and the
+Inspector keep `ContentInset` = 20 at the top and their halved sides. The column loss: a bordered `CardGrid` needs 796 px
+for two 380 px cards (`CardColumns`: 4 + 4 border, 12 scroll allowance, 8 gutter); at the 900 px minimum width 0.12.17's
+inset of 67 left 789. `CardColumnsTests` checks two columns at 900, 913 and 1200. The Story tab re-lays its header,
+toolbar and rows when the window resizes (it kept the width it was built at). The Here tab's no-category line says when
+no path pack is installed (`IMarkerPackIndexService.HasPacks`, `HereStatusText`).

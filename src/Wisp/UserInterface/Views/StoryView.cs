@@ -70,6 +70,12 @@ namespace Wisp.UserInterface.Views
         private Dictionary<int, StoryPlacement> placements = new Dictionary<int, StoryPlacement>();
         private string filter = string.Empty;
         private int rowWidth;
+        private Container buildPanel;
+        private int listBorderWidth;
+
+        private const int ToolbarY = 76;
+        private const int ToolbarButtonWidth = 100;
+        private const int ToolbarSortWidth = 140;
         private int expandClicks;
         private int collapseClicks;
         private int? renderedStoryId;
@@ -120,7 +126,6 @@ namespace Wisp.UserInterface.Views
             {
                 Parent = buildPanel,
                 Font = UiStyle.HeaderFont,
-                Width = width - 110,
                 Height = 30,
             };
 
@@ -131,7 +136,6 @@ namespace Wisp.UserInterface.Views
                 Parent = buildPanel,
                 Text = "Refresh",
                 Width = 90,
-                Location = new Point(width - 100, 2),
                 BasicTooltipText = "Download the latest story data and fetch this character's quests again.",
             };
             this.refreshButton.Click += (s, e) => _ = this.storyService.RefreshAsync();
@@ -141,7 +145,6 @@ namespace Wisp.UserInterface.Views
                 Parent = buildPanel,
                 Font = UiStyle.BodyFont,
                 Location = new Point(0, 32),
-                Width = width - 140,
                 Height = 40,
                 WrapText = true,
                 BasicTooltipText = CountsHint,
@@ -154,22 +157,15 @@ namespace Wisp.UserInterface.Views
                 Parent = buildPanel,
                 Text = "Use auto guess",
                 Width = 130,
-                Location = new Point(width - 140, 38),
                 BasicTooltipText = "Forget the story you picked and let Wisp guess again.",
                 Visible = false,
             };
             this.unpinButton.Click += (s, e) => this.storyService.PinStory(null);
 
-            const int toolbarY = 76;
-            const int buttonWidth = 100;
-            const int sortWidth = 140;
-
             this.filterBox = new TextBox()
             {
                 Parent = buildPanel,
                 PlaceholderText = "Filter stories, quests, achievements...",
-                Location = new Point(0, toolbarY),
-                Width = width - (2 * buttonWidth) - sortWidth - 25,
                 BasicTooltipText = "Shows seasons, stories and quests whose name contains this text,\nand (from 3 letters) achievements.",
             };
             this.filterBox.TextChanged += this.FilterBox_TextChanged;
@@ -177,8 +173,7 @@ namespace Wisp.UserInterface.Views
             this.sortDropdown = new Dropdown()
             {
                 Parent = buildPanel,
-                Location = new Point(this.filterBox.Right + 5, toolbarY),
-                Width = sortWidth,
+                Width = ToolbarSortWidth,
                 BasicTooltipText = "Order of each story's unfinished achievements.",
             };
             this.sortDropdown.Items.Add(SortDefaultText);
@@ -192,8 +187,7 @@ namespace Wisp.UserInterface.Views
             {
                 Parent = buildPanel,
                 Text = "Expand all",
-                Width = buttonWidth,
-                Location = new Point(this.sortDropdown.Right + 5, toolbarY),
+                Width = ToolbarButtonWidth,
             };
             this.expandAllButton.Click += (s, e) => this.SetAll(true);
 
@@ -201,15 +195,14 @@ namespace Wisp.UserInterface.Views
             {
                 Parent = buildPanel,
                 Text = "Collapse all",
-                Width = buttonWidth,
-                Location = new Point(this.expandAllButton.Right + 5, toolbarY),
+                Width = ToolbarButtonWidth,
             };
             this.collapseAllButton.Click += (s, e) => this.SetAll(false);
 
             this.listPanel = new FlowPanel()
             {
                 Parent = buildPanel,
-                Location = new Point(0, toolbarY + Math.Max(this.filterBox.Height, this.expandAllButton.Height) + 6),
+                Location = new Point(0, ToolbarY + Math.Max(this.filterBox.Height, this.expandAllButton.Height) + 6),
                 WidthSizingMode = SizingMode.Fill,
                 HeightSizingMode = SizingMode.Fill,
                 FlowDirection = ControlFlowDirection.SingleTopToBottom,
@@ -223,6 +216,15 @@ namespace Wisp.UserInterface.Views
             // as wide as the panel is now. So it starts at the size Fill will give it.
             this.listPanel.Size = new Point(width, buildPanel.ContentRegion.Height - this.listPanel.Top);
 
+            // 0.12.18: the header, the toolbar and the rows follow the window's width live. Before, they kept the width
+            // the tab was built at until the tab was opened again. The list panel itself is Fill-sized; its border is
+            // measured once here so a resize can work from the panel's Width, which (unlike ContentRegion) is current.
+            this.buildPanel = buildPanel;
+            this.listBorderWidth = this.listPanel.Width - this.listPanel.ContentRegion.Width;
+            this.LayoutToolbar(width);
+            buildPanel.Resized += this.BuildPanel_Resized;
+            this.listPanel.Resized += this.ListPanel_Resized;
+
             this.storyService.Changed += this.Changed;
             this.achievementTrackerService.AchievementTracked += this.Tracker_Changed;
             this.achievementTrackerService.AchievementUntracked += this.Tracker_Changed;
@@ -235,8 +237,61 @@ namespace Wisp.UserInterface.Views
             _ = this.storyService.RequestCharacterProgressAsync();
         }
 
+        // The header row and the toolbar, from the tab's current content width.
+        private void LayoutToolbar(int width)
+        {
+            this.headerLabel.Width = Math.Max(width - 110, 0);
+            this.refreshButton.Location = new Point(width - 100, 2);
+            this.selectionLabel.Width = Math.Max(width - 140, 0);
+            this.unpinButton.Location = new Point(width - 140, 38);
+            this.filterBox.Location = new Point(0, ToolbarY);
+            this.filterBox.Width = Math.Max(width - (2 * ToolbarButtonWidth) - ToolbarSortWidth - 25, 60);
+            this.sortDropdown.Location = new Point(this.filterBox.Right + 5, ToolbarY);
+            this.expandAllButton.Location = new Point(this.sortDropdown.Right + 5, ToolbarY);
+            this.collapseAllButton.Location = new Point(this.expandAllButton.Right + 5, ToolbarY);
+        }
+
+        private void BuildPanel_Resized(object sender, ResizedEventArgs e)
+        {
+            if (this.buildPanel != null)
+            {
+                this.LayoutToolbar(this.buildPanel.ContentRegion.Width);
+            }
+        }
+
+        // Rows are made at rowWidth and paint from their own bounds, so a new width is a new Width on each row made so far.
+        private void ListPanel_Resized(object sender, ResizedEventArgs e)
+        {
+            var width = StoryRowWidth(this.listPanel.Width - this.listBorderWidth);
+            if (width == this.rowWidth)
+            {
+                return;
+            }
+
+            this.rowWidth = width;
+            foreach (var node in this.AllNodes().Where(n => n.Row != null))
+            {
+                node.Row.Width = width;
+            }
+
+            this.listPanel.RecalculateLayout();
+        }
+
+        private static int StoryRowWidth(int listContentWidth) => Math.Max(240, listContentWidth - 24);
+
         protected override void Unload()
         {
+            if (this.buildPanel != null)
+            {
+                this.buildPanel.Resized -= this.BuildPanel_Resized;
+                this.buildPanel = null;
+            }
+
+            if (this.listPanel != null)
+            {
+                this.listPanel.Resized -= this.ListPanel_Resized;
+            }
+
             this.storyService.Changed -= this.Changed;
             this.achievementTrackerService.AchievementTracked -= this.Tracker_Changed;
             this.achievementTrackerService.AchievementUntracked -= this.Tracker_Changed;
@@ -911,7 +966,7 @@ namespace Wisp.UserInterface.Views
             this.renderedInstances = this.storyService.Instances;
             this.renderedItems = this.storyService.InstanceItems;
             this.renderedParents = new HashSet<int>(this.Parents(links));
-            this.rowWidth = Math.Max(240, this.listPanel.ContentRegion.Width - 24);
+            this.rowWidth = StoryRowWidth(this.listPanel.ContentRegion.Width);
 
             // Where a story has two quests of one name, the one on the character's path takes its achievements.
             this.placements = StoryInstances.Place(

@@ -4,6 +4,7 @@ using Blish_HUD.Graphics.UI;
 using Blish_HUD.Settings;
 using Wisp.Interfaces;
 using Wisp.Models;
+using Wisp.Services;
 using Wisp.UserInterface.Controls;
 using UiStyle = Wisp.UserInterface.UiStyle;
 using Microsoft.Xna.Framework;
@@ -426,9 +427,10 @@ namespace Wisp.UserInterface.Views
 
             if (result.Reason == HereResultReason.NoCategoryForMap)
             {
-                this.headerLabel.Text = result.IndexReady
-                    ? $"{mapName}: only guided achievements shown here."
-                    : $"{mapName}: Core Tyria not supported yet.";
+                // 0.12.18: with no path packs installed, say so and point at installing some (HereStatusText).
+                var noCategoryText = HereStatusText.NoCategory(mapName, result.IndexReady, result.PacksInstalled);
+                this.headerLabel.Text = StringUtils.TrimNameToWidth(noCategoryText, this.headerLabel.Width - 4, UiStyle.HeaderFont);
+                this.headerLabel.BasicTooltipText = result.IndexReady && !result.PacksInstalled ? HereStatusText.NoPacksTooltip : null;
             }
             else if (result.Reason == HereResultReason.NoPermission || result.Reason == HereResultReason.ApiUnreachable)
             {
