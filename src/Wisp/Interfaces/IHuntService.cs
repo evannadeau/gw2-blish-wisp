@@ -65,5 +65,16 @@ namespace Wisp.Interfaces
 
         // Called by the Pack items setting's owner when the mode changes.
         void ModeChanged(Wisp.Models.PackItemsMode oldMode, Wisp.Models.PackItemsMode newMode);
+
+        // 0.13.0: every namespace in Wisp's records (tracked and revealed). The hide buttons snapshot these as "was off".
+        IReadOnlyCollection<string> HeldNamespaces { get; }
+
+        // 0.13.0: after a hide, turns open reveals (and tracked routes in Tracked mode) back on, reading each category's
+        // own state so a stale evaluated view can't skip one.
+        void ReapplyAfterHide();
+
+        // 0.13.0: after a restore, forgets namespaces the snapshot says the player had on, so hiding a route later
+        // doesn't turn them off.
+        void DropFromRecords(ICollection<string> namespaces);
     }
 }

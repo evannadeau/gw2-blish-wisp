@@ -4,7 +4,9 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Wisp.Interfaces;
+using Wisp.Models;
 using Wisp.Models.Markers;
+using Wisp.Services;
 
 namespace Wisp.Tests.Fakes
 {
@@ -24,10 +26,61 @@ namespace Wisp.Tests.Fakes
 
         public bool IsAvailable => this.Available;
 
+        // 0.13.0: Pathing's category tree for the hide buttons, in pre-order: (namespace, display name, achievement id).
+        // RawInactive comes from Inactive when the tree is read.
+        public List<(string Namespace, string Name, int AchievementId)> Tree { get; } = new List<(string, string, int)>();
+
+        // False while Pathing is still loading its packs.
+        public bool TreeReady { get; set; } = true;
+
+        // When set, TryGetInactive reads this instead of Inactive: Pathing's evaluated view, which lags a burst of
+        // writes by up to 100 ms. TryGetRawInactive always reads Inactive.
+        public HashSet<string> StaleEvaluated { get; set; }
+
+        public bool IsTreeReady => this.Available && this.TreeReady && this.Tree.Count > 0;
+
+        public void AddTree(params string[] namespaces)
+        {
+            foreach (var ns in namespaces)
+            {
+                this.Tree.Add((ns, ns, -1));
+            }
+        }
+
         public bool TryGetInactive(string categoryNamespace, out bool inactive)
+        {
+            inactive = (this.StaleEvaluated ?? this.Inactive).Contains(categoryNamespace);
+            return this.Available;
+        }
+
+        public bool TryGetRawInactive(string categoryNamespace, out bool inactive)
         {
             inactive = this.Inactive.Contains(categoryNamespace);
             return this.Available;
+        }
+
+        public bool TryGetCategories(out IReadOnlyList<PathingCategoryInfo> categories)
+        {
+            categories = null;
+
+            if (!this.IsTreeReady)
+            {
+                return false;
+            }
+
+            categories = this.Tree.Select(t => new PathingCategoryInfo(t.Namespace, t.Name, t.AchievementId, this.Inactive.Contains(t.Namespace))).ToList();
+            return true;
+        }
+
+        public Task<PassResult> SetInactiveManyAsync(IReadOnlyList<PathingCategoryInfo> items, bool inactive)
+        {
+            var pass = new ChunkedPass(items, c => this.TrySetInactive(c.Namespace, inactive), 1000);
+
+            while (!pass.Step())
+            {
+            }
+
+            return pass.Completion;
         }
 
         public bool TrySetInactive(string categoryNamespace, bool inactive)
