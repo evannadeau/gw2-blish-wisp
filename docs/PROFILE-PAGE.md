@@ -31,3 +31,15 @@ Marker packs are great, but with everything switched on, the map gives the story
 - **Restore** puts back what you had on.
 
 You'll find all three in Settings, under Pack items. Nothing in Pathing changes until you press one.
+
+## What you need (DRAFT, not approved)
+
+- **Blish HUD** 1.0.0 or later.
+- **An API key** with `account` and `progression`. Add `characters` for the Story tab.
+- **Pathing and a marker pack or two.** They're optional, but Wisp's routes come from them, and it's pretty boring without. I'd start with Lady Elyssa's AP Guides, Tekkit's Guides and the ReActif Pack.
+
+## Credits and help (DRAFT, not approved)
+
+Wisp is built on [Quarry](https://github.com/ArranPell/Quarry) by ArranPell, which grew out of [Achievement Tracker](https://github.com/Denrage/AchievementTrackerModule) by Denrage and Atzie. The direction arrow comes from Matsadura's work on Quarry. Thanks also to the marker pack authors and the Guild Wars 2 Wiki.
+
+Questions? Visit [#help](https://discord.gg/qJdUhdG) in the Blish HUD Discord and mention Wisp. Bugs and ideas can go on [GitHub](https://github.com/evannadeau/gw2-blish-wisp/issues/new/choose).
