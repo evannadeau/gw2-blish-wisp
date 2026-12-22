@@ -2,6 +2,10 @@
 
 The text for Wisp's Profile Page on SSRD (`PUBLISHING.md`, first-time setup). Only sections marked approved are final.
 
+## Module Summary (approved 2026-12-22)
+
+Enjoy the story without missing the good stuff. Wisp follows your progress, finds the achievements you haven't finished nearby, and leads you there, spoiler-free.
+
 ## Why Wisp (approved 2026-12-22)
 
 Guild Wars 2 has years of things to do packed into it. Coming back and playing the story, I wanted the achievements along the way, and I didn't want to replay instances for the ones I'd missed. But turn on every marker in the world and there's not much mystery left.
