@@ -2,6 +2,11 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.15.2: the No Spoilers button (2026-12-22)
+
+- **Changed:** the Hide all button under Pack items now reads "Hide all (No Spoilers)", and the same action in the Target
+  List's window menu says so too. What it does hasn't changed.
+
 ## Wisp 0.15.1: tracked routes show on the badge (2026-12-22)
 
 - **Fixed:** with Pack items set to Tracked, the route badge on a tracked achievement's card (in Here, for example) now
