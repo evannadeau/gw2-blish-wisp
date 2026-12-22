@@ -7,3 +7,13 @@ The text for Wisp's Profile Page on SSRD (`PUBLISHING.md`, first-time setup). On
 Guild Wars 2 has years of things to do packed into it. Coming back and playing the story, I wanted the achievements along the way, and I didn't want to replay instances for the ones I'd missed. But turn on every marker in the world and there's not much mystery left.
 
 So I built Wisp. It gives you hints as you go, for what's nearby and where you are in the story, so you don't miss the good stuff and still get to discover it.
+
+## What it does (approved 2026-12-22, screenshots to come)
+
+- **Story:** follows your character through the story and shows the achievements in each instance, so you get them the first time.
+- **Here:** a short list of what you can finish on the map you're on.
+- **Closest to done:** the achievements you've nearly finished, wherever they are.
+- **The wisp:** pick a target, and a small blue wisp floats ahead and leads you to it.
+- **Stuck?** Show the route for just that one achievement, then hide it again.
+
+Screenshots: the Story tab and the Here tab. None of the wisp until its look is settled.
