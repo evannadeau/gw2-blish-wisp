@@ -22,3 +22,12 @@ So I built Wisp. It gives you hints as you go, for what's nearby and where you a
 - **Stuck?** Show the route for just that one achievement, then hide it again.
 
 Screenshots (`docs/images/`): `story.png`, `here.png`, `closest-to-done.png`, `target-list.png`. None of the wisp until its look is settled.
+
+## No Spoilers (DRAFT, not approved)
+
+Marker packs are great, but with everything switched on, the map gives the story away. **Hide all (No Spoilers)** clears it in one click, and your packs stay loaded, so Wisp can still show you one route when you're stuck.
+
+- **Hide story items** hides only the story markers and leaves the rest of your map alone.
+- **Restore** puts back what you had on.
+
+You'll find all three in Settings, under Pack items. Nothing in Pathing changes until you press one.
