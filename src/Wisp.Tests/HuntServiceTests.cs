@@ -297,6 +297,117 @@ namespace Wisp.Tests
             Assert.True(hunt.CanReveal(A));
         }
 
+        [Fact]
+        public void IsShownByTracking_OnlyInTrackedModeForATrackedIdWithARoute()
+        {
+            const int noRoute = 300;
+            using var hunt = this.Create();
+            Assert.False(hunt.IsShownByTracking(A));
+
+            _ = this.tracker.TrackAchievement(A);
+            _ = this.tracker.TrackAchievement(noRoute);
+
+            Assert.True(hunt.IsShownByTracking(A));
+            Assert.False(hunt.IsShownByTracking(B));
+            Assert.False(hunt.IsShownByTracking(noRoute));
+
+            this.tracker.RemoveAchievement(A);
+            Assert.False(hunt.IsShownByTracking(A));
+        }
+
+        [Theory]
+        [InlineData(PackItemsMode.Off)]
+        [InlineData(PackItemsMode.LeaveAlone)]
+        public void IsShownByTracking_FalseOutsideTrackedMode(PackItemsMode other)
+        {
+            this.mode = other;
+            using var hunt = this.Create();
+            _ = this.tracker.TrackAchievement(A);
+
+            Assert.False(hunt.IsShownByTracking(A));
+        }
+
+        [Fact]
+        public void IsShownByTracking_FalseWhilePathingIsUnavailable()
+        {
+            using var hunt = this.Create();
+            _ = this.tracker.TrackAchievement(A);
+
+            this.pathing.Available = false;
+
+            Assert.False(hunt.IsShownByTracking(A));
+        }
+
+        [Fact]
+        public void IsShownByTracking_FalseWhenTheRouteWasNeverTurnedOn()
+        {
+            using var hunt = this.Create();
+            this.map.Change();
+            this.pathing.Available = false;
+            _ = this.tracker.TrackAchievement(A);
+            this.pathing.Available = true;
+
+            Assert.False(this.pathing.IsOn("a.b.c"));
+            Assert.False(hunt.IsShownByTracking(A));
+        }
+
+        [Fact]
+        public void IsShownByTracking_FalseAfterCompletionTurnedTheRouteOff()
+        {
+            using var hunt = this.Create();
+            _ = this.tracker.TrackAchievement(A);
+
+            hunt.RevertForCompletion(A);
+
+            Assert.False(hunt.IsShownByTracking(A));
+        }
+
+        [Fact]
+        public void IsShownByTracking_NeedsOneLeafOnWithEveryParentOn()
+        {
+            using var hunt = this.Create();
+            _ = this.tracker.TrackAchievement(A);
+
+            // The player turns one leaf off: the other still shows.
+            _ = this.pathing.Inactive.Add("a.b.c");
+            Assert.True(hunt.IsShownByTracking(A));
+
+            _ = this.pathing.Inactive.Add("a.b.d");
+            Assert.False(hunt.IsShownByTracking(A));
+
+            // Both leaves on, but a parent off hides them.
+            this.pathing.Inactive.Clear();
+            _ = this.pathing.Inactive.Add("a");
+            Assert.False(hunt.IsShownByTracking(A));
+        }
+
+        [Fact]
+        public void TrackingARevealedId_ReadsAsTrackedNotRevealed()
+        {
+            using var hunt = this.Create();
+            hunt.Peek(A);
+            Assert.True(hunt.IsRevealed(A));
+
+            _ = this.tracker.TrackAchievement(A);
+
+            Assert.True(hunt.IsShownByTracking(A));
+            Assert.False(hunt.IsRevealed(A));
+        }
+
+        [Fact]
+        public void RevealsChangedFiresOnAModeChange()
+        {
+            using var hunt = this.Create();
+            _ = this.tracker.TrackAchievement(A);
+            var count = 0;
+            hunt.RevealsChanged += () => count++;
+
+            this.mode = PackItemsMode.Off;
+            hunt.ModeChanged(PackItemsMode.Tracked, PackItemsMode.Off);
+
+            Assert.Equal(1, count);
+        }
+
         // ---- Leave alone ----
 
         [Fact]

@@ -7,6 +7,7 @@ using Blish_HUD.Controls;
 using Wisp.WikiData.Achievement;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -53,6 +54,10 @@ namespace Wisp.UserInterface.Controls
         private Label badgeLabel;
         private ContextMenuStrip hereMenu;
         private bool hovering;
+
+        // 0.15.1: re-reads the route badge; null on a card without one. shownState is what it last showed.
+        private Action refreshBadge;
+        private (bool Revealed, bool Tracked) shownState;
 
         public AchievementCard(
             AchievementTableEntry achievement,
@@ -147,6 +152,7 @@ namespace Wisp.UserInterface.Controls
 
             this.achievementTrackerService.AchievementTracked += this.Tracker_AchievementTracked;
             this.achievementTrackerService.AchievementUntracked += this.Tracker_AchievementUntracked;
+            this.huntService.RevealsChanged += this.QueueBadgeSync;
 
             this.BuildChildren();
 
@@ -240,6 +246,7 @@ namespace Wisp.UserInterface.Controls
                     string name = null;
                     var status = packBackedCard ? this.huntService.GetRouteStatus(this.achievement.Id, out name) : RouteStatus.Ready;
                     shownPackName = name;
+                    var shownByTracking = false;
 
                     if (status == RouteStatus.PackNotLoaded)
                     {
@@ -256,6 +263,12 @@ namespace Wisp.UserInterface.Controls
                         badgeAction = BadgeAction.Hide;
                         this.badgeLabel.BasicTooltipText = baseDescription + "\n\nShowing this route in Pathing. Click to hide.";
                     }
+                    else if (packBackedCard && this.huntService.IsShownByTracking(this.achievement.Id))
+                    {
+                        shownByTracking = true;
+                        badgeAction = BadgeAction.None;
+                        this.badgeLabel.BasicTooltipText = baseDescription + "\n\nShowing this route in Pathing because you're tracking it.";
+                    }
                     else if (packBackedCard && this.huntService.CanReveal(this.achievement.Id))
                     {
                         badgeAction = BadgeAction.Peek;
@@ -267,10 +280,17 @@ namespace Wisp.UserInterface.Controls
                         this.badgeLabel.BasicTooltipText = baseDescription;
                     }
 
-                    // 0.12.25: a revealed route reads "Showing" in its own color until it's hidden.
+                    // 0.12.25: a revealed route reads "Showing" in its own color until it's hidden. 0.15.1: one that's on
+                    // because it's tracked (Pack items Tracked) reads "Tracked" in the same color.
                     var showing = badgeAction == BadgeAction.Hide;
-                    this.badgeLabel.Text = showing ? "Showing" : this.guidance.Label;
-                    UiStyle.ApplyShadow(this.badgeLabel, showing ? UiStyle.RouteShowing : this.guidance.Color);
+                    this.badgeLabel.Text = showing ? "Showing" : shownByTracking ? "Tracked" : this.guidance.Label;
+                    UiStyle.ApplyShadow(this.badgeLabel, showing || shownByTracking ? UiStyle.RouteShowing : this.guidance.Color);
+                    this.shownState = this.ReadShownState();
+                }
+
+                if (packBacked)
+                {
+                    this.refreshBadge = RefreshBadge;
                 }
 
                 RefreshBadge();
@@ -424,8 +444,32 @@ namespace Wisp.UserInterface.Controls
 
         private void QueueEyeSync()
         {
-            GameService.Overlay.QueueMainThreadUpdate(_ => this.SyncEye());
+            GameService.Overlay.QueueMainThreadUpdate(_ =>
+            {
+                this.SyncEye();
+                this.SyncBadge();
+            });
         }
+
+        private void QueueBadgeSync()
+        {
+            if (this.refreshBadge != null)
+            {
+                GameService.Overlay.QueueMainThreadUpdate(_ => this.SyncBadge());
+            }
+        }
+
+        // Every card hears every change, so only one whose own route changed re-reads Pathing.
+        private void SyncBadge()
+        {
+            if (this.refreshBadge != null && !this.disposedCard && this.ReadShownState() != this.shownState)
+            {
+                this.refreshBadge();
+            }
+        }
+
+        private (bool Revealed, bool Tracked) ReadShownState()
+            => (this.huntService.IsRevealed(this.achievement.Id) && this.huntService.CanPeek, this.huntService.IsShownByTracking(this.achievement.Id));
 
         private void SyncEye()
         {
@@ -618,6 +662,7 @@ namespace Wisp.UserInterface.Controls
             this.achievementService.TargetCountsLoaded -= this.AchievementService_TargetCountsLoaded;
             this.achievementTrackerService.AchievementTracked -= this.Tracker_AchievementTracked;
             this.achievementTrackerService.AchievementUntracked -= this.Tracker_AchievementUntracked;
+            this.huntService.RevealsChanged -= this.QueueBadgeSync;
 
             this.hereMenu?.Dispose();
             this.hereMenu = null;

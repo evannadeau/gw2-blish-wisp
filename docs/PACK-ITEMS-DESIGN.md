@@ -113,7 +113,8 @@ The five open questions, decided by the operator on 2026-12-21 (Discord DM, "Yes
 1. Hunt mode off migrates to **Off**, so reveal clicks appear. Hunt mode on migrates to Tracked.
 2. A reveal **survives a map change** and stays until you hide it (or finish the achievement, or switch to Leave
    alone). This replaces "changing maps hides every reveal" under Reveal UX.
-3. The badge reads **"Showing"** while a route is revealed.
+3. The badge reads **"Showing"** while a route is revealed. Since 0.15.1 it reads **"Tracked"** when the route
+   is on because the achievement is tracked (Tracked mode).
 4. Switching to **Leave alone reverts** what Wisp turned on.
 5. Switching **Tracked to Off hides tracked routes right away**. Reveals stay.
 

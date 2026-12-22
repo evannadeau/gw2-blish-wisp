@@ -2,6 +2,14 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.15.1: tracked routes show on the badge (2026-12-22)
+
+- **Fixed:** with Pack items set to Tracked, the route badge on a tracked achievement's card (in Here, for example) now
+  reads "Tracked", in the same color as "Showing", instead of still reading "~ Route". Its tooltip says why the route
+  is on. (#113)
+- **Fixed:** the badge now updates right away when a route is shown or hidden from the Inspector or the Target List,
+  and when Pack items changes. Before, it waited until you hovered it.
+
 ## Wisp 0.15.0: no arrow or distance in the Inspector (2026-12-21)
 
 - **Removed:** the arrow and the distance on the Inspector's Next line. The Inspector can't know which point is
