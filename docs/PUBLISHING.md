@@ -96,12 +96,13 @@ Questions come to the Blish Discord's [#help](https://discord.gg/qJdUhdG) channe
 | The corner icon can be turned off | Yes, "Show corner icon". |
 | No right-click menus | **No.** The corner icon and the lists have them; Blish recommends left-click menus. Left click on the corner icon opens the main window. |
 
-**The first three rows are hard rules:** the namespace never changes, a public release never depends on a prerelease
-Blish, and Blish's repository needs `contributors`. The rest is Blish's recommendations.
+**The first four rows are hard rules:** the namespace never changes, a public release never depends on a prerelease
+Blish, Blish's repository needs `contributors`, and everything the build needs is in this repo or on NuGet. The other
+rows are Blish's recommendations.
 
 Known gaps, none of them blocking: a failed save of the player's progress for a reason other than access (a full disk,
-a locked file) and an unreadable achievement data cache are logged as errors, and a blocked write of the story cache,
-the Story Journal list or the Pathing snapshot only logs a warning, without telling the player.
+a locked file) and an unreadable achievement data cache are logged as errors, and a blocked write of the story cache
+or the Story Journal list only logs a warning, without telling the player.
 
 ## Sources
 
