@@ -180,3 +180,6 @@ The tester's answers to the five questions (2026-12-21):
 3. **LW map achievements** count as story.
 4. **Switching to Leave alone restores Pathing**, as it reverts Wisp's routes.
 5. **No new default behavior:** nothing happens until a button is pressed.
+
+After the first in-game test (2026-12-22): the Hide all button reads **"Hide all (No Spoilers)"** since 0.15.2, and so does
+the Target List's menu item. The label isn't on Pack items Off, because Off hides nothing by itself.
