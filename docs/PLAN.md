@@ -10,7 +10,7 @@ Blish before the next one starts. Each phase's Status line is updated as work la
 is true, not what's hoped for.
 
 No batch is active. Every phase through Batch J (Phases 0–61) is done, confirmed in-game and moved to
-`docs/COMPLETED.md`, where you can search by phase number or batch name. Milestones, the publish gate and the release steps are in `docs/ROADMAP.md`. This file was cut back
+`docs/COMPLETED.md`, where you can search by phase number or batch name. Milestones and the publish gate are in `docs/ROADMAP.md`; the release steps are in `docs/PUBLISHING.md`. This file was cut back
 to status only on 2026-09-21. The batch summaries it used to repeat are in ROADMAP and COMPLETED.
 
 ## Released

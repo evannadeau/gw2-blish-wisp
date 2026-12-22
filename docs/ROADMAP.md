@@ -363,16 +363,4 @@ Also not planned: merging back into an upstream module.
 
 ## Releasing
 
-Wisp installs from Blish HUD's in-game module repository. The steps:
-
-1. Bump the version per `docs/VERSIONING.md`: `src/Wisp/manifest.json` and a
-   `CHANGELOG.md` entry, in the same PR. Check that the manifest's `contributors` is still there, because
-   Blish's repo downloader requires it (DECISIONS 2026-09-21).
-2. `dotnet build src/Wisp/Wisp.csproj -c Release` from a clean `bin/`, and dev-load the `.bhm` once. This
-   checks the source, not the file users get: the module repository builds its own `.bhm` from this
-   repo's source when a version is submitted.
-3. Submit the new version to the module repository. **Not set up yet:** this needs a Blish module repository (SSRD)
-   account for Wisp, which is requested from Freesnow; fill in the exact steps here once it exists. A submission can be flagged **pre-release**, which
-   reaches only users who opt in; that's the way to hand a fix to a bug reporter to confirm before
-   everyone gets it. **A version number used on the pre-release track isn't reused for the normal
-   branch:** bump again and submit that.
+Wisp installs from Blish HUD's in-game module repository. The steps are in [`PUBLISHING.md`](PUBLISHING.md).
