@@ -75,7 +75,13 @@ namespace Wisp.Services
 
         // In Tracked mode a tracked achievement's routes are already Wisp's to show, so there's nothing to reveal.
         public bool CanReveal(int achievementId)
-            => this.CanPeek && !(this.mode() == PackItemsMode.Tracked && this.achievementTrackerService.IsBeingTracked(achievementId));
+            => this.CanPeek && !this.IsTrackedRoute(achievementId);
+
+        public bool IsShownByTracking(int achievementId)
+            => this.CanPeek && this.IsTrackedRoute(achievementId) && this.markerPackIndexService.TryGet(achievementId, out _);
+
+        private bool IsTrackedRoute(int achievementId)
+            => this.mode() == PackItemsMode.Tracked && this.achievementTrackerService.IsBeingTracked(achievementId);
 
         public bool IsRevealed(int achievementId)
         {
@@ -227,9 +233,7 @@ namespace Wisp.Services
             {
                 this.EnsureInitialApply();
 
-                var tracked = this.mode() == PackItemsMode.Tracked && this.achievementTrackerService.IsBeingTracked(achievementId);
-
-                if (tracked || this.IsRevealedLocked(achievementId))
+                if (this.IsTrackedRoute(achievementId) || this.IsRevealedLocked(achievementId))
                 {
                     return;
                 }
@@ -286,6 +290,8 @@ namespace Wisp.Services
         {
             this.Locked(() =>
             {
+                // 0.15.1: a card's badge depends on the mode too, even when no reveal changed.
+                this.revealsDirty = true;
                 this.RetryPendingReverts();
 
                 switch (newMode)
