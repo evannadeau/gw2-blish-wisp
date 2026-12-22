@@ -18,12 +18,15 @@ There are two places to publish to:
 A published prerelease can be moved to public with **Promote to Public**. It's the same package, not a new build, so
 the version number stays the same.
 
+Prerelease is also the way to hand a fix to whoever reported a bug, so they can confirm it before everyone gets it.
+
 ## Once, before the first release
 
-1. In SSRD, **Modules > Add Module**, paste `https://github.com/evannadeau/gw2-blish-wisp.git`, **Submit**, then
+1. Sign in to SSRD. It needs a contributor account, which Freesnöw gives out on the Blish HUD Discord.
+2. In SSRD, **Modules > Add Module**, paste `https://github.com/evannadeau/gw2-blish-wisp.git`, **Submit**, then
    **Register** on Wisp. SSRD picks up new pushes by itself, usually within about 10 minutes.
-2. **Manage Profile** (top right): display name, avatar and links.
-3. The module's **Profile** page:
+3. **Manage Profile** (top right): display name, avatar and links.
+4. The module's **Profile** page:
 
    | Field | What it needs |
    | --- | --- |
@@ -93,7 +96,12 @@ Questions come to the Blish Discord's [#help](https://discord.gg/qJdUhdG) channe
 | The corner icon can be turned off | Yes, "Show corner icon". |
 | No right-click menus | **No.** The corner icon and the lists have them; Blish recommends left-click menus. Left click on the corner icon opens the main window. |
 
-These are recommendations, not requirements.
+**The first three rows are hard rules:** the namespace never changes, a public release never depends on a prerelease
+Blish, and Blish's repository needs `contributors`. The rest is Blish's recommendations.
+
+Known gaps, none of them blocking: a failed save of the player's progress for a reason other than access (a full disk,
+a locked file) and an unreadable achievement data cache are logged as errors, and a blocked write of the story cache,
+the Story Journal list or the Pathing snapshot only logs a warning, without telling the player.
 
 ## Sources
 
