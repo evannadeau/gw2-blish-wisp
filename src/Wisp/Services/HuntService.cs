@@ -78,7 +78,14 @@ namespace Wisp.Services
             => this.CanPeek && !this.IsTrackedRoute(achievementId);
 
         public bool IsShownByTracking(int achievementId)
-            => this.CanPeek && this.IsTrackedRoute(achievementId) && this.markerPackIndexService.TryGet(achievementId, out _);
+            => this.CanPeek
+                && this.IsTrackedRoute(achievementId)
+                && this.markerPackIndexService.TryGet(achievementId, out AchievementRoute route)
+                && route.Objectives.Select(o => o.Namespace).Where(ns => !string.IsNullOrEmpty(ns)).Distinct(StringComparer.OrdinalIgnoreCase).Any(this.IsOnInPathing);
+
+        // The category and every parent on, by their own state (the evaluated view lags a burst of writes by up to 100 ms).
+        private bool IsOnInPathing(string categoryNamespace)
+            => WalkAncestors(categoryNamespace).All(ns => this.pathingBridge.TryGetRawInactive(ns, out var inactive) && !inactive);
 
         private bool IsTrackedRoute(int achievementId)
             => this.mode() == PackItemsMode.Tracked && this.achievementTrackerService.IsBeingTracked(achievementId);

@@ -267,7 +267,7 @@ namespace Wisp.UserInterface.Controls
                     {
                         shownByTracking = true;
                         badgeAction = BadgeAction.None;
-                        this.badgeLabel.BasicTooltipText = baseDescription + "\n\nShowing this route in Pathing because you're tracking it. Drop it to hide the route.";
+                        this.badgeLabel.BasicTooltipText = baseDescription + "\n\nShowing this route in Pathing because you're tracking it.";
                     }
                     else if (packBackedCard && this.huntService.CanReveal(this.achievement.Id))
                     {

@@ -44,7 +44,8 @@ namespace Wisp.Interfaces
         // True while achievementId's route is revealed (and not waiting on a failed hide).
         bool IsRevealed(int achievementId);
 
-        // 0.15.1: true while achievementId's route is on because it's tracked in Tracked mode. False for one with no route.
+        // 0.15.1: true while achievementId is tracked in Tracked mode and Pathing shows at least part of its route. Tracking
+        // alone isn't enough: Pathing may have been away, or the player turned the route off there.
         bool IsShownByTracking(int achievementId);
 
         // Whether achievementId's route can actually be shown in Pathing. packName is the display name of
