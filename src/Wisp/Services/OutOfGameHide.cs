@@ -19,39 +19,55 @@ namespace Wisp.Services
             Hidden,
         }
 
+        // Blish fades a window out over 0.2 s, and ignores Show() while it is still fading. One still visible after this long
+        // isn't fading (it was asked to hide while fading in, which Blish also ignores).
+        private const double FadeSeconds = 0.5;
+
         private bool inGame;
         private State state;
+        private double fading;
 
         // Once per frame.
-        public Step Update(bool settingOn, bool nowInGame, bool visible)
+        public Step Update(double elapsedSeconds, bool settingOn, bool nowInGame, bool visible)
         {
             var stopped = this.inGame && !nowInGame;
             this.inGame = nowInGame;
 
-            if (stopped)
+            if (this.state == State.Closing)
             {
-                this.state = settingOn && visible ? State.Closing : State.Free;
-                return this.state == State.Closing ? Step.Hide : Step.None;
+                this.fading += elapsedSeconds;
+                if (!visible)
+                {
+                    this.state = State.Hidden;
+                }
+                else if (this.fading < FadeSeconds)
+                {
+                    return Step.None; // even if gameplay is back: it can only be shown once it is gone
+                }
+                else if (nowInGame)
+                {
+                    this.state = State.Free;
+                    return Step.None;
+                }
+                else
+                {
+                    this.fading = 0;
+                    return Step.Hide;
+                }
             }
 
-            if (this.state == State.Free)
+            if (stopped && this.state == State.Free && settingOn && visible)
             {
-                return Step.None;
+                this.state = State.Closing;
+                this.fading = 0;
+                return Step.Hide;
             }
 
-            if (nowInGame)
+            if (this.state == State.Hidden && (nowInGame || visible))
             {
+                // Bring it back, unless the player already opened it: then it is theirs again.
                 this.state = State.Free;
-                return Step.Show;
-            }
-
-            if (this.state == State.Closing && !visible)
-            {
-                this.state = State.Hidden;
-            }
-            else if (this.state == State.Hidden && visible)
-            {
-                this.state = State.Free; // the player opened it: it is theirs again
+                return visible ? Step.None : Step.Show;
             }
 
             return Step.None;

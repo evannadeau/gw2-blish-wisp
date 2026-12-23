@@ -117,6 +117,36 @@ namespace Wisp.Tests
             }
         }
 
+        // The game slower or faster than Blish: some frames repeat the last position, some skip one.
+        [Theory]
+        [InlineData(144, 30)]
+        [InlineData(60, 24)]
+        [InlineData(60, 40)]
+        [InlineData(60, 50)]
+        [InlineData(60, 58)]
+        [InlineData(60, 90)]
+        [InlineData(60, 144)]
+        public void SteadyRunning_AtAnyGameFrameRate_StaysPut(int blish, int game)
+        {
+            Run(WispTrailing.Strong, 10, t => new GuidePoint(0, (float)(12 * Math.Floor((t + 0.003) * game) / game), 0), (t, o) =>
+            {
+                if (t > 6)
+                {
+                    Assert.InRange(Length(o), 0, 0.1); // metres, with the wisp 5 m ahead; it was up to 1.95 before
+                }
+            }, 1.0 / blish);
+        }
+
+        [Fact]
+        public void ABadPosition_IsForgotten()
+        {
+            var spring = new TrailSpring();
+            spring.Update(0, new GuidePoint(0, 0, 0), WispTrailing.Medium);
+            Assert.Equal(0, Length(spring.Update(Dt, new GuidePoint(float.NaN, 0, 0), WispTrailing.Medium)));
+            Assert.Equal(0, Length(spring.Update(Dt, new GuidePoint(0, 0, 0), WispTrailing.Medium)));
+            Assert.False(double.IsNaN(Length(spring.Update(Dt, new GuidePoint(0, 0.1f, 0), WispTrailing.Medium))));
+        }
+
         [Fact]
         public void TheFrameRate_DoesNotChangeThePath()
         {

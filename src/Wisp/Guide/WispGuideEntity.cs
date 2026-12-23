@@ -167,7 +167,8 @@ namespace Wisp.Guide
             this.direction.Update(live.Player, this.target, out var dirX, out var dirY);
             var p = GuideMath.Position(live.Player, this.target, this.heightKnown, mounted, dirX, dirY, (float)(this.clock * GuideMath.BobRadiansPerSecond));
             var trail = this.spring.Update(elapsed, live.Player, this.trailing.Value);
-            p = new GuidePoint(p.X + trail.X, p.Y + trail.Y, p.Z + trail.Z);
+            var free = 1f - GuideMath.HoverWeight(GuideMath.GroundDistance(live.Player, this.target), GuideMath.Ahead(mounted)); // over the target it stays put
+            p = new GuidePoint(p.X + (trail.X * free), p.Y + (trail.Y * free), p.Z + (trail.Z * free));
             var position = new Vector3(p.X, p.Y, p.Z);
             var camPos = new Vector3(live.Camera.X, live.Camera.Y, live.Camera.Z);
 

@@ -215,7 +215,7 @@ namespace Wisp
 
             this.guideStyle = settings.DefineSetting("GuideStyle", Wisp.Guide.GuideStyle.World, () => "Guide wisp style", () => "World = the wisp floats in the game world (default). It needs live positions from the BhudLens module and the RTAPI addon in Nexus; without them you get the Screen wisp. Screen = a flat wisp drawn in a fixed box on your screen that drifts toward the objective's direction, is bigger the nearer you are, and pulses when you arrive. It circles around the middle of its area following where the objective is relative to where the camera looks: dead ahead at the top, to the right or left on that edge, directly behind you at the bottom (smaller, in a narrower sweep); an objective above or below you nudges it slightly up or down. Only one is shown at a time. Changes apply instantly.");
             this.guideLayer = settings.DefineSetting("GuideLayer", Wisp.Guide.WispLayer.OverGameUi, () => "Draw 3D wisp", () => "Where the 3D wisp is drawn while BhudLens draws Blish HUD's 3D elements inside the game. Over Game UI = on top of the game's windows and HUD, and the steadiest. Behind Game UI = the game's windows and HUD cover it. It changes nothing when BhudLens is off, when its own Draw 3D Elements is set to Over Game UI, or without the gw2-good-render addon in Nexus. Changes apply instantly.");
-            this.guideTrailing = settings.DefineSetting("GuideTrailing", Wisp.Guide.WispTrailing.Medium, () => "3D wisp trailing", () => "How far the 3D wisp gets left behind when you jump, dash or run off, before it catches up. Off = it stays exactly in its spot. Changes apply instantly.");
+            this.guideTrailing = settings.DefineSetting("GuideTrailing", Wisp.Guide.WispTrailing.Medium, () => "3D wisp trailing", () => "How far the 3D wisp gets left behind when you jump, dash, turn or run off, before it catches up. Off = it stays exactly in its spot. Changes apply instantly.");
             this.guideScreenBoxPct = settings.DefineSetting("GuideScreenBoxPct", Wisp.Guide.ScreenWispMath.DefaultBoxPct, () => "Screen wisp area (% screen)", () => "Size of the area the screen wisp swings in, as a percentage of the screen height. It orbits the middle of the area, at the top when the objective is ahead and the edge when it is 90 degrees to the side. Relative to the screen height, so it looks the same at any resolution. Only used when the style is Screen.");
             this.guideScreenBoxPct.SetRange(Wisp.Guide.ScreenWispMath.MinBoxPct, Wisp.Guide.ScreenWispMath.MaxBoxPct);
             this.guideScreenSpritePct = settings.DefineSetting("GuideScreenSpritePct", Wisp.Guide.ScreenWispMath.DefaultSpritePct, () => "Screen wisp size (%)", () => "Size of the wisp itself, 100 = about 4% of the screen height at mid distance (bigger when nearer). Only used when the style is Screen.");
@@ -834,7 +834,7 @@ namespace Wisp
             this.guideService?.Update(gameTime);
             this.window?.ApplyCombatVisibility(this.targetListHideInCombat.Value, GameService.Gw2Mumble.PlayerCharacter.IsInCombat);
 
-            this.UpdateOutOfGame();
+            this.UpdateOutOfGame(gameTime);
 
             if (this.subtokenWaitStopwatch != null && this.subtokenWaitStopwatch.Elapsed >= SubtokenWaitTimeout)
             {
@@ -869,7 +869,7 @@ namespace Wisp
 
         // 0.18.1: Blish calls it "not in game" once the game has sent no position for half a second: a cutscene, a loading
         // screen or character select. Logged, so a cutscene that isn't noticed can be told from the log.
-        private void UpdateOutOfGame()
+        private void UpdateOutOfGame(GameTime gameTime)
         {
             var inGame = GameService.GameIntegration.Gw2Instance.IsInGame;
             if (this.wasInGame != inGame)
@@ -883,7 +883,7 @@ namespace Wisp
                 return;
             }
 
-            switch (this.outOfGameHide.Update(this.hideInCutscenes.Value, inGame, this.overviewWindow.Visible))
+            switch (this.outOfGameHide.Update(gameTime.ElapsedGameTime.TotalSeconds, this.hideInCutscenes.Value, inGame, this.overviewWindow.Visible))
             {
                 case Wisp.Services.OutOfGameHide.Step.Hide: this.overviewWindow.Hide(); break;
                 case Wisp.Services.OutOfGameHide.Step.Show: this.overviewWindow.Show(); break;
