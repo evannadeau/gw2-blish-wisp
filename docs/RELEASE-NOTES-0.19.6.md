@@ -1,4 +1,4 @@
-# Release notes for 0.19.5, the first prerelease (approved 2026-12-23)
+# Release notes for 0.19.6, the first prerelease (approved 2026-12-23)
 
 Blish posts these in its Discord and on blishhud.com (`PUBLISHING.md`, "What players see in Discord").
 
