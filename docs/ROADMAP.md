@@ -34,7 +34,7 @@ Upstream PR ✅  →  RC1 ✅  →  RC2 ✅  →  RC3 ✅ (Batches D, F, G, E)  
 ```
 
 - Every milestone through the publish gate is done and confirmed in-game. Those milestones were built
-  under the Quarry name, before Wisp started from it (README, History). Wisp versions are 0.x; 0.19.10
+  under the Quarry name, before Wisp started from it (README, History). Wisp versions are 0.x; 0.20
   is the first prerelease in Blish's module catalogue, and 1.0.0 will be the first public release
   (`docs/VERSIONING.md`).
 - Bugs and ideas live in this repo's GitHub issues and BACKLOG.md. The 2.1 and 2.2 sections below are
@@ -323,8 +323,8 @@ Wisp is developed and published from this repo, and its data comes from `evannad
 What still holds from the gate:
 
 - `LICENSE` carries the upstream copyright notices, and the README credits them. Never drop either.
-- Pack items is off by default (it replaced `HuntMode`): someone installing for the first time shouldn't
-  find their Pathing categories changing under them (DECISIONS 2026-09-09).
+- Pack items is Tracked by default, with points only (operator, 2026-12-23): Pathing changes only for what you track. This
+  replaces "off by default" (DECISIONS 2026-09-09).
 - `Gw2WikiDownloader` stays in-tree, because it's the only route to regenerating the source data.
   `Wisp.WikiData` stays a separate project because `Gw2WikiDownloader` references it.
   `DerivedSubpageGenerator` is standalone; it reads `achievement_data.json` from the data repo and a

@@ -35,6 +35,9 @@ namespace Wisp.Interfaces
         // made in the middle. False when it can't be read.
         bool IsLoading { get; }
 
+        // 0.20.0: the markers and trails loaded for this map, or null when they can't be read. Main thread only.
+        PathableSnapshot GetPathables();
+
         // 0.13.0: every category under Pathing's root, a parent before its children. False (categories null) when the
         // tree isn't ready: an empty tree is never "nothing to hide".
         bool TryGetCategories(out IReadOnlyList<PathingCategoryInfo> categories);

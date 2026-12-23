@@ -61,6 +61,11 @@ namespace Wisp.Services
         // 0.13.0: the No Spoilers buttons (Hide all, Restore, Hide story items).
         public PathingHideService PathingHideService { get; private set; }
 
+        // 0.20.0: points, paths or both for a shown route.
+        public RoutePartsService RoutePartsService { get; private set; }
+
+        public SettingEntry<RouteParts> RouteParts { get; set; }
+
         public ISessionSummaryService SessionSummaryService { get; set; }
 
         public IBitAlignmentService BitAlignmentService { get; private set; }
@@ -156,13 +161,15 @@ namespace Wisp.Services
             var huntService = new HuntService(this.PathingBridge, this.MarkerPackIndexService, this.AchievementTrackerService, this.CurrentMapService, () => packItems.Value, m => this.logger.Debug(m), m => this.logger.Info(m));
             this.HuntService = huntService;
 
+            this.RoutePartsService = new RoutePartsService(this.PathingBridge, huntService, this.MarkerPackIndexService, this.AchievementTrackerService, () => this.RouteParts?.Value ?? Wisp.Models.RouteParts.PointsOnly);
+
             var storyJournal = new StoryJournalSource(this.directoriesManager, this.logger);
             this.PathingHideService = new PathingHideService(this.PathingBridge, huntService, new PathingSnapshotStore(this.directoriesManager, this.logger), storyJournal.GetAsync, () => packItems.Value, ToMainThread, m => this.logger.Info(m));
 
-            this.AchievementCardFactory = new AchievementCardFactory(this.AchievementTrackerService, this.AchievementService, this.TextureService, this.HuntService, this.NearestObjectiveService, this.CurrentMapService, this.ObjectiveHintService);
-            this.InspectorWindowManager = new InspectorWindowManager(this.graphicsService, this.contentsManager, this.AchievementService, this.WikiSubpageDataService, this.BitAlignmentService, this.HuntService, this.NearestObjectiveService, this.DismissedPinService, this.CurrentMapService, this.FormattedLabelHtmlService, this.ExternalImageService, this.AchievementTrackerService, this.ObjectiveHintService, this.TextureService, () => this.PersistenceService, this.InspectorTextSize, this.InspectorOverlay, this.InspectorOverlayOpacity, this.InspectorBackground, this.InspectorHeightMode, this.InspectorHideInCombat);
+            this.AchievementCardFactory = new AchievementCardFactory(this.AchievementTrackerService, this.AchievementService, this.TextureService, this.HuntService, this.NearestObjectiveService, this.CurrentMapService, this.ObjectiveHintService, this.RoutePartsService);
+            this.InspectorWindowManager = new InspectorWindowManager(this.graphicsService, this.contentsManager, this.AchievementService, this.WikiSubpageDataService, this.BitAlignmentService, this.HuntService, this.NearestObjectiveService, this.DismissedPinService, this.CurrentMapService, this.FormattedLabelHtmlService, this.ExternalImageService, this.AchievementTrackerService, this.ObjectiveHintService, this.TextureService, () => this.PersistenceService, this.InspectorTextSize, this.InspectorOverlay, this.InspectorOverlayOpacity, this.InspectorBackground, this.InspectorHeightMode, this.InspectorHideInCombat, this.RoutePartsService);
             this.AchievementItemOverviewFactory = new AchievementItemOverviewFactory(this.AchievementCardFactory, this.AchievementService, this.BitAlignmentService);
-            this.PersistenceService = new PersistenceService(this.directoriesManager, achievementTrackerService, this.logger, achievementService, this.HuntService, this.HereExclusionService, this.DismissedPinService, this.StoryService);
+            this.PersistenceService = new PersistenceService(this.directoriesManager, achievementTrackerService, this.logger, achievementService, this.HuntService, this.HereExclusionService, this.DismissedPinService, this.StoryService, this.RoutePartsService);
 
             await this.HereService.LoadAsync(cancellationToken);
             await achievementService.LoadAsync(cancellationToken);
@@ -185,6 +192,7 @@ namespace Wisp.Services
 
             achievementTrackerService.Load(this.PersistenceService);
             huntService.Load(this.PersistenceService.Get().HuntEnabledNamespaces, this.PersistenceService.Get().PackItemsRevealed, this.RevertRoutesFromLastSession);
+            this.RoutePartsService.Load(this.PersistenceService.Get().RouteParts);
             hereExclusionService.Load(this.PersistenceService);
             dismissedPinService.Load(this.PersistenceService);
         }

@@ -1,0 +1,28 @@
+using System;
+using System.Collections.Generic;
+using Wisp.Models;
+
+namespace Wisp.Interfaces
+{
+    /// <summary>
+    /// 0.20.1: a route's points and its paths, each switched on or off by itself for one achievement.
+    /// </summary>
+    public interface IRoutePartsService
+    {
+        // The achievements with their own choice -- what PersistenceService.Save() writes to Storage.RouteParts.
+        IReadOnlyDictionary<int, RouteParts> Choices { get; }
+
+        // Raised when a choice changes, so the module saves soon after and the cards re-read what's lit.
+        event Action Changed;
+
+        // What the achievement's route has: points, paths or both; on one map when mapId is given. 0 without a route.
+        RouteParts Kinds(int achievementId, int? mapId = null);
+
+        // What's on in Pathing now. 0 when nothing is.
+        RouteParts Lit(int achievementId);
+
+        // Switches the points or the paths. The first one on shows the route, the last one off hides it. A route that's on
+        // because it's tracked stays Wisp's until it's untracked, with nothing drawn.
+        void Toggle(int achievementId, RouteParts part);
+    }
+}

@@ -45,6 +45,8 @@ namespace Wisp
         private SettingEntry<bool> autoUntrackCompleted;
         private SettingEntry<bool> huntRevertOnUnload;
         private double settleRoutesSeconds;
+        private SettingEntry<Wisp.Models.RouteParts> routeParts;
+        private double routePartsSeconds;
         private SettingEntry<PackItemsMode> packItems;
         private SettingEntry<bool> escClosesOverview;
         private SettingEntry<bool> escClosesTargetList;
@@ -145,7 +147,9 @@ namespace Wisp
             // and migrated to PackItems here. Hunt mode on becomes Tracked; off leaves PackItems at Off.
             this.huntMode = settings.DefineSetting("HuntMode", false, () => "Hunt mode (old)", () => "Replaced by Pack items.");
 
-            this.packItems = settings.DefineSetting("PackItems", PackItemsMode.Off, () => "Pack items", () => "Off: you show or hide one route at a time (click a badge or Show route in Pathing). Dropping a tracked achievement hides its route.\nTracked: tracking an achievement shows its routes; dropping it hides them.\nLeave alone: Wisp never touches Pathing.\nNeeds the Pathing module.");
+            this.packItems = settings.DefineSetting("PackItems", PackItemsMode.Tracked, () => "Pack items", () => "Off: you switch on a route's points or paths yourself, on its card or in the Inspector. Dropping a tracked achievement hides its route.\nTracked: tracking an achievement shows its route; dropping it hides it.\nLeave alone: Wisp never touches Pathing.\nNeeds the Pathing module.");
+
+            this.routeParts = settings.DefineSetting("RouteParts", Wisp.Models.RouteParts.PointsOnly, () => "Tracked routes show", () => "What tracking turns on: a route's points, its paths or both. Only used when Pack items is Tracked. You can still switch the points and paths of one achievement on its card or in the Inspector.");
 
             var migrated = PackItemsMigration.Migrate(this.huntMode.Value, this.packItems.Value);
             if (migrated.Mode != this.packItems.Value)
@@ -280,6 +284,7 @@ namespace Wisp
                 this.dependencyInjectionContainer.InspectorBackground = this.inspectorBackground;
                 this.dependencyInjectionContainer.InspectorHeightMode = this.inspectorHeightMode;
                 this.dependencyInjectionContainer.InspectorHideInCombat = this.inspectorHideInCombat;
+                this.dependencyInjectionContainer.RouteParts = this.routeParts;
                 this.dependencyInjectionContainer.RevertRoutesFromLastSession = this.huntRevertOnUnload.Value;
                 await this.dependencyInjectionContainer.InitializeAsync(this.limitAchievements, this.packItems, this.hereGuidanceFilter, this.hereCap, token);
 
@@ -305,7 +310,9 @@ namespace Wisp
                 // 0.12.5: with the periodic save gone, a hide/snooze from Here is saved soon after too.
                 this.dependencyInjectionContainer.HereExclusionService.Changed += () => this.DebounceSave(0);
                 this.dependencyInjectionContainer.HuntService.RevealsChanged += () => this.DebounceSave(0);
+                this.dependencyInjectionContainer.RoutePartsService.Changed += () => this.DebounceSave(0);
                 this.packItems.SettingChanged += this.PackItems_SettingChanged;
+                this.routeParts.SettingChanged += this.RouteParts_SettingChanged;
                 this.dependencyInjectionContainer.AchievementTrackerService.AchievementTracked += this.PrefetchBitAlignment;
                 this.dependencyInjectionContainer.SessionSummaryService.AchievementCompleted += this.SessionSummaryService_AchievementCompleted;
 
@@ -353,6 +360,7 @@ namespace Wisp
                     this.dependencyInjectionContainer.AchievementService,
                     this.dependencyInjectionContainer.InspectorWindowManager,
                     this.dependencyInjectionContainer.HuntService,
+                    this.dependencyInjectionContainer.RoutePartsService,
                     this.dependencyInjectionContainer.PersistenceService,
                     this.dependencyInjectionContainer.SessionSummaryService,
                     this.dependencyInjectionContainer.NearestObjectiveService,
@@ -841,6 +849,14 @@ namespace Wisp
                 this.dependencyInjectionContainer?.HuntService?.SettleLastSession();
             }
 
+            // 0.20.0: Pathing fades new markers in over 0.8 s, so ten looks a second hide a part before it can be seen.
+            this.routePartsSeconds += gameTime.ElapsedGameTime.TotalSeconds;
+            if (this.routePartsSeconds >= 0.1)
+            {
+                this.routePartsSeconds = 0;
+                this.dependencyInjectionContainer?.RoutePartsService?.Update();
+            }
+
             this.escapeForwardingService?.Update();
             this.guideService?.Update(gameTime);
             this.window?.ApplyCombatVisibility(this.targetListHideInCombat.Value, GameService.Gw2Mumble.PlayerCharacter.IsInCombat);
@@ -902,6 +918,9 @@ namespace Wisp
         }
 
         /// <inheritdoc />
+        private void RouteParts_SettingChanged(object sender, ValueChangedEventArgs<Wisp.Models.RouteParts> e)
+            => this.dependencyInjectionContainer?.RoutePartsService?.SettingChanged();
+
         private void PackItems_SettingChanged(object sender, ValueChangedEventArgs<PackItemsMode> e)
         {
             // Hunt first: switching to Leave alone reverts Wisp's routes, then the hide service restores its snapshot.
@@ -926,6 +945,7 @@ namespace Wisp
 
             this.Gw2ApiManager.SubtokenUpdated -= this.Gw2ApiManager_SubtokenUpdated;
             this.packItems.SettingChanged -= this.PackItems_SettingChanged;
+            this.routeParts.SettingChanged -= this.RouteParts_SettingChanged;
 
             if (this.dependencyInjectionContainer.SessionSummaryService != null)
             {
@@ -964,6 +984,7 @@ namespace Wisp
             PackHintWindow.CloseCurrent();
 
             this.dependencyInjectionContainer.HuntService?.Dispose();
+            this.dependencyInjectionContainer.RoutePartsService?.RestoreAll();
 
             // A pass still running ends here; what didn't run stays in the snapshot for Restore.
             (this.dependencyInjectionContainer.PathingBridge as PathingBridge)?.CancelPasses();

@@ -51,8 +51,8 @@ measured in game yet: each pass logs its time and frame count. The file grows to
 
 ## The buttons
 
-Three one-shot action buttons right under the Pack items dropdown on the Hunt & Esc page (`PathingHideRow`, added
-through `SettingEntriesView`'s row-after hook), and the same three in the Target List's window menu:
+Three one-shot action buttons at the top of the Hunt & Esc page, above the Pack items dropdown (`PathingHideRow`, added
+through `SettingEntriesView`'s row-before hook; under the dropdown until 0.20.2), and the same three in the Target List's window menu:
 
 - **Hide all**: every category in Pathing's tree gets an explicit off.
 - **Restore**: turns back on what the snapshot says was on and is still off. Never turns anything off.

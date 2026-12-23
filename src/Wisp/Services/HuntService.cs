@@ -91,6 +91,36 @@ namespace Wisp.Services
             }
         }
 
+        public IReadOnlyCollection<int> ShownRoutes
+        {
+            get
+            {
+                var current = this.mode();
+                if (current == PackItemsMode.LeaveAlone)
+                {
+                    return Array.Empty<int>();
+                }
+
+                lock (this.stateLock)
+                {
+                    return this.ShownIds(current == PackItemsMode.Tracked);
+                }
+            }
+        }
+
+        // Caller holds stateLock.
+        private HashSet<int> ShownIds(bool withTracked)
+        {
+            var ids = new HashSet<int>(this.peekNamespacesByAchievementId.Keys.Where(id => !this.pendingHides.Contains(id)));
+
+            if (withTracked)
+            {
+                ids.UnionWith(this.achievementTrackerService.ActiveAchievements);
+            }
+
+            return ids;
+        }
+
         public bool CanPeek => this.mode() != PackItemsMode.LeaveAlone && this.pathingBridge.IsAvailable;
 
         // In Tracked mode a tracked achievement's routes are already Wisp's to show, so there's nothing to reveal.
@@ -107,7 +137,7 @@ namespace Wisp.Services
         private bool IsOnInPathing(string categoryNamespace)
             => WalkAncestors(categoryNamespace).All(ns => this.pathingBridge.TryGetRawInactive(ns, out var inactive) && !inactive);
 
-        private bool IsTrackedRoute(int achievementId)
+        public bool IsTrackedRoute(int achievementId)
             => this.mode() == PackItemsMode.Tracked && this.achievementTrackerService.IsBeingTracked(achievementId);
 
         public bool IsRevealed(int achievementId)
@@ -306,7 +336,8 @@ namespace Wisp.Services
             return RouteStatus.PackNotLoaded;
         }
 
-        // Idempotent. In Tracked mode a tracked id is already shown, so this does nothing for it. An id whose namespaces
+        // Idempotent. In Tracked mode a tracked id is already shown, unless its categories were turned off in Pathing's own
+        // list since; then this turns them back on (0.20.2). An id whose namespaces
         // are all on already still counts as revealed (an empty record), so the controls flip to "hide".
         public void Peek(int achievementId)
         {
@@ -319,7 +350,13 @@ namespace Wisp.Services
             {
                 this.EnsureInitialApply();
 
-                if (this.IsTrackedRoute(achievementId) || this.IsRevealedLocked(achievementId))
+                if (this.IsTrackedRoute(achievementId))
+                {
+                    this.EnableTrackedRoute(achievementId);
+                    return;
+                }
+
+                if (this.IsRevealedLocked(achievementId))
                 {
                     return;
                 }
@@ -454,17 +491,24 @@ namespace Wisp.Services
                         continue;
                     }
 
-                    var flipped = this.EnableRoute(id);
-                    if (flipped.Count == 0)
-                    {
-                        continue;
-                    }
-
-                    this.enabledNamespacesByAchievementId[id] = this.enabledNamespacesByAchievementId.TryGetValue(id, out var held)
-                        ? held.Concat(flipped).Distinct(StringComparer.OrdinalIgnoreCase).ToList()
-                        : flipped;
+                    this.EnableTrackedRoute(id);
                 }
             });
+        }
+
+        // Turns on whatever is off now and adds it to what Wisp already holds for the route. Caller holds stateLock.
+        private void EnableTrackedRoute(int achievementId)
+        {
+            var flipped = this.EnableRoute(achievementId);
+            if (flipped.Count == 0)
+            {
+                return;
+            }
+
+            this.enabledNamespacesByAchievementId[achievementId] = this.enabledNamespacesByAchievementId.TryGetValue(achievementId, out var held)
+                ? held.Concat(flipped).Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+                : flipped;
+            this.revealsDirty = true;
         }
 
         public void DropFromRecords(ICollection<string> namespaces)
@@ -689,7 +733,7 @@ namespace Wisp.Services
             }
 
             var stillPending = new List<string>();
-            var shownRoutes = this.ShownRoutes(achievementId, keep);
+            var shownRoutes = this.CategoriesOfOtherShownRoutes(achievementId, keep);
 
             foreach (var ns in namespaces)
             {
@@ -720,20 +764,9 @@ namespace Wisp.Services
 
         // Every category the other shown routes need, parents included, by achievement id. A record alone can't tell: a route
         // shown second finds a shared category already on and doesn't record it (0.19.10).
-        private Dictionary<int, HashSet<string>> ShownRoutes(int excludingAchievementId, Keep keep)
+        private Dictionary<int, HashSet<string>> CategoriesOfOtherShownRoutes(int excludingAchievementId, Keep keep)
         {
-            var ids = new HashSet<int>();
-
-            if (keep != Keep.Nothing)
-            {
-                ids.UnionWith(this.peekNamespacesByAchievementId.Keys.Where(id => !this.pendingHides.Contains(id)));
-            }
-
-            if (keep == Keep.Shown && this.mode() == PackItemsMode.Tracked)
-            {
-                ids.UnionWith(this.achievementTrackerService.ActiveAchievements);
-            }
-
+            var ids = keep == Keep.Nothing ? new HashSet<int>() : this.ShownIds(keep == Keep.Shown && this.mode() == PackItemsMode.Tracked);
             _ = ids.Remove(excludingAchievementId);
 
             var routes = new Dictionary<int, HashSet<string>>();

@@ -22,6 +22,7 @@ namespace Wisp.Services
         private readonly IHereExclusionService hereExclusionService;
         private readonly IDismissedPinService dismissedPinService;
         private readonly IStoryService storyService;
+        private readonly IRoutePartsService routePartsService;
         private Storage storage;
         private DateTime? lastKnownFileWriteTimeUtc;
 
@@ -33,7 +34,8 @@ namespace Wisp.Services
             IHuntService huntService,
             IHereExclusionService hereExclusionService,
             IDismissedPinService dismissedPinService,
-            IStoryService storyService)
+            IStoryService storyService,
+            IRoutePartsService routePartsService)
         {
             this.directoriesManager = directoriesManager;
             this.achievementTrackerService = achievementTrackerService;
@@ -43,6 +45,7 @@ namespace Wisp.Services
             this.hereExclusionService = hereExclusionService;
             this.dismissedPinService = dismissedPinService;
             this.storyService = storyService;
+            this.routePartsService = routePartsService;
         }
 
         public void Dispose()
@@ -95,6 +98,8 @@ namespace Wisp.Services
 
                 storage.HuntEnabledNamespaces = this.huntService.HuntEnabledNamespaces.ToDictionary(kv => kv.Key, kv => new List<string>(kv.Value));
                 storage.PackItemsRevealed = this.huntService.PackItemsRevealed.ToDictionary(kv => kv.Key, kv => new List<string>(kv.Value));
+
+                storage.RouteParts = this.routePartsService.Choices.ToDictionary(kv => kv.Key, kv => kv.Value);
 
                 // Phase 31: contributed from the service, not carried over from the previous Storage --
                 // this method rebuilds Storage from scratch every time.

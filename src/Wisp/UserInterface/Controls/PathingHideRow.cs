@@ -6,7 +6,7 @@ using Wisp.Interfaces;
 
 namespace Wisp.UserInterface.Controls
 {
-    // 0.13.0 (docs/NO-SPOILERS-DESIGN.md): the No Spoilers buttons under Pack items on the Hunt & Esc settings page.
+    // 0.13.0 (docs/NO-SPOILERS-DESIGN.md): the No Spoilers buttons above Pack items on the Hunt & Esc settings page.
     // Three one-shot buttons and a result line. Greyed out while Pathing isn't ready, while Pack items is Leave alone,
     // and while a pass runs; the state is re-read twice a second, since Pathing can finish loading at any time.
     public class PathingHideRow : Panel

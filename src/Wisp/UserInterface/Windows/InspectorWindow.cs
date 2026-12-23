@@ -63,6 +63,8 @@ namespace Wisp.UserInterface.Windows
         private readonly IInspectorWindowManager manager;
         private readonly IObjectiveHintService objectiveHintService;
         private readonly ITextureService textureService;
+        private readonly IRoutePartsService routeParts;
+        private Action syncRouteParts;
         // The child list's eyes, set from the tracker's events only.
         private readonly Dictionary<int, Image> childEyes = new Dictionary<int, Image>();
 
@@ -139,8 +141,10 @@ namespace Wisp.UserInterface.Windows
             Blish_HUD.Settings.SettingEntry<bool> overlayMode = null,
             Blish_HUD.Settings.SettingEntry<int> overlayOpacity = null,
             Blish_HUD.Settings.SettingEntry<WindowBackgroundStyle> backgroundStyle = null,
-            Blish_HUD.Settings.SettingEntry<WindowHeightMode> heightMode = null)
+            Blish_HUD.Settings.SettingEntry<WindowHeightMode> heightMode = null,
+            IRoutePartsService routeParts = null)
         {
+            this.routeParts = routeParts;
             this.createdAsDefault = isDefault;
             this.backgroundStyle = backgroundStyle;
             this.heightMode = heightMode;
@@ -150,6 +154,8 @@ namespace Wisp.UserInterface.Windows
             this.wikiSubpageDataService = wikiSubpageDataService;
             this.bitAlignmentService = bitAlignmentService;
             this.huntService = huntService;
+            this.huntService.RevealsChanged += this.QueueRoutePartsSync;
+            this.routeParts.Changed += this.QueueRoutePartsSync;
             this.nearestObjectiveService = nearestObjectiveService;
             this.dismissedPinService = dismissedPinService;
             this.currentMapService = currentMapService;
@@ -703,6 +709,9 @@ namespace Wisp.UserInterface.Windows
 
         protected override void DisposeControl()
         {
+            this.syncRouteParts = null;
+            this.huntService.RevealsChanged -= this.QueueRoutePartsSync;
+            this.routeParts.Changed -= this.QueueRoutePartsSync;
             this.disposed = true;
             this.placement?.Stop();
 
@@ -1607,6 +1616,36 @@ namespace Wisp.UserInterface.Windows
             checkbox.CheckedChanged += (s, e) => this.ToggleAndRefresh(rowIndex);
         }
 
+        // 0.20.1: one button for the route's points and one for its paths, for whichever it has.
+        private void BuildRoutePartButtons(Container parent)
+        {
+            var achievementId = this.achievement.Id;
+            var kinds = this.routeParts.Kinds(achievementId);
+            var here = this.routeParts.Kinds(achievementId, this.currentMapService.MapId);
+
+            foreach (var part in new[] { RouteParts.PointsOnly, RouteParts.PathsOnly }.Where(p => (kinds & p) != 0))
+            {
+                var name = part == RouteParts.PointsOnly ? "points" : "paths";
+                var button = new StandardButton
+                {
+                    Parent = parent,
+                    Width = 95,
+                    Height = 26,
+                    BasicTooltipText = $"Shows or hides this route's {name} in Pathing." + ((here & part) == 0 ? $"\nIt has no {name} on this map." : string.Empty),
+                };
+
+                void Sync() => button.Text = ((this.routeParts.Lit(achievementId) & part) != 0 ? "Hide " : "Show ") + name;
+
+                Sync();
+                this.syncRouteParts += Sync;
+                button.Click += (s, e) => this.routeParts.Toggle(achievementId, part);
+            }
+        }
+
+        // The same route can be switched on a card or in the Target List's menu.
+        private void QueueRoutePartsSync()
+            => GameService.Overlay.QueueMainThreadUpdate(_ => this.syncRouteParts?.Invoke());
+
         private void BuildActions(string entryLink)
         {
             var actionsPanel = new FlowPanel
@@ -1621,34 +1660,11 @@ namespace Wisp.UserInterface.Windows
             var guidance = this.nearestObjectiveService.GetGuidance(this.achievement.Id, this.currentMapService.MapId);
             var packBacked = guidance.Tier == GuidanceTier.Tagged || guidance.Tier == GuidanceTier.Route;
 
-            // Load-test 2026-09-13: a tracked achievement's routes are already on in Pack items Tracked, so
-            // Peek is a no-op there and the button produced "nothing happens". CanReveal leaves it out in that
-            // case (0.12.25); in Off mode a tracked achievement can be shown like any other. The button toggles.
-            var revealed = this.huntService.IsRevealed(this.achievement.Id) && this.huntService.CanPeek;
+            this.syncRouteParts = null;
 
-            if (packBacked && (revealed || this.huntService.CanReveal(this.achievement.Id)))
+            if (packBacked && this.huntService.CanPeek)
             {
-                var peekButton = new StandardButton
-                {
-                    Parent = actionsPanel,
-                    Text = revealed ? "Hide route in Pathing" : "Show route in Pathing",
-                    Width = 150,
-                    Height = 26,
-                };
-
-                peekButton.Click += (s, e) =>
-                {
-                    if (this.huntService.IsRevealed(this.achievement.Id))
-                    {
-                        this.huntService.Hide(this.achievement.Id);
-                    }
-                    else
-                    {
-                        this.huntService.Peek(this.achievement.Id);
-                    }
-
-                    peekButton.Text = this.huntService.IsRevealed(this.achievement.Id) ? "Hide route in Pathing" : "Show route in Pathing";
-                };
+                this.BuildRoutePartButtons(actionsPanel);
             }
 
             if (this.nearestObjectiveService.HasAnyObjectives(this.achievement.Id))

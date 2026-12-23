@@ -1,0 +1,291 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Wisp.Interfaces;
+using Wisp.Models;
+using Wisp.Models.Markers;
+
+namespace Wisp.Services
+{
+    // 0.20.1: draws only the points or only the paths of a shown route. Packs often keep both in one category, and Pathing
+    // switches whole categories, so this hides single markers and trails instead (IPathable). HuntService still turns the
+    // categories on and off. Pathing builds new markers and trails for every map and every reload, so Update looks for them.
+    // Blish-free, so the test project can link it. Update and RestoreAll run on the main thread.
+    public class RoutePartsService : IRoutePartsService
+    {
+        // Not a name in the enum: the settings page would offer it.
+        private const RouteParts Nothing = 0;
+
+        private readonly IPathingBridge pathingBridge;
+        private readonly IHuntService huntService;
+        private readonly IMarkerPackIndexService markerPackIndexService;
+        private readonly Func<RouteParts> trackedParts;
+
+        // Written on the main thread, read by a save on another.
+        private readonly object choicesLock = new object();
+        private readonly Dictionary<int, RouteParts> choices = new Dictionary<int, RouteParts>();
+
+        private readonly Dictionary<int, RouteCategories> categoriesById = new Dictionary<int, RouteCategories>();
+
+        // What's hidden now, all from lastSnapshot.
+        private readonly HashSet<IPathable> hidden = new HashSet<IPathable>();
+        private PathableSnapshot lastSnapshot;
+        private string lastWanted;
+
+        public RoutePartsService(IPathingBridge pathingBridge, IHuntService huntService, IMarkerPackIndexService markerPackIndexService, IAchievementTrackerService achievementTrackerService, Func<RouteParts> trackedParts)
+        {
+            this.pathingBridge = pathingBridge;
+            this.huntService = huntService;
+            this.markerPackIndexService = markerPackIndexService;
+            this.trackedParts = trackedParts;
+
+            // Tracking it again starts from the setting.
+            achievementTrackerService.AchievementUntracked += id => this.Choose(id, null);
+        }
+
+        public event Action Changed;
+
+        public IReadOnlyDictionary<int, RouteParts> Choices
+        {
+            get
+            {
+                lock (this.choicesLock)
+                {
+                    return new Dictionary<int, RouteParts>(this.choices);
+                }
+            }
+        }
+
+        public void Load(IReadOnlyDictionary<int, RouteParts> saved)
+        {
+            lock (this.choicesLock)
+            {
+                foreach (var entry in saved ?? new Dictionary<int, RouteParts>())
+                {
+                    if (IsValid(entry.Value))
+                    {
+                        this.choices[entry.Key] = entry.Value;
+                    }
+                }
+            }
+        }
+
+        public RouteParts Kinds(int achievementId, int? mapId = null)
+        {
+            var categories = this.CategoriesOf(achievementId);
+
+            if (categories == null)
+            {
+                return Nothing;
+            }
+
+            return mapId == null
+                ? categories.Kinds
+                : KindsOf(categories.Route.Objectives.Where(o => o.MapId == mapId && !string.IsNullOrEmpty(o.Namespace)));
+        }
+
+        public RouteParts Lit(int achievementId)
+            => (this.huntService.IsRevealed(achievementId) && this.huntService.CanPeek) || this.huntService.IsShownByTracking(achievementId)
+                ? this.Wanted(achievementId) & this.Kinds(achievementId)
+                : Nothing;
+
+        public void Toggle(int achievementId, RouteParts part)
+        {
+            var kinds = this.Kinds(achievementId);
+            part &= kinds;
+
+            if (part == Nothing || !this.huntService.CanPeek)
+            {
+                return;
+            }
+
+            var wanted = this.Lit(achievementId) ^ part;
+
+            if (wanted == Nothing && this.huntService.IsRevealed(achievementId))
+            {
+                this.huntService.Hide(achievementId);
+                this.Choose(achievementId, null);
+            }
+            else
+            {
+                // All a route has counts as both, so it stays whole if a pack update adds the other kind.
+                this.Choose(achievementId, wanted == kinds ? RouteParts.PointsAndPaths : wanted);
+
+                if ((wanted & part) != Nothing)
+                {
+                    this.huntService.Peek(achievementId);
+                }
+            }
+
+            // Now, not at the next look: the part that's off mustn't show first.
+            this.Update();
+        }
+
+        // The cards and the Inspector re-read what's lit.
+        public void SettingChanged() => this.Changed?.Invoke();
+
+        // The achievement's own choice; else a tracked route starts from the setting, and any other shows whole.
+        private RouteParts Wanted(int achievementId)
+        {
+            lock (this.choicesLock)
+            {
+                if (this.choices.TryGetValue(achievementId, out var own))
+                {
+                    return own;
+                }
+            }
+
+            if (!this.huntService.IsTrackedRoute(achievementId))
+            {
+                return RouteParts.PointsAndPaths;
+            }
+
+            var tracked = this.trackedParts();
+            return IsValid(tracked) && tracked != Nothing ? tracked : RouteParts.PointsAndPaths;
+        }
+
+        private void Choose(int achievementId, RouteParts? parts)
+        {
+            lock (this.choicesLock)
+            {
+                var had = this.choices.TryGetValue(achievementId, out var old);
+
+                if (parts == null ? !had : had && old == parts)
+                {
+                    return;
+                }
+
+                if (parts == null)
+                {
+                    _ = this.choices.Remove(achievementId);
+                }
+                else
+                {
+                    this.choices[achievementId] = parts.Value;
+                }
+            }
+
+            this.Changed?.Invoke();
+        }
+
+        // Called several times a second. Does nothing past the first check while every shown route shows all it has.
+        public void Update()
+        {
+            var wanted = this.huntService.ShownRoutes
+                .Select(id => (Id: id, Route: this.CategoriesOf(id)))
+                .Where(r => r.Route != null)
+                .Select(r => (r.Id, r.Route, Parts: this.Wanted(r.Id)))
+                .OrderBy(r => r.Id)
+                .ToList();
+
+            if (wanted.All(r => (r.Route.Kinds & ~r.Parts) == Nothing))
+            {
+                this.RestoreAll();
+                return;
+            }
+
+            var snapshot = this.pathingBridge.GetPathables();
+            if (snapshot == null)
+            {
+                this.RestoreAll();
+                return;
+            }
+
+            var wantedKey = string.Join(",", wanted.Select(r => $"{r.Id}:{(int)r.Parts}"));
+            if (ReferenceEquals(snapshot, this.lastSnapshot) && wantedKey == this.lastWanted)
+            {
+                return;
+            }
+
+            // Two shown routes can share a category: it draws whatever either of them wants.
+            var byCategory = new Dictionary<string, RouteParts>(StringComparer.OrdinalIgnoreCase);
+            foreach (var route in wanted)
+            {
+                foreach (var ns in route.Route.Namespaces)
+                {
+                    byCategory[ns] = byCategory.TryGetValue(ns, out var other) ? other | route.Parts : route.Parts;
+                }
+            }
+
+            var stale = new HashSet<IPathable>(this.hidden);
+            this.hidden.Clear();
+
+            foreach (var item in snapshot.Items)
+            {
+                var kind = item.IsPath ? RouteParts.PathsOnly : RouteParts.PointsOnly;
+                var wasHidden = stale.Remove(item);
+                var hide = byCategory.TryGetValue(item.Namespace, out var parts) && (parts & kind) == 0;
+
+                if (hide != wasHidden)
+                {
+                    item.SetHidden(hide);
+                }
+
+                if (hide)
+                {
+                    _ = this.hidden.Add(item);
+                }
+            }
+
+            // Not in Pathing's list any more; put back anyway, in case something else still holds them.
+            foreach (var item in stale)
+            {
+                item.SetHidden(false);
+            }
+
+            this.lastSnapshot = snapshot;
+            this.lastWanted = wantedKey;
+        }
+
+        public void RestoreAll()
+        {
+            foreach (var item in this.hidden)
+            {
+                item.SetHidden(false);
+            }
+
+            this.hidden.Clear();
+            this.lastSnapshot = null;
+            this.lastWanted = null;
+        }
+
+        private static bool IsValid(RouteParts parts) => parts >= Nothing && parts <= RouteParts.PointsAndPaths;
+
+        private static RouteParts KindsOf(IEnumerable<AchievementObjective> objectives)
+            => objectives.Aggregate(Nothing, (kinds, o) => kinds | (o.IsTrail ? RouteParts.PathsOnly : RouteParts.PointsOnly));
+
+        // Read once per route; a rebuilt pack index hands out new route objects.
+        private RouteCategories CategoriesOf(int achievementId)
+        {
+            if (!this.markerPackIndexService.TryGet(achievementId, out AchievementRoute route))
+            {
+                return null;
+            }
+
+            if (!this.categoriesById.TryGetValue(achievementId, out var categories) || !ReferenceEquals(categories.Route, route))
+            {
+                categories = new RouteCategories(route);
+                this.categoriesById[achievementId] = categories;
+            }
+
+            return categories;
+        }
+
+        private sealed class RouteCategories
+        {
+            public RouteCategories(AchievementRoute route)
+            {
+                var objectives = route.Objectives.Where(o => !string.IsNullOrEmpty(o.Namespace)).ToList();
+                this.Route = route;
+                this.Namespaces = objectives.Select(o => o.Namespace).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                this.Kinds = KindsOf(objectives);
+            }
+
+            public AchievementRoute Route { get; }
+
+            public IReadOnlyList<string> Namespaces { get; }
+
+            public RouteParts Kinds { get; }
+        }
+    }
+}

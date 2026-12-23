@@ -207,18 +207,16 @@ in COMPLETED.md.*
 summarises the first three. The older "Core Tyria, second attempt" and "personal marker pack" entries that
 sat here duplicated the Core Tyria entry above and the marker-pack idea, and were removed 2026-09-21.*
 
-### Choose what Show route turns on (added 2026-12-23, operator)
+### Show that a Target List row has a right-click menu (added 2026-12-23, operator)
 
-After the prerelease, and best looked at together: both change what **Show route** turns on. Counts are from the operator's
-index (Tekkit's, Lady Elyssa's, ReActif; 1,750 achievements).
+Nothing on screen says it's there, and a left click opens the Inspector. Either a line in the row's hover text ("Click for details,
+right-click for points, paths and drop"), or the points and paths icons on each row, which makes the list busier.
 
-- **Preferred pack.** Today a route is every pack's categories for that achievement, so the same path can show two or three
-  times (725 achievements are in more than one pack). The player sets an order, and Wisp shows the first pack that covers the
-  achievement.
-- **Paths and points separately,** so the player chooses how much help they get: the wisp points the way, points show the spots,
-  paths walk you there. Pathing only switches whole categories. Of the 565 achievements with both, 76 keep them fully apart, 392
-  partly, and 97 not at all. The rest would need single paths hidden inside Pathing: check first whether that's possible and
-  survives Pathing updates.
+### Preferred marker pack (added 2026-12-23, operator)
+
+Today a route is every pack's categories for that achievement, so the same path can show two or three times (725 of 1,750
+achievements are in more than one of the operator's packs). The player sets an order, and Wisp shows the first pack that covers
+the achievement. Look at it together with the points and paths switches (0.20.1): the first pack may only have points, and another the paths.
 
 ### Waypoint link for a target (added 2026-12-17)
 
@@ -336,6 +334,9 @@ known issues that aren't filed.*
   - Hide or untrack while Pathing loads, then close Blish before it's done: the route is back, and reads as shown.
   - If Pathing's category tree never becomes readable while last session's routes are owed, no route goes off that session.
   - Hiding one of two routes that share a category before Wisp has read the packs turns the shared category off.
+- **A path can still show under "points only"** (2026-12-23, from the review of PR 131; not seen in game). Turning on a route also
+  shows subcategories that are on by default. If the pack didn't tag one with the achievement, the points and paths switches don't
+  know it, so its path or points always show.
 - **A pack's category-level `achievementId` can put an achievement on maps it doesn't cover (2026-09-24).**
   Lady Elyssa's AP pack tags its parent `goggles` category with Dive Master (335), so every diving goggle
   inherits it and Dive Master shows in Here on Dragon's End, Verdant Brink and the rest. Being reported to the

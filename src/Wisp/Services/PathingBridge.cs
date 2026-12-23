@@ -23,6 +23,10 @@ namespace Wisp.Services
     // TmfLib Category that enumerates its children), PackInitiator.IsLoading, CategoryStates.GetCategoryInactive(Category)
     // for a category's own state and SetInactive(Category, bool), the overload with no Find per write. Checked against
     // Pathing's source at 9808b0d (State/CategoryStates.cs) and TmfLib 3.0.0-preview.1 (Model/Category.cs).
+    //
+    // 0.20.0 (RoutePartsService): PackState.Entities (a SafeList; Snapshot is a new array after every change, older versions
+    // only enumerate) and each entity's Category, InGameVisibility, MapVisibility and MiniMapVisibility, public since 2021.
+    // Pathing sets those three from the pack when it builds the entity, and only a pack's script changes them later.
     public class PathingBridge : IPathingBridge
     {
         private const string PathingNamespace = "bh.community.pathing";
@@ -56,6 +60,14 @@ namespace Wisp.Services
         private MethodInfo categoryFindMethod;
         private Type attributeSetType;
         private MethodInfo attributeTryGetValueMethod;
+
+        // 0.20.0: the last list of markers and trails, and the wrapper for each, so one keeps what it had before a hide.
+        private readonly Dictionary<Type, EntityMembers> entityMembersByType = new Dictionary<Type, EntityMembers>();
+        private Dictionary<object, IPathable> pathablesByEntity = new Dictionary<object, IPathable>();
+        private object cachedEntities;
+        private int cachedEntityCount;
+        private PathableSnapshot cachedPathables;
+        private bool loggedPathablesShapeMismatch;
 
         // Hide and restore passes, oldest first; Update steps the head one chunk per frame.
         private readonly object passLock = new object();
@@ -241,6 +253,159 @@ namespace Wisp.Services
             {
                 this.LogHideShapeMismatchOnce(ex);
                 return false;
+            }
+        }
+
+        public PathableSnapshot GetPathables()
+        {
+            if (this.loggedPathablesShapeMismatch || this.ResolveCategoryStates() is null)
+            {
+                return null;
+            }
+
+            try
+            {
+                var list = GetProp(this.cachedPackState, "Entities");
+                var source = GetProp(list, "Snapshot") ?? list;
+                if (!(source is ICollection || source is IEnumerable))
+                {
+                    this.LogPathablesShapeMismatchOnce(null);
+                    return null;
+                }
+
+                var array = source as Array;
+                var count = array?.Length ?? (GetProp(source, "Count") is int n ? n : -1);
+                if (ReferenceEquals(source, this.cachedEntities) && count == this.cachedEntityCount && this.cachedPathables != null)
+                {
+                    return this.cachedPathables;
+                }
+
+                var items = new List<IPathable>();
+                var wrappers = new Dictionary<object, IPathable>();
+
+                foreach (var entity in (IEnumerable)source)
+                {
+                    if (entity is null)
+                    {
+                        continue;
+                    }
+
+                    if (!this.pathablesByEntity.TryGetValue(entity, out var item))
+                    {
+                        var members = this.MembersOf(entity.GetType());
+                        if (members is null)
+                        {
+                            continue;
+                        }
+
+                        item = new PathingEntityPathable(entity, members, GetProp(members.Category.GetValue(entity), "Namespace") as string ?? string.Empty);
+                    }
+
+                    wrappers[entity] = item;
+                    items.Add(item);
+                }
+
+                this.pathablesByEntity = wrappers;
+                this.cachedEntities = source;
+                this.cachedEntityCount = count;
+                this.cachedPathables = new PathableSnapshot(items);
+                return this.cachedPathables;
+            }
+            catch (Exception ex)
+            {
+                this.LogPathablesShapeMismatchOnce(ex);
+                return null;
+            }
+        }
+
+        // Null for a type without the switches: it's left alone.
+        private EntityMembers MembersOf(Type type)
+        {
+            if (!this.entityMembersByType.TryGetValue(type, out var members))
+            {
+                members = EntityMembers.For(type);
+                this.entityMembersByType[type] = members;
+
+                if (members is null)
+                {
+                    this.logger.Info($"Pathing bridge: {type.Name} has no visibility switches; its points and paths always show.");
+                }
+            }
+
+            return members;
+        }
+
+        private void LogPathablesShapeMismatchOnce(Exception ex)
+        {
+            if (this.loggedPathablesShapeMismatch)
+            {
+                return;
+            }
+
+            this.loggedPathablesShapeMismatch = true;
+            this.logger.Error(ex, "Pathing bridge: couldn't read Pathing's markers and trails; routes always show both points and paths until this is fixed.");
+        }
+
+        private sealed class EntityMembers
+        {
+            public PropertyInfo Category { get; private set; }
+
+            // In the world, on the map, on the minimap.
+            public PropertyInfo[] Switches { get; private set; }
+
+            public bool IsPath { get; private set; }
+
+            public static EntityMembers For(Type type)
+            {
+                var category = type.GetProperty("Category", BindingFlags.Instance | BindingFlags.Public);
+                var switches = new[] { "InGameVisibility", "MapVisibility", "MiniMapVisibility" }
+                    .Select(name => type.GetProperty(name, BindingFlags.Instance | BindingFlags.Public))
+                    .ToArray();
+
+                return category is null || switches.Any(p => p is null || p.PropertyType != typeof(bool) || !p.CanRead || !p.CanWrite)
+                    ? null
+                    : new EntityMembers { Category = category, Switches = switches, IsPath = type.Name.Contains("Trail") || type.Name.Contains("Route") };
+            }
+        }
+
+        private sealed class PathingEntityPathable : IPathable
+        {
+            private readonly object entity;
+            private readonly EntityMembers members;
+            private object[] before;
+
+            public PathingEntityPathable(object entity, EntityMembers members, string categoryNamespace)
+            {
+                this.entity = entity;
+                this.members = members;
+                this.Namespace = categoryNamespace;
+            }
+
+            public string Namespace { get; }
+
+            public bool IsPath => this.members.IsPath;
+
+            public void SetHidden(bool hidden)
+            {
+                if (hidden == (this.before != null))
+                {
+                    return;
+                }
+
+                if (hidden)
+                {
+                    this.before = this.members.Switches.Select(p => p.GetValue(this.entity)).ToArray();
+                }
+
+                for (var i = 0; i < this.members.Switches.Length; i++)
+                {
+                    this.members.Switches[i].SetValue(this.entity, hidden ? false : this.before[i]);
+                }
+
+                if (!hidden)
+                {
+                    this.before = null;
+                }
             }
         }
 

@@ -30,6 +30,10 @@ namespace Wisp.Interfaces
         // 0.12.25: the same for reveals -- Storage.PackItemsRevealed.
         IReadOnlyDictionary<int, List<string>> PackItemsRevealed { get; }
 
+        // 0.20.0: every achievement whose route Wisp is showing: revealed, plus tracked in Tracked mode. Empty when Pack
+        // items is Leave alone.
+        IReadOnlyCollection<int> ShownRoutes { get; }
+
         // Raised (outside the service's lock, on whatever thread made the change) when a reveal starts or ends, or the
         // mode changes, so the module saves soon after and the cards' badges catch up.
         event Action RevealsChanged;
@@ -47,6 +51,9 @@ namespace Wisp.Interfaces
         // 0.15.1: true while achievementId is tracked in Tracked mode and Pathing shows at least part of its route. Tracking
         // alone isn't enough: Pathing may have been away, or the player turned the route off there.
         bool IsShownByTracking(int achievementId);
+
+        // Pack items is Tracked and it's tracked, whether or not its route is on right now.
+        bool IsTrackedRoute(int achievementId);
 
         // Whether achievementId's route can actually be shown in Pathing. packName is the display name of
         // the pack(s) the route comes from, set when the status is PackNotLoaded.

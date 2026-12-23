@@ -76,6 +76,7 @@ namespace Wisp.UserInterface.Windows
         private readonly IAchievementService achievementService;
         private readonly IInspectorWindowManager inspectorWindowManager;
         private readonly IHuntService huntService;
+        private readonly IRoutePartsService routeParts;
         private readonly IPersistenceService persistenceService;
         private readonly ISessionSummaryService sessionSummaryService;
         private readonly INearestObjectiveService nearestObjectiveService;
@@ -227,6 +228,7 @@ namespace Wisp.UserInterface.Windows
             IAchievementService achievementService,
             IInspectorWindowManager inspectorWindowManager,
             IHuntService huntService,
+            IRoutePartsService routeParts,
             IPersistenceService persistenceService,
             ISessionSummaryService sessionSummaryService,
             INearestObjectiveService nearestObjectiveService,
@@ -245,6 +247,7 @@ namespace Wisp.UserInterface.Windows
             this.achievementService = achievementService;
             this.inspectorWindowManager = inspectorWindowManager;
             this.huntService = huntService;
+            this.routeParts = routeParts;
             this.persistenceService = persistenceService;
             this.sessionSummaryService = sessionSummaryService;
             this.nearestObjectiveService = nearestObjectiveService;
@@ -1116,39 +1119,30 @@ namespace Wisp.UserInterface.Windows
                 }
             };
 
-            // 0.12.25: one item that shows or hides the route. The menu is built once per row, and the mode and Pathing
-            // can change after that, so the item is always there and its text and action are read when the menu opens
-            // and again on click.
+            // 0.20.1: one item for the route's points and one for its paths. The menu is built once per row, and the route, the
+            // mode and Pathing can change after that, so the items are always there and are read when the menu opens.
             if (this.nearestObjectiveService.HasAnyObjectives(achievementId))
             {
-                var reveal = menu.AddMenuItem("Show route in Pathing");
-
-                void RefreshReveal()
+                foreach (var part in new[] { RouteParts.PointsOnly, RouteParts.PathsOnly })
                 {
-                    var revealed = this.huntService.IsRevealed(achievementId) && this.huntService.CanPeek;
-                    var canReveal = this.huntService.CanReveal(achievementId);
-                    reveal.Text = revealed ? "Hide route in Pathing" : "Show route in Pathing";
-                    reveal.Enabled = revealed || canReveal;
-                    reveal.BasicTooltipText = revealed || canReveal
-                        ? null
-                        : this.huntService.CanPeek
-                            ? "Pack items is set to Tracked, so this route is already shown while it's tracked."
-                            : "Needs the Pathing module, and Pack items set to Off or Tracked.";
+                    var name = part == RouteParts.PointsOnly ? "points" : "paths";
+                    var item = menu.AddMenuItem($"Show {name} in Pathing");
+
+                    void Refresh()
+                    {
+                        var has = (this.routeParts.Kinds(achievementId) & part) != 0;
+                        var lit = (this.routeParts.Lit(achievementId) & part) != 0;
+                        item.Text = lit ? $"Hide {name} in Pathing" : $"Show {name} in Pathing";
+                        item.Enabled = has && this.huntService.CanPeek;
+                        item.BasicTooltipText = !has
+                            ? $"Your marker packs have no {name} for this."
+                            : this.huntService.CanPeek ? null : "Needs the Pathing module, and Pack items set to Off or Tracked.";
+                    }
+
+                    Refresh();
+                    menu.Shown += (s, e) => Refresh();
+                    item.Click += (s, e) => this.routeParts.Toggle(achievementId, part);
                 }
-
-                RefreshReveal();
-                menu.Shown += (s, e) => RefreshReveal();
-                reveal.Click += (s, e) =>
-                {
-                    if (this.huntService.IsRevealed(achievementId) && this.huntService.CanPeek)
-                    {
-                        this.huntService.Hide(achievementId);
-                    }
-                    else if (this.huntService.CanReveal(achievementId))
-                    {
-                        this.huntService.Peek(achievementId);
-                    }
-                };
             }
 
             return menu;

@@ -43,6 +43,7 @@ namespace Wisp.Services
         public static readonly string[] HuntEsc =
         {
             "PackItems",
+            "RouteParts", // 0.20.0
             "AutoUntrackCompleted",
             "HuntRevertOnUnload",
             "EscClosesOverview",
