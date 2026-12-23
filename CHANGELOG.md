@@ -14,7 +14,6 @@ Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
   - **Target List:** Medium text, two-line rows without an arrow or distance (the heading has both), no Here section, and Esc
     doesn't close it.
   - **Inspector and Story:** Large text in the Inspector, and the Story tab in Story order.
-  - **Pathing:** routes Wisp turned on are turned off when you disable Wisp.
 - 0.19.7 and 0.19.8 were test builds and were never released.
 
 ## Wisp 0.19.6: fewer settings (2026-12-23)

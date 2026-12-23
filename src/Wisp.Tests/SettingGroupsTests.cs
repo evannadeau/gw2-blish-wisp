@@ -135,12 +135,12 @@ namespace Wisp.Tests
 
             // 0.19.7: the defaults the operator picked.
             var defaults = Regex.Matches(source, "DefineSetting\\(\"([A-Za-z]+)\", ([^,]+),").Cast<Match>().ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value);
-            foreach (var on in new[] { "GuideToNearest", "GuideHideInCombat", "TargetListHideInCombat", "InspectorHideInCombat", "HuntRevertOnUnload" })
+            foreach (var on in new[] { "GuideToNearest", "GuideHideInCombat", "TargetListHideInCombat", "InspectorHideInCombat" })
             {
                 Assert.Equal("true", defaults[on]);
             }
 
-            foreach (var off in new[] { "EscClosesTargetList", "HereInTargetList", "ShowArrowOnListItems", "ShowDistance" })
+            foreach (var off in new[] { "EscClosesTargetList", "HereInTargetList", "ShowArrowOnListItems", "ShowDistance", "HuntRevertOnUnload" })
             {
                 Assert.Equal("false", defaults[off]);
             }

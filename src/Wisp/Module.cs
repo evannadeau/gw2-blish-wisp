@@ -160,7 +160,7 @@ namespace Wisp
 
             this.autoUntrackCompleted = settings.DefineSetting("AutoUntrackCompleted", true, () => "Untrack when completed", () => "Automatically untrack an achievement once it's Done, with a short \"Done: \" notification.");
 
-            this.huntRevertOnUnload = settings.DefineSetting("HuntRevertOnUnload", true, () => "Turn off Wisp's routes on disable", () => "When you disable Wisp or restart Blish, turn off every route Wisp turned on, tracked or shown with a click. Turn this off to keep them on across a restart.");
+            this.huntRevertOnUnload = settings.DefineSetting("HuntRevertOnUnload", false, () => "Turn off Wisp's routes on disable", () => "When you disable Wisp or restart Blish, turn off every route Wisp turned on, tracked or shown with a click. Leave it off to find your routes still on when you come back.");
 
             this.toggleTrackWindowKeyBind = settings.DefineSetting("ToggleTrackWindow", new KeyBinding(), () => "Toggle Target List", () => "Shows or hides the Target List.");
             this.toggleTrackWindowKeyBind.Value.BlockSequenceFromGw2 = true;
