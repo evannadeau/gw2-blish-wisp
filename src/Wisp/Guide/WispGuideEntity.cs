@@ -29,7 +29,12 @@ namespace Wisp.Guide
         private readonly LeadDirection direction = new LeadDirection();
         private readonly Stopwatch stopwatch = Stopwatch.StartNew();
 
-        private BasicEffect effect;
+        // Only while the 3D layer is captured: in front of whatever is drawn there already, and leaving its own depth behind,
+        // which is what BhudLens shifts it by.
+        private readonly DepthStencilState writeDepth = new DepthStencilState { DepthBufferFunction = CompareFunction.Always, DepthBufferWriteEnable = true };
+        private readonly ShiftDepth shiftDepth = new ShiftDepth();
+
+        private AlphaTestEffect effect;
         private bool hasTarget;
         private GuidePoint target;
         private bool heightKnown;
@@ -39,16 +44,14 @@ namespace Wisp.Guide
         private double lastRenderSeconds = -1;
         private float drawOrder;
         private bool drawnThisFrame; // the quad is built once per Update; a second Render that frame draws the same one
-        private bool drawnOnOverlay;
+        private bool captured;
         private bool? loggedCaptured;
-        private WispOverlayControl overlay; // paints nothing unless the 3D layer is captured
         private Matrix frameView;
         private Matrix frameProjection;
 
         public WispGuideEntity(AsyncTexture2D texture)
         {
             this.texture = texture;
-            this.overlay = new WispOverlayControl(texture);
         }
 
         public float DrawOrder => this.drawOrder;
@@ -77,10 +80,9 @@ namespace Wisp.Guide
         public void Retire()
         {
             this.retired = true;
-            this.overlay?.Dispose();
-            this.overlay = null;
             this.effect?.Dispose();
             this.effect = null;
+            this.writeDepth.Dispose();
         }
 
         // Visibility and resets only. Everything else happens in Render, from one camera sample (Update and
@@ -89,8 +91,6 @@ namespace Wisp.Guide
         {
             this.active = false;
             this.drawnThisFrame = false;
-            this.drawnOnOverlay = false;
-            this.overlay?.Clear();
 
             if (this.retired)
             {
@@ -105,6 +105,7 @@ namespace Wisp.Guide
             {
                 // Out of sight: forget the held direction.
                 this.direction.Reset();
+                this.shiftDepth.Reset();
                 this.lastRenderSeconds = -1;
                 return;
             }
@@ -128,11 +129,7 @@ namespace Wisp.Guide
             // BhudLens can render the 3D layer twice a frame, colour then depth. Both have to show the same wisp.
             if (this.drawnThisFrame)
             {
-                if (!this.drawnOnOverlay)
-                {
-                    this.Draw(graphicsDevice, tex);
-                }
-
+                this.Draw(graphicsDevice, tex);
                 return;
             }
 
@@ -144,7 +141,8 @@ namespace Wisp.Guide
 
             // Frame time from our own steady clock: Render has no GameTime.
             var now = this.stopwatch.Elapsed.TotalSeconds;
-            this.clock += this.lastRenderSeconds < 0 ? 0 : now - this.lastRenderSeconds;
+            var elapsed = this.lastRenderSeconds < 0 ? 0 : now - this.lastRenderSeconds;
+            this.clock += elapsed;
             this.lastRenderSeconds = now;
 
             var mounted = GameService.Gw2Mumble.PlayerCharacter.CurrentMount != MountType.None;
@@ -156,29 +154,24 @@ namespace Wisp.Guide
             // Grows with distance so the wisp stays readable at its lead distance.
             var half = GuideMath.QuadHalfSize(Vector3.Distance(position, camPos));
 
-            // BhudLens draws Blish's 3D layer into a render target of its own, then shifts the picture to the game's current
-            // camera as if everything in it stood still in the world. The wisp moves with the player, so that shift makes it
-            // jitter whichever camera draws it (0.16.0 tried Blish's). Blish's UI layer isn't shifted, so the wisp is placed
-            // here and painted there (WispOverlayControl).
-            var captured = graphicsDevice.GetRenderTargets().Length > 0;
-            if (captured != this.loggedCaptured)
+            // BhudLens draws Blish's 3D layer into a render target of its own, hides it behind the game's interface, and shifts
+            // the picture from Blish's camera to the game's current one as if everything in it stood still in the world. The
+            // wisp moves with the player, so it is drawn at the distance where that shift comes out right for it (ShiftDepth),
+            // with the camera BhudLens shifts from: Blish's.
+            this.captured = graphicsDevice.GetRenderTargets().Length > 0;
+            if (this.captured != this.loggedCaptured)
             {
-                this.loggedCaptured = captured;
-                Logger.Info("Wisp guide: drawn from live positions on the " + (captured ? "UI layer (3D layer captured)" : "3D layer"));
+                this.loggedCaptured = this.captured;
+                Logger.Info("Wisp guide: drawn from live positions on the 3D layer" + (this.captured ? ", captured (drawn for BhudLens's shift)" : string.Empty));
             }
 
-            this.drawnThisFrame = true;
+            this.drawOrder = Vector3.DistanceSquared(position, camPos);
 
-            if (captured)
+            var further = this.shiftDepth.Update(elapsed, live.Camera, p);
+            if (this.captured)
             {
-                var screen = GameService.Graphics.SpriteScreen.Size;
-                this.drawnOnOverlay = true;
-                if (BillboardProjection.TryProject(p, half, live.Camera, live.Forward, live.FieldOfView, screen.X, screen.Y, out var x, out var y, out var sizePx))
-                {
-                    this.overlay?.Show(x, y, sizePx);
-                }
-
-                return;
+                position = camPos + ((position - camPos) * further);
+                half *= further;
             }
 
             // Camera-facing quad axes: right = Cross(fwd, Z), up = Cross(right, fwd) (same as Blish's own camera up).
@@ -186,7 +179,6 @@ namespace Wisp.Guide
             Vector3 cr = Vector3.Cross(camFwd, Vector3.Backward);
             if (cr.LengthSquared() < 1e-6f)
             {
-                this.drawnThisFrame = false;
                 return;
             }
 
@@ -201,25 +193,35 @@ namespace Wisp.Guide
             this.verts[2] = new VertexPositionTexture(position - r - u, new Vector2(0, 1));
             this.verts[3] = new VertexPositionTexture(position + r - u, new Vector2(1, 1));
 
-            this.drawOrder = Vector3.DistanceSquared(position, camPos);
-
             if (this.effect == null)
             {
-                this.effect = new BasicEffect(graphicsDevice)
+                // Alpha test: the quad's empty corners must not leave depth behind, or BhudLens would shift what shows through
+                // them by the wisp's depth.
+                this.effect = new AlphaTestEffect(graphicsDevice)
                 {
-                    TextureEnabled = true,
+                    AlphaFunction = CompareFunction.Greater,
+                    ReferenceAlpha = 0,
                     VertexColorEnabled = false,
-                    LightingEnabled = false,
                     World = Matrix.Identity,
                     // Wisp's blue (the colour the Target List uses for progress), multiplied into the icon.
                     DiffuseColor = UiStyle.ProgressFill.ToVector3(),
                 };
             }
 
-            // Built the way Blish builds PlayerCamera's.
             var cam = GameService.Gw2Mumble.PlayerCamera;
-            this.frameView = Matrix.CreateLookAt(camPos, camPos + camFwd, VectorUtil.UpVectorFromCameraForward(camFwd));
-            this.frameProjection = Matrix.CreatePerspectiveFieldOfView(live.FieldOfView, GameService.Graphics.AspectRatio, cam.NearPlaneRenderDistance, cam.FarPlaneRenderDistance);
+            if (this.captured)
+            {
+                this.frameView = cam.View;
+                this.frameProjection = cam.Projection;
+            }
+            else
+            {
+                // Built the way Blish builds PlayerCamera's.
+                this.frameView = Matrix.CreateLookAt(camPos, camPos + camFwd, VectorUtil.UpVectorFromCameraForward(camFwd));
+                this.frameProjection = Matrix.CreatePerspectiveFieldOfView(live.FieldOfView, GameService.Graphics.AspectRatio, cam.NearPlaneRenderDistance, cam.FarPlaneRenderDistance);
+            }
+
+            this.drawnThisFrame = true;
             this.Draw(graphicsDevice, tex);
         }
 
@@ -229,10 +231,21 @@ namespace Wisp.Guide
             this.effect.Projection = this.frameProjection;
             this.effect.Texture = tex;
 
+            var depthBefore = graphicsDevice.DepthStencilState;
+            if (this.captured)
+            {
+                graphicsDevice.DepthStencilState = this.writeDepth;
+            }
+
             foreach (EffectPass pass in this.effect.CurrentTechnique.Passes)
             {
                 pass.Apply();
                 graphicsDevice.DrawUserIndexedPrimitives(PrimitiveType.TriangleList, this.verts, 0, 4, Indices, 0, 2);
+            }
+
+            if (this.captured)
+            {
+                graphicsDevice.DepthStencilState = depthBefore;
             }
         }
     }
