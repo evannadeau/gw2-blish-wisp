@@ -5,7 +5,7 @@
   "package": "Wisp.dll",
   "manifest_version": 1,
 
-  "description": "Enjoy the story without missing the good stuff. Wisp follows your progress, finds the achievements you haven't finished nearby, and guides you to them.",
+  "description": "Enjoy the story without missing the good stuff. Wisp follows your progress, finds nearby achievements you haven't finished, and guides you to them.",
   "dependencies": {
     "bh.blishhud": ">=1.0.0"
   },

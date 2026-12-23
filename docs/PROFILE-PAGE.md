@@ -5,7 +5,7 @@ so a new or changed one shows only once it's merged.
 
 ## Module Summary
 
-Enjoy the story without missing the good stuff. Wisp follows your progress, finds the achievements you haven't finished nearby, and guides you to them.
+Enjoy the story without missing the good stuff. Wisp follows your progress, finds nearby achievements you haven't finished, and guides you to them.
 
 ## Profile Page
 
