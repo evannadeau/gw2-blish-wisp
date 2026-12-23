@@ -43,6 +43,22 @@ namespace Wisp.Services
         // turned off once Pathing has its packs, before anything is applied.
         private bool lastSessionOwed;
 
+        // 0.19.10: a revert waits because Pathing is loading; SettleLastSession retries it.
+        private bool revertDeferred;
+
+        // Which routes a revert leaves alone when they need the same category.
+        private enum Keep
+        {
+            // Reveals and, in Tracked mode, tracked routes.
+            Shown,
+
+            // Everything Wisp turned on is going.
+            Nothing,
+
+            // Tracked routes are applied again right after.
+            Reveals,
+        }
+
         // Set under the lock when a reveal changes; RevealsChanged is raised after the lock is released.
         private bool revealsDirty;
 
@@ -155,6 +171,13 @@ namespace Wisp.Services
                 {
                     this.EnsureInitialApply();
                 }
+
+                if (this.revertDeferred && !this.MustWaitToRevert())
+                {
+                    this.revertDeferred = false;
+                    this.RetryPendingReverts();
+                    this.revealsDirty = true;
+                }
             });
         }
 
@@ -177,12 +200,12 @@ namespace Wisp.Services
 
             foreach (var id in this.enabledNamespacesByAchievementId.Keys.ToList())
             {
-                this.RevertForAchievement(id, this.enabledNamespacesByAchievementId);
+                this.RevertForAchievement(id, this.enabledNamespacesByAchievementId, Keep.Reveals);
             }
 
             foreach (var id in this.pendingHides.ToList())
             {
-                this.RevertReveal(id);
+                this.RevertReveal(id, Keep.Reveals);
             }
 
             // Tracked routes went off with the rest, so they get their one apply pass (again).
@@ -475,12 +498,12 @@ namespace Wisp.Services
         {
             foreach (var id in this.enabledNamespacesByAchievementId.Keys.ToList())
             {
-                this.RevertForAchievement(id, this.enabledNamespacesByAchievementId);
+                this.RevertForAchievement(id, this.enabledNamespacesByAchievementId, Keep.Nothing);
             }
 
             foreach (var id in this.peekNamespacesByAchievementId.Keys.ToList())
             {
-                this.RevertReveal(id);
+                this.RevertReveal(id, Keep.Nothing);
             }
         }
 
@@ -624,7 +647,7 @@ namespace Wisp.Services
         }
 
         // Caller holds stateLock.
-        private void RevertReveal(int achievementId)
+        private void RevertReveal(int achievementId, Keep keep = Keep.Shown)
         {
             if (!this.peekNamespacesByAchievementId.ContainsKey(achievementId))
             {
@@ -632,7 +655,7 @@ namespace Wisp.Services
             }
 
             var wasShown = !this.pendingHides.Contains(achievementId);
-            this.RevertForAchievement(achievementId, this.peekNamespacesByAchievementId);
+            this.RevertForAchievement(achievementId, this.peekNamespacesByAchievementId, keep);
 
             if (this.peekNamespacesByAchievementId.ContainsKey(achievementId))
             {
@@ -651,18 +674,26 @@ namespace Wisp.Services
 
         // Phase 56 (review item 8): a namespace only leaves the record once Pathing actually turned it off; what's
         // left is retried by RetryPendingReverts on the next map change or mode change.
-        private void RevertForAchievement(int achievementId, Dictionary<int, List<string>> source)
+        private void RevertForAchievement(int achievementId, Dictionary<int, List<string>> source, Keep keep = Keep.Shown)
         {
             if (!source.TryGetValue(achievementId, out var namespaces))
             {
                 return;
             }
 
+            // An empty record has nothing to turn off, so it needn't wait.
+            if (namespaces.Count > 0 && this.MustWaitToRevert())
+            {
+                this.revertDeferred = true;
+                return;
+            }
+
             var stillPending = new List<string>();
+            var shownRoutes = this.ShownRoutes(achievementId, keep);
 
             foreach (var ns in namespaces)
             {
-                if (this.IsNamespaceStillNeeded(ns, achievementId))
+                if (this.IsNamespaceStillNeeded(ns, achievementId, shownRoutes))
                 {
                     continue;
                 }
@@ -682,6 +713,39 @@ namespace Wisp.Services
                 source[achievementId] = stillPending;
                 this.logDebug($"Pack items: {stillPending.Count} categorie(s) for {achievementId} couldn't be turned off (Pathing unavailable); will retry.");
             }
+        }
+
+        // A change made while Pathing loads its packs can be lost, and so would the record of it.
+        private bool MustWaitToRevert() => this.lastSessionOwed || this.pathingBridge.IsLoading;
+
+        // Every category the other shown routes need, parents included, by achievement id. A record alone can't tell: a route
+        // shown second finds a shared category already on and doesn't record it (0.19.10).
+        private Dictionary<int, HashSet<string>> ShownRoutes(int excludingAchievementId, Keep keep)
+        {
+            var ids = new HashSet<int>();
+
+            if (keep != Keep.Nothing)
+            {
+                ids.UnionWith(this.peekNamespacesByAchievementId.Keys.Where(id => !this.pendingHides.Contains(id)));
+            }
+
+            if (keep == Keep.Shown && this.mode() == PackItemsMode.Tracked)
+            {
+                ids.UnionWith(this.achievementTrackerService.ActiveAchievements);
+            }
+
+            _ = ids.Remove(excludingAchievementId);
+
+            var routes = new Dictionary<int, HashSet<string>>();
+            foreach (var id in ids)
+            {
+                if (this.markerPackIndexService.TryGet(id, out AchievementRoute route))
+                {
+                    routes[id] = new HashSet<string>(route.Objectives.Select(o => o.Namespace).Where(ns => !string.IsNullOrEmpty(ns)).SelectMany(WalkAncestors), StringComparer.OrdinalIgnoreCase);
+                }
+            }
+
+            return routes;
         }
 
         // Caller holds stateLock. A tracked record is a revert still owed when its id isn't tracked or the mode isn't
@@ -717,7 +781,7 @@ namespace Wisp.Services
         // True when another record still needs ns. 0.12.25: that includes a record holding something under ns. A route
         // enabled later finds the shared ancestor already on and doesn't record it, so reverting the first route used to
         // hide the second. The ancestor is handed to that record instead, so it's turned off once nothing needs it.
-        private bool IsNamespaceStillNeeded(string ns, int excludingAchievementId)
+        private bool IsNamespaceStillNeeded(string ns, int excludingAchievementId, Dictionary<int, HashSet<string>> shownRoutes)
         {
             bool Same(string x) => string.Equals(x, ns, StringComparison.OrdinalIgnoreCase);
             bool Under(string x) => x.StartsWith(ns + ".", StringComparison.OrdinalIgnoreCase);
@@ -738,6 +802,22 @@ namespace Wisp.Services
                         kv.Value.Add(ns);
                         return true;
                     }
+                }
+            }
+
+            foreach (var shown in shownRoutes)
+            {
+                if (shown.Value.Contains(ns))
+                {
+                    // A reveal always has a record; a tracked route that found everything on has none yet.
+                    var dict = this.peekNamespacesByAchievementId.ContainsKey(shown.Key) ? this.peekNamespacesByAchievementId : this.enabledNamespacesByAchievementId;
+                    if (!dict.TryGetValue(shown.Key, out var record))
+                    {
+                        dict[shown.Key] = record = new List<string>();
+                    }
+
+                    record.Add(ns);
+                    return true;
                 }
             }
 

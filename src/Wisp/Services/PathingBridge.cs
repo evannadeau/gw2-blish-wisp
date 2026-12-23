@@ -166,6 +166,22 @@ namespace Wisp.Services
             }
         }
 
+        public bool IsLoading
+        {
+            get
+            {
+                try
+                {
+                    return this.ResolveCategoryStates() != null && GetProp(this.cachedPackInitiator, "IsLoading") is bool loading && loading;
+                }
+                catch (Exception ex)
+                {
+                    this.LogHideShapeMismatchOnce(ex);
+                    return false;
+                }
+            }
+        }
+
         public bool IsTreeReady
         {
             get

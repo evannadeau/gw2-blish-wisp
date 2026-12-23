@@ -37,7 +37,9 @@ namespace Wisp.Tests.Fakes
         // writes by up to 100 ms. TryGetRawInactive always reads Inactive.
         public HashSet<string> StaleEvaluated { get; set; }
 
-        public bool IsTreeReady => this.Available && this.TreeReady && this.Tree.Count > 0;
+        public bool IsLoading { get; set; }
+
+        public bool IsTreeReady => this.Available && !this.IsLoading && this.TreeReady && this.Tree.Count > 0;
 
         public void AddTree(params string[] namespaces)
         {

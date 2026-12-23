@@ -348,6 +348,92 @@ namespace Wisp.Tests
             Assert.True(this.pathing.IsOn("a.x") && this.pathing.IsOn("a"));
         }
 
+        // Two achievements in the same category, or one in the other's parent (0.19.10). The route shown second finds it on.
+        [Theory]
+        [InlineData("r.x", "r.x", PackItemsMode.Off)]
+        [InlineData("r.x.y", "r.x", PackItemsMode.Off)]
+        [InlineData("r.x", "r.x.y", PackItemsMode.Off)]
+        [InlineData("r.x", "r.x", PackItemsMode.Tracked)]
+        [InlineData("r.x.y", "r.x", PackItemsMode.Tracked)]
+        public void UntrackingKeepsAnotherShownRouteThatSharesItsCategory(string first, string second, PackItemsMode m)
+        {
+            this.mode = m;
+            this.index.Add(1, first);
+            this.index.Add(2, second);
+            this.pathing.Inactive.UnionWith(new[] { "r", "r.x", "r.x.y" });
+            using var hunt = this.Create();
+            hunt.Peek(1);
+            _ = this.tracker.TrackAchievement(1);
+            hunt.Peek(2);
+
+            this.tracker.RemoveAchievement(1);
+            Assert.True(hunt.IsRevealed(2));
+            Assert.True(this.pathing.IsOn(second) && this.pathing.IsOn("r"));
+
+            hunt.Hide(2);
+            Assert.All(new[] { "r", "r.x", "r.x.y" }, ns => Assert.False(this.pathing.IsOn(ns)));
+            Assert.Empty(hunt.HeldNamespaces);
+        }
+
+        [Fact]
+        public void Tracked_TwoTrackedInOneCategory_ItStaysUntilBothAreUntracked()
+        {
+            this.index.Add(1, "r.x");
+            this.index.Add(2, "r.x");
+            this.pathing.Inactive.UnionWith(new[] { "r", "r.x" });
+            using var hunt = this.Create();
+            _ = this.tracker.TrackAchievement(1);
+            _ = this.tracker.TrackAchievement(2);
+
+            this.tracker.RemoveAchievement(1);
+            Assert.True(this.pathing.IsOn("r.x"));
+
+            this.tracker.RemoveAchievement(2);
+            Assert.False(this.pathing.IsOn("r.x") || this.pathing.IsOn("r"));
+        }
+
+        [Fact]
+        public void EverythingOff_SharedCategoriesGoToo()
+        {
+            this.index.Add(1, "r.x");
+            this.index.Add(2, "r.x");
+            this.pathing.Inactive.UnionWith(new[] { "r", "r.x" });
+            using var hunt = this.Create();
+            _ = this.tracker.TrackAchievement(1);
+            _ = this.tracker.TrackAchievement(2);
+
+            hunt.RevertAllForUnload();
+
+            Assert.False(this.pathing.IsOn("r.x") || this.pathing.IsOn("r"));
+            Assert.Empty(hunt.HeldNamespaces);
+        }
+
+        // Pathing rereads its categories from disk while it loads, so what was turned off then can come back on.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void UntrackingWhilePathingLoads_TurnsTheRouteOffAfterwards(bool revertFirst)
+        {
+            this.mode = PackItemsMode.Off;
+            this.tracker.Restore(A);
+            var saved = this.FirstRun(h => h.Peek(A), disabled: false);
+            using var hunt = this.Create();
+            this.pathing.IsLoading = true;
+            hunt.Load(saved.Tracked, saved.Revealed, revertFirst);
+            this.pathing.Sets.Clear();
+
+            this.tracker.RemoveAchievement(A);
+            hunt.SettleLastSession();
+            Assert.False(hunt.IsRevealed(A));
+            Assert.Empty(this.pathing.Sets);
+            Assert.NotEmpty(hunt.PackItemsRevealed);
+
+            this.pathing.IsLoading = false;
+            hunt.SettleLastSession();
+            Assert.All(new[] { "a", "a.b", "a.b.c", "a.b.d" }, ns => Assert.False(this.pathing.IsOn(ns)));
+            Assert.Empty(hunt.PackItemsRevealed);
+        }
+
         [Fact]
         public void Off_UntrackingLeavesWhatThePlayerTurnedOnInPathing()
         {

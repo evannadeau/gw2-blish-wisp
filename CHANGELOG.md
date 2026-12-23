@@ -6,6 +6,8 @@ Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
 - **Fixed:** with **Turn off Wisp's routes on disable** on, the routes you showed are off after a restart, also when you just closed
   Blish or it crashed. Tracked routes come back on.
+- **Fixed:** hiding one route no longer turns off another that uses the same category.
+- **Fixed:** a route you hide or untrack while Pathing is still loading its packs goes off once they're loaded.
 - **Fixed:** the Target List says why it's empty (no API key, or the API is down) with its Here section off too.
 - **Fixed:** closing the game during a fight no longer makes Wisp forget that the Target List was open.
 - **Changed:** when you stop tracking an achievement, a route you showed for it goes off too. Routes for achievements you never
