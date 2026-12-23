@@ -305,16 +305,18 @@ the two places.
   switch, the same one to stop. Lit blue while active, dim grey otherwise. Hidden for a locked item, for an
   area objective (no spot to lead to) and for a parent whose line is a hint.
 - **In-world wisp (0.10.0, rigid offset 0.11.1):** one camera-facing quad in Blish's world (`WispGuideEntity`,
-  drawn with `BasicEffect` through `GameService.Graphics.World.AddEntity`). Each frame it is
-  `PlayerCharacter.Position` plus an offset: 5 m along the ground bearing toward the target and 3 m up (7 m and
+  drawn with `AlphaTestEffect` through `GameService.Graphics.World.AddEntity`). Since 0.17.5 it shows only with live
+  positions (`LiveCamera`: BhudLens passes RTAPI's into Blish); after 2 s without them the 2D wisp takes over, and a note
+  under the style setting's status dots says why. Each frame it is the live character position plus an offset: 5 m along the ground bearing toward the target and 3 m up (7 m and
   4 m while `CurrentMount` is not `None`), plus the 0.10.0 bob, unchanged. No follower, prediction or anchor
   (0.10.0 followed, 0.10.1 extrapolated, 0.11.0 hopped between anchors; all were rejected in game), so it moves
   as smoothly as the player. Within 8 m of the target (lead distance + 3 m) it blends by distance (smoothstep)
   into the hover point, 1.2 m over a known-height target or 4 m above the player otherwise; the blend is
   continuous. Within 0.5 m of the target the last bearing is held. The quad is 0.5 m wide up close and grows
   with distance (1x within 3.5 m, at most 3x), about 0.7 m at 5 m. The bearing is plain ground geometry,
-  the same direction `DirectionMath` gives the arrow. The log carries "Wisp guide:" lines (mount state,
-  position source, lead distance and height, Mumble tick interval stats, and the wisp's mean/max per-frame step against the raw player position in metres and pixels). Since 0.12.3 the World wisp is fixed at BlishSmoothed with 35 ms camera-relative smoothing (a low-pass filter on the wisp's offset from the camera, so it stays phase-locked to the camera); the 0.11.x "position source (test)" and "smoothing (ms)" settings were removed and stale stored values are ignored. The log line gives the source and smoothing ms. The setting "Wisp guides to nearest tracked
+  the same direction `DirectionMath` gives the arrow. While BhudLens captures the 3D layer, **Draw 3D wisp** picks
+  the UI layer (`WispOverlayControl`, the default) or BhudLens's 3D layer behind the game's UI (`ShiftDepth`); the log says
+  which. The setting "Wisp guides to nearest tracked
   objective" (off by default) does the same for the nearest remaining objective across every tracked,
   unlocked item; a row icon wins while active. The entity exists only while guiding.
 - **Nearest strip: removed in 0.10.0.** It used to show the closest objective across all targets. The

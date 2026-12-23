@@ -1,6 +1,12 @@
 # Nexus addon design: feeding RTAPI data to Wisp
 
-Status: design only. Sources (checked 2026-12-20) are at the end; **unchecked** means not confirmed.
+**Status: superseded (0.17.5, 2026-12-22).** The addon was built and worked in game, but BhudLens already passes RTAPI's live
+positions into Blish by replacing `Gw2MumbleService.RawClient`, so Wisp reads them there (`LiveCamera`) and needs no addon
+of its own. The reader described below is gone from Wisp; the addon's own repo is kept as a fallback in case that stops
+working. What Wisp relies on now: Blish's public `RawClient`. No BhudLens code, and not its private shared-memory format,
+which changes with its versions. Without live positions the guide shows the 2D wisp.
+
+The rest is the original design. Sources (checked 2026-12-20) are at the end; **unchecked** means not confirmed.
 
 ## Why
 
@@ -61,8 +67,9 @@ comments [2]; I expect Mumble's metres with Y up, so `MumbleSpace.ToWorld` would
 
 With BhudLens on (checked in game 2026-12-22, 0.16.1): BhudLens captures Blish's 3D layer and shifts it to the game's
 current camera as if everything in it were fixed in the world. A wisp that moves with the player jitters under that shift,
-so while the layer is captured `WispGuideEntity` places the wisp with the feed's camera and `WispOverlayControl` paints it
-on the UI layer, which BhudLens doesn't shift.
+so while the layer is captured the wisp is painted on the UI layer, which BhudLens doesn't shift (`WispOverlayControl`).
+0.17.5 adds the other way as a choice: on the 3D layer, behind the game's interface, drawn at the distance where the shift
+comes out nearly right for it (`ShiftDepth`). In game that one still jitters a little.
 
 ## Addon lifecycle in Nexus
 

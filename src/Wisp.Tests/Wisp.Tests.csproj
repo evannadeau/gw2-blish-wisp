@@ -11,10 +11,10 @@
     <Compile Include="..\Wisp\Services\DirectionMath.cs" Link="DirectionMath.cs" />
     <Compile Include="..\Wisp\Guide\GuideMath.cs" Link="GuideMath.cs" />
     <Compile Include="..\Wisp\Guide\BillboardProjection.cs" Link="BillboardProjection.cs" />
-    <Compile Include="..\Wisp\Guide\PlayerMotion.cs" Link="PlayerMotion.cs" />
-    <Compile Include="..\Wisp\Guide\PositionSource.cs" Link="PositionSource.cs" />
-    <Compile Include="..\Wisp\Guide\CameraRelativeSmoother.cs" Link="CameraRelativeSmoother.cs" />
-    <Compile Include="..\Wisp\Guide\NexusFeed.cs" Link="NexusFeed.cs" />
+    <Compile Include="..\Wisp\Guide\LiveFrame.cs" Link="LiveFrame.cs" />
+    <Compile Include="..\Wisp\Guide\ShiftDepth.cs" Link="ShiftDepth.cs" />
+    <Compile Include="..\Wisp\Guide\GuideStyle.cs" Link="GuideStyle.cs" />
+    <Compile Include="..\Wisp\Guide\LiveWispStatus.cs" Link="LiveWispStatus.cs" />
     <Compile Include="..\Wisp\Guide\ScreenWispMath.cs" Link="ScreenWispMath.cs" />
     <Compile Include="..\Wisp\Services\WindowPlacement.cs" Link="WindowPlacement.cs" />
     <Compile Include="..\Wisp\Services\TextSize.cs" Link="TextSize.cs" />

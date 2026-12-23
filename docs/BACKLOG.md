@@ -212,9 +212,8 @@ action per keypress, never a loop. Fold into the Pathing integration discussion.
   truly in-world wisp drawn by the game rather than by Blish's overlay. Needs Nexus and GoodRender installed,
   a small native C++ addon, and a shared-memory feed from the Blish module (target position, style). Spike only;
   no commitment.
-- **Try Raidcore RTAPI per-frame camera and character data** to feed the existing 3D wisp. BhudLens does this
-  in `Interop/RealTimeMumbleClient.cs`; BhudLens has no licence, so learn the idea and copy no code. Untested
-  whether it removes the jitter.
+- **Try Raidcore RTAPI per-frame camera and character data** to feed the existing 3D wisp. Done in 0.17.5:
+  it removes the jitter, and Wisp gets the data through BhudLens (see `NEXUS-ADDON-DESIGN.md`).
 - **Optional "Anchor" setting for the Target List** (top-left, top-centre, top-right and so on, with an edge
   offset), so it stays put across resolution changes by design rather than by a remembered fraction.
 - ArenaNet's rules on hooks and injected rendering have not been checked; check before building the first two.

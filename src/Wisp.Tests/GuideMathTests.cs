@@ -249,42 +249,5 @@ namespace Wisp.Tests
 
             Assert.Equal(4, passes); // 0, 30, 60, 90
         }
-
-        // ---- tick stats ----
-
-        [Fact]
-        public void TickStats_ReportMinMeanMaxOverTheWindow()
-        {
-            var s = new TickIntervalStats();
-            var t = 0.0;
-            s.Observe(t, 1);
-            foreach (var gap in new[] { 0.016, 0.033, 0.016, 0.017 })
-            {
-                t += gap;
-                s.Observe(t, (int)(t * 1000));
-            }
-
-            Assert.True(s.TryGet(t, out var min, out var mean, out var max));
-            Assert.Equal(16f, min, 0);
-            Assert.Equal(33f, max, 0);
-            Assert.Equal(20.5f, mean, 0);
-        }
-
-        [Fact]
-        public void TickStats_IgnoreFramesWithoutANewTick_AndDropOldSamples()
-        {
-            var s = new TickIntervalStats();
-            s.Observe(0.0, 1);
-            s.Observe(0.008, 1);
-            s.Observe(0.016, 2);
-            Assert.Equal(1, s.Samples);
-
-            Assert.False(s.TryGet(100.0, out _, out _, out _));
-        }
-    }
-
-    internal static class PointExtensions
-    {
-        public static GuidePoint Shift(this GuidePoint p, float dx, float dy) => new GuidePoint(p.X + dx, p.Y + dy, p.Z);
     }
 }

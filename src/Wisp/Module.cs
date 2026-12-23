@@ -69,6 +69,7 @@ namespace Wisp
         private SettingEntry<bool> targetListGuideHeading;
         private SettingEntry<bool> guideToNearest;
         private SettingEntry<Wisp.Guide.GuideStyle> guideStyle;
+        private SettingEntry<Wisp.Guide.WispLayer> guideLayer;
         private SettingEntry<int> guideScreenBoxPct;
         private SettingEntry<int> guideScreenSpritePct;
         private SettingEntry<int> guideScreenOffsetX;
@@ -77,9 +78,6 @@ namespace Wisp
         private SettingEntry<bool> guideScreenDiagnostics;
         private Wisp.Guide.WispGuideService guideService;
 
-        // 0.12.27: the Nexus addon feed (docs/NEXUS-ADDON-DESIGN.md). Made here so the setting's label can show its status.
-        private readonly Wisp.Guide.NexusFeedReader nexusFeed = new Wisp.Guide.NexusFeedReader(Wisp.Guide.MmfFeedView.TryOpen);
-        private SettingEntry<bool> useNexusFeed;
         private SettingEntry<bool> escClosesInspector;
         private SettingEntry<HereGuidanceFilter> hereGuidanceFilter;
         private SettingEntry<int> hereCap;
@@ -116,11 +114,12 @@ namespace Wisp
             this.dependencyInjectionContainer = new DependencyInjectionContainer(this.Gw2ApiManager, this.ContentsManager, GameService.Content, this.DirectoriesManager, this.logger, GameService.Graphics);
         }
 
-        // One look at the addon feed for the setting's label. Cheap, and never throws.
-        private Wisp.Guide.NexusFeedStatus ProbeNexusFeed()
+        // The dots under Guide wisp style, and the line below them.
+        private (System.Collections.Generic.IReadOnlyList<Wisp.Guide.StatusItem> Items, string Note) ReadLiveWispStatus()
         {
-            var pid = GameService.Gw2Mumble.IsAvailable ? GameService.Gw2Mumble.Info.ProcessId : 0u;
-            return this.nexusFeed.Poll(Stopwatch.GetTimestamp(), Stopwatch.Frequency, pid, out _);
+            var lens = GameService.Module.Modules.FirstOrDefault(m => m.Manifest?.Namespace == Wisp.Guide.LiveWispStatus.BhudLensNamespace);
+            var live = Wisp.Guide.LiveCamera.IsLive;
+            return (Wisp.Guide.LiveWispStatus.Items(lens != null, lens != null && lens.Enabled, live), Wisp.Guide.LiveWispStatus.Note(this.guideStyle.Value, live));
         }
 
         protected override void DefineSettings(SettingCollection settings)
@@ -208,9 +207,8 @@ namespace Wisp
 
             this.guideHideInCombat = settings.DefineSetting("GuideHideInCombat", false, () => "Hide the guide wisp in combat", () => "Hide the guide wisp (the world wisp and the screen wisp) while in combat and bring it back afterwards, still leading to the same target. The direction arrows in the Target List and Here cards are not part of the wisp and are not hidden; they follow their own arrow settings.");
 
-            this.useNexusFeed = settings.DefineSetting("UseNexusFeed", false, () => Wisp.Guide.NexusFeedStatusText.SettingName(this.ProbeNexusFeed()), () => "Experimental, off by default. With Wisp's Nexus addon and RTAPI installed in the game, the world wisp uses the game's own per-frame character and camera position instead of Mumble's, so it doesn't need smoothing. When the addon isn't there, isn't sending, or sends something that doesn't match Mumble, Wisp quietly uses Mumble as before. The status in brackets is from when this page opened. World style only.");
-
-            this.guideStyle = settings.DefineSetting("GuideStyle", Wisp.Guide.GuideStyle.World, () => "Guide wisp style", () => "World = the wisp floats in the game world (default). Screen = a flat wisp drawn in a fixed box on your screen that drifts toward the objective's direction, is bigger the nearer you are, and pulses when you arrive. It circles around the middle of its area following where the objective is relative to where the camera looks: dead ahead at the top, to the right or left on that edge, directly behind you at the bottom (smaller, in a narrower sweep); an objective above or below you nudges it slightly up or down. Only one is shown at a time. Changes apply instantly.");
+            this.guideStyle = settings.DefineSetting("GuideStyle", Wisp.Guide.GuideStyle.World, () => "Guide wisp style", () => "World = the wisp floats in the game world (default). It needs live positions from the BhudLens module and the RTAPI addon in Nexus; without them you get the Screen wisp. Screen = a flat wisp drawn in a fixed box on your screen that drifts toward the objective's direction, is bigger the nearer you are, and pulses when you arrive. It circles around the middle of its area following where the objective is relative to where the camera looks: dead ahead at the top, to the right or left on that edge, directly behind you at the bottom (smaller, in a narrower sweep); an objective above or below you nudges it slightly up or down. Only one is shown at a time. Changes apply instantly.");
+            this.guideLayer = settings.DefineSetting("GuideLayer", Wisp.Guide.WispLayer.OverGameUi, () => "Draw 3D wisp", () => "Where the 3D wisp is drawn while BhudLens draws Blish HUD's 3D elements inside the game. Over Game UI = on top of the game's windows and HUD, and the steadiest. Behind Game UI = the game's windows and HUD cover it. It changes nothing when BhudLens is off, when its own Draw 3D Elements is set to Over Game UI, or without the gw2-good-render addon in Nexus. Changes apply instantly.");
             this.guideScreenBoxPct = settings.DefineSetting("GuideScreenBoxPct", Wisp.Guide.ScreenWispMath.DefaultBoxPct, () => "Screen wisp area (% screen)", () => "Size of the area the screen wisp swings in, as a percentage of the screen height. It orbits the middle of the area, at the top when the objective is ahead and the edge when it is 90 degrees to the side. Relative to the screen height, so it looks the same at any resolution. Only used when the style is Screen.");
             this.guideScreenBoxPct.SetRange(Wisp.Guide.ScreenWispMath.MinBoxPct, Wisp.Guide.ScreenWispMath.MaxBoxPct);
             this.guideScreenSpritePct = settings.DefineSetting("GuideScreenSpritePct", Wisp.Guide.ScreenWispMath.DefaultSpritePct, () => "Screen wisp size (%)", () => "Size of the wisp itself, 100 = about 4% of the screen height at mid distance (bigger when nearer). Only used when the style is Screen.");
@@ -751,8 +749,7 @@ namespace Wisp
                 this.guideScreenDiagnostics,
                 this.logger,
                 this.guideHideInCombat,
-                this.useNexusFeed,
-                this.nexusFeed);
+                this.guideLayer);
 
             Wisp.Services.AchievementLock.Icon = this.dependencyInjectionContainer.TextureService.GetRefTexture("lock.png");
             Wisp.Services.AchievementLock.GameIcon = Blish_HUD.Content.AsyncTexture2D.FromAssetId(Wisp.Services.AchievementLock.GameAssetId);
@@ -776,7 +773,8 @@ namespace Wisp
                 this.dependencyInjectionContainer.ObjectiveHintService,
                 this.ToggleTrackWindow,
                 this.SettingsManager.ModuleSettings,
-                this.dependencyInjectionContainer.PathingHideService)
+                this.dependencyInjectionContainer.PathingHideService,
+                this.ReadLiveWispStatus)
             {
                 Parent = GameService.Graphics.SpriteScreen,
                 Location = new Point(100, 100),
@@ -887,7 +885,6 @@ namespace Wisp
 
             this.guideService?.Dispose();
             this.guideService = null;
-            this.nexusFeed.Dispose();
 
             this.logger.Info(this.dependencyInjectionContainer.SessionSummaryService?.GetSummaryLine() ?? "This session: nothing completed");
             this.SavePersistentInformation();
