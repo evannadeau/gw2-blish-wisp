@@ -207,18 +207,11 @@ in COMPLETED.md.*
 summarises the first three. The older "Core Tyria, second attempt" and "personal marker pack" entries that
 sat here duplicated the Core Tyria entry above and the marker-pack idea, and were removed 2026-09-21.*
 
-### Choose what Show route turns on (added 2026-12-23, operator)
+### Preferred marker pack (added 2026-12-23, operator)
 
-After the prerelease, and best looked at together: both change what **Show route** turns on. Counts are from the operator's
-index (Tekkit's, Lady Elyssa's, ReActif; 1,750 achievements).
-
-- **Preferred pack.** Today a route is every pack's categories for that achievement, so the same path can show two or three
-  times (725 achievements are in more than one pack). The player sets an order, and Wisp shows the first pack that covers the
-  achievement.
-- **Paths and points separately,** so the player chooses how much help they get: the wisp points the way, points show the spots,
-  paths walk you there. Pathing only switches whole categories. Of the 565 achievements with both, 76 keep them fully apart, 392
-  partly, and 97 not at all. The rest would need single paths hidden inside Pathing: check first whether that's possible and
-  survives Pathing updates.
+Today a route is every pack's categories for that achievement, so the same path can show two or three times (725 of 1,750
+achievements are in more than one of the operator's packs). The player sets an order, and Wisp shows the first pack that covers
+the achievement. Look at it together with **Routes show** (0.20.0): the first pack may only have points, and another the paths.
 
 ### Waypoint link for a target (added 2026-12-17)
 

@@ -39,6 +39,11 @@ namespace Wisp.Tests.Fakes
 
         public bool IsLoading { get; set; }
 
+        // 0.20.0: what Pathing has loaded for the map; null when it can't be read.
+        public PathableSnapshot Pathables { get; set; }
+
+        public PathableSnapshot GetPathables() => this.Available ? this.Pathables : null;
+
         public bool IsTreeReady => this.Available && !this.IsLoading && this.TreeReady && this.Tree.Count > 0;
 
         public void AddTree(params string[] namespaces)

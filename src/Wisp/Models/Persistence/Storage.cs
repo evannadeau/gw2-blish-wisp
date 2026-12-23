@@ -28,6 +28,10 @@ namespace Wisp.Models.Persistence
         // hidden after a restart. Defaults empty so older files load.
         public Dictionary<int, List<string>> PackItemsRevealed { get; set; } = new Dictionary<int, List<string>>();
 
+        // 0.20.0: points, paths or both, for the achievements that don't follow the setting. Owned at runtime by
+        // RoutePartsService. Defaults empty so older files load.
+        public Dictionary<int, RouteParts> RouteParts { get; set; } = new Dictionary<int, RouteParts>();
+
         // Unlabelled marker-pack pins the player dismissed, per achievement id. Owned at runtime by
         // DismissedPinService; this is only its on-disk shape. Defaults empty so older files load.
         public Dictionary<int, List<DismissedPin>> DismissedPins { get; set; } = new Dictionary<int, List<DismissedPin>>();

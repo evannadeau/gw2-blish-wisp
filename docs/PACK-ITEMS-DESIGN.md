@@ -71,6 +71,20 @@ migrating loses Hunt mode; acceptable.
   the route stays on and untracking reverts it. In Off mode, tracking doesn't touch the reveal; since
   0.19.10, untracking hides it.
 
+## Points, paths or both (0.20.0)
+
+Decided by the operator on 2026-12-23: a setting for every route (**Routes show**) and two ticks in the Inspector for one
+achievement. `RoutePartsService` owns it.
+
+- **Why not categories:** of the operator's 565 routes with both kinds, only 76 keep them fully apart. Pathing gives every marker
+  and trail its own switches (in the world, on the map, on the minimap), so Wisp sets those and puts them back.
+- **When:** Pathing builds new markers and trails on every map change and reload, so Wisp looks ten times a second, and only while a
+  shown route leaves a part out.
+- **One kind only:** the route always shows whole. That goes by the whole route, not by map, so "Points only" can leave a map empty.
+- **Shared categories:** they draw what either shown route wants.
+- **Limits:** a hidden point can still show its interact prompt. Pathing's list still shows the category as on. Pathing's "Always"
+  map settings win over the switches.
+
 ## Edge cases
 
 - **Pathing missing or not ready.** `CanPeek` is false, so the badge falls back to the "Pathing isn't

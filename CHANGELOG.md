@@ -2,6 +2,13 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.20.0: choose points, paths or both (unreleased)
+
+- **Added:** **Routes show**, on the Settings tab: a shown route's points, its paths, or both. Points show you the spots, paths walk
+  you there. Both is the default, as before.
+- **Added:** **Points** and **Paths** in the Inspector, to choose for one achievement.
+- It works even when a pack keeps points and paths in one category. A route that only has one kind always shows.
+
 ## Wisp 0.19.10: the first prerelease, with better defaults (2026-12-23)
 
 - **Fixed:** with **Turn off Wisp's routes on disable** on, the routes you showed are off after a restart, also when you just closed

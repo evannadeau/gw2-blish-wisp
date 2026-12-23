@@ -91,6 +91,36 @@ namespace Wisp.Services
             }
         }
 
+        public IReadOnlyCollection<int> ShownRoutes
+        {
+            get
+            {
+                var current = this.mode();
+                if (current == PackItemsMode.LeaveAlone)
+                {
+                    return Array.Empty<int>();
+                }
+
+                lock (this.stateLock)
+                {
+                    return this.ShownIds(current == PackItemsMode.Tracked);
+                }
+            }
+        }
+
+        // Caller holds stateLock.
+        private HashSet<int> ShownIds(bool withTracked)
+        {
+            var ids = new HashSet<int>(this.peekNamespacesByAchievementId.Keys.Where(id => !this.pendingHides.Contains(id)));
+
+            if (withTracked)
+            {
+                ids.UnionWith(this.achievementTrackerService.ActiveAchievements);
+            }
+
+            return ids;
+        }
+
         public bool CanPeek => this.mode() != PackItemsMode.LeaveAlone && this.pathingBridge.IsAvailable;
 
         // In Tracked mode a tracked achievement's routes are already Wisp's to show, so there's nothing to reveal.
@@ -689,7 +719,7 @@ namespace Wisp.Services
             }
 
             var stillPending = new List<string>();
-            var shownRoutes = this.ShownRoutes(achievementId, keep);
+            var shownRoutes = this.CategoriesOfOtherShownRoutes(achievementId, keep);
 
             foreach (var ns in namespaces)
             {
@@ -720,20 +750,9 @@ namespace Wisp.Services
 
         // Every category the other shown routes need, parents included, by achievement id. A record alone can't tell: a route
         // shown second finds a shared category already on and doesn't record it (0.19.10).
-        private Dictionary<int, HashSet<string>> ShownRoutes(int excludingAchievementId, Keep keep)
+        private Dictionary<int, HashSet<string>> CategoriesOfOtherShownRoutes(int excludingAchievementId, Keep keep)
         {
-            var ids = new HashSet<int>();
-
-            if (keep != Keep.Nothing)
-            {
-                ids.UnionWith(this.peekNamespacesByAchievementId.Keys.Where(id => !this.pendingHides.Contains(id)));
-            }
-
-            if (keep == Keep.Shown && this.mode() == PackItemsMode.Tracked)
-            {
-                ids.UnionWith(this.achievementTrackerService.ActiveAchievements);
-            }
-
+            var ids = keep == Keep.Nothing ? new HashSet<int>() : this.ShownIds(keep == Keep.Shown && this.mode() == PackItemsMode.Tracked);
             _ = ids.Remove(excludingAchievementId);
 
             var routes = new Dictionary<int, HashSet<string>>();

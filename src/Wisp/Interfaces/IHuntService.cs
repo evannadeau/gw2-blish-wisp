@@ -30,6 +30,10 @@ namespace Wisp.Interfaces
         // 0.12.25: the same for reveals -- Storage.PackItemsRevealed.
         IReadOnlyDictionary<int, List<string>> PackItemsRevealed { get; }
 
+        // 0.20.0: every achievement whose route Wisp is showing: revealed, plus tracked in Tracked mode. Empty when Pack
+        // items is Leave alone.
+        IReadOnlyCollection<int> ShownRoutes { get; }
+
         // Raised (outside the service's lock, on whatever thread made the change) when a reveal starts or ends, or the
         // mode changes, so the module saves soon after and the cards' badges catch up.
         event Action RevealsChanged;
