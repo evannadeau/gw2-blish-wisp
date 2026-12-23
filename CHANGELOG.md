@@ -2,19 +2,23 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
-## Wisp 0.19.9: the first prerelease, with better defaults (2026-12-23)
+## Wisp 0.19.10: the first prerelease, with better defaults (2026-12-23)
 
 - **Fixed:** with **Turn off Wisp's routes on disable** on, the routes you showed are off after a restart, also when you just closed
   Blish or it crashed. Tracked routes come back on.
+- **Fixed:** hiding one route no longer turns off another that uses the same category.
+- **Fixed:** a route you hide or untrack while Pathing is still loading its packs goes off once they're loaded.
 - **Fixed:** the Target List says why it's empty (no API key, or the API is down) with its Here section off too.
 - **Fixed:** closing the game during a fight no longer makes Wisp forget that the Target List was open.
+- **Changed:** when you stop tracking an achievement, a route you showed for it goes off too. Routes for achievements you never
+  tracked stay until you hide them.
 - **Changed:** new installs start with better settings. Settings you already have stay as they are.
   - **Wisp:** Guide to nearest objective is on, and the 2D wisp is bigger (size 200, area 50).
   - **In combat:** the wisp, the Target List and the Inspector hide.
   - **Target List:** Medium text, two-line rows without an arrow or distance (the heading has both), no Here section, and Esc
     doesn't close it.
   - **Inspector and Story:** Large text in the Inspector, and the Story tab in Story order.
-- 0.19.7 and 0.19.8 were test builds and were never released.
+- 0.19.7 to 0.19.9 were test builds and were never released.
 
 ## Wisp 0.19.6: fewer settings (2026-12-23)
 

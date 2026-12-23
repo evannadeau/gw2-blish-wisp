@@ -31,6 +31,10 @@ namespace Wisp.Interfaces
         // 0.13.0: true when Pathing is up, its tree has categories and it isn't loading packs. Cheap (no tree walk).
         bool IsTreeReady { get; }
 
+        // 0.19.10: true while Pathing is loading packs. It rereads its categories from disk then, which can drop a change
+        // made in the middle. False when it can't be read.
+        bool IsLoading { get; }
+
         // 0.13.0: every category under Pathing's root, a parent before its children. False (categories null) when the
         // tree isn't ready: an empty tree is never "nothing to hide".
         bool TryGetCategories(out IReadOnlyList<PathingCategoryInfo> categories);

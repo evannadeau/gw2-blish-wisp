@@ -145,7 +145,7 @@ namespace Wisp
             // and migrated to PackItems here. Hunt mode on becomes Tracked; off leaves PackItems at Off.
             this.huntMode = settings.DefineSetting("HuntMode", false, () => "Hunt mode (old)", () => "Replaced by Pack items.");
 
-            this.packItems = settings.DefineSetting("PackItems", PackItemsMode.Off, () => "Pack items", () => "Off: you show or hide one route at a time (click a badge or Show route in Pathing).\nTracked: tracking an achievement shows its routes; dropping it hides them.\nLeave alone: Wisp never touches Pathing.\nNeeds the Pathing module.");
+            this.packItems = settings.DefineSetting("PackItems", PackItemsMode.Off, () => "Pack items", () => "Off: you show or hide one route at a time (click a badge or Show route in Pathing). Dropping a tracked achievement hides its route.\nTracked: tracking an achievement shows its routes; dropping it hides them.\nLeave alone: Wisp never touches Pathing.\nNeeds the Pathing module.");
 
             var migrated = PackItemsMigration.Migrate(this.huntMode.Value, this.packItems.Value);
             if (migrated.Mode != this.packItems.Value)

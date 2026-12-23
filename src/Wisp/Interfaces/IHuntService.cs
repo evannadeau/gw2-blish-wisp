@@ -52,7 +52,7 @@ namespace Wisp.Interfaces
         // the pack(s) the route comes from, set when the status is PackNotLoaded.
         RouteStatus GetRouteStatus(int achievementId, out string packName);
 
-        // Reveals achievementId's route: enables its namespaces under the reveal record, kept until Hide, completion
+        // Reveals achievementId's route: enables its namespaces under the reveal record, kept until Hide, untracking, completion
         // or Leave alone. Idempotent; no-op if CanPeek is false or the achievement has no route.
         void Peek(int achievementId);
 
@@ -67,7 +67,8 @@ namespace Wisp.Interfaces
         // HuntRevertOnUnload is on and the module is being disabled (not when Blish closes).
         void RevertAllForUnload();
 
-        // 0.19.9: turns off the routes left on when Blish last closed, once Pathing is ready, if Load was told to.
+        // 0.19.9: turns off the routes left on when Blish last closed, once Pathing is ready, if Load was told to. Since
+        // 0.19.10 also what was hidden or untracked while Pathing was loading.
         // Cheap to call when there's nothing to do.
         void SettleLastSession();
 
