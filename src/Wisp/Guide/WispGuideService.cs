@@ -31,12 +31,12 @@ namespace Wisp.Guide
         private readonly SettingEntry<int> screenSmoothingMs;
         private readonly SettingEntry<bool> screenDiagnostics;
         private readonly SettingEntry<bool> hideInCombat;
-        private readonly SettingEntry<bool> useNexusFeed;
-        private readonly NexusFeedReader nexusFeed;
         private readonly Logger logger;
 
         private WispGuideEntity entity;
         private ScreenWispControl screenWisp;
+        private readonly LiveHold liveHold = new LiveHold();
+        private bool lastScreenStyle;
         private double sinceRefresh = RefreshSeconds;
         private int? activeAchievementId;
         private int lastMapId = -1;
@@ -58,9 +58,7 @@ namespace Wisp.Guide
             SettingEntry<int> screenSmoothingMs,
             SettingEntry<bool> screenDiagnostics,
             Logger logger,
-            SettingEntry<bool> hideInCombat = null,
-            SettingEntry<bool> useNexusFeed = null,
-            NexusFeedReader nexusFeed = null)
+            SettingEntry<bool> hideInCombat = null)
         {
             this.nearestObjectiveService = nearestObjectiveService;
             this.trackerService = trackerService;
@@ -78,8 +76,6 @@ namespace Wisp.Guide
             this.screenDiagnostics = screenDiagnostics;
             this.logger = logger;
             this.hideInCombat = hideInCombat;
-            this.useNexusFeed = useNexusFeed;
-            this.nexusFeed = nexusFeed;
 
             this.trackerService.AchievementUntracked += this.TrackerService_AchievementUntracked;
         }
@@ -135,7 +131,15 @@ namespace Wisp.Guide
             }
 
             // Only one style is ever active: the setting is read every frame, so a switch takes effect now.
-            var screenStyle = this.style != null && this.style.Value == GuideStyle.Screen;
+            // 0.17.1: World needs live positions; without them it is the 2D wisp, because the 3D one would jitter.
+            var live = this.liveHold.Update(LiveCamera.IsLive, gameTime.ElapsedGameTime.TotalSeconds);
+            var screenStyle = !live || (this.style != null && this.style.Value == GuideStyle.Screen);
+            if (screenStyle != this.lastScreenStyle)
+            {
+                this.lastScreenStyle = screenStyle;
+                this.sinceRefresh = RefreshSeconds; // show the other one on this frame, not up to 0.25 s later
+            }
+
             if (screenStyle)
             {
                 this.RemoveEntity();
@@ -189,7 +193,7 @@ namespace Wisp.Guide
 
             if (this.entity is null)
             {
-                this.entity = new WispGuideEntity(this.textureService.GetRefTexture(IconFile), this.useNexusFeed, this.nexusFeed);
+                this.entity = new WispGuideEntity(this.textureService.GetRefTexture(IconFile));
                 GameService.Graphics.World.AddEntity(this.entity);
                 this.logger.Info("Wisp guide: entity added");
             }

@@ -163,7 +163,7 @@ namespace Wisp.UserInterface.Windows
             Action openTrackedWindow,
             Blish_HUD.Settings.SettingCollection moduleSettings,
             IPathingHideService pathingHideService = null,
-            Func<IReadOnlyList<Wisp.Guide.StatusItem>> liveWispStatus = null)
+            Func<(IReadOnlyList<Wisp.Guide.StatusItem> Items, string Note)> liveWispStatus = null)
             : base(
                 // Asset 155985: the panel the Target List and the Inspector use too. Pathing ships its own
                 // trimmed copy of 156006, with a clean left edge; PaintBeforeChildren trims this one's rough left edge.

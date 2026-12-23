@@ -1,6 +1,12 @@
 # Nexus addon design: feeding RTAPI data to Wisp
 
-Status: design only. Sources (checked 2026-12-20) are at the end; **unchecked** means not confirmed.
+**Status: superseded (0.17.1, 2026-12-22).** The addon was built and worked in game, but BhudLens already passes RTAPI's live
+positions into Blish by replacing `Gw2MumbleService.RawClient`, so Wisp reads them there (`LiveCamera`) and needs no addon
+of its own. The reader described below is gone from Wisp; the addon's own repo is kept as a fallback in case that stops
+working. What Wisp relies on now: Blish's public `RawClient`. No BhudLens code, and not its private shared-memory format,
+which changes with its versions. Without live positions the guide shows the 2D wisp.
+
+The rest is the original design. Sources (checked 2026-12-20) are at the end; **unchecked** means not confirmed.
 
 ## Why
 

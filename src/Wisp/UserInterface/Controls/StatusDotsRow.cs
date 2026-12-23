@@ -11,29 +11,54 @@ using Wisp.Guide;
 namespace Wisp.UserInterface.Controls
 {
     // 0.17.0: a row of "dot + name" items, green when that thing is there, grey when it isn't, each with a tooltip saying
-    // what is missing. Asks for the state again every second while it shows.
+    // what is missing, and an optional note below them. Asks for the state again every second while it shows.
     public sealed class StatusDotsRow : Panel
     {
         private const double RefreshSeconds = 1.0;
         private const int ItemGap = 18;
         private const int RowHeight = 24;
 
-        private readonly Func<IReadOnlyList<StatusItem>> read;
+        private readonly Func<(IReadOnlyList<StatusItem> Items, string Note)> read;
         private readonly List<Dot> dots;
+        private readonly Label note;
         private double sinceRefresh;
 
-        public StatusDotsRow(AsyncTexture2D dotTexture, Func<IReadOnlyList<StatusItem>> read, int width)
+        public StatusDotsRow(AsyncTexture2D dotTexture, Func<(IReadOnlyList<StatusItem> Items, string Note)> read, int width)
         {
             this.read = read;
             this.Size = new Point(width, RowHeight);
 
             var x = 4;
-            this.dots = read().Select(item =>
+            var state = read();
+            this.dots = state.Items.Select(item =>
             {
                 var dot = new Dot(dotTexture, item) { Parent = this, Location = new Point(x, 0) };
                 x += dot.Width + ItemGap;
                 return dot;
             }).ToList();
+
+            this.note = new Label
+            {
+                Parent = this,
+                Location = new Point(4, RowHeight),
+                Width = width - 8,
+                WrapText = true,
+                VerticalAlignment = VerticalAlignment.Top,
+                Font = UiStyle.BodyFont,
+                TextColor = UiStyle.NearDone,
+            };
+            this.ShowNote(state.Note);
+        }
+
+        private void ShowNote(string text)
+        {
+            this.note.Text = text ?? string.Empty;
+            this.note.Visible = text != null;
+
+            // Measured here: a label's own auto height lands a frame later, after this row's height is needed.
+            var noteHeight = text == null ? 0 : (int)Math.Ceiling(UiStyle.BodyFont.MeasureString(DrawUtil.WrapText(UiStyle.BodyFont, text, this.note.Width)).Height) + 4;
+            this.note.Height = noteHeight;
+            this.Height = RowHeight + noteHeight;
         }
 
         public override void UpdateContainer(GameTime gameTime)
@@ -46,7 +71,8 @@ namespace Wisp.UserInterface.Controls
             }
 
             this.sinceRefresh = 0;
-            var items = this.read();
+            var (items, noteText) = this.read();
+            this.ShowNote(noteText);
             for (var i = 0; i < this.dots.Count && i < items.Count; i++)
             {
                 this.dots[i].Set(items[i]);
