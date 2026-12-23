@@ -309,7 +309,7 @@ the two places.
   positions (`LiveCamera`: BhudLens passes RTAPI's into Blish); after 2 s without them the 2D wisp takes over, and a note
   under the style setting's status dots says why. Each frame it is the live character position plus an offset: 5 m along the ground bearing toward the target and 3 m up (7 m and
   4 m while `CurrentMount` is not `None`), plus the 0.10.0 bob, unchanged, plus the trailing
-  (0.18.3, `TrailSpring`, setting **3D wisp trailing**): speeding up or turning leaves the wisp behind, up to 5 m along the ground and
+  (0.18.4, `TrailSpring`, setting **3D wisp trailing**): speeding up or turning leaves the wisp behind, up to 5 m along the ground and
   2.5 m in height, and it eases back; running steadily straight ahead and slowing down add nothing. It fades out over
   the target. No follower, prediction or anchor
   (0.10.0 followed, 0.10.1 extrapolated, 0.11.0 hopped between anchors; all were rejected in game), so it moves
@@ -322,7 +322,7 @@ the two places.
   which. The setting "Wisp guides to nearest tracked
   objective" (off by default) does the same for the nearest remaining objective across every tracked,
   unlocked item; a row icon wins while active. The entity exists only while guiding.
-- **Outside gameplay (0.18.3):** when Blish's `IsInGame` goes false (no position from the game for half a second: a cutscene,
+- **Outside gameplay (0.18.4):** when Blish's `IsInGame` goes false (no position from the game for half a second: a cutscene,
   a loading screen, character select) the wisp, the Target List and the Inspector hide, and so does the main window while
   **Hide the Wisp window in cutscenes** is on (`OutOfGameHide`). It can still be opened meanwhile, and one the player closed
   stays closed. The log has a line for each change.

@@ -137,6 +137,22 @@ namespace Wisp.Tests
             }, 1.0 / blish);
         }
 
+        // The game stops for a moment and then catches up, while Blish keeps drawing.
+        [Theory]
+        [InlineData(0.1)]
+        [InlineData(0.2)]
+        [InlineData(0.4)]
+        public void AStutter_WhileRunningSteadily_LeavesItInPlace(double gap)
+            => Run(WispTrailing.Medium, 8, t => new GuidePoint(0, (float)(7.5 * (t > 4 && t < 4 + gap ? 4 : t)), 0), (t, o) => Assert.InRange(Length(o), 0, 0.1));
+
+        [Fact]
+        public void StoppingForAWhile_ThenRunningAgain_LeavesItBehindAgain()
+        {
+            var furthest = 0f;
+            Run(WispTrailing.Medium, 14, t => new GuidePoint(0, (float)(7.5 * (Math.Min(t, 8) + Math.Max(0, t - 10))), 0), (t, o) => furthest = t > 10 ? Math.Min(furthest, o.Y) : 0);
+            Assert.InRange(-furthest, 2.0f, 2.9f);
+        }
+
         [Fact]
         public void ABadPosition_IsForgotten()
         {

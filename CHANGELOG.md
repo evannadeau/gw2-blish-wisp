@@ -2,13 +2,13 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
-## Wisp 0.18.3: the 3D wisp gets left behind, and hides in cutscenes (2026-12-22)
+## Wisp 0.18.4: the 3D wisp gets left behind, and the main window hides in cutscenes (2026-12-22)
 
 - **Added:** **3D wisp trailing**. When you jump, dash, turn or run off, the 3D wisp gets left behind and takes a moment
   to catch up. Pick Off, Light, Medium (the default) or Strong. Running steadily straight ahead looks the same as before.
 - **Added:** **Hide the Wisp window in cutscenes**, on by default. The main window now closes during cutscenes and loading
   screens and comes back after, as the wisp, the Target List and the Inspector already did.
-- 0.18.0 to 0.18.2 were test builds and were never released.
+- 0.18.0 to 0.18.3 were test builds and were never released.
 
 ## Wisp 0.17.5: a smooth 3D wisp, or the 2D one (2026-12-22)
 

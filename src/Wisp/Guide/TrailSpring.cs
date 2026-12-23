@@ -20,7 +20,6 @@ namespace Wisp.Guide
 
         private const double VelocitySeconds = 0.12;
         private const double TeleportMetres = 5;  // in one frame: a blink, a waypoint or a hitch, not a movement to trail
-        private const double StillSeconds = 0.15; // no new position for this long: standing still
         private const double MaxStepSeconds = 0.1;
 
         // After slowing down, how fast (per second) the old speed is forgotten: until then, getting back up to it doesn't
@@ -30,7 +29,7 @@ namespace Wisp.Guide
 
         private bool have;
         private GuidePoint last;
-        private double time, mx, my, mz;   // decaying sums of time and movement: their ratio is the smoothed velocity
+        private double time, mx, my, mz;   // decaying sums of weight and velocity: their ratio is the smoothed velocity
         private double sinceMoved;
         private bool haveVelocity;
         private double rx, ry, rz;         // the speed the wisp is used to: only what goes beyond it pushes
@@ -96,10 +95,11 @@ namespace Wisp.Guide
                 return this.Limited();
             }
 
-            // The game can run slower than Blish, and then some frames bring no new position. Those say nothing about the
-            // speed, so the time is added up until the position changes.
+            // The game can run slower than Blish, or stutter, and then some frames bring no new position. Those say nothing
+            // about the speed, so the time is added up until the position changes, however long that takes: a run that
+            // catches up after a stutter comes out at its real speed, and standing still comes out as nearly none.
             this.sinceMoved += elapsedSeconds;
-            if (moved > 1e-8 || this.sinceMoved >= StillSeconds)
+            if (moved > 1e-8)
             {
                 this.Push(dx, dy, dz, this.sinceMoved, Gain(trailing));
                 this.last = player;
@@ -118,11 +118,14 @@ namespace Wisp.Guide
         // The player moved by (dx, dy, dz) in this many seconds: whatever speed that adds leaves the wisp behind.
         private void Push(double dx, double dy, double dz, double seconds, double gain)
         {
+            // An average that forgets: each movement's own speed, weighted by how much of the last VelocitySeconds it covers (a
+            // second of standing still counts for no more than that).
             var keep = Math.Exp(-seconds / VelocitySeconds);
-            this.time = (this.time * keep) + seconds;
-            this.mx = (this.mx * keep) + dx;
-            this.my = (this.my * keep) + dy;
-            this.mz = (this.mz * keep) + dz;
+            var weight = 1 - keep;
+            this.time = (this.time * keep) + weight;
+            this.mx = (this.mx * keep) + (dx / seconds * weight);
+            this.my = (this.my * keep) + (dy / seconds * weight);
+            this.mz = (this.mz * keep) + (dz / seconds * weight);
             double nx = this.mx / this.time, ny = this.my / this.time, nz = this.mz / this.time;
 
             if (!this.haveVelocity)
