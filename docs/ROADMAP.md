@@ -30,12 +30,12 @@ on a date. The product rule is unchanged: bounded sessions, not completeness.
 
 ```
 Upstream PR ✅  →  RC1 ✅  →  RC2 ✅  →  RC3 ✅ (Batches D, F, G, E)  →  Batch H ✅  →  publish gate ✅
-  →  Quarry 2.0.x (history)  →  Wisp 0.x ← HERE  →  2.1 (fresh data and polish, planned)  →  2.2 (was RC4, candidate)
+  →  Quarry 2.0.x (history)  →  Wisp 1.0.0 ← HERE  →  2.1 (fresh data and polish, planned)  →  2.2 (was RC4, candidate)
 ```
 
 - Every milestone through the publish gate is done and confirmed in-game. Those milestones were built
-  under the Quarry name, before Wisp started from it (README, History). Wisp versions are 0.x, and 1.0.0
-  is the first Blish module catalogue release (`docs/VERSIONING.md`).
+  under the Quarry name, before Wisp started from it (README, History). Wisp versions were 0.x until 1.0.0,
+  the first Blish module catalogue release (`docs/VERSIONING.md`).
 - Bugs and ideas live in this repo's GitHub issues and BACKLOG.md. The 2.1 and 2.2 sections below are
   still the longer-running plan; 2.2 is a candidate, not a commitment.
 

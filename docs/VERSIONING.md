@@ -1,7 +1,8 @@
 # Versioning
 
 Wisp uses `MAJOR.MINOR.PATCH`, set in `src/Wisp/manifest.json`, and the same number heads the
-CHANGELOG entry. It's a 0.x module, so there is no 1.0 yet; 1.0 means the Blish module catalogue release.
+CHANGELOG entry. 1.0.0 is the first Blish module catalogue release; the 0.x versions before it were
+never in the catalogue.
 
 ## Rules
 

@@ -2,6 +2,10 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 1.0.0: the first public release (2026-12-23)
+
+- Wisp is in Blish HUD's module repository. It's the same module as 0.19.4, with a new version number.
+
 ## Wisp 0.19.4: an animated wisp (2026-12-22)
 
 - **Changed:** the wisp is redrawn, sharper and animated, in 3D and 2D: a bright orb with blue flames licking upward, small

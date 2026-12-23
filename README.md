@@ -33,7 +33,7 @@ Wisp is built on [Quarry](https://github.com/ArranPell/Quarry) by ArranPell, whi
 
 ## History
 
-Wisp started in December 2026 as a fork of Quarry 2.0.7, renamed and developed on its own since. The Quarry releases (2.0.0 to 2.0.7) are kept in [`CHANGELOG.md`](CHANGELOG.md) as history; Wisp's own versions are 0.x.
+Wisp started in December 2026 as a fork of Quarry 2.0.7, renamed and developed on its own since. The Quarry releases (2.0.0 to 2.0.7) are kept in [`CHANGELOG.md`](CHANGELOG.md) as history; Wisp's own versions were 0.x until 1.0.0, its first public release.
 
 ## Licence
 
