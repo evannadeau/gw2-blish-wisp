@@ -21,19 +21,21 @@ So I built Wisp. It gives you hints as you go, for what's nearby and where you a
 - **The wisp:** pick a target, and a small blue wisp floats ahead and leads you to it.
 - **Stuck?** Show the route for just that one achievement, then hide it again.
 
-Screenshots (`docs/images/`): `story.png`, `here.png`, `closest-to-done.png`, `target-list.png`. None of the wisp until its look is settled.
+Screenshots (`docs/images/`): `story.png`, `here.png`, `closest-to-done.png`, `target-list.png`. All four show the old wisp icon and need retaking with 0.19.4
+or later, plus one of the wisp in game.
 
 ## A clean map (approved 2026-12-22)
 
 Marker packs are great, but with everything switched on, there's a lot on your map. **Hide all** clears it in one click, and your packs stay loaded, so Wisp can still show you one route when you're stuck. **Hide story items** hides only the story markers, and **Restore** puts back what you had on.
 
-## What you need (DRAFT, not approved)
+## What you need (approved 2026-12-22, except the last sentence)
 
 - **Blish HUD** 1.0.0 or later.
 - **An API key** with `account` and `progression`. Add `characters` for the Story tab.
 - **Pathing and a marker pack or two.** They're optional, but Wisp's routes come from them, and it's pretty boring without. I'd start with Lady Elyssa's AP Guides, Tekkit's Guides and the ReActif Pack.
+- **BhudLens** (optional). It hides markers behind hills and buildings, so you only see what's really in front of you. It's in Blish's module list, and it needs two game addons, Nexus and gw2-good-render. Add RTAPI too, so markers keep up with your camera. With RTAPI you also get the 3D wisp, which floats in the world ahead of you; without it, you get a flat one on your screen.
 
-## Credits and help (DRAFT, not approved)
+## Credits and help (approved 2026-12-22)
 
 Wisp is built on [Quarry](https://github.com/ArranPell/Quarry) by ArranPell, which grew out of [Achievement Tracker](https://github.com/Denrage/AchievementTrackerModule) by Denrage and Atzie. The direction arrow comes from Matsadura's work on Quarry. Thanks also to the marker pack authors and the Guild Wars 2 Wiki.
 

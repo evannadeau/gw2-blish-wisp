@@ -8,9 +8,10 @@ Wisp helps you get the most out of the Guild Wars 2 story. It follows your progr
 - **Here** lists what you can finish on the map you're on, mastery insights included.
 - **Closest to done** lists the achievements you've nearly finished.
 - **Target List** keeps your picks on screen, with the direction and distance to each.
+- **The wisp:** pick a target, and a small blue wisp floats ahead and leads you to it.
 - **Stuck?** Show the route for just one achievement, then hide it again.
 
-**What you need:** an API key with `account` and `progression`, plus `characters` for the Story tab. Pathing and a marker pack or two are optional, but Wisp's routes come from them.
+**What you need:** an API key with `account` and `progression`, plus `characters` for the Story tab. Pathing and a marker pack or two are optional, but Wisp's routes come from them. BhudLens and RTAPI are optional too: they hide markers behind hills and buildings, and give you the 3D wisp.
 
 Wisp is built on [Quarry](https://github.com/ArranPell/Quarry) by ArranPell, which grew out of [Achievement Tracker](https://github.com/Denrage/AchievementTrackerModule) by Denrage and Atzie. Thank you!
 
