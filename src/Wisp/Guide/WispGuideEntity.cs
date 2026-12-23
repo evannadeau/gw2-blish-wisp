@@ -46,6 +46,8 @@ namespace Wisp.Guide
         private float drawOrder;
         private bool drawnThisFrame; // the quad is built once per Update; a second Render that frame draws the same one
         private readonly SettingEntry<WispLayer> layer;
+        private readonly SettingEntry<WispTrailing> trailing;
+        private readonly TrailSpring spring = new TrailSpring();
         private WispOverlayControl overlay; // paints nothing unless the wisp goes on the UI layer
         private bool drawnOnOverlay;
         private bool captured;
@@ -53,10 +55,11 @@ namespace Wisp.Guide
         private Matrix frameView;
         private Matrix frameProjection;
 
-        public WispGuideEntity(AsyncTexture2D texture, SettingEntry<WispLayer> layer)
+        public WispGuideEntity(AsyncTexture2D texture, SettingEntry<WispLayer> layer, SettingEntry<WispTrailing> trailing)
         {
             this.texture = texture;
             this.layer = layer;
+            this.trailing = trailing;
             this.overlay = new WispOverlayControl(texture);
         }
 
@@ -116,6 +119,7 @@ namespace Wisp.Guide
                 // Out of sight: forget the held direction.
                 this.direction.Reset();
                 this.shiftDepth.Reset();
+                this.spring.Reset();
                 this.lastRenderSeconds = -1;
                 return;
             }
@@ -162,6 +166,9 @@ namespace Wisp.Guide
             var mounted = GameService.Gw2Mumble.PlayerCharacter.CurrentMount != MountType.None;
             this.direction.Update(live.Player, this.target, out var dirX, out var dirY);
             var p = GuideMath.Position(live.Player, this.target, this.heightKnown, mounted, dirX, dirY, (float)(this.clock * GuideMath.BobRadiansPerSecond));
+            var trail = this.spring.Update(elapsed, live.Player, this.trailing.Value);
+            var free = 1f - GuideMath.HoverWeight(GuideMath.GroundDistance(live.Player, this.target), GuideMath.Ahead(mounted)); // over the target it stays put
+            p = new GuidePoint(p.X + (trail.X * free), p.Y + (trail.Y * free), p.Z + (trail.Z * free));
             var position = new Vector3(p.X, p.Y, p.Z);
             var camPos = new Vector3(live.Camera.X, live.Camera.Y, live.Camera.Z);
 

@@ -13,6 +13,8 @@
     <Compile Include="..\Wisp\Guide\BillboardProjection.cs" Link="BillboardProjection.cs" />
     <Compile Include="..\Wisp\Guide\LiveFrame.cs" Link="LiveFrame.cs" />
     <Compile Include="..\Wisp\Guide\ShiftDepth.cs" Link="ShiftDepth.cs" />
+    <Compile Include="..\Wisp\Guide\TrailSpring.cs" Link="TrailSpring.cs" />
+    <Compile Include="..\Wisp\Guide\WispTrailing.cs" Link="WispTrailing.cs" />
     <Compile Include="..\Wisp\Guide\GuideStyle.cs" Link="GuideStyle.cs" />
     <Compile Include="..\Wisp\Guide\LiveWispStatus.cs" Link="LiveWispStatus.cs" />
     <Compile Include="..\Wisp\Guide\ScreenWispMath.cs" Link="ScreenWispMath.cs" />
@@ -22,6 +24,7 @@
     <Compile Include="..\Wisp\Services\WindowSettingKeys.cs" Link="WindowSettingKeys.cs" />
     <Compile Include="..\Wisp\Services\SettingGroups.cs" Link="SettingGroups.cs" />
     <Compile Include="..\Wisp\Services\WindowFit.cs" Link="WindowFit.cs" />
+    <Compile Include="..\Wisp\Services\OutOfGameHide.cs" Link="OutOfGameHide.cs" />
     <Compile Include="..\Wisp\Services\RowLayout.cs" Link="RowLayout.cs" />
     <Compile Include="..\Wisp\Services\PanelRegions.cs" Link="PanelRegions.cs" />
     <Compile Include="..\Wisp\Services\GuideLineText.cs" Link="GuideLineText.cs" />

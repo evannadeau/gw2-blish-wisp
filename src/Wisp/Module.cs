@@ -56,6 +56,9 @@ namespace Wisp
         private SettingEntry<bool> targetListHideInCombat;
         private SettingEntry<bool> inspectorHideInCombat;
         private SettingEntry<bool> guideHideInCombat;
+        private SettingEntry<bool> hideInCutscenes;
+        private readonly Wisp.Services.OutOfGameHide outOfGameHide = new Wisp.Services.OutOfGameHide();
+        private bool? wasInGame;
         private SettingEntry<Wisp.Services.WindowBackgroundStyle> targetListBackground;
         private SettingEntry<Wisp.Services.WindowBackgroundStyle> inspectorBackground;
         private SettingEntry<Wisp.Services.WindowHeightMode> targetListHeightMode;
@@ -70,6 +73,7 @@ namespace Wisp
         private SettingEntry<bool> guideToNearest;
         private SettingEntry<Wisp.Guide.GuideStyle> guideStyle;
         private SettingEntry<Wisp.Guide.WispLayer> guideLayer;
+        private SettingEntry<Wisp.Guide.WispTrailing> guideTrailing;
         private SettingEntry<int> guideScreenBoxPct;
         private SettingEntry<int> guideScreenSpritePct;
         private SettingEntry<int> guideScreenOffsetX;
@@ -127,6 +131,8 @@ namespace Wisp
             this.showCornerIcon = settings.DefineSetting("ShowCornerIcon", true, () => "Show corner icon", () => "Show a corner icon to open the Wisp window. Turn off if you only use the keybind or the Target List button.");
 
             this.bitAlignmentValidation = settings.DefineSetting("BitAlignmentValidation", false, () => "Validate bit alignment (debug)", () => "One-time startup check: aligns every collection/objective achievement and logs a summary, including a comparison against the old hand-written table. Leave off unless debugging \"what's left\" text.");
+
+            this.hideInCutscenes = settings.DefineSetting("HideInCutscenes", true, () => "Hide the Wisp window in cutscenes", () => "Hide this window during cutscenes and loading screens, and bring it back after. The wisp, the Target List and the Inspector always hide then.");
 
             this.escClosesOverview = settings.DefineSetting("EscClosesOverview", true, () => "Esc closes Achievements window", () => "Pressing Esc closes the main Achievements window. Turn off to keep it open; close it with its X instead.");
 
@@ -209,6 +215,7 @@ namespace Wisp
 
             this.guideStyle = settings.DefineSetting("GuideStyle", Wisp.Guide.GuideStyle.World, () => "Guide wisp style", () => "World = the wisp floats in the game world (default). It needs live positions from the BhudLens module and the RTAPI addon in Nexus; without them you get the Screen wisp. Screen = a flat wisp drawn in a fixed box on your screen that drifts toward the objective's direction, is bigger the nearer you are, and pulses when you arrive. It circles around the middle of its area following where the objective is relative to where the camera looks: dead ahead at the top, to the right or left on that edge, directly behind you at the bottom (smaller, in a narrower sweep); an objective above or below you nudges it slightly up or down. Only one is shown at a time. Changes apply instantly.");
             this.guideLayer = settings.DefineSetting("GuideLayer", Wisp.Guide.WispLayer.OverGameUi, () => "Draw 3D wisp", () => "Where the 3D wisp is drawn while BhudLens draws Blish HUD's 3D elements inside the game. Over Game UI = on top of the game's windows and HUD, and the steadiest. Behind Game UI = the game's windows and HUD cover it. It changes nothing when BhudLens is off, when its own Draw 3D Elements is set to Over Game UI, or without the gw2-good-render addon in Nexus. Changes apply instantly.");
+            this.guideTrailing = settings.DefineSetting("GuideTrailing", Wisp.Guide.WispTrailing.Medium, () => "3D wisp trailing", () => "How far the 3D wisp gets left behind when you jump, dash, turn or run off, before it catches up. Off = it stays exactly in its spot. Changes apply instantly.");
             this.guideScreenBoxPct = settings.DefineSetting("GuideScreenBoxPct", Wisp.Guide.ScreenWispMath.DefaultBoxPct, () => "Screen wisp area (% screen)", () => "Size of the area the screen wisp swings in, as a percentage of the screen height. It orbits the middle of the area, at the top when the objective is ahead and the edge when it is 90 degrees to the side. Relative to the screen height, so it looks the same at any resolution. Only used when the style is Screen.");
             this.guideScreenBoxPct.SetRange(Wisp.Guide.ScreenWispMath.MinBoxPct, Wisp.Guide.ScreenWispMath.MaxBoxPct);
             this.guideScreenSpritePct = settings.DefineSetting("GuideScreenSpritePct", Wisp.Guide.ScreenWispMath.DefaultSpritePct, () => "Screen wisp size (%)", () => "Size of the wisp itself, 100 = about 4% of the screen height at mid distance (bigger when nearer). Only used when the style is Screen.");
@@ -749,7 +756,8 @@ namespace Wisp
                 this.guideScreenDiagnostics,
                 this.logger,
                 this.guideHideInCombat,
-                this.guideLayer);
+                this.guideLayer,
+                this.guideTrailing);
 
             Wisp.Services.AchievementLock.Icon = this.dependencyInjectionContainer.TextureService.GetRefTexture("lock.png");
             Wisp.Services.AchievementLock.GameIcon = Blish_HUD.Content.AsyncTexture2D.FromAssetId(Wisp.Services.AchievementLock.GameAssetId);
@@ -826,6 +834,8 @@ namespace Wisp
             this.guideService?.Update(gameTime);
             this.window?.ApplyCombatVisibility(this.targetListHideInCombat.Value, GameService.Gw2Mumble.PlayerCharacter.IsInCombat);
 
+            this.UpdateOutOfGame(gameTime);
+
             if (this.subtokenWaitStopwatch != null && this.subtokenWaitStopwatch.Elapsed >= SubtokenWaitTimeout)
             {
                 this.subtokenWaitStopwatch = null;
@@ -854,6 +864,29 @@ namespace Wisp
                     this.window.Show();
                     this.purposelyHidden = false;
                 }
+            }
+        }
+
+        // 0.18.1: Blish calls it "not in game" once the game has sent no position for half a second: a cutscene, a loading
+        // screen or character select. Logged, so a cutscene that isn't noticed can be told from the log.
+        private void UpdateOutOfGame(GameTime gameTime)
+        {
+            var inGame = GameService.GameIntegration.Gw2Instance.IsInGame;
+            if (this.wasInGame != inGame)
+            {
+                this.wasInGame = inGame;
+                this.logger.Info(inGame ? "Gameplay on." : "Gameplay off (cutscene, loading screen or character select).");
+            }
+
+            if (this.overviewWindow == null)
+            {
+                return;
+            }
+
+            switch (this.outOfGameHide.Update(gameTime.ElapsedGameTime.TotalSeconds, this.hideInCutscenes.Value, inGame, this.overviewWindow.Visible))
+            {
+                case Wisp.Services.OutOfGameHide.Step.Hide: this.overviewWindow.Hide(); break;
+                case Wisp.Services.OutOfGameHide.Step.Show: this.overviewWindow.Show(); break;
             }
         }
 

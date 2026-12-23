@@ -28,6 +28,7 @@ namespace Wisp.Services
             "HereGuidanceFilter",
             "HereToast",
             "HereToastDelaySeconds",
+            "HideInCutscenes", // 0.18.1
             "BitAlignmentValidation",
         };
 
