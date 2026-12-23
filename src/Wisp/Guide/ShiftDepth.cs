@@ -2,7 +2,7 @@ using System;
 
 namespace Wisp.Guide
 {
-    // 0.17.3. BhudLens shifts each thing in Blish's 3D layer from the camera it was drawn with to the camera of the game
+    // 0.17.4. BhudLens shifts each thing in Blish's 3D layer from the camera it was drawn with to the camera of the game
     // frame it lands in, as if it stood still in the world, using the depth it was drawn at. That is right for a marker. The
     // wisp moves with the player, so at its true depth it is left behind by a different amount each frame.
     //

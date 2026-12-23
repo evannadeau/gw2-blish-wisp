@@ -37,7 +37,7 @@ namespace Wisp.Tests
             Assert.Equal(-1, GuideSettingKeys.OrderOf("nope"));
             Assert.Equal(GuideSettingKeys.OrderOf("GuideToNearest") + 1, GuideSettingKeys.OrderOf("GuideHideInCombat"));
             Assert.Equal(GuideSettingKeys.OrderOf("GuideStyle") + 1, GuideSettingKeys.OrderOf("GuideLayer"));
-            Assert.Equal(-1, GuideSettingKeys.OrderOf("UseNexusFeed"));   // 0.17.3: removed
+            Assert.Equal(-1, GuideSettingKeys.OrderOf("UseNexusFeed"));   // 0.17.4: removed
         }
     }
 }

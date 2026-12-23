@@ -2,18 +2,18 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
-## Wisp 0.17.3: a smooth 3D wisp, or the 2D one (2026-12-22)
+## Wisp 0.17.4: a smooth 3D wisp, or the 2D one (2026-12-22)
 
 - **Changed:** the World wisp now uses the game's live positions, which the BhudLens module passes into Blish when the RTAPI
   addon is in Nexus. Without them you get the 2D wisp instead, so the World wisp no longer jitters for anyone. Picking
   Screen still always gives you the 2D one.
 - **Added:** two dots under **Guide wisp style** say whether BhudLens is on and live positions are coming in. If they
   aren't, a note says why you're seeing the 2D wisp.
-- **Added:** **Draw 3D wisp**, for when BhudLens draws Blish's 3D elements inside the game. **Over Game UI** (the default) is
-  the steadiest. **Behind Game UI** lets the game's windows and HUD cover the wisp, with a little jitter.
+- **Added:** **Draw 3D wisp**, for when BhudLens draws Blish's 3D elements inside the game. **Over Game UI
+  (smoothest)** is the default. **Behind Game UI (some jitter)** lets the game's windows and HUD cover the wisp.
 - **Removed:** the **Use Nexus addon camera data** setting. Wisp doesn't need a Nexus addon of its own any more. A saved
   value is ignored.
-- 0.17.0 to 0.17.2 were test builds and were never released.
+- 0.17.0 to 0.17.3 were test builds and were never released.
 
 ## Wisp 0.16.1: a smooth World wisp with BhudLens on (2026-12-22)
 
