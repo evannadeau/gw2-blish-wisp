@@ -128,6 +128,10 @@ namespace Wisp.Tests
             Assert.True(keys.Count >= 30);
             Assert.All(keys, k => Assert.Contains(SettingGroups.GroupOf(k), SettingGroups.Order));
 
+            // 0.19.8: Unload turns Wisp's routes off before it saves, so the file never holds a stale record.
+            var unload = source.Substring(source.IndexOf("override void Unload()", StringComparison.Ordinal));
+            Assert.InRange(unload.IndexOf("RevertAllForUnload()", StringComparison.Ordinal), 0, unload.IndexOf("this.SavePersistentInformation()", StringComparison.Ordinal));
+
             // 0.19.7: the defaults the operator picked.
             var defaults = Regex.Matches(source, "DefineSetting\\(\"([A-Za-z]+)\", ([^,]+),").Cast<Match>().ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value);
             foreach (var on in new[] { "GuideToNearest", "GuideHideInCombat", "TargetListHideInCombat", "InspectorHideInCombat", "HuntRevertOnUnload" })

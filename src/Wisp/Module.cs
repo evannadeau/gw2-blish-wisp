@@ -920,6 +920,14 @@ namespace Wisp
             this.guideService = null;
 
             this.logger.Info(this.dependencyInjectionContainer.SessionSummaryService?.GetSummaryLine() ?? "This session: nothing completed");
+
+            // Before the save, so the file never says a route is on that was just turned off: a stale record reads as
+            // "Showing" after a restart, and keeps a tracked route from coming back on.
+            if (this.huntRevertOnUnload.Value)
+            {
+                this.dependencyInjectionContainer.HuntService?.RevertAllForUnload();
+            }
+
             this.SavePersistentInformation();
 
             // ShowCornerIcon's SettingEntry and the keybind's KeyBinding value both outlive the module
@@ -937,11 +945,6 @@ namespace Wisp
             this.window?.Dispose();
             this.overviewWindow?.Dispose();
             PackHintWindow.CloseCurrent();
-
-            if (this.huntRevertOnUnload.Value)
-            {
-                this.dependencyInjectionContainer.HuntService?.RevertAllForUnload();
-            }
 
             this.dependencyInjectionContainer.HuntService?.Dispose();
 
@@ -987,7 +990,7 @@ namespace Wisp
             this.dependencyInjectionContainer.PersistenceService?.Save(
                 location.X,
                 location.Y,
-                this.window?.Visible ?? false,
+                this.window?.IsOpenOrHiddenByCombat ?? false,
                 this.window?.CompactSize.X ?? -1,
                 this.window?.CompactSize.Y ?? -1,
                 this.overviewWindow?.Size.X ?? -1,

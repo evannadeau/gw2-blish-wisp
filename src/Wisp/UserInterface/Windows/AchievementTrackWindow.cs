@@ -160,6 +160,7 @@ namespace Wisp.UserInterface.Windows
         private Label hereStripHeaderLabel;
         // The status text the strip is showing (NoPermission/ApiUnreachable), else null.
         private string hereStripStatusText;
+        private string hereStripStatusPrefix = string.Empty;
         private ContextMenuStrip windowMenu;
 
         // 0.13.0: set by the module after construction; the window menu's No Spoilers items read it on open and click.
@@ -662,6 +663,9 @@ namespace Wisp.UserInterface.Windows
             var size = base.HandleWindowResize(newSize);
             return this.IsFit ? new Point(size.X, this.Size.Y) : size;
         }
+
+        // What a save stores as "was open": a fight that has it hidden doesn't count as closed.
+        public bool IsOpenOrHiddenByCombat => this.Visible || this.hiddenByCombat;
 
         // Hide while in combat (when the setting is on), and bring it back after, but only if combat hid it.
         public void ApplyCombatVisibility(bool hideInCombat, bool inCombat)
@@ -1335,7 +1339,10 @@ namespace Wisp.UserInterface.Windows
 
             var showHere = this.showHereInList == null || this.showHereInList.Value;
             IReadOnlyList<HereCandidate> shown = null;
-            var headerText = showHere ? this.BuildHereStripHeaderText(result, out shown) : null;
+            // With the section off, a permission or API problem still gets its line: nothing else here says why the rows
+            // are blank.
+            var headerText = showHere ? this.BuildHereStripHeaderText(result, out shown) : this.hereStripStatusText;
+            this.hereStripStatusPrefix = showHere ? "HERE  " : string.Empty;
 
             this.hereStripHeaderLabel.Visible = headerText != null;
 
@@ -1343,7 +1350,7 @@ namespace Wisp.UserInterface.Windows
             {
                 this.hereStripHeaderLabel.Text = headerText;
 
-                foreach (var candidate in shown)
+                foreach (var candidate in shown ?? Array.Empty<HereCandidate>())
                 {
                     this.CreateHereStripRow(candidate);
                 }
@@ -2272,7 +2279,7 @@ namespace Wisp.UserInterface.Windows
                 // A status line is one line at any window width: trimmed to fit, the whole text in the tooltip.
                 if (this.hereStripStatusText != null)
                 {
-                    this.hereStripHeaderLabel.Text = StringUtils.TrimNameToWidth("HERE  " + this.hereStripStatusText, this.hereStripHeaderLabel.Width - 4, this.SectionFont);
+                    this.hereStripHeaderLabel.Text = StringUtils.TrimNameToWidth(this.hereStripStatusPrefix + this.hereStripStatusText, this.hereStripHeaderLabel.Width - 4, this.SectionFont);
                 }
                 y += HereHeaderHeight;
 
@@ -2401,7 +2408,7 @@ namespace Wisp.UserInterface.Windows
         }
 
         private void PersistWindowState()
-            => this.persistenceService.Save(this.Location.X, this.Location.Y, this.Visible, this.windowSize.X, this.windowSize.Y, placement: this.PlacementIntent);
+            => this.persistenceService.Save(this.Location.X, this.Location.Y, this.IsOpenOrHiddenByCombat, this.windowSize.X, this.windowSize.Y, placement: this.PlacementIntent);
 
         private void UpdateSessionSummaryLabel()
         {

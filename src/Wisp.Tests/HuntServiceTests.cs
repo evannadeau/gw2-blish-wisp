@@ -32,6 +32,51 @@ namespace Wisp.Tests
 
         private HuntService Create() => new HuntService(this.pathing, this.index, this.tracker, this.map, () => this.mode, null, null);
 
+        // ---- Turn off Wisp's routes on disable, then a restart (0.19.8) ----
+
+        [Fact]
+        public void RevertOnUnload_ARevealIsGoneAfterARestart()
+        {
+            this.mode = PackItemsMode.Off;
+            Dictionary<int, List<string>> tracked, revealed;
+
+            using (var hunt = this.Create())
+            {
+                hunt.Peek(A);
+                Assert.True(hunt.IsRevealed(A));
+                hunt.RevertAllForUnload();
+                tracked = hunt.HuntEnabledNamespaces.ToDictionary(kv => kv.Key, kv => kv.Value);
+                revealed = hunt.PackItemsRevealed.ToDictionary(kv => kv.Key, kv => kv.Value);
+            }
+
+            using var restarted = this.Create();
+            restarted.Load(tracked, revealed);
+
+            Assert.False(this.pathing.IsOn("a.b.c"));
+            Assert.False(restarted.IsRevealed(A));
+        }
+
+        [Fact]
+        public void RevertOnUnload_ATrackedRouteComesBackAfterARestart()
+        {
+            Dictionary<int, List<string>> tracked, revealed;
+
+            using (var hunt = this.Create())
+            {
+                _ = this.tracker.TrackAchievement(A);
+                hunt.RevertAllForUnload();
+                Assert.False(this.pathing.IsOn("a.b.c"));
+                tracked = hunt.HuntEnabledNamespaces.ToDictionary(kv => kv.Key, kv => kv.Value);
+                revealed = hunt.PackItemsRevealed.ToDictionary(kv => kv.Key, kv => kv.Value);
+            }
+
+            using var restarted = this.Create();
+            restarted.Load(tracked, revealed);
+            this.map.Change();
+
+            Assert.True(this.pathing.IsOn("a.b.c"));
+        }
+
         // ---- Tracked (today's Hunt mode) ----
 
         [Fact]

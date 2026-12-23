@@ -117,8 +117,9 @@ namespace Wisp.Services
         }
 
         // Restores the persisted bookkeeping only -- never touches Pathing here. Pathing persists its own category
-        // state, so leaving routes on across a restart is the point (HuntRevertOnUnload default off). A reveal open at
-        // shutdown comes back as a reveal, so it can still be hidden.
+        // state, so with HuntRevertOnUnload off, routes stay on across a restart, and a reveal open at shutdown comes
+        // back as a reveal, so it can still be hidden. With it on (the default since 0.19.7), the records were emptied
+        // before the last save, except for what Pathing couldn't turn off.
         public void Load(IReadOnlyDictionary<int, List<string>> huntEnabledNamespaces, IReadOnlyDictionary<int, List<string>> packItemsRevealed)
         {
             lock (this.stateLock)
