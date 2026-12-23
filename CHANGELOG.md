@@ -2,10 +2,25 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
-## Wisp 0.19.6: the first prerelease, with fewer settings (2026-12-23)
+## Wisp 0.19.9: the first prerelease, with better defaults (2026-12-23)
 
-- **Removed:** the settings **2D wisp smoothing**, **2D wisp diagnostics log** and **Validate bit alignment**. The 2D wisp keeps
-  the default smoothing; the other two were only for troubleshooting.
+- **Fixed:** with **Turn off Wisp's routes on disable** on, the routes you showed are off after a restart, also when you just closed
+  Blish or it crashed. Tracked routes come back on.
+- **Fixed:** the Target List says why it's empty (no API key, or the API is down) with its Here section off too.
+- **Fixed:** closing the game during a fight no longer makes Wisp forget that the Target List was open.
+- **Changed:** new installs start with better settings. Settings you already have stay as they are.
+  - **Wisp:** Guide to nearest objective is on, and the 2D wisp is bigger (size 200, area 50).
+  - **In combat:** the wisp, the Target List and the Inspector hide.
+  - **Target List:** Medium text, two-line rows without an arrow or distance (the heading has both), no Here section, and Esc
+    doesn't close it.
+  - **Inspector and Story:** Large text in the Inspector, and the Story tab in Story order.
+- 0.19.7 and 0.19.8 were test builds and were never released.
+
+## Wisp 0.19.6: fewer settings (2026-12-23)
+
+- **Removed:** the setting **2D wisp smoothing**. The 2D wisp keeps the default smoothing.
+- **Changed:** **2D wisp diagnostics log** and **Validate bit alignment** are off the settings page. They're only for
+  troubleshooting, from Blish's settings file.
 
 ## Wisp 0.19.5: a shorter description in Blish (2026-12-23)
 

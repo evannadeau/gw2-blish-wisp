@@ -64,8 +64,12 @@ namespace Wisp.Interfaces
         void RevertForCompletion(int achievementId);
 
         // Reverts every namespace we've recorded (tracked + revealed) -- called from Module.Unload() only when
-        // HuntRevertOnUnload is on.
+        // HuntRevertOnUnload is on and the module is being disabled (not when Blish closes).
         void RevertAllForUnload();
+
+        // 0.19.9: turns off the routes left on when Blish last closed, once Pathing is ready, if Load was told to.
+        // Cheap to call when there's nothing to do.
+        void SettleLastSession();
 
         // Called by the Pack items setting's owner when the mode changes.
         void ModeChanged(Wisp.Models.PackItemsMode oldMode, Wisp.Models.PackItemsMode newMode);

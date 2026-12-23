@@ -32,6 +32,104 @@ namespace Wisp.Tests
 
         private HuntService Create() => new HuntService(this.pathing, this.index, this.tracker, this.map, () => this.mode, null, null);
 
+        // ---- Turn off Wisp's routes on disable, then a restart (0.19.9) ----
+
+        // What the saved file holds after the first run. Blish closing: nothing reverted, Pathing keeps the routes on.
+        // A disable: reverted, then saved.
+        private (Dictionary<int, List<string>> Tracked, Dictionary<int, List<string>> Revealed) FirstRun(System.Action<HuntService> play, bool disabled)
+        {
+            this.pathing.AddTree("a", "a.b", "a.b.c", "a.b.d", "a.x");
+            using var hunt = this.Create();
+            play(hunt);
+
+            if (disabled)
+            {
+                hunt.RevertAllForUnload();
+            }
+
+            return (hunt.HuntEnabledNamespaces.ToDictionary(kv => kv.Key, kv => kv.Value), hunt.PackItemsRevealed.ToDictionary(kv => kv.Key, kv => kv.Value));
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void RevertOnUnload_ARevealIsOffAfterARestart(bool disabled)
+        {
+            this.mode = PackItemsMode.Off;
+            var saved = this.FirstRun(h => h.Peek(A), disabled);
+            Assert.Equal(!disabled, this.pathing.IsOn("a.b.c"));
+
+            using var restarted = this.Create();
+            restarted.Load(saved.Tracked, saved.Revealed, revertFirst: true);
+            Assert.False(restarted.IsRevealed(A));
+            restarted.SettleLastSession();
+
+            Assert.All(new[] { "a", "a.b", "a.b.c", "a.b.d" }, ns => Assert.False(this.pathing.IsOn(ns)));
+            Assert.False(restarted.IsRevealed(A));
+            Assert.Empty(restarted.PackItemsRevealed);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void RevertOnUnload_ATrackedRouteIsOnAfterARestartAndGoesOffWhenUntracked(bool disabled)
+        {
+            var saved = this.FirstRun(_ => this.tracker.TrackAchievement(A), disabled);
+
+            using var restarted = this.Create();
+            restarted.Load(saved.Tracked, saved.Revealed, revertFirst: true);
+            restarted.SettleLastSession();
+            this.map.Change();
+            Assert.True(this.pathing.IsOn("a.b.c"));
+
+            this.tracker.RemoveAchievement(A);
+            Assert.All(new[] { "a", "a.b", "a.b.c", "a.b.d" }, ns => Assert.False(this.pathing.IsOn(ns)));
+        }
+
+        [Fact]
+        public void RevertOnUnload_WaitsForPathingsPacksAndKeepsARevealClickedMeanwhile()
+        {
+            this.mode = PackItemsMode.Off;
+            var saved = this.FirstRun(h => { h.Peek(A); h.Peek(B); }, disabled: false);
+
+            using var restarted = this.Create();
+            this.pathing.TreeReady = false;
+            restarted.Load(saved.Tracked, saved.Revealed, revertFirst: true);
+            this.pathing.Sets.Clear();
+            restarted.SettleLastSession();
+            this.map.Change();
+            Assert.Empty(this.pathing.Sets);
+
+            restarted.Peek(B);
+            this.pathing.TreeReady = true;
+            restarted.SettleLastSession();
+
+            Assert.False(this.pathing.IsOn("a.b.c"));
+            Assert.True(this.pathing.IsOn("a.x") && this.pathing.IsOn("a"));
+            Assert.True(restarted.IsRevealed(B));
+            restarted.Hide(B);
+            Assert.False(this.pathing.IsOn("a"));
+        }
+
+        [Fact]
+        public void RevertOnUnload_LeavesWhatThePlayerHadOnAndRunsOnce()
+        {
+            this.mode = PackItemsMode.Off;
+            _ = this.pathing.Inactive.Remove("a");
+            var saved = this.FirstRun(h => h.Peek(A), disabled: false);
+
+            using var restarted = this.Create();
+            restarted.Load(saved.Tracked, saved.Revealed, revertFirst: true);
+            restarted.SettleLastSession();
+            Assert.True(this.pathing.IsOn("a"));
+            Assert.False(this.pathing.IsOn("a.b"));
+
+            _ = this.pathing.Inactive.Remove("a.b");
+            restarted.SettleLastSession();
+            this.map.Change();
+            Assert.True(this.pathing.IsOn("a.b"));
+        }
+
         // ---- Tracked (today's Hunt mode) ----
 
         [Fact]

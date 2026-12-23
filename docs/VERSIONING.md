@@ -2,7 +2,7 @@
 
 Wisp uses `MAJOR.MINOR.PATCH`, set in `src/Wisp/manifest.json`, and the same number heads the
 CHANGELOG entry. It's a 0.x module, so there is no 1.0 yet. 1.0.0 is the first public release
-in Blish's module catalogue; 0.x versions can go there as prereleases (from 0.19.6).
+in Blish's module catalogue; 0.x versions can go there as prereleases (from 0.19.9).
 
 ## Rules
 

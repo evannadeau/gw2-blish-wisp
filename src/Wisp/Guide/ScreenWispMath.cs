@@ -43,13 +43,13 @@ namespace Wisp.Guide
         // Sizes are relative to the screen height (a 4K screen and a 1080p one look alike), as percentages.
         public const int MinBoxPct = 10;
         public const int MaxBoxPct = 100;
-        public const int DefaultBoxPct = 45;
+        public const int DefaultBoxPct = 50;
 
         // The box sits at the horizontal middle of the screen and this fraction of the way down (a bit above
         // the vertical middle, where the character usually stands), plus the user's X/Y offsets.
         public const int MinSpritePct = 40;
         public const int MaxSpritePct = 300;
-        public const int DefaultSpritePct = 100;
+        public const int DefaultSpritePct = 200;
 
         public const float AnchorYFraction = 0.42f;
 

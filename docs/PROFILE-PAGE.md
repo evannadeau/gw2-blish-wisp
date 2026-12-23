@@ -26,7 +26,7 @@ So I built Wisp. It gives you hints as you go, for what's nearby and where you a
 - **Story:** follows your character through the story and shows the achievements in each instance, so you get them the first time.
 - **Here:** a short list of what you can finish on the map you're on, mastery insights included.
 - **Closest to done:** the achievements you've nearly finished, wherever they are.
-- **Target List:** keeps your picks on screen, with the direction and distance to each.
+- **Target List:** keeps your picks on screen, with the direction and distance to the one the wisp is leading you to.
 - **The wisp:** pick a target, and a small blue wisp floats ahead and leads you to it.
 - **Stuck?** Show the route for just that one achievement, then hide it again.
 

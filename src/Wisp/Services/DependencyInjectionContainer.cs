@@ -79,6 +79,9 @@ namespace Wisp.Services
         // 0.2.0: the Story tab's data -- public story data plus the current character's quest ids.
         public IStoryService StoryService { get; private set; }
 
+        // 0.19.9: HuntRevertOnUnload's value, set by the module before InitializeAsync.
+        public bool RevertRoutesFromLastSession { get; set; }
+
         // 0.12.4: the Inspector's text-size setting, set by the module before InitializeAsync.
         public SettingEntry<TextSizeStep> InspectorTextSize { get; set; }
 
@@ -181,7 +184,7 @@ namespace Wisp.Services
             _ = Task.Run(() => this.StoryService.LoadAsync(cancellationToken), cancellationToken);
 
             achievementTrackerService.Load(this.PersistenceService);
-            huntService.Load(this.PersistenceService.Get().HuntEnabledNamespaces, this.PersistenceService.Get().PackItemsRevealed);
+            huntService.Load(this.PersistenceService.Get().HuntEnabledNamespaces, this.PersistenceService.Get().PackItemsRevealed, this.RevertRoutesFromLastSession);
             hereExclusionService.Load(this.PersistenceService);
             dismissedPinService.Load(this.PersistenceService);
         }

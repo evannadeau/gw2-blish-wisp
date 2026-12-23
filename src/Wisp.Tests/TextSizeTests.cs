@@ -16,10 +16,10 @@ namespace Wisp.Tests
         }
 
         [Fact]
-        public void Defaults_AreOneStepFromMedium()
+        public void Defaults_AreMediumAndLarge()
         {
-            Assert.Equal(TextSizeStep.Large, TextSize.TargetListDefault);
-            Assert.Equal(TextSizeStep.Small, TextSize.InspectorDefault);
+            Assert.Equal(TextSizeStep.Medium, TextSize.TargetListDefault);
+            Assert.Equal(TextSizeStep.Large, TextSize.InspectorDefault);
         }
 
         [Fact]
@@ -56,14 +56,13 @@ namespace Wisp.Tests
         }
 
         [Fact]
-        public void Titles_AreLargerThanBodyAndTargetListTitleIsLargerThanInspectorTitle()
+        public void Titles_AreLargerThanBody()
         {
             foreach (TextSizeStep step in Enum.GetValues(typeof(TextSizeStep)))
             {
                 Assert.True(TextSize.TitlePx(step) > TextSize.BodyPx(step));
             }
 
-            Assert.True(TextSize.TitlePx(TextSize.TargetListDefault) > TextSize.TitlePx(TextSize.InspectorDefault));
             // Both are well under Blish's native 32 px title the Inspector used before 0.12.6.
             Assert.True(TextSize.TitlePx(TextSize.InspectorDefault) < 32);
         }

@@ -86,6 +86,8 @@ migrating loses Hunt mode; acceptable.
 - **Restart.** Pathing persists category state, but reveals are in memory, so a reveal open at
   shutdown stays on forever today. Fix: persist reveals in a new `Storage.PackItemsRevealed` and revert
   them on the first map change after load with Pathing ready. `HuntRevertOnUnload` covers both records.
+  Since 0.19.9 it reverts on a disable, and on the next start after Blish closed: Pathing only saves its state from its
+  own update loop, so a change made while Blish closes is lost.
 
 ## Test plan
 
