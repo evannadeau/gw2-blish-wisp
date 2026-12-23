@@ -1,4 +1,4 @@
-// The promoted 0.10.0 form of the chore/wisp-guide-spike entity (f4cfed6). 0.17.4: drawn only from live positions
+// The promoted 0.10.0 form of the chore/wisp-guide-spike entity (f4cfed6). 0.17.5: drawn only from live positions
 // (LiveCamera). The Mumble-driven version, its smoothing and Wisp's own Nexus feed are gone; without live positions the
 // guide shows the 2D wisp instead (WispGuideService).
 using System;
@@ -16,7 +16,7 @@ namespace Wisp.Guide
 {
     /// <summary>
     /// The in-world wisp: one camera-facing quad drawn in Blish's 3D world. Blish 1.x core ships only the
-    /// IEntity interface (no Billboard class), so it draws its own quad with BasicEffect. Where it floats and
+    /// IEntity interface (no Billboard class), so it draws its own quad with AlphaTestEffect. Where it floats and
     /// where it sits is GuideMath (pure, tested); this class only reads the live camera, builds the quad and draws it. Blish world space: metres, X/Y horizontal, Z up.
     /// </summary>
     internal sealed class WispGuideEntity : IEntity

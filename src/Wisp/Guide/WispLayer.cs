@@ -2,7 +2,7 @@ using System.ComponentModel;
 
 namespace Wisp.Guide
 {
-    // 0.17.4: where the World wisp is drawn while BhudLens draws Blish's 3D layer inside the game. Without BhudLens's 3D layer
+    // 0.17.5: where the World wisp is drawn while BhudLens draws Blish's 3D layer inside the game. Without BhudLens's 3D layer
     // everything of Blish's is over the game, so it changes nothing. The names follow BhudLens's own "Draw 3D Elements".
     public enum WispLayer
     {

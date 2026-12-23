@@ -50,7 +50,8 @@ namespace Wisp.Guide
     }
 
     // Whether the World wisp can show. Live positions switch it on at once; losing them switches it off only after
-    // HoldSeconds, so a hitch or a loading screen doesn't flash the 2D wisp. Pure.
+    // HoldSeconds, so a hitch or a loading screen doesn't flash the 2D wisp; until then
+    // no wisp is drawn. Pure.
     public sealed class LiveHold
     {
         public const double HoldSeconds = 2.0;

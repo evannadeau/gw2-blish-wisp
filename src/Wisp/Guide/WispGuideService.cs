@@ -115,6 +115,9 @@ namespace Wisp.Guide
                 return;
             }
 
+            // Every frame, wisp or no wisp, so that how long live positions have been gone is always known.
+            var live = this.liveHold.Update(LiveCamera.IsLive, gameTime.ElapsedGameTime.TotalSeconds);
+
             var wanted = this.activeAchievementId != null || (this.followNearest != null && this.followNearest.Value);
             if (!wanted)
             {
@@ -134,8 +137,7 @@ namespace Wisp.Guide
             }
 
             // Only one style is ever active: the setting is read every frame, so a switch takes effect now.
-            // 0.17.4: World needs live positions; without them it is the 2D wisp, because the 3D one would jitter.
-            var live = this.liveHold.Update(LiveCamera.IsLive, gameTime.ElapsedGameTime.TotalSeconds);
+            // 0.17.5: World needs live positions; without them it is the 2D wisp, because the 3D one would jitter.
             var screenStyle = !live || (this.style != null && this.style.Value == GuideStyle.Screen);
             if (screenStyle != this.lastScreenStyle)
             {

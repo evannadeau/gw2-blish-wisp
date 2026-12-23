@@ -3,16 +3,17 @@
 // geometry (the same bearing DirectionMath gives the Target List arrow).
 //
 // 0.11.1: the wisp is pinned rigidly to the player, like the world entities of other Blish modules
-// (PlayerMarker, DistanceRings): each frame its position is PlayerCharacter.Position plus a fixed offset
+// (PlayerMarker, DistanceRings): each frame its position is the player's position plus a fixed offset
 // toward the target, with no follower, no prediction and no anchor. Following (0.10.0), extrapolating
 // (0.10.1) and a hopping anchor (0.11.0) were all tried and rejected: the player's position only moves with
-// the game's ticks, so anything that chases it or ignores it shows that stepping. An offset from the same
-// position the camera is paired with (Blish's own smoothing) moves exactly as smoothly as the player does.
+// the game's ticks, so anything that chases it or ignores it shows that stepping. An offset from a position
+// sampled together with the camera moves exactly as smoothly as the player does. Since 0.17.5 that is the live one
+// (LiveCamera), new every frame, not Blish's PlayerCharacter.Position.
 using System;
 
 namespace Wisp.Guide
 {
-    // A point in Blish world space: metres, X east, Y north, Z up (the space of PlayerCharacter.Position).
+    // A point in Blish world space: metres, X east, Y north, Z up.
     public readonly struct GuidePoint
     {
         public GuidePoint(float x, float y, float z)
@@ -113,7 +114,7 @@ namespace Wisp.Guide
             return t * t * (3f - (2f * t));
         }
 
-        // The wisp's world position this frame, bob included. player is PlayerCharacter.Position (feet),
+        // The wisp's world position this frame, bob included. player is the live character position (feet),
         // dirX / dirY the unit ground direction toward the target (LeadDirection.Update).
         public static GuidePoint Position(GuidePoint player, GuidePoint target, bool heightKnown, bool mounted, float dirX, float dirY, float bobPhase)
         {

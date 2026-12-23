@@ -305,7 +305,7 @@ the two places.
   switch, the same one to stop. Lit blue while active, dim grey otherwise. Hidden for a locked item, for an
   area objective (no spot to lead to) and for a parent whose line is a hint.
 - **In-world wisp (0.10.0, rigid offset 0.11.1):** one camera-facing quad in Blish's world (`WispGuideEntity`,
-  drawn with `BasicEffect` through `GameService.Graphics.World.AddEntity`). Since 0.17.4 it shows only with live
+  drawn with `AlphaTestEffect` through `GameService.Graphics.World.AddEntity`). Since 0.17.5 it shows only with live
   positions (`LiveCamera`: BhudLens passes RTAPI's into Blish); after 2 s without them the 2D wisp takes over, and a note
   under the style setting's status dots says why. Each frame it is the live character position plus an offset: 5 m along the ground bearing toward the target and 3 m up (7 m and
   4 m while `CurrentMount` is not `None`), plus the 0.10.0 bob, unchanged. No follower, prediction or anchor

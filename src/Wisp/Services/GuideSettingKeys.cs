@@ -14,7 +14,7 @@ namespace Wisp.Services
             "GuideToNearest",
             "GuideHideInCombat",
             "GuideStyle",
-            "GuideLayer",   // 0.17.4: World style only, so it sits under the style
+            "GuideLayer",   // 0.17.5: World style only, so it sits under the style
             "GuideScreenBoxPct",
             "GuideScreenSpritePct",
             "GuideScreenOffsetX",

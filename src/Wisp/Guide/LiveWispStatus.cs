@@ -27,7 +27,9 @@ namespace Wisp.Guide
 
         // Blish's own Mumble client lives in Gw2Sharp, next to its interface. A module that hands Blish the game's live
         // camera (BhudLens, from RTAPI) does it by putting its own client in that one's place, and takes it out again when
-        // it has nothing live to give. So a client from anywhere else means live positions. No module is named here.
+        // RTAPI stops sending. So a client from anywhere else is taken to be live. One gap, accepted: outside gameplay (a
+        // cinematic) or while the map changes, BhudLens keeps its client in place but passes Mumble's own positions through, so
+        // for that moment the wisp follows Mumble. No module is named here.
         public static bool IsLiveClient(string clientAssembly, string gw2SharpAssembly)
             => clientAssembly != null && gw2SharpAssembly != null && clientAssembly != gw2SharpAssembly;
 
