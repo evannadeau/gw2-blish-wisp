@@ -32,7 +32,7 @@ namespace Wisp.UserInterface.Windows
         private const int ContentWidth = 320;
         private const int ContentHeight = 490;
         private const int BackgroundAssetId = WindowChrome.PanelAssetId;
-        private static readonly Rectangle BackgroundRegion = WindowChrome.CompactBackgroundRegion;
+        private static readonly Rectangle BackgroundRegion = WindowChrome.PanelBackgroundRegion;
         // 0.12.17: halved side insets (WindowTopLayout.InspectorContentLeft/Right). The content stays 320 wide, so the window is
         // 44 px narrower than before.
         private static readonly Rectangle ContentRegionOnBackground = WindowChrome.ContentRect(WindowTopLayout.InspectorContentLeft, WindowTopLayout.InspectorContentRight);
@@ -270,7 +270,7 @@ namespace Wisp.UserInterface.Windows
         private bool UseTexture => this.backgroundStyle is null || this.backgroundStyle.Value == WindowBackgroundStyle.Textured;
 
         // The fixed height the window had before 0.12.8 (content area plus the panel's frame).
-        private int FixedHeight => ContentHeight + BackgroundRegion.Height - ContentRegionOnBackground.Height;
+        private int FixedHeight => ContentHeight + BackgroundRegion.Bottom - ContentRegionOnBackground.Bottom;
 
         private bool IsFit => this.heightMode != null && this.heightMode.Value == WindowHeightMode.FitToContent;
 

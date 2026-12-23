@@ -16,17 +16,10 @@ namespace Wisp.UserInterface
         public const int TitleBarHeight = 40;
         public const int GlyphSize = 20;
 
-        // 0.12.8: the textured panel both windows use (asset 155985, the main Wisp window's), with its regions.
+        // 0.12.8: the textured panel all three windows use (asset 155985), with its regions.
         public const int PanelAssetId = 155985;
         public static readonly Rectangle PanelBackgroundRegion = new Rectangle(PanelRegions.Background[0], PanelRegions.Background[1], PanelRegions.Background[2], PanelRegions.Background[3]);
         public static readonly Rectangle PanelContentRegion = new Rectangle(PanelRegions.Content[0], PanelRegions.Content[1], PanelRegions.Content[2], PanelRegions.Content[3]);
-
-        // 0.12.14: the Target List and the Inspector crop the panel art's top band, so the content starts just under the
-        // 40 px title bar. The full art has 45 px between the region's top and the content (71 - 26) which Blish draws
-        // below the title bar, a wide blank band. Cropping all but CompactTopPad of it keeps the frame's sides and
-        // bottom, shrinks the window (and Fit to content) by CompactTopTrim, and leaves the content region as it was. The
-        // main Wisp window keeps the full PanelBackgroundRegion.
-        public static readonly Rectangle CompactBackgroundRegion = new Rectangle(PanelRegions.CompactBackground[0], PanelRegions.CompactBackground[1], PanelRegions.CompactBackground[2], PanelRegions.CompactBackground[3]);
 
         // 0.12.17: a content rectangle on the panel art with the given left/right insets (WindowTopLayout.ContentRect).
         public static Rectangle ContentRect(int left, int right)

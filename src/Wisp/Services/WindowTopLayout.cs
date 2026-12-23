@@ -3,10 +3,9 @@
 //
 // The real source of the band under the title bar (found 0.12.16, from Blish 1.0.0's WindowBase2 decompiled): the
 // ConstructWindow call sets Padding.Top = max(windowRegion.Top - 40, 11) and ContentRegion.Y = contentRegion.Y + 40 -
-// Padding.Top. With our cropped region (windowRegion.Top == contentRegion.Y == 71) that is 71 + 40 - 31 = 80: the
-// content starts 40 px under the 40 px title bar, and cropping more of the art's top only raises Padding.Top by the same
-// amount, which is why the 0.12.14 and 0.12.15 crops never closed it. The art itself is drawn so that its content edge
-// lands on y = 40 (ArtContentTop). So each window moves its ContentRegion up to ContentTop right after ConstructWindow;
+// Padding.Top. With our region (windowRegion.Top 26, contentRegion.Y 71) that is 71 + 40 - 11 = 100: the content starts
+// 60 px under the 40 px title bar. Cropping the art's top doesn't close it and makes the art stick out above the window
+// (PanelRegions). So each window moves its ContentRegion up to ContentTop right after ConstructWindow;
 // WindowBase2.OnResized keeps the region's X and Y and recomputes only its size, so it stays there.
 using System;
 
@@ -94,10 +93,10 @@ namespace Wisp.Services
         public static int InspectorTextRightInset => InspectorContentRight + InspectorScrollAllowance - InspectorTextPadX;
 
         // The content rectangle, in texture pixels, that gives a content region left px from the window's left edge and a
-        // right margin of right px, on the panel art's window region (PanelRegions.CompactBackground).
+        // right margin of right px, on the panel art's window region (PanelRegions.Background).
         public static int[] ContentRect(int left, int right)
         {
-            var region = PanelRegions.CompactBackground;
+            var region = PanelRegions.Background;
             var content = PanelRegions.Content;
             return new[] { region[0] + left, content[1], region[2] - left - right, content[3] };
         }
@@ -116,18 +115,16 @@ namespace Wisp.Services
         // The Wisp window's tab views put their first control at the content's top.
         public static int WispFirstRowY => WispContentTop;
 
-        // Where WindowBase2 draws the art's content edge (contentRegion.Top in the texture) once the window is
-        // windowHeight tall and its content region has been flushed: the same arithmetic as ConstructWindow and
-        // CalculateWindow. region and content are { x, y, width, height } in texture pixels.
-        public static int ArtContentTop(int[] region, int[] content, int textureHeight, int windowHeight)
+        // The top of the panel texture in window pixels, once the window is windowHeight tall: the same arithmetic as
+        // WindowBase2's ConstructWindow and CalculateWindow. Below 0 it sticks out above the title bar. region is
+        // { x, y, width, height } in texture pixels.
+        public static int ArtTop(int[] region, int[] content, int textureHeight, int windowHeight)
         {
             var blishY = BlishContentTop(region[1], content[1]);
             var marginY = (region[1] + region[3]) - (content[1] + content[3]);
             var heightRatio = (float)(content[3] + marginY + blishY - TitleBarHeight) / textureHeight;
-            var contentHeight = windowHeight - ContentTop - marginY;
-            var drawnHeight = (int)((float)(contentHeight + marginY + ContentTop - TitleBarHeight) / heightRatio);
-            var drawnTop = (int)Math.Floor((-(float)region[1] / textureHeight * drawnHeight) + TitleBarHeight);
-            return drawnTop + (int)Math.Round((float)content[1] * drawnHeight / textureHeight);
+            var drawnHeight = (int)((windowHeight - TitleBarHeight) / heightRatio);
+            return (int)Math.Floor((-(float)region[1] / textureHeight * drawnHeight) + TitleBarHeight);
         }
     }
 }

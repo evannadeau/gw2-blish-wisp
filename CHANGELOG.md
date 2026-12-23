@@ -2,6 +2,15 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.15.4: the window background stays inside the window (2026-12-22)
+
+- **Fixed:** the background of the Wisp window, the Target List and the Inspector no longer sticks out above the title
+  bar. A crop from 0.12.14 pushed it 45 px up.
+- **Fixed:** the Wisp window's background now ends at the window's left edge, as Pathing's does, instead of fading out past
+  the tabs.
+- **Changed:** the selected tab's background now matches the window's more closely. Double-clicking the resize corner of the Wisp
+  window or the Target List resets it to 913 x 731, Blish's standard size for this panel (it was 913 x 686).
+
 ## Wisp 0.15.3: Hide all, plainly (2026-12-22)
 
 - **Changed:** the button under Pack items reads "Hide all" again, and so does the Target List's window menu. What it does

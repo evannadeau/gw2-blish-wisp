@@ -6,30 +6,30 @@ namespace Wisp.Tests
     public class PanelRegionsTests
     {
         [Fact]
-        public void CompactCropsTheTopBandOnly()
+        public void RegionsStayInsideTheArt()
         {
-            var full = PanelRegions.Background;
-            var compact = PanelRegions.CompactBackground;
-            Assert.Equal(45, PanelRegions.CompactTopTrim);   // 0.12.15: pad 0
-            Assert.Equal(full[0], compact[0]);
-            Assert.Equal(full[2], compact[2]);
-            Assert.Equal(full[1] + PanelRegions.CompactTopTrim, compact[1]);
-            Assert.Equal(full[3] - PanelRegions.CompactTopTrim, compact[3]);
-            // the bottom edge of the art is unchanged
-            Assert.Equal(full[1] + full[3], compact[1] + compact[3]);
+            var region = PanelRegions.Background;
+            var content = PanelRegions.Content;
+            Assert.True(region[0] + region[2] <= PanelRegions.TextureWidth);
+            Assert.True(region[1] + region[3] <= PanelRegions.TextureHeight);
+            Assert.True(content[1] >= region[1] && content[1] + content[3] <= region[1] + region[3]);
         }
 
         [Fact]
-        public void CompactStaysInsideTheArtAndAboveTheContent()
+        public void ClipLeftDropsWhatFallsLeftOfTheWindow()
         {
-            var compact = PanelRegions.CompactBackground;
-            var content = PanelRegions.Content;
-            Assert.True(compact[0] >= 0 && compact[1] >= 0);
-            Assert.True(compact[0] + compact[2] <= PanelRegions.TextureWidth);
-            Assert.True(compact[1] + compact[3] <= PanelRegions.TextureHeight);
-            // content starts CompactTopPad under the cropped top, and still inside the region
-            Assert.Equal(PanelRegions.CompactTopPad, content[1] - compact[1]);
-            Assert.True(content[1] + content[3] <= compact[1] + compact[3]);
+            // The Wisp window at its default width: the texture at its own size, 40 px out to the left.
+            Assert.Equal((0, 984, 40, 984), PanelRegions.ClipLeft(-40, 1024, 1024));
+
+            // Stretched to twice the width, 80 window px are the same 40 texture columns.
+            Assert.Equal((0, 1968, 40, 984), PanelRegions.ClipLeft(-80, 2048, 1024));
+        }
+
+        [Fact]
+        public void ClipLeftLeavesArtInsideTheWindowAlone()
+        {
+            Assert.Equal((0, 1024, 0, 1024), PanelRegions.ClipLeft(0, 1024, 1024));
+            Assert.Equal((12, 500, 0, 1024), PanelRegions.ClipLeft(12, 500, 1024));
         }
     }
 }
