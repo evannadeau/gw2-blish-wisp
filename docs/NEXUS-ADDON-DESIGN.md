@@ -59,6 +59,11 @@ comments [2]; I expect Mumble's metres with Y up, so `MumbleSpace.ToWorld` would
 - New setting "Use Nexus camera feed (experimental)", off by default. When on and the snapshot is
   fresh, the guide uses feed position and camera and skips the smoother; otherwise today's path runs.
 
+With BhudLens on (checked in game 2026-12-22, 0.16.1): BhudLens captures Blish's 3D layer and shifts it to the game's
+current camera as if everything in it were fixed in the world. A wisp that moves with the player jitters under that shift,
+so while the layer is captured `WispGuideEntity` places the wisp with the feed's camera and `WispOverlayControl` paints it
+on the UI layer, which BhudLens doesn't shift.
+
 ## Addon lifecycle in Nexus
 
 - Exports `GetAddonDef()` returning `AddonDefinition_t` with `NEXUS_API_VERSION` [2][4]. Flags

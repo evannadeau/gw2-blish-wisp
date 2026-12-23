@@ -10,7 +10,9 @@ CHANGELOG entry. It's a 0.x module, so there is no 1.0 yet; 1.0 means the Blish 
   default or behavior. Resets PATCH to 0.
 - **MAJOR (x.0.0):** reserved. 1.0.0 is the first Blish catalogue release; after that, a break that discards saved
   settings or data.
-- One PR, one bump. Never bump twice for one PR, and never reuse a number.
+- One PR, one bump, and never reuse a number. The exception is a build handed over for testing before its PR merges:
+  each one gets its own number (0.16.0, then 0.16.1), never a suffix like `-test1`, so the version in Blish and in the
+  log always says which build is running.
 - A saved-settings migration (for example Hunt mode becoming Pack items) is at least a MINOR.
 
 ## History

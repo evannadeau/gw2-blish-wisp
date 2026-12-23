@@ -2,6 +2,13 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.16.1: a smooth World wisp with BhudLens on (2026-12-22)
+
+- **Fixed:** with the World wisp fed by Wisp's Nexus addon, turning BhudLens on no longer makes it jitter. BhudLens moves
+  Blish's 3D elements as if they stood still in the world, and the wisp moves with you, so Wisp now paints it on Blish's
+  flat layer while BhudLens is on. There it draws over terrain and the game's own interface.
+- 0.16.0 was a test build that didn't fix it and was never released.
+
 ## Wisp 0.15.4: the window background stays inside the window (2026-12-22)
 
 - **Fixed:** the background of the Wisp window, the Target List and the Inspector no longer sticks out above the title
