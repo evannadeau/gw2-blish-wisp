@@ -2,6 +2,12 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.19.0: an animated wisp (2026-12-22)
+
+- **Changed:** the wisp is redrawn, sharper and animated, in 3D and 2D: a bright orb with blue flames licking upward, small
+  wisps drifting off the top, and a light that pulses at uneven moments.
+- **Changed:** the corner icon and the guide icon in the Target List match it.
+
 ## Wisp 0.18.4: the 3D wisp gets left behind, and the main window hides in cutscenes (2026-12-22)
 
 - **Added:** **3D wisp trailing**. When you jump, dash, turn or run off, the 3D wisp gets left behind and takes a moment
