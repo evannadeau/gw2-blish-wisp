@@ -2,6 +2,10 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.19.5: the first prerelease (2026-12-23)
+
+- **Changed:** Wisp's description in Blish is shorter and says what it does for you. The module itself is the same as 0.19.4.
+
 ## Wisp 0.19.4: an animated wisp (2026-12-22)
 
 - **Changed:** the wisp is redrawn, sharper and animated, in 3D and 2D: a bright orb with blue flames licking upward, small
