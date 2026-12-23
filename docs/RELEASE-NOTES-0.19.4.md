@@ -1,0 +1,18 @@
+# Release notes for 0.19.4, the first prerelease (approved 2026-12-23)
+
+Blish posts these in its Discord and on blishhud.com (`PUBLISHING.md`, "What players see in Discord").
+
+Wisp helps you get the most out of the Guild Wars 2 story. It follows your progress, finds the achievements you haven't finished nearby, and guides you to them. This is a prerelease. I've been the only tester so far, so if something's off, please tell me.
+
+- **Story** shows the achievements in each story instance, so you get them the first time through.
+- **Here** lists what you can finish on the map you're on, mastery insights included.
+- **Closest to done** lists the achievements you've nearly finished.
+- **Target List** keeps your picks on screen, with the direction and distance to each.
+- **The wisp:** pick a target, and a small blue wisp floats ahead and leads you to it.
+- **Stuck?** Show the route for just one achievement, then hide it again.
+
+**What you need:** an API key with `account` and `progression`, plus `characters` for the Story tab. Pathing and a marker pack or two are optional, but Wisp's routes come from them. BhudLens and RTAPI are optional too: they hide markers behind hills and buildings, and give you the 3D wisp.
+
+Wisp is built on [Quarry](https://github.com/ArranPell/Quarry) by ArranPell, which grew out of [Achievement Tracker](https://github.com/Denrage/AchievementTrackerModule) by Denrage and Atzie. Thank you!
+
+Questions? Mention Wisp in #help. Bugs and ideas can go on [GitHub](https://github.com/evannadeau/gw2-blish-wisp/issues/new/choose).

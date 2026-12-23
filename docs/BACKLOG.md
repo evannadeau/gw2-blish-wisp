@@ -213,7 +213,7 @@ action per keypress, never a loop. Fold into the Pathing integration discussion.
   a small native C++ addon, and a shared-memory feed from the Blish module (target position, style). Spike only;
   no commitment.
 - **The wisp's swing can lurch in one rare case** (found in the PR 121 review, by simulation): the new target is only a few metres
-  away and the player runs almost exactly over it during the swing. Up to 2.3 m in one frame at a 3 cm miss.
+  away and the player runs almost exactly over it during the swing. Several metres in one frame at worst (3.7 m in the largest sweep).
 - **Mipmaps for the flame's picture** if the wisp shimmers at small sizes: it has none, and a 20% wisp shrinks it a lot.
 - **Target List can stay closed after a very quick map open and close** (found in the PR 120 review, from the source, not seen in
   game). `Module.Update`'s `purposelyHidden` calls `Show()` while the window may still be fading out, which Blish ignores.

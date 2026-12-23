@@ -7,6 +7,7 @@ Wisp is a Blish HUD module for players who are going through the GW2 story and d
 - [Blish HUD](https://blishhud.com/) 1.0.0 or later.
 - An API key with `account` and `progression`, plus `characters` for the Story tab.
 - Optional, but highly recommended: the [Pathing](https://blishhud.com/modules/?module=bh.community.pathing) module and marker packs. Wisp is designed to work with them, and it's pretty boring without.
+- Optional, and recommended: [BhudLens](https://github.com/Obi-Wan-Cantobi/BhudLens). It hides markers behind hills and buildings, so you only see what's really in front of you. It's in Blish's module list, and it needs two game addons, Nexus and gw2-good-render. Add RTAPI too, so markers keep up with your camera. With RTAPI you also get the 3D wisp, which floats in the world ahead of you; without it, you get a flat one on your screen.
 
 ## Install
 
