@@ -164,8 +164,8 @@ namespace Wisp.UserInterface.Windows
             Blish_HUD.Settings.SettingCollection moduleSettings,
             IPathingHideService pathingHideService = null)
             : base(
-                // Asset 155985: the panel the Target List and the Inspector use too. Not Pathing's (that is its own
-                // 156006.png, with a clean left edge); PaintBeforeChildren trims this one's rough left edge.
+                // Asset 155985: the panel the Target List and the Inspector use too. Pathing ships its own
+                // trimmed copy of 156006, with a clean left edge; PaintBeforeChildren trims this one's rough left edge.
                 AsyncTexture2D.FromAssetId(155985),
                 WindowChrome.PanelBackgroundRegion,
                 // 0.12.19: content at x 65 (18 px right of the tab sidebar; 0.12.18: 60); right margin unchanged.
