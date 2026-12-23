@@ -1802,7 +1802,7 @@ namespace Wisp.UserInterface.Windows
         }
 
         // The wisp icon shows when the row has something to lead to (a spot, not an area; unlocked), or while it
-        // is the active one (so it can always be turned off). Lit blue while active, dim grey otherwise.
+        // is the active one (so it can always be turned off). In colour while active, dimmed otherwise.
         private void SetRowGuide(int achievementId, bool guidable)
         {
             if (!this.guideIcons.TryGetValue(achievementId, out var icon))
