@@ -28,7 +28,7 @@ or later, plus one of the wisp in game.
 
 Marker packs are great, but with everything switched on, there's a lot on your map. **Hide all** clears it in one click, and your packs stay loaded, so Wisp can still show you one route when you're stuck. **Hide story items** hides only the story markers, and **Restore** puts back what you had on.
 
-## What you need (approved 2026-12-22, except the last sentence)
+## What you need (approved 2026-12-23)
 
 - **Blish HUD** 1.0.0 or later.
 - **An API key** with `account` and `progression`. Add `characters` for the Story tab.
