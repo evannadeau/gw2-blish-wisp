@@ -1,7 +1,7 @@
 # Profile page
 
 The text for Wisp's page on SSRD (`PUBLISHING.md`, first-time setup), approved 2026-12-23. The pictures load from `main`,
-so they show only after this file's pull request is merged.
+so a new or changed one shows only once it's merged.
 
 ## Module Summary
 
