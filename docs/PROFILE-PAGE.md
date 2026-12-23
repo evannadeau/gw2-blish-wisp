@@ -32,6 +32,8 @@ So I built Wisp. It gives you hints as you go, for what's nearby and where you a
 
 ![The Story tab, with the achievements in each story instance](https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp/main/docs/images/story.jpg)
 
+![One story instance's achievements, sent to the Target List](https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp/main/docs/images/story-targets.jpg)
+
 ![The Here tab, with what you can finish on this map](https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp/main/docs/images/here.jpg)
 
 ![The Closest to done tab, with nearly finished achievements](https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp/main/docs/images/closest-to-done.jpg)
