@@ -211,7 +211,7 @@ sat here duplicated the Core Tyria entry above and the marker-pack idea, and wer
 
 Today a route is every pack's categories for that achievement, so the same path can show two or three times (725 of 1,750
 achievements are in more than one of the operator's packs). The player sets an order, and Wisp shows the first pack that covers
-the achievement. Look at it together with **Routes show** (0.20.0): the first pack may only have points, and another the paths.
+the achievement. Look at it together with the points and paths switches (0.20.1): the first pack may only have points, and another the paths.
 
 ### Waypoint link for a target (added 2026-12-17)
 

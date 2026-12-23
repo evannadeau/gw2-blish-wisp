@@ -71,16 +71,20 @@ migrating loses Hunt mode; acceptable.
   the route stays on and untracking reverts it. In Off mode, tracking doesn't touch the reveal; since
   0.19.10, untracking hides it.
 
-## Points, paths or both (0.20.0)
+## Points and paths, one switch each (0.20.1)
 
-Decided by the operator on 2026-12-23: a setting for every route (**Routes show**) and two ticks in the Inspector for one
-achievement. `RoutePartsService` owns it.
+Decided by the operator on 2026-12-23, after trying 0.20.0 (one setting for every route, plus two ticks in the Inspector): a route
+has two switches, so you can start with the points and turn on the path if you get stuck. They're icons on the cards, and words in
+the Inspector and the Target List's menu. This replaces the reveal badge and button under Reveal UX. `RoutePartsService` owns it.
 
+- **On and off:** the first switch on shows the route, the last one off hides it.
+- **Tracked mode:** tracking starts from **Tracked routes show** (points, paths or both). The switches still work, and with both off
+  the route stays Wisp's with nothing drawn. Untracking forgets the choice.
 - **Why not categories:** of the operator's 565 routes with both kinds, only 76 keep them fully apart. Pathing gives every marker
   and trail its own switches (in the world, on the map, on the minimap), so Wisp sets those and puts them back.
 - **When:** Pathing builds new markers and trails on every map change and reload, so Wisp looks ten times a second, and only while a
   shown route leaves a part out.
-- **One kind only:** the route always shows whole. That goes by the whole route, not by map, so "Points only" can leave a map empty.
+- **One kind only:** one switch. That goes by the whole route; the tooltip says when it has none on this map (54 of the 565).
 - **Shared categories:** they draw what either shown route wants.
 - **Limits:** a hidden point can still show its interact prompt. Pathing's list still shows the category as on. Pathing's "Always"
   map settings win over the switches.
@@ -131,7 +135,7 @@ The five open questions, decided by the operator on 2026-12-21 (Discord DM, "Yes
 2. A reveal **survives a map change** and stays until you hide it (or finish the achievement, or switch to Leave
    alone; since 0.19.10 also when you untrack it, operator 2026-12-23). This replaces "changing maps hides every reveal" under Reveal UX.
 3. The badge reads **"Showing"** while a route is revealed. Since 0.15.1 it reads **"Tracked"** when the route
-   is on because the achievement is tracked (Tracked mode).
+   is on because the achievement is tracked (Tracked mode). Since 0.20.1 the two switches replace the badge.
 4. Switching to **Leave alone reverts** what Wisp turned on.
 5. Switching **Tracked to Off hides tracked routes right away**. Reveals stay.
 

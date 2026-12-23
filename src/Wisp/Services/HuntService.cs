@@ -137,7 +137,7 @@ namespace Wisp.Services
         private bool IsOnInPathing(string categoryNamespace)
             => WalkAncestors(categoryNamespace).All(ns => this.pathingBridge.TryGetRawInactive(ns, out var inactive) && !inactive);
 
-        private bool IsTrackedRoute(int achievementId)
+        public bool IsTrackedRoute(int achievementId)
             => this.mode() == PackItemsMode.Tracked && this.achievementTrackerService.IsBeingTracked(achievementId);
 
         public bool IsRevealed(int achievementId)

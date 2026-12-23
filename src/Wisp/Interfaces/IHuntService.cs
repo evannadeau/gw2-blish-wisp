@@ -52,6 +52,9 @@ namespace Wisp.Interfaces
         // alone isn't enough: Pathing may have been away, or the player turned the route off there.
         bool IsShownByTracking(int achievementId);
 
+        // Pack items is Tracked and it's tracked, whether or not its route is on right now.
+        bool IsTrackedRoute(int achievementId);
+
         // Whether achievementId's route can actually be shown in Pathing. packName is the display name of
         // the pack(s) the route comes from, set when the status is PackNotLoaded.
         RouteStatus GetRouteStatus(int achievementId, out string packName);

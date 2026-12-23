@@ -7,16 +7,19 @@ using Wisp.Models.Markers;
 
 namespace Wisp.Services
 {
-    // 0.20.0: draws only the points or only the paths of a shown route. Packs often keep both in one category, and Pathing
+    // 0.20.1: draws only the points or only the paths of a shown route. Packs often keep both in one category, and Pathing
     // switches whole categories, so this hides single markers and trails instead (IPathable). HuntService still turns the
     // categories on and off. Pathing builds new markers and trails for every map and every reload, so Update looks for them.
     // Blish-free, so the test project can link it. Update and RestoreAll run on the main thread.
     public class RoutePartsService : IRoutePartsService
     {
+        // Not a name in the enum: the settings page would offer it.
+        private const RouteParts Nothing = 0;
+
         private readonly IPathingBridge pathingBridge;
         private readonly IHuntService huntService;
         private readonly IMarkerPackIndexService markerPackIndexService;
-        private readonly Func<RouteParts> defaultParts;
+        private readonly Func<RouteParts> trackedParts;
 
         // Written on the main thread, read by a save on another.
         private readonly object choicesLock = new object();
@@ -29,12 +32,15 @@ namespace Wisp.Services
         private PathableSnapshot lastSnapshot;
         private string lastWanted;
 
-        public RoutePartsService(IPathingBridge pathingBridge, IHuntService huntService, IMarkerPackIndexService markerPackIndexService, Func<RouteParts> defaultParts)
+        public RoutePartsService(IPathingBridge pathingBridge, IHuntService huntService, IMarkerPackIndexService markerPackIndexService, IAchievementTrackerService achievementTrackerService, Func<RouteParts> trackedParts)
         {
             this.pathingBridge = pathingBridge;
             this.huntService = huntService;
             this.markerPackIndexService = markerPackIndexService;
-            this.defaultParts = defaultParts;
+            this.trackedParts = trackedParts;
+
+            // Tracking it again starts from the setting.
+            achievementTrackerService.AchievementUntracked += id => this.Choose(id, null);
         }
 
         public event Action Changed;
@@ -64,7 +70,57 @@ namespace Wisp.Services
             }
         }
 
-        public RouteParts Get(int achievementId)
+        public RouteParts Kinds(int achievementId, int? mapId = null)
+        {
+            var categories = this.CategoriesOf(achievementId);
+
+            if (categories == null)
+            {
+                return Nothing;
+            }
+
+            return mapId == null
+                ? categories.Kinds
+                : KindsOf(categories.Route.Objectives.Where(o => o.MapId == mapId && !string.IsNullOrEmpty(o.Namespace)));
+        }
+
+        public RouteParts Lit(int achievementId)
+            => (this.huntService.IsRevealed(achievementId) && this.huntService.CanPeek) || this.huntService.IsShownByTracking(achievementId)
+                ? this.Wanted(achievementId) & this.Kinds(achievementId)
+                : Nothing;
+
+        public void Toggle(int achievementId, RouteParts part)
+        {
+            var kinds = this.Kinds(achievementId);
+            part &= kinds;
+
+            if (part == Nothing || !this.huntService.CanPeek)
+            {
+                return;
+            }
+
+            var wanted = this.Lit(achievementId) ^ part;
+
+            if (wanted == Nothing && this.huntService.IsRevealed(achievementId))
+            {
+                this.huntService.Hide(achievementId);
+                this.Choose(achievementId, null);
+            }
+            else
+            {
+                // All a route has counts as both, so it stays whole if a pack update adds the other kind.
+                this.Choose(achievementId, wanted == kinds ? RouteParts.PointsAndPaths : wanted);
+
+                // Nothing to do for a route that's already on.
+                this.huntService.Peek(achievementId);
+            }
+
+            // Now, not at the next look: the part that's off mustn't show first.
+            this.Update();
+        }
+
+        // The achievement's own choice; else a tracked route starts from the setting, and any other shows whole.
+        private RouteParts Wanted(int achievementId)
         {
             lock (this.choicesLock)
             {
@@ -74,44 +130,50 @@ namespace Wisp.Services
                 }
             }
 
-            return this.Default();
-        }
-
-        public void Set(int achievementId, RouteParts parts)
-        {
-            if (!IsValid(parts) || parts == this.Get(achievementId))
+            if (!this.huntService.IsTrackedRoute(achievementId))
             {
-                return;
+                return RouteParts.PointsAndPaths;
             }
 
+            var tracked = this.trackedParts();
+            return IsValid(tracked) && tracked != Nothing ? tracked : RouteParts.PointsAndPaths;
+        }
+
+        private void Choose(int achievementId, RouteParts? parts)
+        {
             lock (this.choicesLock)
             {
-                if (parts == this.Default())
+                var had = this.choices.TryGetValue(achievementId, out var old);
+
+                if (parts == null ? !had : had && old == parts)
+                {
+                    return;
+                }
+
+                if (parts == null)
                 {
                     _ = this.choices.Remove(achievementId);
                 }
                 else
                 {
-                    this.choices[achievementId] = parts;
+                    this.choices[achievementId] = parts.Value;
                 }
             }
 
             this.Changed?.Invoke();
         }
 
-        public bool HasBoth(int achievementId) => this.CategoriesOf(achievementId)?.HasBoth ?? false;
-
-        // Called several times a second. Does nothing past the first check while every shown route shows both.
+        // Called several times a second. Does nothing past the first check while every shown route shows all it has.
         public void Update()
         {
             var wanted = this.huntService.ShownRoutes
                 .Select(id => (Id: id, Route: this.CategoriesOf(id)))
                 .Where(r => r.Route != null)
-                .Select(r => (r.Id, r.Route, Parts: r.Route.HasBoth ? this.Get(r.Id) : RouteParts.PointsAndPaths))
+                .Select(r => (r.Id, r.Route, Parts: this.Wanted(r.Id)))
                 .OrderBy(r => r.Id)
                 .ToList();
 
-            if (wanted.All(r => r.Parts == RouteParts.PointsAndPaths))
+            if (wanted.All(r => (r.Route.Kinds & ~r.Parts) == Nothing))
             {
                 this.RestoreAll();
                 return;
@@ -182,13 +244,10 @@ namespace Wisp.Services
             this.lastWanted = null;
         }
 
-        private RouteParts Default()
-        {
-            var parts = this.defaultParts();
-            return IsValid(parts) ? parts : RouteParts.PointsAndPaths;
-        }
+        private static bool IsValid(RouteParts parts) => parts >= Nothing && parts <= RouteParts.PointsAndPaths;
 
-        private static bool IsValid(RouteParts parts) => parts >= RouteParts.PointsOnly && parts <= RouteParts.PointsAndPaths;
+        private static RouteParts KindsOf(IEnumerable<AchievementObjective> objectives)
+            => objectives.Aggregate(Nothing, (kinds, o) => kinds | (o.IsTrail ? RouteParts.PathsOnly : RouteParts.PointsOnly));
 
         // Read once per route; a rebuilt pack index hands out new route objects.
         private RouteCategories CategoriesOf(int achievementId)
@@ -214,14 +273,14 @@ namespace Wisp.Services
                 var objectives = route.Objectives.Where(o => !string.IsNullOrEmpty(o.Namespace)).ToList();
                 this.Route = route;
                 this.Namespaces = objectives.Select(o => o.Namespace).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-                this.HasBoth = objectives.Any(o => o.IsTrail) && objectives.Any(o => !o.IsTrail);
+                this.Kinds = KindsOf(objectives);
             }
 
             public AchievementRoute Route { get; }
 
             public IReadOnlyList<string> Namespaces { get; }
 
-            public bool HasBoth { get; }
+            public RouteParts Kinds { get; }
         }
     }
 }

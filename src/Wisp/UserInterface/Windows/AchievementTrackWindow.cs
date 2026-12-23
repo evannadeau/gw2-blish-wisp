@@ -165,6 +165,9 @@ namespace Wisp.UserInterface.Windows
 
         // 0.13.0: set by the module after construction; the window menu's No Spoilers items read it on open and click.
         public IPathingHideService PathingHideService { get; set; }
+
+        // 0.20.1: set right after construction, like PathingHideService.
+        public IRoutePartsService RoutePartsService { get; set; }
         private Point windowSize;
         private EventHandler<Blish_HUD.Input.MouseEventArgs> currentNearestWaypointHandler;
 
@@ -1116,39 +1119,30 @@ namespace Wisp.UserInterface.Windows
                 }
             };
 
-            // 0.12.25: one item that shows or hides the route. The menu is built once per row, and the mode and Pathing
-            // can change after that, so the item is always there and its text and action are read when the menu opens
-            // and again on click.
-            if (this.nearestObjectiveService.HasAnyObjectives(achievementId))
+            // 0.20.1: one item for the route's points and one for its paths. The menu is built once per row, and the route, the
+            // mode and Pathing can change after that, so the items are always there and are read when the menu opens.
+            if (this.nearestObjectiveService.HasAnyObjectives(achievementId) && this.RoutePartsService != null)
             {
-                var reveal = menu.AddMenuItem("Show route in Pathing");
-
-                void RefreshReveal()
+                foreach (var part in new[] { RouteParts.PointsOnly, RouteParts.PathsOnly })
                 {
-                    var revealed = this.huntService.IsRevealed(achievementId) && this.huntService.CanPeek;
-                    var canReveal = this.huntService.CanReveal(achievementId);
-                    reveal.Text = revealed ? "Hide route in Pathing" : "Show route in Pathing";
-                    reveal.Enabled = revealed || canReveal;
-                    reveal.BasicTooltipText = revealed || canReveal
-                        ? null
-                        : this.huntService.CanPeek
-                            ? "Pack items is set to Tracked, so this route is already shown while it's tracked."
-                            : "Needs the Pathing module, and Pack items set to Off or Tracked.";
+                    var name = part == RouteParts.PointsOnly ? "points" : "paths";
+                    var item = menu.AddMenuItem($"Show {name} in Pathing");
+
+                    void Refresh()
+                    {
+                        var has = (this.RoutePartsService.Kinds(achievementId) & part) != 0;
+                        var lit = (this.RoutePartsService.Lit(achievementId) & part) != 0;
+                        item.Text = lit ? $"Hide {name} in Pathing" : $"Show {name} in Pathing";
+                        item.Enabled = has && this.huntService.CanPeek;
+                        item.BasicTooltipText = !has
+                            ? $"Your marker packs have no {name} for this."
+                            : this.huntService.CanPeek ? null : "Needs the Pathing module, and Pack items set to Off or Tracked.";
+                    }
+
+                    Refresh();
+                    menu.Shown += (s, e) => Refresh();
+                    item.Click += (s, e) => this.RoutePartsService.Toggle(achievementId, part);
                 }
-
-                RefreshReveal();
-                menu.Shown += (s, e) => RefreshReveal();
-                reveal.Click += (s, e) =>
-                {
-                    if (this.huntService.IsRevealed(achievementId) && this.huntService.CanPeek)
-                    {
-                        this.huntService.Hide(achievementId);
-                    }
-                    else if (this.huntService.CanReveal(achievementId))
-                    {
-                        this.huntService.Peek(achievementId);
-                    }
-                };
             }
 
             return menu;

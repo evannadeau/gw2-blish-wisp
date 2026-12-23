@@ -2,12 +2,17 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
-## Wisp 0.20.0: choose points, paths or both (unreleased)
+## Wisp 0.20.1: points and paths, one switch each (unreleased)
 
-- **Added:** **Routes show**, on the Settings tab: a shown route's points, its paths, or both. Points show you the spots, paths walk
-  you there. Both is the default, as before.
-- **Added:** **Points** and **Paths** in the Inspector, to choose for one achievement.
-- It works even when a pack keeps points and paths in one category. A route that only has one kind always shows.
+- **Added:** cards have two switches for a route: a pin for its **points** and a dotted trail for its **paths**. Start with the
+  points, and turn on the path if you get stuck. They're dim when off and lit when on. A route with one kind has one switch.
+- **Changed:** the switches replace the words "Route", "Guided", "Showing" and "Tracked" on the card. Hover to read what the route
+  can tell you. The words stay when the route can't be switched, such as when its pack isn't loaded.
+- **Changed:** the Inspector and the Target List's right-click menu have the same two, in place of **Show route in Pathing**.
+- **Added:** **Tracked routes show**, under **Pack items**: whether tracking turns on a route's points, its paths or both. Both is
+  the default.
+- **Changed:** with Pack items set to Tracked, you can now turn off the route of one tracked achievement.
+- It works even when a pack keeps points and paths in one category.
 
 ## Wisp 0.19.10: the first prerelease, with better defaults (2026-12-23)
 

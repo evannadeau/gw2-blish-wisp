@@ -14,8 +14,8 @@ using System.Linq;
 namespace Wisp.UserInterface.Controls
 {
     // Phase 40. Replaces AchievementListItem/AchievementButton (a View over a DetailsButton) with one
-    // Control that paints itself -- UI-DESIGN.md §3, direction B. Owns at most three children (the hide
-    // glyph, the guidance badge, the eye); everything else (icon, title, place row, numerals, pips) is
+    // Control that paints itself -- UI-DESIGN.md §3, direction B. Owns at most five children (the hide
+    // glyph, the guidance badge, the route's two switches, the eye); everything else (icon, title, place row, numerals, pips) is
     // drawn directly so the card can choose its own height instead of working around DetailsButton's
     // fixed 35px bottom band.
     public class AchievementCard : Container
@@ -25,6 +25,7 @@ namespace Wisp.UserInterface.Controls
         private const int TierEdgeHeight = 2;
         private const int HideGlyphSize = 16;
         private const int EyeSize = 22;
+        private const int RoutePartGap = 4;
         private const int PipHeight = 4;
         private const int PipGap = 2;
         private const int MaxDiscretePips = 40;
@@ -33,6 +34,8 @@ namespace Wisp.UserInterface.Controls
         private readonly IAchievementService achievementService;
         private readonly ITextureService textureService;
         private readonly IHuntService huntService;
+        private readonly IRoutePartsService routeParts;
+        private readonly ICurrentMapService currentMapService;
         private readonly AchievementTableEntry achievement;
         private readonly GuidanceInfo guidance;
         private readonly IHereCardActions hereCardActions;
@@ -52,12 +55,16 @@ namespace Wisp.UserInterface.Controls
         private bool disposedCard;
         private Label hideLabel;
         private Label badgeLabel;
+
+        // 0.20.1: take the badge's place while the route can be switched. Null on a card without a pack route.
+        private RoutePartButton pointsButton;
+        private RoutePartButton pathsButton;
         private ContextMenuStrip hereMenu;
         private bool hovering;
 
         // 0.15.1: re-reads the route badge; null on a card without one. shownState is what it last showed.
         private Action refreshBadge;
-        private (bool Revealed, bool Tracked) shownState;
+        private (RouteParts Lit, bool CanPeek) shownState;
 
         public AchievementCard(
             AchievementTableEntry achievement,
@@ -65,6 +72,7 @@ namespace Wisp.UserInterface.Controls
             IAchievementService achievementService,
             ITextureService textureService,
             IHuntService huntService,
+            IRoutePartsService routeParts,
             INearestObjectiveService nearestObjectiveService,
             ICurrentMapService currentMapService,
             IObjectiveHintService objectiveHintService,
@@ -79,6 +87,8 @@ namespace Wisp.UserInterface.Controls
             this.achievementService = achievementService;
             this.textureService = textureService;
             this.huntService = huntService;
+            this.routeParts = routeParts;
+            this.currentMapService = currentMapService;
             this.guidance = guidance ?? GuidanceInfo.None;
             this.hereCardActions = hereCardActions;
             this.rank = rank;
@@ -153,6 +163,7 @@ namespace Wisp.UserInterface.Controls
             this.achievementTrackerService.AchievementTracked += this.Tracker_AchievementTracked;
             this.achievementTrackerService.AchievementUntracked += this.Tracker_AchievementUntracked;
             this.huntService.RevealsChanged += this.QueueBadgeSync;
+            this.routeParts.Changed += this.QueueBadgeSync;
 
             this.BuildChildren();
 
@@ -211,8 +222,6 @@ namespace Wisp.UserInterface.Controls
             None,
             ShowPackHint,
             ShowPathingHint,
-            Peek,
-            Hide,
         }
 
         private void BuildChildren()
@@ -246,7 +255,7 @@ namespace Wisp.UserInterface.Controls
                     string name = null;
                     var status = packBackedCard ? this.huntService.GetRouteStatus(this.achievement.Id, out name) : RouteStatus.Ready;
                     shownPackName = name;
-                    var shownByTracking = false;
+                    var kinds = packBackedCard && status == RouteStatus.Ready && this.huntService.CanPeek ? this.routeParts.Kinds(this.achievement.Id) : 0;
 
                     if (status == RouteStatus.PackNotLoaded)
                     {
@@ -258,39 +267,27 @@ namespace Wisp.UserInterface.Controls
                         badgeAction = BadgeAction.ShowPathingHint;
                         this.badgeLabel.BasicTooltipText = baseDescription + "\n\nPathing isn't available, so routes can't be shown in the world.\n\nClick for details.";
                     }
-                    else if (packBackedCard && this.huntService.IsRevealed(this.achievement.Id) && this.huntService.CanPeek)
-                    {
-                        badgeAction = BadgeAction.Hide;
-                        this.badgeLabel.BasicTooltipText = baseDescription + "\n\nShowing this route in Pathing. Click to hide.";
-                    }
-                    else if (packBackedCard && this.huntService.IsShownByTracking(this.achievement.Id))
-                    {
-                        shownByTracking = true;
-                        badgeAction = BadgeAction.None;
-                        this.badgeLabel.BasicTooltipText = baseDescription + "\n\nShowing this route in Pathing because you're tracking it.";
-                    }
-                    else if (packBackedCard && this.huntService.CanReveal(this.achievement.Id))
-                    {
-                        badgeAction = BadgeAction.Peek;
-                        this.badgeLabel.BasicTooltipText = baseDescription + "\n\nClick to show this route in Pathing.";
-                    }
                     else
                     {
                         badgeAction = BadgeAction.None;
                         this.badgeLabel.BasicTooltipText = baseDescription;
                     }
 
-                    // 0.12.25: a revealed route reads "Showing" in its own color until it's hidden. 0.15.1: one that's on
-                    // because it's tracked (Pack items Tracked) reads "Tracked" in the same color.
-                    var showing = badgeAction == BadgeAction.Hide;
-                    this.badgeLabel.Text = showing ? "Showing" : shownByTracking ? "Tracked" : this.guidance.Label;
-                    UiStyle.ApplyShadow(this.badgeLabel, showing || shownByTracking ? UiStyle.RouteShowing : this.guidance.Color);
+                    // 0.20.1: a route that can be switched shows its switches instead of the word; the word's meaning is in
+                    // their tooltips.
                     this.shownState = this.ReadShownState();
+                    var here = kinds == 0 ? 0 : this.routeParts.Kinds(this.achievement.Id, this.currentMapService.MapId);
+                    this.badgeLabel.Visible = kinds == 0;
+                    this.SyncRoutePartButton(this.pointsButton, RouteParts.PointsOnly, kinds, here, this.shownState.Lit, baseDescription);
+                    this.SyncRoutePartButton(this.pathsButton, RouteParts.PathsOnly, kinds, here, this.shownState.Lit, baseDescription);
+                    this.PlaceBadge();
                 }
 
                 if (packBacked)
                 {
                     this.refreshBadge = RefreshBadge;
+                    this.pointsButton = this.BuildRoutePartButton("route_points.png", RouteParts.PointsOnly, RefreshBadge);
+                    this.pathsButton = this.BuildRoutePartButton("route_paths.png", RouteParts.PathsOnly, RefreshBadge);
                 }
 
                 RefreshBadge();
@@ -306,16 +303,6 @@ namespace Wisp.UserInterface.Controls
                     else if (badgeAction == BadgeAction.ShowPathingHint)
                     {
                         Windows.PackHintWindow.ShowPathingUnavailable(this.textureService);
-                    }
-                    else if (badgeAction == BadgeAction.Peek)
-                    {
-                        this.huntService.Peek(this.achievement.Id);
-                        RefreshBadge();
-                    }
-                    else if (badgeAction == BadgeAction.Hide)
-                    {
-                        this.huntService.Hide(this.achievement.Id);
-                        RefreshBadge();
                     }
                 };
             }
@@ -351,6 +338,39 @@ namespace Wisp.UserInterface.Controls
                 // could leave it out of step. Re-read the real state once both have run.
                 this.eye.Click += (s, e) => this.QueueEyeSync();
             }
+        }
+
+        private RoutePartButton BuildRoutePartButton(string iconFile, RouteParts part, Action refresh)
+        {
+            var button = new RoutePartButton(this.textureService.GetRefTexture(iconFile), this.guidance.Color)
+            {
+                Parent = this,
+                Visible = false,
+            };
+
+            button.MouseEntered += (s, e) => refresh();
+            button.Click += (s, e) =>
+            {
+                this.routeParts.Toggle(this.achievement.Id, part);
+                refresh();
+            };
+
+            return button;
+        }
+
+        private void SyncRoutePartButton(RoutePartButton button, RouteParts part, RouteParts kinds, RouteParts here, RouteParts lit, string description)
+        {
+            if (button == null)
+            {
+                return;
+            }
+
+            button.Visible = (kinds & part) != 0;
+            button.Lit = (lit & part) != 0;
+
+            var name = part == RouteParts.PointsOnly ? "points" : "paths";
+            var state = button.Lit ? $"This route's {name} are on in Pathing. Click to hide them." : $"Click to show this route's {name} in Pathing.";
+            button.BasicTooltipText = state + ((here & part) == 0 ? $"\nIt has no {name} on this map." : string.Empty) + "\n\n" + description;
         }
 
         private void BuildHereCardActions()
@@ -419,11 +439,34 @@ namespace Wisp.UserInterface.Controls
                 this.eye.Location = new Point(width - Pad - EyeSize, this.Height - Pad - EyeSize);
             }
 
+            this.PlaceBadge();
+        }
+
+        private void PlaceBadge()
+        {
+            var right = this.Width - Pad - (this.eye != null ? EyeSize + 4 : 0);
+
             if (this.badgeLabel != null)
             {
-                var eyeReserve = this.eye != null ? EyeSize + 4 : 0;
-                this.badgeLabel.Location = new Point(width - Pad - eyeReserve - this.badgeLabel.Width, this.Height - Pad - 18);
+                this.badgeLabel.Location = new Point(right - this.badgeLabel.Width, this.Height - Pad - 18);
             }
+
+            foreach (var button in new[] { this.pathsButton, this.pointsButton })
+            {
+                if (button != null && button.Visible)
+                {
+                    right -= RoutePartButton.ButtonSize;
+                    button.Location = new Point(right, this.Height - Pad - RoutePartButton.ButtonSize);
+                    right -= RoutePartGap;
+                }
+            }
+        }
+
+        // What the badge or the switches take from the pips.
+        private int BadgeWidth()
+        {
+            var buttons = (this.pointsButton?.Visible == true ? 1 : 0) + (this.pathsButton?.Visible == true ? 1 : 0);
+            return buttons > 0 ? buttons * (RoutePartButton.ButtonSize + RoutePartGap) : this.badgeLabel?.Width ?? 0;
         }
 
         private void Tracker_AchievementTracked(int achievementId)
@@ -468,8 +511,8 @@ namespace Wisp.UserInterface.Controls
             }
         }
 
-        private (bool Revealed, bool Tracked) ReadShownState()
-            => (this.huntService.IsRevealed(this.achievement.Id) && this.huntService.CanPeek, this.huntService.IsShownByTracking(this.achievement.Id));
+        private (RouteParts Lit, bool CanPeek) ReadShownState()
+            => (this.routeParts.Lit(this.achievement.Id), this.huntService.CanPeek);
 
         private void SyncEye()
         {
@@ -485,8 +528,8 @@ namespace Wisp.UserInterface.Controls
 
         private void AchievementCard_Click(object sender, Blish_HUD.Input.MouseEventArgs e)
         {
-            // The route badge has its own action; a click on it must not also track/untrack the card.
-            if (this.badgeLabel != null && this.badgeLabel.MouseOver)
+            // The route badge and switches have their own action; a click on one must not also track/untrack the card.
+            if (this.badgeLabel?.MouseOver == true || this.pointsButton?.MouseOver == true || this.pathsButton?.MouseOver == true)
             {
                 return;
             }
@@ -583,7 +626,7 @@ namespace Wisp.UserInterface.Controls
                 if (this.progress.Text != null && this.progress.Max > 0)
                 {
                     var numeralWidth = (int)UiStyle.NumeralFont.MeasureString(numeralText).Width + 10;
-                    var badgeReserve = this.badgeLabel != null ? this.badgeLabel.Width + 6 : 0;
+                    var badgeReserve = this.badgeLabel != null ? this.BadgeWidth() + 6 : 0;
                     var eyeReserve = this.eye != null ? EyeSize + 6 : 0;
                     var pipsX = textX + numeralWidth;
                     var pipsWidth = bounds.Width - pipsX - badgeReserve - eyeReserve - Pad;
@@ -663,6 +706,7 @@ namespace Wisp.UserInterface.Controls
             this.achievementTrackerService.AchievementTracked -= this.Tracker_AchievementTracked;
             this.achievementTrackerService.AchievementUntracked -= this.Tracker_AchievementUntracked;
             this.huntService.RevealsChanged -= this.QueueBadgeSync;
+            this.routeParts.Changed -= this.QueueBadgeSync;
 
             this.hereMenu?.Dispose();
             this.hereMenu = null;

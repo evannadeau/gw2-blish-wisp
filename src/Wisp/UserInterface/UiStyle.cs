@@ -77,7 +77,7 @@ namespace Wisp.UserInterface
         // the tab, so the row stands apart from white/grey story rows and the gold of other tabs.
         public static readonly Color InEffect = new Color(90, 215, 235);
 
-        // 0.12.25: a Here card's badge while its route is revealed in Pathing ("Showing"). The same bright cyan as
+        // 0.20.1: a card's points or paths switch while it's on. The same bright cyan as
         // InEffect, which none of the guidance tier colors use.
         public static readonly Color RouteShowing = InEffect;
 

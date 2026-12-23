@@ -147,9 +147,9 @@ namespace Wisp
             // and migrated to PackItems here. Hunt mode on becomes Tracked; off leaves PackItems at Off.
             this.huntMode = settings.DefineSetting("HuntMode", false, () => "Hunt mode (old)", () => "Replaced by Pack items.");
 
-            this.packItems = settings.DefineSetting("PackItems", PackItemsMode.Off, () => "Pack items", () => "Off: you show or hide one route at a time (click a badge or Show route in Pathing). Dropping a tracked achievement hides its route.\nTracked: tracking an achievement shows its routes; dropping it hides them.\nLeave alone: Wisp never touches Pathing.\nNeeds the Pathing module.");
+            this.packItems = settings.DefineSetting("PackItems", PackItemsMode.Off, () => "Pack items", () => "Off: you switch on a route's points or paths yourself, on its card or in the Inspector. Dropping a tracked achievement hides its route.\nTracked: tracking an achievement shows its routes; dropping it hides them.\nLeave alone: Wisp never touches Pathing.\nNeeds the Pathing module.");
 
-            this.routeParts = settings.DefineSetting("RouteParts", Wisp.Models.RouteParts.PointsAndPaths, () => "Routes show", () => "How much help a shown route gives you: its points, its paths or both. You can choose for one achievement in the Inspector. A route that only has points or only has paths always shows.");
+            this.routeParts = settings.DefineSetting("RouteParts", Wisp.Models.RouteParts.PointsAndPaths, () => "Tracked routes show", () => "What tracking turns on: a route's points, its paths or both. Only used when Pack items is Tracked. You can still switch the points and paths of one achievement on its card or in the Inspector.");
 
             var migrated = PackItemsMigration.Migrate(this.huntMode.Value, this.packItems.Value);
             if (migrated.Mode != this.packItems.Value)
@@ -375,6 +375,7 @@ namespace Wisp
                     Parent = GameService.Graphics.SpriteScreen,
                 };
 
+                this.window.RoutePartsService = this.dependencyInjectionContainer.RoutePartsService;
                 this.window.PathingHideService = this.dependencyInjectionContainer.PathingHideService;
                 this.window.OpenAll = () => { this.OpenOverview(); this.overviewWindow?.ShowAchievementsTab(); };
                 this.window.OpenNearby = () => { this.OpenOverview(); this.overviewWindow?.ShowHereTab(); };

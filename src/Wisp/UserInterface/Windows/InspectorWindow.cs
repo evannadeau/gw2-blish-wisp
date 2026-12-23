@@ -64,6 +64,7 @@ namespace Wisp.UserInterface.Windows
         private readonly IObjectiveHintService objectiveHintService;
         private readonly ITextureService textureService;
         private readonly IRoutePartsService routeParts;
+        private Action syncRouteParts;
         // The child list's eyes, set from the tracker's events only.
         private readonly Dictionary<int, Image> childEyes = new Dictionary<int, Image>();
 
@@ -153,6 +154,8 @@ namespace Wisp.UserInterface.Windows
             this.wikiSubpageDataService = wikiSubpageDataService;
             this.bitAlignmentService = bitAlignmentService;
             this.huntService = huntService;
+            this.huntService.RevealsChanged += this.QueueRoutePartsSync;
+            this.routeParts.Changed += this.QueueRoutePartsSync;
             this.nearestObjectiveService = nearestObjectiveService;
             this.dismissedPinService = dismissedPinService;
             this.currentMapService = currentMapService;
@@ -706,6 +709,9 @@ namespace Wisp.UserInterface.Windows
 
         protected override void DisposeControl()
         {
+            this.syncRouteParts = null;
+            this.huntService.RevealsChanged -= this.QueueRoutePartsSync;
+            this.routeParts.Changed -= this.QueueRoutePartsSync;
             this.disposed = true;
             this.placement?.Stop();
 
@@ -1610,54 +1616,35 @@ namespace Wisp.UserInterface.Windows
             checkbox.CheckedChanged += (s, e) => this.ToggleAndRefresh(rowIndex);
         }
 
-        private void SyncPeekButton(StandardButton peekButton)
-            => peekButton.Text = this.huntService.IsRevealed(this.achievement.Id) ? "Hide route in Pathing" : "Show route in Pathing";
-
-        // Points and Paths, one tick each. Unticking the last one hides the route; the tick comes back, so the next show
-        // has something to show.
-        private void BuildRouteParts(Container parent, StandardButton peekButton)
+        // 0.20.1: one button for the route's points and one for its paths, for whichever it has.
+        private void BuildRoutePartButtons(Container parent)
         {
             var achievementId = this.achievement.Id;
-            var parts = this.routeParts.Get(achievementId);
+            var kinds = this.routeParts.Kinds(achievementId);
+            var here = this.routeParts.Kinds(achievementId, this.currentMapService.MapId);
 
-            var points = new Checkbox
+            foreach (var part in new[] { RouteParts.PointsOnly, RouteParts.PathsOnly }.Where(p => (kinds & p) != 0))
             {
-                Parent = parent,
-                Text = "Points",
-                Checked = (parts & RouteParts.PointsOnly) != 0,
-                BasicTooltipText = "Show this route's points in Pathing. Only for this achievement; the Settings tab has the choice for the others.",
-            };
-
-            var paths = new Checkbox
-            {
-                Parent = parent,
-                Text = "Paths",
-                Checked = (parts & RouteParts.PathsOnly) != 0,
-                BasicTooltipText = "Show this route's paths in Pathing. Only for this achievement; the Settings tab has the choice for the others.",
-            };
-
-            void Apply(Checkbox changed)
-            {
-                var wanted = (points.Checked ? RouteParts.PointsOnly : 0) | (paths.Checked ? RouteParts.PathsOnly : 0);
-
-                if (wanted != 0)
+                var name = part == RouteParts.PointsOnly ? "points" : "paths";
+                var button = new StandardButton
                 {
-                    this.routeParts.Set(achievementId, wanted);
-                    return;
-                }
+                    Parent = parent,
+                    Width = 95,
+                    Height = 26,
+                    BasicTooltipText = $"Shows or hides this route's {name} in Pathing." + ((here & part) == 0 ? $"\nIt has no {name} on this map." : string.Empty),
+                };
 
-                this.huntService.Hide(achievementId);
-                changed.Checked = true;
+                void Sync() => button.Text = ((this.routeParts.Lit(achievementId) & part) != 0 ? "Hide " : "Show ") + name;
 
-                if (peekButton != null)
-                {
-                    this.SyncPeekButton(peekButton);
-                }
+                Sync();
+                this.syncRouteParts += Sync;
+                button.Click += (s, e) => this.routeParts.Toggle(achievementId, part);
             }
-
-            points.CheckedChanged += (s, e) => Apply(points);
-            paths.CheckedChanged += (s, e) => Apply(paths);
         }
+
+        // The same route can be switched on a card or in the Target List's menu.
+        private void QueueRoutePartsSync()
+            => GameService.Overlay.QueueMainThreadUpdate(_ => this.syncRouteParts?.Invoke());
 
         private void BuildActions(string entryLink)
         {
@@ -1673,42 +1660,11 @@ namespace Wisp.UserInterface.Windows
             var guidance = this.nearestObjectiveService.GetGuidance(this.achievement.Id, this.currentMapService.MapId);
             var packBacked = guidance.Tier == GuidanceTier.Tagged || guidance.Tier == GuidanceTier.Route;
 
-            // Load-test 2026-09-13: a tracked achievement's routes are already on in Pack items Tracked, so
-            // Peek is a no-op there and the button produced "nothing happens". CanReveal leaves it out in that
-            // case (0.12.25); in Off mode a tracked achievement can be shown like any other. The button toggles.
-            var revealed = this.huntService.IsRevealed(this.achievement.Id) && this.huntService.CanPeek;
+            this.syncRouteParts = null;
 
-            StandardButton peekButton = null;
-
-            if (packBacked && (revealed || this.huntService.CanReveal(this.achievement.Id)))
+            if (packBacked && this.huntService.CanPeek)
             {
-                peekButton = new StandardButton
-                {
-                    Parent = actionsPanel,
-                    Text = revealed ? "Hide route in Pathing" : "Show route in Pathing",
-                    Width = 150,
-                    Height = 26,
-                };
-
-                peekButton.Click += (s, e) =>
-                {
-                    if (this.huntService.IsRevealed(this.achievement.Id))
-                    {
-                        this.huntService.Hide(this.achievement.Id);
-                    }
-                    else
-                    {
-                        this.huntService.Peek(this.achievement.Id);
-                    }
-
-                    this.SyncPeekButton(peekButton);
-                };
-            }
-
-            // 0.20.0: how much of the route to draw. Also for a route that's on because the achievement is tracked.
-            if (packBacked && this.huntService.CanPeek && this.routeParts?.HasBoth(this.achievement.Id) == true)
-            {
-                this.BuildRouteParts(actionsPanel, peekButton);
+                this.BuildRoutePartButtons(actionsPanel);
             }
 
             if (this.nearestObjectiveService.HasAnyObjectives(this.achievement.Id))
