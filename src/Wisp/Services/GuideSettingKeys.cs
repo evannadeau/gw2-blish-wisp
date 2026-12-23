@@ -15,7 +15,7 @@ namespace Wisp.Services
             "GuideHideInCombat",
             "GuideStyle",
             "GuideLayer",   // 0.17.5: World style only, so it sits under the style
-            "GuideWorldSizePct",   // 0.19.1: World style only
+            "GuideWorldSizePct",   // 0.19.2: World style only
             "GuideTrailing",   // 0.18.0: World style only
             "GuideScreenBoxPct",
             "GuideScreenSpritePct",
