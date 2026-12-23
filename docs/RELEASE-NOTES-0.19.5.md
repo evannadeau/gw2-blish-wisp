@@ -1,8 +1,8 @@
-# Release notes for 0.19.4, the first prerelease (approved 2026-12-23)
+# Release notes for 0.19.5, the first prerelease (approved 2026-12-23)
 
 Blish posts these in its Discord and on blishhud.com (`PUBLISHING.md`, "What players see in Discord").
 
-Wisp helps you get the most out of the Guild Wars 2 story. It follows your progress, finds the achievements you haven't finished nearby, and guides you to them. This is a prerelease. I've been the only tester so far, so if something's off, please tell me.
+Wisp helps you get the most out of the Guild Wars 2 story. It follows your progress, finds nearby achievements you haven't finished, and guides you to them. This is a prerelease. I've been the only tester so far, so if something's off, please tell me.
 
 - **Story** shows the achievements in each story instance, so you get them the first time through.
 - **Here** lists what you can finish on the map you're on, mastery insights included.
