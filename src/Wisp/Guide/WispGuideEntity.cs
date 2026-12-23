@@ -51,6 +51,9 @@ namespace Wisp.Guide
         private double lastRenderSeconds = -1;
         private readonly LogGate logGate = new LogGate(LogEverySeconds);
         private float drawOrder;
+        private bool drawnThisFrame; // the quad is built once per Update; a second Render that frame draws the same one
+        private Matrix frameView;
+        private Matrix frameProjection;
 
         // 0.12.27: the Nexus addon feed (NexusFeed.cs), used only while the setting is on and the feed is fresh.
         private readonly SettingEntry<bool> useNexusFeed;
@@ -103,6 +106,7 @@ namespace Wisp.Guide
         public void Update(GameTime gameTime)
         {
             this.active = false;
+            this.drawnThisFrame = false;
 
             if (this.retired)
             {
@@ -140,6 +144,13 @@ namespace Wisp.Guide
             var tex = this.texture?.Texture;
             if (tex == null || tex.IsDisposed)
             {
+                return;
+            }
+
+            // BhudLens can render the 3D layer twice a frame, colour then depth. Both have to show the same wisp.
+            if (this.drawnThisFrame && this.effect != null)
+            {
+                this.Draw(graphicsDevice, tex);
                 return;
             }
 
@@ -182,9 +193,17 @@ namespace Wisp.Guide
             // presenting, so the wisp is drawn with the feed's camera (built the way Blish builds PlayerCamera) and
             // needs no smoothing. Anything else falls back to the Mumble path above, silently.
             var useFeed = this.TryFeedFrame(mumble, raw, out var feed);
+            // 0.16.0: BhudLens draws Blish's 3D layer into a render target of its own, notes Blish's camera with it, and then
+            // shifts the picture from that camera to the game's. Drawn with the feed's camera, the wisp would be shifted
+            // by a camera it wasn't drawn with (seen in game as jitter), so then only the position comes from the feed.
+            var captured = graphicsDevice.GetRenderTargets().Length > 0;
             if (useFeed)
             {
                 player = feed.Player;
+            }
+
+            if (useFeed && !captured)
+            {
                 camPos = new Vector3(feed.Camera.X, feed.Camera.Y, feed.Camera.Z);
                 camFwd = new Vector3(feed.Forward.X, feed.Forward.Y, feed.Forward.Z);
                 view = Matrix.CreateLookAt(camPos, camPos + camFwd, VectorUtil.UpVectorFromCameraForward(camFwd));
@@ -208,7 +227,7 @@ namespace Wisp.Guide
             var sm = useFeed ? p : this.smoother.Apply(dt, smoothMs / 1000f, p, new GuidePoint(camPos.X, camPos.Y, camPos.Z), raw);
             var position = new Vector3(sm.X, sm.Y, sm.Z);
             this.ObserveSteps(graphicsDevice, now, position, useFeed ? feed.Player : raw, view, projection);
-            this.LogDiagnostics(now, mounted, source, smoothMs, useFeed);
+            this.LogDiagnostics(now, mounted, source, smoothMs, useFeed, captured);
 
             // Camera-facing quad axes: right = Cross(fwd, Z), up = Cross(right, fwd) (same as Blish's own camera up).
             Vector3 cr = Vector3.Cross(camFwd, Vector3.Backward);
@@ -245,8 +264,16 @@ namespace Wisp.Guide
                 };
             }
 
-            this.effect.View = view;
-            this.effect.Projection = projection;
+            this.frameView = view;
+            this.frameProjection = projection;
+            this.drawnThisFrame = true;
+            this.Draw(graphicsDevice, tex);
+        }
+
+        private void Draw(GraphicsDevice graphicsDevice, Texture2D tex)
+        {
+            this.effect.View = this.frameView;
+            this.effect.Projection = this.frameProjection;
             this.effect.Texture = tex;
 
             foreach (EffectPass pass in this.effect.CurrentTechnique.Passes)
@@ -297,14 +324,14 @@ namespace Wisp.Guide
 
         // "Wisp guide:" line: on the first frame and then at most every LogEverySeconds, with the Mumble tick
         // interval stats, so the log shows whether jitter is bound by the game's tick rate.
-        private void LogDiagnostics(double now, bool mounted, PositionSource source, int smoothMs, bool usingFeed)
+        private void LogDiagnostics(double now, bool mounted, PositionSource source, int smoothMs, bool usingFeed, bool captured)
         {
             if (!this.logGate.TryPass(now))
             {
                 return;
             }
 
-            var line = "Wisp guide: source " + (usingFeed ? "NexusFeed" : source.ToString()) + ", smoothing " + smoothMs + " ms, mounted " + mounted + ", ahead " + GuideMath.Ahead(mounted).ToString("F0") + " m, height "
+            var line = "Wisp guide: source " + (usingFeed ? "NexusFeed" : source.ToString()) + ", camera " + (usingFeed && !captured ? "NexusFeed" : "Blish") + (captured ? " (3D layer captured)" : string.Empty) + ", smoothing " + smoothMs + " ms, mounted " + mounted + ", ahead " + GuideMath.Ahead(mounted).ToString("F0") + " m, height "
                 + GuideMath.Height(mounted).ToString("F0") + " m";
             if (this.tickStats.TryGet(now, out var min, out var mean, out var max))
             {
