@@ -2,6 +2,13 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.15.3: Hide all, plainly (2026-12-22)
+
+- **Changed:** the button under Pack items reads "Hide all" again, and so does the Target List's window menu. What it does
+  hasn't changed.
+- **Changed:** the module description no longer says "spoiler-free". The Story tab lists chapters ahead of you, so that
+  was more than Wisp can promise.
+
 ## Wisp 0.15.2: the No Spoilers button (2026-12-22)
 
 - **Changed:** the Hide all button under Pack items now reads "Hide all (No Spoilers)", and the same action in the Target

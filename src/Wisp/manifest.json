@@ -1,11 +1,11 @@
 {
   "name": "Wisp",
-  "version": "0.15.2",
+  "version": "0.15.3",
   "namespace": "schmevn.wisp",
   "package": "Wisp.dll",
   "manifest_version": 1,
 
-  "description": "Wisp is a Blish HUD module for players who are going through the GW2 story and don't want to miss the hidden extras. It tracks your story progress and highlights achievements as you go, with friendly, spoiler-free guidance (turn-by-turn is an option). It's also a full achievement tracker, dailies included.",
+  "description": "Wisp is a Blish HUD module for players who are going through the GW2 story and don't want to miss the hidden extras. It tracks your story progress and highlights achievements as you go, with friendly guidance (turn-by-turn is an option). It's also a full achievement tracker, dailies included.",
   "dependencies": {
     "bh.blishhud": ">=1.0.0"
   },
