@@ -24,6 +24,7 @@
     <Compile Include="..\Wisp\Services\WindowSettingKeys.cs" Link="WindowSettingKeys.cs" />
     <Compile Include="..\Wisp\Services\SettingGroups.cs" Link="SettingGroups.cs" />
     <Compile Include="..\Wisp\Services\WindowFit.cs" Link="WindowFit.cs" />
+    <Compile Include="..\Wisp\Services\OutOfGameHide.cs" Link="OutOfGameHide.cs" />
     <Compile Include="..\Wisp\Services\RowLayout.cs" Link="RowLayout.cs" />
     <Compile Include="..\Wisp\Services\PanelRegions.cs" Link="PanelRegions.cs" />
     <Compile Include="..\Wisp\Services\GuideLineText.cs" Link="GuideLineText.cs" />

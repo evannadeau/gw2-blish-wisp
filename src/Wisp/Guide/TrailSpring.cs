@@ -11,10 +11,12 @@ namespace Wisp.Guide
     // a motion of its own in the world would show that as jitter against the camera, which steps with the player. Pure.
     public sealed class TrailSpring
     {
-        // Never further than this from its usual spot, however hard the push.
-        public const float MaxMetres = 3f;
+        // Never further than this from its usual spot, however hard the push. Along the ground that keeps the wisp from falling
+        // behind the player (it leads by GuideMath.AheadMetres), up and down from sinking into the ground they stand on.
+        public const float MaxGroundMetres = 5f;
+        public const float MaxHeightMetres = 2.5f;
 
-        private const double VelocitySeconds = 0.05;
+        private const double VelocitySeconds = 0.08;
         private const double TeleportMetres = 15;
         private const double MaxStepSeconds = 0.1;
 
@@ -26,14 +28,28 @@ namespace Wisp.Guide
         private double ex, ey, ez;         // the offset, and its speed
         private double vx, vy, vz;
 
-        // The spring's rate per second: a sudden change of speed of d m/s trails by about d / (2.7 * rate) metres at most.
+        // How slowly it comes back: the spring's rate per second. Tune here, together with Gain.
         public static float Rate(WispTrailing trailing)
         {
             switch (trailing)
             {
-                case WispTrailing.Light: return 10f;
-                case WispTrailing.Medium: return 6f;
-                case WispTrailing.Strong: return 3.5f;
+                case WispTrailing.Light: return 4f;
+                case WispTrailing.Medium: return 3f;
+                case WispTrailing.Strong: return 2.3f;
+                default: return 0f;
+            }
+        }
+
+        // How far it trails: a sudden change of speed of d m/s trails by about gain * d / (2.7 * rate) metres at most. 1 is what
+        // a wisp left behind would really do. In game that was barely visible (0.18.0: a jump is about a metre, and a dodge is
+        // little faster than running), so the motion is exaggerated.
+        public static float Gain(WispTrailing trailing)
+        {
+            switch (trailing)
+            {
+                case WispTrailing.Light: return 2f;
+                case WispTrailing.Medium: return 3f;
+                case WispTrailing.Strong: return 4.5f;
                 default: return 0f;
             }
         }
@@ -60,7 +76,7 @@ namespace Wisp.Guide
             this.last = player;
             if (first || rate <= 0 || elapsedSeconds <= 0)
             {
-                return new GuidePoint((float)this.ex, (float)this.ey, (float)this.ez);
+                return this.Limited();
             }
 
             var keep = Math.Exp(-elapsedSeconds / VelocitySeconds);
@@ -73,9 +89,10 @@ namespace Wisp.Guide
             if (this.haveVelocity)
             {
                 // The player sped up by this much, the wisp didn't: relative to its spot it now moves the other way.
-                this.vx -= nx - this.ux;
-                this.vy -= ny - this.uy;
-                this.vz -= nz - this.uz;
+                var gain = Gain(trailing);
+                this.vx -= gain * (nx - this.ux);
+                this.vy -= gain * (ny - this.uy);
+                this.vz -= gain * (nz - this.uz);
             }
 
             this.haveVelocity = true;
@@ -90,10 +107,15 @@ namespace Wisp.Guide
             Step(ref this.ey, ref this.vy, rate, t, decay);
             Step(ref this.ez, ref this.vz, rate, t, decay);
 
-            // The limit is approached smoothly, so reaching it doesn't show as a sudden stop.
-            var length = Math.Sqrt((this.ex * this.ex) + (this.ey * this.ey) + (this.ez * this.ez));
-            var k = length < 1e-6 ? 1.0 : MaxMetres * Math.Tanh(length / MaxMetres) / length;
-            return new GuidePoint((float)(this.ex * k), (float)(this.ey * k), (float)(this.ez * k));
+            return this.Limited();
+        }
+
+        // The limits are approached smoothly, so reaching one doesn't show as a sudden stop.
+        private GuidePoint Limited()
+        {
+            var ground = Math.Sqrt((this.ex * this.ex) + (this.ey * this.ey));
+            var k = ground < 1e-6 ? 1.0 : MaxGroundMetres * Math.Tanh(ground / MaxGroundMetres) / ground;
+            return new GuidePoint((float)(this.ex * k), (float)(this.ey * k), (float)(MaxHeightMetres * Math.Tanh(this.ez / MaxHeightMetres)));
         }
 
         private static void Step(ref double offset, ref double speed, double rate, double t, double decay)

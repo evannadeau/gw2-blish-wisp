@@ -56,6 +56,9 @@ namespace Wisp
         private SettingEntry<bool> targetListHideInCombat;
         private SettingEntry<bool> inspectorHideInCombat;
         private SettingEntry<bool> guideHideInCombat;
+        private SettingEntry<bool> hideInCutscenes;
+        private readonly Wisp.Services.OutOfGameHide outOfGameHide = new Wisp.Services.OutOfGameHide();
+        private bool? wasInGame;
         private SettingEntry<Wisp.Services.WindowBackgroundStyle> targetListBackground;
         private SettingEntry<Wisp.Services.WindowBackgroundStyle> inspectorBackground;
         private SettingEntry<Wisp.Services.WindowHeightMode> targetListHeightMode;
@@ -128,6 +131,8 @@ namespace Wisp
             this.showCornerIcon = settings.DefineSetting("ShowCornerIcon", true, () => "Show corner icon", () => "Show a corner icon to open the Wisp window. Turn off if you only use the keybind or the Target List button.");
 
             this.bitAlignmentValidation = settings.DefineSetting("BitAlignmentValidation", false, () => "Validate bit alignment (debug)", () => "One-time startup check: aligns every collection/objective achievement and logs a summary, including a comparison against the old hand-written table. Leave off unless debugging \"what's left\" text.");
+
+            this.hideInCutscenes = settings.DefineSetting("HideInCutscenes", true, () => "Hide the Wisp window in cutscenes", () => "Hide this window during cutscenes and loading screens, and bring it back after. The wisp, the Target List and the Inspector always hide then.");
 
             this.escClosesOverview = settings.DefineSetting("EscClosesOverview", true, () => "Esc closes Achievements window", () => "Pressing Esc closes the main Achievements window. Turn off to keep it open; close it with its X instead.");
 
@@ -829,6 +834,8 @@ namespace Wisp
             this.guideService?.Update(gameTime);
             this.window?.ApplyCombatVisibility(this.targetListHideInCombat.Value, GameService.Gw2Mumble.PlayerCharacter.IsInCombat);
 
+            this.UpdateOutOfGame();
+
             if (this.subtokenWaitStopwatch != null && this.subtokenWaitStopwatch.Elapsed >= SubtokenWaitTimeout)
             {
                 this.subtokenWaitStopwatch = null;
@@ -857,6 +864,29 @@ namespace Wisp
                     this.window.Show();
                     this.purposelyHidden = false;
                 }
+            }
+        }
+
+        // 0.18.1: Blish calls it "not in game" once the game has sent no position for half a second: a cutscene, a loading
+        // screen or character select. Logged, so a cutscene that isn't noticed can be told from the log.
+        private void UpdateOutOfGame()
+        {
+            var inGame = GameService.GameIntegration.Gw2Instance.IsInGame;
+            if (this.wasInGame != inGame)
+            {
+                this.wasInGame = inGame;
+                this.logger.Info(inGame ? "Gameplay on." : "Gameplay off (cutscene, loading screen or character select).");
+            }
+
+            if (this.overviewWindow == null)
+            {
+                return;
+            }
+
+            switch (this.outOfGameHide.Update(this.hideInCutscenes.Value, inGame, this.overviewWindow.Visible))
+            {
+                case Wisp.Services.OutOfGameHide.Step.Hide: this.overviewWindow.Hide(); break;
+                case Wisp.Services.OutOfGameHide.Step.Show: this.overviewWindow.Show(); break;
             }
         }
 
