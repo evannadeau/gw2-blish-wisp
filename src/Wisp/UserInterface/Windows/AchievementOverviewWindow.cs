@@ -42,6 +42,7 @@ namespace Wisp.UserInterface.Windows
         private readonly Action openTargetList;
         private readonly IInspectorWindowManager inspectorManager;
         private readonly Texture2D targetListIcon;
+        private readonly AsyncTexture2D transparentBackground = new AsyncTexture2D(ContentService.Textures.TransparentPixel);
 
         // Called when the placement has settled after a move or resize; the module saves.
         public Action PlacementSettled { get; set; }
@@ -163,12 +164,10 @@ namespace Wisp.UserInterface.Windows
             Blish_HUD.Settings.SettingCollection moduleSettings,
             IPathingHideService pathingHideService = null)
             : base(
-                // Asset 155985: the GW2 settings-window background Pathing's own window uses (id taken from
-                // memory of Pathing's source, unchecked); regions are Pathing's too.
+                // Asset 155985: the panel the Target List and the Inspector use too. Not Pathing's (that is its own
+                // 156006.png, with a clean left edge); PaintBeforeChildren trims this one's rough left edge.
                 AsyncTexture2D.FromAssetId(155985),
-                // 0.12.15: the same top-band crop the Target List and the Inspector use (WindowChrome.CompactBackgroundRegion),
-                // so the tabs start right under the title bar instead of 45 px below it. Content region unchanged.
-                WindowChrome.CompactBackgroundRegion,
+                WindowChrome.PanelBackgroundRegion,
                 // 0.12.19: content at x 65 (18 px right of the tab sidebar; 0.12.18: 60); right margin unchanged.
                 WindowChrome.ContentRect(WindowTopLayout.WispContentLeft, WindowTopLayout.WispContentRight))
         {
@@ -302,16 +301,31 @@ namespace Wisp.UserInterface.Windows
             this.placement?.NoteChanged();
         }
 
-        // Phase 41: window_blank.png made the base stretch invisible; this is what actually paints the
-        // content area now. Painted first, then base.PaintBeforeChildren, so the native sidebar fade and
-        // title bar land on top -- TabbedWindow2 doesn't override PaintBeforeChildren itself (verified
-        // against Blish v1.3.0 source), so this override is safe to add here.
+        // 0.15.4: Blish draws the panel art past the window's left edge, where the art is rough, and doesn't clip it. So the
+        // art is drawn here from the window's edge on, and Blish draws a transparent pixel in its place; its sidebar and
+        // title bar go on top as before. The art is put back right after, since TabbedWindow2 paints the selected tab
+        // with it (PaintAfterChildren).
         public override void PaintBeforeChildren(SpriteBatch spriteBatch, Rectangle bounds)
         {
-            // The body starts a few px under the sidebar (which paints over it afterwards) so no gap shows
-            // between the two, as in Pathing's window; the left accent line would only add a seam there.
-            // GW2 theme: the textured background now paints the body, so no flat fill (WindowBodyPainter).
-            base.PaintBeforeChildren(spriteBatch, bounds);
+            var panel = this.WindowBackground;
+            var dest = this.BackgroundDestinationBounds;
+            var clip = PanelRegions.ClipLeft(dest.X, dest.Width, panel.Width);
+            spriteBatch.DrawOnCtrl(
+                this,
+                panel,
+                new Rectangle(clip.X, dest.Y, clip.Width, dest.Height),
+                new Rectangle(clip.SourceX, 0, clip.SourceWidth, panel.Height));
+
+            this.WindowBackground = this.transparentBackground;
+
+            try
+            {
+                base.PaintBeforeChildren(spriteBatch, bounds);
+            }
+            finally
+            {
+                this.WindowBackground = panel;
+            }
         }
     }
 }

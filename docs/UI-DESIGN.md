@@ -419,6 +419,12 @@ and how far it is, without opening anything.
 A reference to study, not copy: *Regions of Tyria* (my example, BACKLOG 2026-09-09), for text that sits
 inside the game's visual language.
 
+**No crop, clean left edge (0.15.4).** The top crop described in the next two notes is gone: Blish draws the art from the window
+region without clipping it, so the 45 px crop pushed the art out above the title bar, and the content was moved up by
+`WindowTopLayout` anyway. All three windows use `PanelRegions.Background` again. The Wisp window also trims the art at its
+left edge (`PanelRegions.ClipLeft`, `AchievementOverviewWindow.PaintBeforeChildren`), because asset 155985 is rough there and
+Pathing's own `156006.png` isn't.
+
 **Tighter top (0.12.15).** The top space is the 40 px Blish title bar (fixed) plus what we add under it, so only the latter is cut: `PanelRegions.CompactTopPad` 4 to 0 (the crop is now 45 px), the main Wisp window uses the same `WindowChrome.CompactBackgroundRegion` (it kept the full 45 px band before), the Inspector's `ContentVerticalInset` 3 to 1, the Target List's empty `StripHeight` 2 to 0 (heading strip: 1 px above, 3 below), and the Settings list's top padding 6 to 2 (`SettingEntriesView.TopPadding`). Title-bar buttons are painted and hit-tested at window level, unchanged. New Target List switches "Show arrow on list items" and "Show distance on list items" (`ShowDistance`, relabelled) apply to rows only; the guide heading keeps its arrow (still subject to "Show direction arrows") and distance; hidden columns reserve no space (0.12.16: the arrow slot is reserved again so names keep a fixed indent; the distance column still collapses).
 
 **Content flush under the title bar (0.12.16).** The band the 0.12.14 and 0.12.15 crops did not close came from Blish itself

@@ -1947,7 +1947,7 @@ namespace Wisp.UserInterface.Windows
             this.Emblem = this.contentsManager.GetTexture("track_enabled.png");
 
             // 0.12.17: halved side insets (WindowTopLayout.TargetListContentLeft/Right); Blish takes the margins from this rectangle.
-            this.ConstructWindow(this.panelBackground, WindowChrome.CompactBackgroundRegion, WindowChrome.ContentRect(WindowTopLayout.TargetListContentLeft, WindowTopLayout.TargetListContentRight));
+            this.ConstructWindow(this.panelBackground, WindowChrome.PanelBackgroundRegion, WindowChrome.ContentRect(WindowTopLayout.TargetListContentLeft, WindowTopLayout.TargetListContentRight));
 
             // 0.12.16: Blish puts the content region 40 px under the title bar (WindowTopLayout); move it up to just under.
             var blishRegion = this.ContentRegion;

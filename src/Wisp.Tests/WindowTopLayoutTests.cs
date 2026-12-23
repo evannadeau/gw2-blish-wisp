@@ -8,7 +8,7 @@ namespace Wisp.Tests
     // panel regions or a pad that brings the empty band back fails here instead of in game.
     public class WindowTopLayoutTests
     {
-        private static readonly int[] Compact = PanelRegions.CompactBackground;
+        private static readonly int[] Region = PanelRegions.Background;
         private static readonly int[] Content = PanelRegions.Content;
 
         // 0.12.17: the intended first content row (title bar 40 + the 20 px inset), with a little slack for the 1 px insets.
@@ -16,12 +16,12 @@ namespace Wisp.Tests
         private const int Tolerance = 2;
 
         [Fact]
-        public void BlishAloneLeavesAFortyPixelBandUnderTheTitleBar()
+        public void BlishAloneLeavesABandUnderTheTitleBar()
         {
-            // What 0.12.15 shipped: ConstructWindow puts the content region at 80, 40 px under the 40 px title bar,
-            // however much of the art's top is cropped (it adds back what the crop removes, as Padding.Top).
-            Assert.Equal(80, WindowTopLayout.BlishContentTop(Compact[1], Content[1]));
-            Assert.Equal(100, WindowTopLayout.BlishContentTop(PanelRegions.Background[1], Content[1]));
+            // ConstructWindow puts the content region at 100, 60 px under the 40 px title bar. Cropping 45 px off the
+            // art's top (0.12.14 to 0.15.3) only brought that to 80: Blish adds most of the crop back as Padding.Top.
+            Assert.Equal(100, WindowTopLayout.BlishContentTop(Region[1], Content[1]));
+            Assert.Equal(80, WindowTopLayout.BlishContentTop(Region[1] + 45, Content[1]));
         }
 
         [Fact]
@@ -37,7 +37,7 @@ namespace Wisp.Tests
         [Fact]
         public void FlushMovesTheTopUpAndGivesTheRoomToTheContent()
         {
-            var blishTop = WindowTopLayout.BlishContentTop(Compact[1], Content[1]);
+            var blishTop = WindowTopLayout.BlishContentTop(Region[1], Content[1]);
             var (y, height) = WindowTopLayout.Flush(blishTop, 300);
             Assert.Equal(WindowTopLayout.ContentTop, y);
             // the bottom edge stays where Blish put it
@@ -75,7 +75,7 @@ namespace Wisp.Tests
         [Fact]
         public void WispFlushUsesItsOwnTop()
         {
-            var blishTop = WindowTopLayout.BlishContentTop(Compact[1], Content[1]);
+            var blishTop = WindowTopLayout.BlishContentTop(Region[1], Content[1]);
             var (y, height) = WindowTopLayout.Flush(blishTop, 300, WindowTopLayout.WispContentTop);
             Assert.Equal(WindowTopLayout.WispContentTop, y);
             Assert.Equal(blishTop + 300, y + height);
@@ -91,7 +91,7 @@ namespace Wisp.Tests
         // 0.12.17: what Blish makes of ContentRect (ConstructWindow: X = content.X - windowRegion.X, right margin =
         // windowRegion.Right - content.Right).
         private static (int X, int RightMargin) BlishSides(int[] content)
-            => (content[0] - Compact[0], (Compact[0] + Compact[2]) - (content[0] + content[2]));
+            => (content[0] - Region[0], (Region[0] + Region[2]) - (content[0] + content[2]));
 
         [Fact]
         public void WispContentLeftIsSixtyTwoFromTheEdge()
@@ -137,7 +137,7 @@ namespace Wisp.Tests
                 WindowTopLayout.ContentRect(WindowTopLayout.InspectorContentLeft, WindowTopLayout.InspectorContentRight),
             })
             {
-                Assert.True(rect[0] >= Compact[0] && rect[0] + rect[2] <= Compact[0] + Compact[2]);
+                Assert.True(rect[0] >= Region[0] && rect[0] + rect[2] <= Region[0] + Region[2]);
                 Assert.Equal(Content[1], rect[1]);
                 Assert.Equal(Content[3], rect[3]);
             }
@@ -148,13 +148,19 @@ namespace Wisp.Tests
         [InlineData(300)]
         [InlineData(531)]
         [InlineData(691)]
-        [InlineData(1000)]
-        public void TheArtsContentEdgeSitsAtTheTitleBarAtEveryHeight(int windowHeight)
+        [InlineData(1100)]
+        public void TheArtNeverSticksOutAboveTheTitleBar(int windowHeight)
         {
-            // The panel art is stretched to the window, but its content edge (y 71 in the texture) always lands on the
-            // title bar's bottom, so the flushed content sits on the art's content area, not on its frame.
-            var artTop = WindowTopLayout.ArtContentTop(Compact, Content, PanelRegions.TextureHeight, windowHeight);
-            Assert.InRange(artTop, WindowTopLayout.TitleBarHeight - 1, WindowTopLayout.ContentTop);
+            // 1100 is the Wisp window's maximum height (AchievementOverviewWindow.MaxWindowSize).
+            Assert.InRange(WindowTopLayout.ArtTop(Region, Content, PanelRegions.TextureHeight, windowHeight), 0, WindowTopLayout.TitleBarHeight);
+        }
+
+        [Fact]
+        public void CroppingTheArtsTopPushesItOutOfTheWindow()
+        {
+            // What 0.12.14 to 0.15.3 shipped, seen in game: the art started above the title bar.
+            var cropped = new[] { Region[0], Region[1] + 45, Region[2], Region[3] - 45 };
+            Assert.True(WindowTopLayout.ArtTop(cropped, Content, PanelRegions.TextureHeight, 691) < -20);
         }
     }
 }
