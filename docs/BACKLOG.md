@@ -330,6 +330,12 @@ build and CHANGELOG shipped with 2.0.0. The four NuGet warnings are tracked priv
 Target List position resetting on restart, and partially-tagged-pack suppression. Below are quirks and
 known issues that aren't filed.*
 
+- **Rare cases in turning routes off** (2026-12-23, from the review of 0.19.10, PR 128; none seen in game).
+  - Pack items on Tracked with "Untrack when completed" off: two finished, still tracked achievements in one category keep it on
+    until one is untracked. A finish that arrives while Pathing is loading stays on until untrack or a mode change.
+  - Hide or untrack while Pathing loads, then close Blish before it's done: the route is back, and reads as shown.
+  - If Pathing's category tree never becomes readable while last session's routes are owed, no route goes off that session.
+  - Hiding one of two routes that share a category before Wisp has read the packs turns the shared category off.
 - **A pack's category-level `achievementId` can put an achievement on maps it doesn't cover (2026-09-24).**
   Lady Elyssa's AP pack tags its parent `goggles` category with Dive Master (335), so every diving goggle
   inherits it and Dive Master shows in Here on Dragon's End, Verdant Brink and the rest. Being reported to the
