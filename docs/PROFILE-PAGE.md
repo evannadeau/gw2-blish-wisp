@@ -4,7 +4,7 @@ The text for Wisp's Profile Page on SSRD (`PUBLISHING.md`, first-time setup). On
 
 ## Module Summary (approved 2026-12-22)
 
-Enjoy the story without missing the good stuff. Wisp follows your progress, finds the achievements you haven't finished nearby, and leads you there, spoiler-free.
+Enjoy the story without missing the good stuff. Wisp follows your progress, finds the achievements you haven't finished nearby, and guides you to them.
 
 ## Why Wisp (approved 2026-12-22)
 
@@ -23,14 +23,9 @@ So I built Wisp. It gives you hints as you go, for what's nearby and where you a
 
 Screenshots (`docs/images/`): `story.png`, `here.png`, `closest-to-done.png`, `target-list.png`. None of the wisp until its look is settled.
 
-## No Spoilers (DRAFT, not approved)
+## A clean map (approved 2026-12-22)
 
-Marker packs are great, but with everything switched on, the map gives the story away. **Hide all (No Spoilers)** clears it in one click, and your packs stay loaded, so Wisp can still show you one route when you're stuck.
-
-- **Hide story items** hides only the story markers and leaves the rest of your map alone.
-- **Restore** puts back what you had on.
-
-You'll find all three in Settings, under Pack items. Nothing in Pathing changes until you press one.
+Marker packs are great, but with everything switched on, there's a lot on your map. **Hide all** clears it in one click, and your packs stay loaded, so Wisp can still show you one route when you're stuck. **Hide story items** hides only the story markers, and **Restore** puts back what you had on.
 
 ## What you need (DRAFT, not approved)
 
