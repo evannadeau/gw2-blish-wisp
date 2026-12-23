@@ -4,20 +4,18 @@
 using System;
 using System.Diagnostics;
 using Blish_HUD;
-using Blish_HUD.Content;
 using Blish_HUD.Entities;
 using Blish_HUD.Settings;
 using Gw2Sharp.Models;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using Wisp.UserInterface;
 
 namespace Wisp.Guide
 {
     /// <summary>
-    /// The in-world wisp: one camera-facing quad drawn in Blish's 3D world. Blish 1.x core ships only the
-    /// IEntity interface (no Billboard class), so it draws its own quad with AlphaTestEffect. Where it floats and
-    /// where it sits is GuideMath (pure, tested); this class only reads the live camera, builds the quad and draws it. Blish world space: metres, X/Y horizontal, Z up.
+    /// The in-world wisp: a stack of camera-facing quads (WispArt) drawn in Blish's 3D world. Blish 1.x core ships only the
+    /// IEntity interface (no Billboard class), so it draws its own quads with AlphaTestEffect. Where it floats and
+    /// where it sits is GuideMath (pure, tested); this class only reads the live camera, builds the quads and draws them. Blish world space: metres, X/Y horizontal, Z up.
     /// </summary>
     internal sealed class WispGuideEntity : IEntity
     {
@@ -25,8 +23,9 @@ namespace Wisp.Guide
 
         private static readonly short[] Indices = { 0, 1, 2, 2, 1, 3 };
 
-        private readonly AsyncTexture2D texture;
-        private readonly VertexPositionTexture[] verts = new VertexPositionTexture[4];
+        private readonly WispArt art;
+        private readonly WispLayerPicture[] pictures = new WispLayerPicture[WispArt.PictureCount];
+        private readonly VertexPositionTexture[] verts = new VertexPositionTexture[4 * WispArt.PictureCount];
         private readonly LeadDirection direction = new LeadDirection();
         private readonly Stopwatch stopwatch = Stopwatch.StartNew();
 
@@ -44,7 +43,7 @@ namespace Wisp.Guide
         private double clock;
         private double lastRenderSeconds = -1;
         private float drawOrder;
-        private bool drawnThisFrame; // the quad is built once per Update; a second Render that frame draws the same one
+        private bool drawnThisFrame; // the quads are built once per Update; a second Render that frame draws the same one
         private readonly SettingEntry<WispLayer> layer;
         private readonly SettingEntry<WispTrailing> trailing;
         private readonly TrailSpring spring = new TrailSpring();
@@ -55,12 +54,12 @@ namespace Wisp.Guide
         private Matrix frameView;
         private Matrix frameProjection;
 
-        public WispGuideEntity(AsyncTexture2D texture, SettingEntry<WispLayer> layer, SettingEntry<WispTrailing> trailing)
+        public WispGuideEntity(WispArt art, SettingEntry<WispLayer> layer, SettingEntry<WispTrailing> trailing)
         {
-            this.texture = texture;
+            this.art = art;
             this.layer = layer;
             this.trailing = trailing;
-            this.overlay = new WispOverlayControl(texture);
+            this.overlay = new WispOverlayControl();
         }
 
         public float DrawOrder => this.drawOrder;
@@ -134,25 +133,19 @@ namespace Wisp.Guide
                 return;
             }
 
-            var tex = this.texture?.Texture;
-            if (tex == null || tex.IsDisposed)
-            {
-                return;
-            }
-
             // BhudLens can render the 3D layer twice a frame, colour then depth. Both have to show the same wisp.
             if (this.drawnThisFrame)
             {
                 if (!this.drawnOnOverlay)
                 {
-                    this.Draw(graphicsDevice, tex);
+                    this.Draw(graphicsDevice);
                 }
 
                 return;
             }
 
             // The character and the camera from the same live sample, so the wisp needs no smoothing.
-            if (!LiveCamera.TryRead(out var live))
+            if (!LiveCamera.TryRead(out var live) || !this.art.TryGet(this.pictures))
             {
                 return;
             }
@@ -199,7 +192,7 @@ namespace Wisp.Guide
                 this.drawnOnOverlay = true;
                 if (BillboardProjection.TryProject(p, half, live.Camera, live.Forward, live.FieldOfView, screen.X, screen.Y, out var x, out var y, out var sizePx))
                 {
-                    this.overlay?.Show(x, y, sizePx);
+                    this.overlay?.Show(this.pictures, x, y, sizePx);
                 }
 
                 return;
@@ -223,25 +216,30 @@ namespace Wisp.Guide
             Vector3 cu = Vector3.Cross(cr, camFwd);
             cu.Normalize();
 
-            Vector3 r = cr * half;
-            Vector3 u = cu * half;
-            this.verts[0] = new VertexPositionTexture(position - r + u, new Vector2(0, 0));
-            this.verts[1] = new VertexPositionTexture(position + r + u, new Vector2(1, 0));
-            this.verts[2] = new VertexPositionTexture(position - r - u, new Vector2(0, 1));
-            this.verts[3] = new VertexPositionTexture(position + r - u, new Vector2(1, 1));
+            for (var i = 0; i < this.pictures.Length; i++)
+            {
+                var picture = this.pictures[i];
+                var middle = position + (cr * (picture.Centre.X * 2f * half)) - (cu * (picture.Centre.Y * 2f * half));
+                Vector3 r = cr * (half * picture.Size);
+                Vector3 u = cu * (half * picture.Size);
+                var min = picture.SourceMin;
+                var max = picture.SourceMax;
+                this.verts[(4 * i) + 0] = new VertexPositionTexture(middle - r + u, min);
+                this.verts[(4 * i) + 1] = new VertexPositionTexture(middle + r + u, new Vector2(max.X, min.Y));
+                this.verts[(4 * i) + 2] = new VertexPositionTexture(middle - r - u, new Vector2(min.X, max.Y));
+                this.verts[(4 * i) + 3] = new VertexPositionTexture(middle + r - u, max);
+            }
 
             if (this.effect == null)
             {
-                // Alpha test: the quad's empty corners must not leave depth behind, or BhudLens would shift what shows through
-                // them by the wisp's depth.
+                // Alpha test: the quads' empty parts must not leave depth behind, or BhudLens would shift what shows through
+                // them by the wisp's depth. That goes for the last, invisible trace of the halo too.
                 this.effect = new AlphaTestEffect(graphicsDevice)
                 {
                     AlphaFunction = CompareFunction.Greater,
-                    ReferenceAlpha = 0,
+                    ReferenceAlpha = 6,
                     VertexColorEnabled = false,
                     World = Matrix.Identity,
-                    // Wisp's blue (the colour the Target List uses for progress), multiplied into the icon.
-                    DiffuseColor = UiStyle.ProgressFill.ToVector3(),
                 };
             }
 
@@ -259,14 +257,13 @@ namespace Wisp.Guide
             }
 
             this.drawnThisFrame = true;
-            this.Draw(graphicsDevice, tex);
+            this.Draw(graphicsDevice);
         }
 
-        private void Draw(GraphicsDevice graphicsDevice, Texture2D tex)
+        private void Draw(GraphicsDevice graphicsDevice)
         {
             this.effect.View = this.frameView;
             this.effect.Projection = this.frameProjection;
-            this.effect.Texture = tex;
 
             var depthBefore = graphicsDevice.DepthStencilState;
             if (this.captured)
@@ -274,10 +271,15 @@ namespace Wisp.Guide
                 graphicsDevice.DepthStencilState = this.writeDepth;
             }
 
-            foreach (EffectPass pass in this.effect.CurrentTechnique.Passes)
+            for (var i = 0; i < this.pictures.Length; i++)
             {
-                pass.Apply();
-                graphicsDevice.DrawUserIndexedPrimitives(PrimitiveType.TriangleList, this.verts, 0, 4, Indices, 0, 2);
+                this.effect.Texture = this.pictures[i].Texture;
+                this.effect.Alpha = this.pictures[i].Alpha;
+                foreach (EffectPass pass in this.effect.CurrentTechnique.Passes)
+                {
+                    pass.Apply();
+                    graphicsDevice.DrawUserIndexedPrimitives(PrimitiveType.TriangleList, this.verts, 4 * i, 4, Indices, 0, 2);
+                }
             }
 
             if (this.captured)

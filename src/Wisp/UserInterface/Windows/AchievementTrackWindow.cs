@@ -1812,7 +1812,7 @@ namespace Wisp.UserInterface.Windows
 
             var active = this.guideService.IsActive(achievementId);
             icon.Visible = guidable || active;
-            icon.Tint = active ? UiStyle.ProgressFill : new Color(120, 120, 120);
+            icon.Tint = active ? Color.White : new Color(110, 110, 110);
             icon.BasicTooltipText = active
                 ? "The wisp is guiding you here. Click to stop."
                 : "Click to have the wisp guide you to the nearest objective";

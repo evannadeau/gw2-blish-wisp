@@ -15,6 +15,7 @@
     <Compile Include="..\Wisp\Guide\ShiftDepth.cs" Link="ShiftDepth.cs" />
     <Compile Include="..\Wisp\Guide\TrailSpring.cs" Link="TrailSpring.cs" />
     <Compile Include="..\Wisp\Guide\WispTrailing.cs" Link="WispTrailing.cs" />
+    <Compile Include="..\Wisp\Guide\WispAnimation.cs" Link="WispAnimation.cs" />
     <Compile Include="..\Wisp\Guide\GuideStyle.cs" Link="GuideStyle.cs" />
     <Compile Include="..\Wisp\Guide\LiveWispStatus.cs" Link="LiveWispStatus.cs" />
     <Compile Include="..\Wisp\Guide\ScreenWispMath.cs" Link="ScreenWispMath.cs" />
