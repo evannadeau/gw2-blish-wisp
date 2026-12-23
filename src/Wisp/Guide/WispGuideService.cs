@@ -14,7 +14,6 @@ namespace Wisp.Guide
     public sealed class WispGuideService : IWispGuideService, IDisposable
     {
         private const double RefreshSeconds = 0.25;
-        private const string IconFile = "corner_icon_active.png";
 
         private readonly INearestObjectiveService nearestObjectiveService;
         private readonly IAchievementTrackerService trackerService;
@@ -33,6 +32,8 @@ namespace Wisp.Guide
         private readonly SettingEntry<bool> hideInCombat;
         private readonly SettingEntry<WispLayer> layer;
         private readonly SettingEntry<WispTrailing> trailing;
+        private readonly SettingEntry<int> worldSizePct;
+        private WispArt art;
         private readonly Logger logger;
 
         private WispGuideEntity entity;
@@ -62,7 +63,8 @@ namespace Wisp.Guide
             Logger logger,
             SettingEntry<bool> hideInCombat,
             SettingEntry<WispLayer> layer,
-            SettingEntry<WispTrailing> trailing)
+            SettingEntry<WispTrailing> trailing,
+            SettingEntry<int> worldSizePct)
         {
             this.nearestObjectiveService = nearestObjectiveService;
             this.trackerService = trackerService;
@@ -82,6 +84,7 @@ namespace Wisp.Guide
             this.hideInCombat = hideInCombat;
             this.layer = layer;
             this.trailing = trailing;
+            this.worldSizePct = worldSizePct;
 
             this.trackerService.AchievementUntracked += this.TrackerService_AchievementUntracked;
         }
@@ -109,6 +112,9 @@ namespace Wisp.Guide
             this.activeAchievementId = null;
             this.Changed?.Invoke();
         }
+
+        // Loaded with the first wisp shown.
+        private WispArt Art => this.art ?? (this.art = new WispArt(this.textureService));
 
         // Called every frame by the module.
         public void Update(GameTime gameTime)
@@ -191,7 +197,7 @@ namespace Wisp.Guide
             {
                 if (this.screenWisp is null)
                 {
-                    this.screenWisp = new ScreenWispControl(this.textureService.GetRefTexture(IconFile), this.screenBoxPct, this.screenSpritePct, this.screenOffsetX, this.screenOffsetY, this.screenSmoothingMs, this.screenDiagnostics);
+                    this.screenWisp = new ScreenWispControl(this.Art, this.screenBoxPct, this.screenSpritePct, this.screenOffsetX, this.screenOffsetY, this.screenSmoothingMs, this.screenDiagnostics);
                     this.logger.Info("Wisp guide: screen wisp added");
                 }
 
@@ -201,7 +207,7 @@ namespace Wisp.Guide
 
             if (this.entity is null)
             {
-                this.entity = new WispGuideEntity(this.textureService.GetRefTexture(IconFile), this.layer, this.trailing);
+                this.entity = new WispGuideEntity(this.Art, this.layer, this.trailing, this.worldSizePct);
                 GameService.Graphics.World.AddEntity(this.entity);
                 this.logger.Info("Wisp guide: entity added");
             }

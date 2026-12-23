@@ -1062,7 +1062,7 @@ namespace Wisp.UserInterface.Windows
                 Width = GuideIconSize,
                 Height = GuideIconSize,
                 Location = new Point(row.Width - GuideIconSize - 2, 2),
-                Texture = this.contentsManager.GetTexture("corner_icon_active.png"),
+                Texture = this.contentsManager.GetTexture("wisp_icon.png"),
                 Visible = false,
             };
 
@@ -1802,7 +1802,7 @@ namespace Wisp.UserInterface.Windows
         }
 
         // The wisp icon shows when the row has something to lead to (a spot, not an area; unlocked), or while it
-        // is the active one (so it can always be turned off). Lit blue while active, dim grey otherwise.
+        // is the active one (so it can always be turned off). In colour while active, dimmed otherwise.
         private void SetRowGuide(int achievementId, bool guidable)
         {
             if (!this.guideIcons.TryGetValue(achievementId, out var icon))
@@ -1812,7 +1812,7 @@ namespace Wisp.UserInterface.Windows
 
             var active = this.guideService.IsActive(achievementId);
             icon.Visible = guidable || active;
-            icon.Tint = active ? UiStyle.ProgressFill : new Color(120, 120, 120);
+            icon.Tint = active ? Color.White : new Color(110, 110, 110);
             icon.BasicTooltipText = active
                 ? "The wisp is guiding you here. Click to stop."
                 : "Click to have the wisp guide you to the nearest objective";

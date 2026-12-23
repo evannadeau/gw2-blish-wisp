@@ -1,3 +1,5 @@
+using System.ComponentModel;
+
 namespace Wisp.Guide
 {
     // Which wisp the guide shows. Only one is ever active. World is the in-world wisp (the default), which needs live
@@ -5,7 +7,10 @@ namespace Wisp.Guide
     // the screen (0.12.0).
     public enum GuideStyle
     {
+        [Description("World (3D)")]
         World = 0,
+
+        [Description("Screen (2D)")]
         Screen = 1,
     }
 }

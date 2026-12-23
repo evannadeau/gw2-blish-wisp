@@ -300,18 +300,19 @@ the two places.
   stroked arrow that rotates freely (never emoji) and is redrawn every frame (0.9.1; the earlier eight-way
   snap was dropped as jittery). Arrows are on the Target List only (guide heading and rows). The Here cards
   carry none (0.10.0) and the Inspector none (0.15.0).
-- **Guide icon (0.10.0):** at the right of line two, a small `corner_icon_active.png` (Wisp's icon). Click it
+- **Guide icon (0.10.0):** at the right of line two, a small `wisp_icon.png` (the wisp in colour). Click it
   and the in-world wisp (below) leads to that item's nearest remaining objective; click another row's to
-  switch, the same one to stop. Lit blue while active, dim grey otherwise. Hidden for a locked item, for an
+  switch, the same one to stop. In colour while active, dimmed otherwise. Hidden for a locked item, for an
   area objective (no spot to lead to) and for a parent whose line is a hint.
-- **In-world wisp (0.10.0, rigid offset 0.11.1):** one camera-facing quad in Blish's world (`WispGuideEntity`,
+- **In-world wisp (0.10.0, rigid offset 0.11.1):** camera-facing quads in Blish's world (`WispGuideEntity`,
   drawn with `AlphaTestEffect` through `GameService.Graphics.World.AddEntity`). Since 0.17.5 it shows only with live
   positions (`LiveCamera`: BhudLens passes RTAPI's into Blish); after 2 s without them the 2D wisp takes over, and a note
   under the style setting's status dots says why. Each frame it is the live character position plus an offset: 5 m along the ground bearing toward the target and 3 m up (7 m and
   4 m while `CurrentMount` is not `None`), plus the 0.10.0 bob, unchanged, plus the trailing
   (0.18.4, `TrailSpring`, setting **3D wisp trailing**): speeding up or turning leaves the wisp behind, up to 5 m along the ground and
   2.5 m in height, and it eases back; running steadily straight ahead and slowing down add nothing. It fades out over
-  the target. No follower, prediction or anchor
+  the target. Another target (0.19.4, `TargetGlide`) swings the wisp around the player to its new spot in 0.9 to 1.9 s, gathering speed
+  and then settling. No follower, prediction or anchor
   (0.10.0 followed, 0.10.1 extrapolated, 0.11.0 hopped between anchors; all were rejected in game), so it moves
   as smoothly as the player. Within 8 m of the target (lead distance + 3 m) it blends by distance (smoothstep)
   into the hover point, 1.2 m over a known-height target or 4 m above the player otherwise; the blend is
@@ -322,6 +323,12 @@ the two places.
   which. The setting "Wisp guides to nearest tracked
   objective" (off by default) does the same for the nearest remaining objective across every tracked,
   unlocked item; a row icon wins while active. The entity exists only while guiding.
+- **The wisp's look (0.19.4):** `WispArt` stacks three pictures, back to front: the halo, the flame and the light on top. The
+  flame is a 128-frame loop at 44 frames a second without a seam (`ref/wisp_flame.png`, 16 x 8 frames of 192 px). The halo and the light follow `WispAnimation`'s random swell, so the whole
+  never looks like a loop. The colours are in the pictures, not tinted. Both wisps draw the same stack.
+  `tools/wisp-art/make_wisp.py` draws the pictures, the corner icons, the window emblem, the
+  Closest to Done tab's ring and `docs/images/logo.png`. The corner icon is the same drawing in light grey.
+  **3D wisp size** (20 to 200, default 50) scales the 3D wisp, **2D wisp size** the 2D one.
 - **Outside gameplay (0.18.4):** when Blish's `IsInGame` goes false (no position from the game for half a second: a cutscene,
   a loading screen, character select) the wisp, the Target List and the Inspector hide, and so does the main window while
   **Hide the Wisp window in cutscenes** is on (`OutOfGameHide`). It can still be opened meanwhile, and one the player closed

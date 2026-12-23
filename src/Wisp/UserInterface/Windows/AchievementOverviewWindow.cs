@@ -217,7 +217,7 @@ namespace Wisp.UserInterface.Windows
 
             // 0.8.9: the old "Anywhere" block of Here, as a tab of its own.
             var closestTab = new Tab(
-                contentsManager.GetTexture("achievement_icon.png"),
+                contentsManager.GetTexture("closest_tab_icon.png"),
                 () => new HereView(hereService, currentMapService, achievementCardFactory, hereExclusionService, achievementTrackerService, hereCap, objectiveHintService, closestToDone: true),
                 MainWindowTabs.Tooltip(MainWindowTabs.ClosestToDone));
 
@@ -233,7 +233,7 @@ namespace Wisp.UserInterface.Windows
             // SettingCollection, so no setting key or stored value moves. Asset 155052: the cog icon (unchecked).
             var groupIcons = new Dictionary<string, AsyncTexture2D>
             {
-                [SettingGroups.GuideGroup] = contentsManager.GetTexture("corner_icon_active.png"),
+                [SettingGroups.GuideGroup] = contentsManager.GetTexture("wisp_icon.png"),
                 [SettingGroups.TargetListGroup] = contentsManager.GetTexture("track_enabled.png"),
                 [SettingGroups.InspectorGroup] = contentsManager.GetTexture("achievement_tab_icon.png"),
                 [SettingGroups.GeneralGroup] = AsyncTexture2D.FromAssetId(155052),

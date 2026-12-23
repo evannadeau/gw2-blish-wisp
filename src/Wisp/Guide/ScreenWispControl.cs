@@ -1,13 +1,10 @@
-using System;
 using System.Diagnostics;
 using Blish_HUD;
-using Blish_HUD.Content;
 using Blish_HUD.Controls;
 using Blish_HUD.Settings;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Wisp.Services;
-using Wisp.UserInterface;
 
 namespace Wisp.Guide
 {
@@ -19,7 +16,8 @@ namespace Wisp.Guide
     /// </summary>
     internal sealed class ScreenWispControl : Control
     {
-        private readonly AsyncTexture2D texture;
+        private readonly WispArt art;
+        private readonly WispLayerPicture[] pictures = new WispLayerPicture[WispArt.PictureCount];
         private readonly SettingEntry<int> boxPct;
         private readonly SettingEntry<int> spritePct;
         private readonly SettingEntry<int> offsetX;
@@ -36,9 +34,10 @@ namespace Wisp.Guide
         private bool heightKnown;
         private double lastSeconds = -1;
 
-        public ScreenWispControl(AsyncTexture2D texture, SettingEntry<int> boxPct, SettingEntry<int> spritePct, SettingEntry<int> offsetX, SettingEntry<int> offsetY, SettingEntry<int> smoothingMs, SettingEntry<bool> diagnostics)
+        public ScreenWispControl(WispArt art, SettingEntry<int> boxPct, SettingEntry<int> spritePct, SettingEntry<int> offsetX, SettingEntry<int> offsetY, SettingEntry<int> smoothingMs, SettingEntry<bool> diagnostics)
         {
-            this.texture = texture;
+            this.art = art;
+            this.SpriteBatchParameters = new SpriteBatchParameters(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp);
             this.boxPct = boxPct;
             this.spritePct = spritePct;
             this.offsetX = offsetX;
@@ -82,8 +81,7 @@ namespace Wisp.Guide
                 return;
             }
 
-            var tex = this.texture?.Texture;
-            if (tex == null || tex.IsDisposed)
+            if (!this.art.TryGet(this.pictures))
             {
                 return;
             }
@@ -117,11 +115,9 @@ namespace Wisp.Guide
 
             ScreenWispMath.AnchorCentre(screen.X, screen.Y, this.offsetX != null ? this.offsetX.Value : 0, this.offsetY != null ? this.offsetY.Value : 0, out var cx, out var cy);
 
-            var origin = new Vector2(tex.Width * 0.5f, tex.Height * 0.5f);
-            var scale = frame.SizePx / Math.Max(1, Math.Max(tex.Width, tex.Height));
             var pos = new Vector2(cx + frame.OffsetX, cy + frame.OffsetY);
             // The control sits at the SpriteScreen origin, so absolute and local coordinates coincide.
-            spriteBatch.Draw(tex, pos, null, UiStyle.ProgressFill * frame.Alpha, 0f, origin, scale, SpriteEffects.None, 0f);
+            WispArt.Draw(spriteBatch, this.pictures, pos, frame.SizePx, frame.Alpha);
         }
 
         private void SpriteScreen_Resized(object sender, ResizedEventArgs e) => this.Size = e.CurrentSize;
