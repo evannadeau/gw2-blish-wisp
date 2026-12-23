@@ -161,7 +161,7 @@ namespace Wisp.Services
             var huntService = new HuntService(this.PathingBridge, this.MarkerPackIndexService, this.AchievementTrackerService, this.CurrentMapService, () => packItems.Value, m => this.logger.Debug(m), m => this.logger.Info(m));
             this.HuntService = huntService;
 
-            this.RoutePartsService = new RoutePartsService(this.PathingBridge, huntService, this.MarkerPackIndexService, this.AchievementTrackerService, () => this.RouteParts?.Value ?? Wisp.Models.RouteParts.PointsAndPaths);
+            this.RoutePartsService = new RoutePartsService(this.PathingBridge, huntService, this.MarkerPackIndexService, this.AchievementTrackerService, () => this.RouteParts?.Value ?? Wisp.Models.RouteParts.PointsOnly);
 
             var storyJournal = new StoryJournalSource(this.directoriesManager, this.logger);
             this.PathingHideService = new PathingHideService(this.PathingBridge, huntService, new PathingSnapshotStore(this.directoriesManager, this.logger), storyJournal.GetAsync, () => packItems.Value, ToMainThread, m => this.logger.Info(m));

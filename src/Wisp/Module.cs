@@ -147,9 +147,9 @@ namespace Wisp
             // and migrated to PackItems here. Hunt mode on becomes Tracked; off leaves PackItems at Off.
             this.huntMode = settings.DefineSetting("HuntMode", false, () => "Hunt mode (old)", () => "Replaced by Pack items.");
 
-            this.packItems = settings.DefineSetting("PackItems", PackItemsMode.Off, () => "Pack items", () => "Off: you switch on a route's points or paths yourself, on its card or in the Inspector. Dropping a tracked achievement hides its route.\nTracked: tracking an achievement shows its routes; dropping it hides them.\nLeave alone: Wisp never touches Pathing.\nNeeds the Pathing module.");
+            this.packItems = settings.DefineSetting("PackItems", PackItemsMode.Tracked, () => "Pack items", () => "Off: you switch on a route's points or paths yourself, on its card or in the Inspector. Dropping a tracked achievement hides its route.\nTracked: tracking an achievement shows its route; dropping it hides it.\nLeave alone: Wisp never touches Pathing.\nNeeds the Pathing module.");
 
-            this.routeParts = settings.DefineSetting("RouteParts", Wisp.Models.RouteParts.PointsAndPaths, () => "Tracked routes show", () => "What tracking turns on: a route's points, its paths or both. Only used when Pack items is Tracked. You can still switch the points and paths of one achievement on its card or in the Inspector.");
+            this.routeParts = settings.DefineSetting("RouteParts", Wisp.Models.RouteParts.PointsOnly, () => "Tracked routes show", () => "What tracking turns on: a route's points, its paths or both. Only used when Pack items is Tracked. You can still switch the points and paths of one achievement on its card or in the Inspector.");
 
             var migrated = PackItemsMigration.Migrate(this.huntMode.Value, this.packItems.Value);
             if (migrated.Mode != this.packItems.Value)

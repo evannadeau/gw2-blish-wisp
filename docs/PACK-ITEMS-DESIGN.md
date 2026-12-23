@@ -78,7 +78,7 @@ has two switches, so you can start with the points and turn on the path if you g
 the Inspector and the Target List's menu. This replaces the reveal badge and button under Reveal UX. `RoutePartsService` owns it.
 
 - **On and off:** the first switch on shows the route, the last one off hides it.
-- **Tracked mode:** tracking starts from **Tracked routes show** (points, paths or both). The switches still work, and with both off
+- **Tracked mode**, the default since 0.20.2: tracking starts from **Tracked routes show** (points by default, paths or both). The switches still work, and with both off
   the route stays Wisp's with nothing drawn. Untracking forgets the choice.
 - **Why not categories:** of the operator's 565 routes with both kinds, only 76 keep them fully apart. Pathing gives every marker
   and trail its own switches (in the world, on the map, on the minimap), so Wisp sets those and puts them back.
