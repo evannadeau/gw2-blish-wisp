@@ -217,7 +217,7 @@ namespace Wisp.UserInterface.Windows
 
             // 0.8.9: the old "Anywhere" block of Here, as a tab of its own.
             var closestTab = new Tab(
-                contentsManager.GetTexture("achievement_icon.png"),
+                contentsManager.GetTexture("closest_tab_icon.png"),
                 () => new HereView(hereService, currentMapService, achievementCardFactory, hereExclusionService, achievementTrackerService, hereCap, objectiveHintService, closestToDone: true),
                 MainWindowTabs.Tooltip(MainWindowTabs.ClosestToDone));
 

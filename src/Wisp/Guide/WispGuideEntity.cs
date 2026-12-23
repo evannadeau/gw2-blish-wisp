@@ -46,6 +46,7 @@ namespace Wisp.Guide
         private bool drawnThisFrame; // the quads are built once per Update; a second Render that frame draws the same one
         private readonly SettingEntry<WispLayer> layer;
         private readonly SettingEntry<WispTrailing> trailing;
+        private readonly SettingEntry<int> sizePct;
         private readonly TrailSpring spring = new TrailSpring();
         private WispOverlayControl overlay; // paints nothing unless the wisp goes on the UI layer
         private bool drawnOnOverlay;
@@ -54,11 +55,12 @@ namespace Wisp.Guide
         private Matrix frameView;
         private Matrix frameProjection;
 
-        public WispGuideEntity(WispArt art, SettingEntry<WispLayer> layer, SettingEntry<WispTrailing> trailing)
+        public WispGuideEntity(WispArt art, SettingEntry<WispLayer> layer, SettingEntry<WispTrailing> trailing, SettingEntry<int> sizePct)
         {
             this.art = art;
             this.layer = layer;
             this.trailing = trailing;
+            this.sizePct = sizePct;
             this.overlay = new WispOverlayControl();
         }
 
@@ -166,7 +168,7 @@ namespace Wisp.Guide
             var camPos = new Vector3(live.Camera.X, live.Camera.Y, live.Camera.Z);
 
             // Grows with distance so the wisp stays readable at its lead distance.
-            var half = GuideMath.QuadHalfSize(Vector3.Distance(position, camPos));
+            var half = GuideMath.QuadHalfSize(Vector3.Distance(position, camPos)) * GuideMath.SizeFactor(this.sizePct.Value);
 
             // BhudLens draws Blish's 3D layer into a render target of its own, hides it behind the game's interface, and shifts
             // the picture from Blish's camera to the game's current one as if everything in it stood still in the world. The

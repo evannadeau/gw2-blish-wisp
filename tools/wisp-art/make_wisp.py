@@ -2,8 +2,8 @@
 """Draws Wisp's wisp: the looping flame, its light and halo, the corner icons and the logo.
 Pure standard library; Chrome turns the drawings into transparent PNGs.
 Run: python3 tools/wisp-art/make_wisp.py [path to Chrome]
-Writes src/Wisp/ref/wisp_flame.png (64 frames, 8 x 8), wisp_light.png, wisp_halo.png, corner_icon_active.png and
-corner_icon_inactive.png, and docs/images/logo.png. WispAnimation.cs holds the frame count and grid."""
+Writes src/Wisp/ref/wisp_flame.png (64 frames, 8 x 8), wisp_light.png, wisp_halo.png, corner_icon_active.png,
+corner_icon_inactive.png, achievement_icon.png (window emblems) and closest_tab_icon.png, and docs/images/logo.png. WispAnimation.cs holds the frame count and grid."""
 import math,os,subprocess,sys,tempfile
 from concurrent.futures import ThreadPoolExecutor
 CHROME=sys.argv[1] if len(sys.argv)>1 else 'google-chrome'
@@ -62,6 +62,10 @@ page('logo',256,256,f'<defs>{defs("l")}</defs>'+body(.02,'l',12),'-2 -2 260 260'
 icon=body(.02,'i',15,.72)
 page('icon',32,32,f'<defs>{defs("i")}</defs>'+icon,'30 50 196 196')
 page('icon2',32,32,f'<defs>{defs("i")}<filter id="dim"><feColorMatrix type="saturate" values=".55"/><feComponentTransfer><feFuncR type="linear" slope=".8"/><feFuncG type="linear" slope=".8"/><feFuncB type="linear" slope=".8"/></feComponentTransfer></filter></defs><g filter="url(#dim)">{icon}</g>','30 50 196 196')
+page('emblem',64,64,f'<defs>{defs("e")}</defs>'+body(.02,'e',9),'-2 -2 260 260')
+# Closest to done: a ring nearly full, in the grey of the other tab icons.
+ring=2*math.pi*62
+page('closest',64,64,f'''<g fill="none" stroke-linecap="butt"><circle cx="128" cy="128" r="62" stroke="#c9c5bf" stroke-opacity=".28" stroke-width="26"/><circle cx="128" cy="128" r="62" stroke="#c9c5bf" stroke-width="26" stroke-dasharray="{ring*.85:.1f} {ring:.1f}" transform="rotate(-90 128 128)"/></g><circle cx="128" cy="128" r="17" fill="#c9c5bf"/>''','0 0 256 256')
 page('halo',PX,PX,'''<defs><radialGradient id="H" gradientUnits="userSpaceOnUse" cx="128" cy="128" r="126"><stop offset="0" stop-color="#7fd0ff" stop-opacity=".8"/><stop offset=".35" stop-color="#3aa2ff" stop-opacity=".5"/><stop offset=".65" stop-color="#1c8dff" stop-opacity=".16"/><stop offset="1" stop-color="#1c8dff" stop-opacity="0"/></radialGradient></defs><circle cx="128" cy="128" r="126" fill="url(#H)"/>''','0 0 256 256')
 def shot(job):
     name,size,out=job
@@ -69,4 +73,4 @@ def shot(job):
     print(out)
 R='src/Wisp/ref/'
 with ThreadPoolExecutor(6) as pool:
-    list(pool.map(shot,[('flame',S,R+'wisp_flame.png'),('light',PX,R+'wisp_light.png'),('halo',PX,R+'wisp_halo.png'),('icon',32,R+'corner_icon_active.png'),('icon2',32,R+'corner_icon_inactive.png'),('logo',256,'docs/images/logo.png')]))
+    list(pool.map(shot,[('flame',S,R+'wisp_flame.png'),('light',PX,R+'wisp_light.png'),('halo',PX,R+'wisp_halo.png'),('icon',32,R+'corner_icon_active.png'),('icon2',32,R+'corner_icon_inactive.png'),('emblem',64,R+'achievement_icon.png'),('closest',64,R+'closest_tab_icon.png'),('logo',256,'docs/images/logo.png')]))

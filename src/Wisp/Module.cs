@@ -73,6 +73,7 @@ namespace Wisp
         private SettingEntry<bool> guideToNearest;
         private SettingEntry<Wisp.Guide.GuideStyle> guideStyle;
         private SettingEntry<Wisp.Guide.WispLayer> guideLayer;
+        private SettingEntry<int> guideWorldSizePct;
         private SettingEntry<Wisp.Guide.WispTrailing> guideTrailing;
         private SettingEntry<int> guideScreenBoxPct;
         private SettingEntry<int> guideScreenSpritePct;
@@ -118,7 +119,7 @@ namespace Wisp
             this.dependencyInjectionContainer = new DependencyInjectionContainer(this.Gw2ApiManager, this.ContentsManager, GameService.Content, this.DirectoriesManager, this.logger, GameService.Graphics);
         }
 
-        // The dots under Guide wisp style, and the line below them.
+        // The dots under Guide wisp render style, and the line below them.
         private (System.Collections.Generic.IReadOnlyList<Wisp.Guide.StatusItem> Items, string Note) ReadLiveWispStatus()
         {
             var lens = GameService.Module.Modules.FirstOrDefault(m => m.Manifest?.Namespace == Wisp.Guide.LiveWispStatus.BhudLensNamespace);
@@ -211,21 +212,23 @@ namespace Wisp
 
             this.guideToNearest = settings.DefineSetting("GuideToNearest", false, () => "Guide to nearest objective", () => "Wisp guides to the nearest tracked objective. A small blue wisp floats ahead of you in the world and leads the way to the nearest remaining objective across everything you track (locked items and objectives with no exact spot are skipped). Off by default. A Target List row's wisp icon overrides this while it is on.");
 
-            this.guideHideInCombat = settings.DefineSetting("GuideHideInCombat", false, () => "Hide the guide wisp in combat", () => "Hide the guide wisp (the world wisp and the screen wisp) while in combat and bring it back afterwards, still leading to the same target. The direction arrows in the Target List and Here cards are not part of the wisp and are not hidden; they follow their own arrow settings.");
+            this.guideHideInCombat = settings.DefineSetting("GuideHideInCombat", false, () => "Hide the guide wisp in combat", () => "Hide the guide wisp (3D or 2D) while in combat and bring it back afterwards, still leading to the same target. The direction arrows in the Target List and Here cards are not part of the wisp and are not hidden; they follow their own arrow settings.");
 
-            this.guideStyle = settings.DefineSetting("GuideStyle", Wisp.Guide.GuideStyle.World, () => "Guide wisp style", () => "World = the wisp floats in the game world (default). It needs live positions from the BhudLens module and the RTAPI addon in Nexus; without them you get the Screen wisp. Screen = a flat wisp drawn in a fixed box on your screen that drifts toward the objective's direction, is bigger the nearer you are, and pulses when you arrive. It circles around the middle of its area following where the objective is relative to where the camera looks: dead ahead at the top, to the right or left on that edge, directly behind you at the bottom (smaller, in a narrower sweep); an objective above or below you nudges it slightly up or down. Only one is shown at a time. Changes apply instantly.");
+            this.guideStyle = settings.DefineSetting("GuideStyle", Wisp.Guide.GuideStyle.World, () => "Guide wisp render style", () => "World (3D) = the wisp floats in the game world (default). It needs live positions from the BhudLens module and the RTAPI addon in Nexus; without them you get the 2D wisp. Screen (2D) = a flat wisp drawn in a fixed box on your screen that drifts toward the objective's direction, is bigger the nearer you are, and pulses when you arrive. It circles around the middle of its area following where the objective is relative to where the camera looks: dead ahead at the top, to the right or left on that edge, directly behind you at the bottom (smaller, in a narrower sweep); an objective above or below you nudges it slightly up or down. Only one is shown at a time. Changes apply instantly.");
             this.guideLayer = settings.DefineSetting("GuideLayer", Wisp.Guide.WispLayer.OverGameUi, () => "Draw 3D wisp", () => "Where the 3D wisp is drawn while BhudLens draws Blish HUD's 3D elements inside the game. Over Game UI = on top of the game's windows and HUD, and the steadiest. Behind Game UI = the game's windows and HUD cover it. It changes nothing when BhudLens is off, when its own Draw 3D Elements is set to Over Game UI, or without the gw2-good-render addon in Nexus. Changes apply instantly.");
+            this.guideWorldSizePct = settings.DefineSetting("GuideWorldSizePct", 100, () => "3D wisp size (%)", () => "Size of the 3D wisp, 100 = normal. Changes apply instantly.");
+            this.guideWorldSizePct.SetRange(Wisp.Guide.GuideMath.MinSizePct, Wisp.Guide.GuideMath.MaxSizePct);
             this.guideTrailing = settings.DefineSetting("GuideTrailing", Wisp.Guide.WispTrailing.Medium, () => "3D wisp trailing", () => "How far the 3D wisp gets left behind when you jump, dash, turn or run off, before it catches up. Off = it stays exactly in its spot. Changes apply instantly.");
-            this.guideScreenBoxPct = settings.DefineSetting("GuideScreenBoxPct", Wisp.Guide.ScreenWispMath.DefaultBoxPct, () => "Screen wisp area (% screen)", () => "Size of the area the screen wisp swings in, as a percentage of the screen height. It orbits the middle of the area, at the top when the objective is ahead and the edge when it is 90 degrees to the side. Relative to the screen height, so it looks the same at any resolution. Only used when the style is Screen.");
+            this.guideScreenBoxPct = settings.DefineSetting("GuideScreenBoxPct", Wisp.Guide.ScreenWispMath.DefaultBoxPct, () => "2D wisp area (% screen)", () => "Size of the area the 2D wisp swings in, as a percentage of the screen height. It orbits the middle of the area, at the top when the objective is ahead and the edge when it is 90 degrees to the side. Relative to the screen height, so it looks the same at any resolution. Only for the 2D wisp: the Screen style, or World without live positions.");
             this.guideScreenBoxPct.SetRange(Wisp.Guide.ScreenWispMath.MinBoxPct, Wisp.Guide.ScreenWispMath.MaxBoxPct);
-            this.guideScreenSpritePct = settings.DefineSetting("GuideScreenSpritePct", Wisp.Guide.ScreenWispMath.DefaultSpritePct, () => "Screen wisp size (%)", () => "Size of the wisp itself, 100 = about 4% of the screen height at mid distance (bigger when nearer). Only used when the style is Screen.");
+            this.guideScreenSpritePct = settings.DefineSetting("GuideScreenSpritePct", Wisp.Guide.ScreenWispMath.DefaultSpritePct, () => "2D wisp size (%)", () => "Size of the wisp itself, 100 = about 4% of the screen height at mid distance (bigger when nearer). Only for the 2D wisp: the Screen style, or World without live positions.");
             this.guideScreenSpritePct.SetRange(Wisp.Guide.ScreenWispMath.MinSpritePct, Wisp.Guide.ScreenWispMath.MaxSpritePct);
-            this.guideScreenOffsetX = settings.DefineSetting("GuideScreenOffsetX", 0, () => "Screen wisp box X offset (px)", () => "Moves the box left (negative) or right (positive) from the screen centre. Only used when the style is Screen.");
+            this.guideScreenOffsetX = settings.DefineSetting("GuideScreenOffsetX", 0, () => "2D wisp box X offset (px)", () => "Moves the box left (negative) or right (positive) from the screen centre. Only for the 2D wisp: the Screen style, or World without live positions.");
             this.guideScreenOffsetX.SetRange(-2500, 2500);
-            this.guideScreenOffsetY = settings.DefineSetting("GuideScreenOffsetY", 0, () => "Screen wisp box Y offset (px)", () => "Moves the box up (negative) or down (positive) from its default spot, a little above the screen's vertical centre. Only used when the style is Screen.");
+            this.guideScreenOffsetY = settings.DefineSetting("GuideScreenOffsetY", 0, () => "2D wisp box Y offset (px)", () => "Moves the box up (negative) or down (positive) from its default spot, a little above the screen's vertical centre. Only for the 2D wisp: the Screen style, or World without live positions.");
             this.guideScreenOffsetY.SetRange(-1500, 1500);
-            this.guideScreenSmoothingMs = settings.DefineSetting("GuideScreenSmoothingMs", Wisp.Guide.ScreenWispMath.DefaultSmoothingMs, () => "Screen wisp smoothing (ms)", () => "0 = off. Higher = the screen wisp glides more smoothly but lags the camera slightly. Only used when the style is Screen.");
-            this.guideScreenDiagnostics = settings.DefineSetting("GuideScreenDiagnostics", false, () => "Screen wisp diagnostics log", () => "Writes a 'Wisp screen:' line to the Blish log about once a second while the screen wisp is showing: target, bearing, elevation, camera pitch and where the wisp is. For troubleshooting; off by default.");
+            this.guideScreenSmoothingMs = settings.DefineSetting("GuideScreenSmoothingMs", Wisp.Guide.ScreenWispMath.DefaultSmoothingMs, () => "2D wisp smoothing (ms)", () => "0 = off. Higher = the 2D wisp glides more smoothly but lags the camera slightly. Only for the 2D wisp: the Screen style, or World without live positions.");
+            this.guideScreenDiagnostics = settings.DefineSetting("GuideScreenDiagnostics", false, () => "2D wisp diagnostics log", () => "Writes a 'Wisp screen:' line to the Blish log about once a second while the 2D wisp is showing: target, bearing, elevation, camera pitch and where the wisp is. For troubleshooting; off by default.");
             this.guideScreenSmoothingMs.SetRange(Wisp.Guide.ScreenWispMath.MinSmoothingMs, Wisp.Guide.ScreenWispMath.MaxSmoothingMs);
 
             this.hereGuidanceFilter = settings.DefineSetting("HereGuidanceFilter", HereGuidanceFilter.Everything, () => "Here: minimum guidance", () => "Only list achievements this well guided on the current map. TaggedOnly = marker-pack objectives that disappear as you finish them; CoordinatesOrBetter = those plus wiki coordinates; AnyGuidance = anything with a route or an area; Everything = no filter.");
@@ -757,7 +760,8 @@ namespace Wisp
                 this.logger,
                 this.guideHideInCombat,
                 this.guideLayer,
-                this.guideTrailing);
+                this.guideTrailing,
+                this.guideWorldSizePct);
 
             Wisp.Services.AchievementLock.Icon = this.dependencyInjectionContainer.TextureService.GetRefTexture("lock.png");
             Wisp.Services.AchievementLock.GameIcon = Blish_HUD.Content.AsyncTexture2D.FromAssetId(Wisp.Services.AchievementLock.GameAssetId);

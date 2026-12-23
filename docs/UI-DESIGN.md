@@ -322,11 +322,12 @@ the two places.
   which. The setting "Wisp guides to nearest tracked
   objective" (off by default) does the same for the nearest remaining objective across every tracked,
   unlocked item; a row icon wins while active. The entity exists only while guiding.
-- **The wisp's look (0.19.0):** `WispArt` stacks four pictures, back to front: the halo, the flame's current frame, its next
+- **The wisp's look (0.19.1):** `WispArt` stacks four pictures, back to front: the halo, the flame's current frame, its next
   frame fading in, and the light on top. The flame is a 64-frame loop at 22 frames a second without a seam
   (`ref/wisp_flame.png`, 8 x 8 frames of 192 px). The halo and the light follow `WispAnimation`'s random swell, so the whole
   never looks like a loop. The colours are in the pictures, not tinted. Both wisps draw the same stack.
-  `tools/wisp-art/make_wisp.py` draws the pictures, the two corner icons and `docs/images/logo.png`.
+  `tools/wisp-art/make_wisp.py` draws the pictures, the corner icons, the window emblem, the
+  Closest to Done tab's ring and `docs/images/logo.png`. **3D wisp size** scales the 3D wisp, **2D wisp size** the 2D one.
 - **Outside gameplay (0.18.4):** when Blish's `IsInGame` goes false (no position from the game for half a second: a cutscene,
   a loading screen, character select) the wisp, the Target List and the Inspector hide, and so does the main window while
   **Hide the Wisp window in cutscenes** is on (`OutOfGameHide`). It can still be opened meanwhile, and one the player closed

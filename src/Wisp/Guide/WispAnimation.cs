@@ -2,7 +2,7 @@ using System;
 
 namespace Wisp.Guide
 {
-    // 0.19.0: what the animated wisp looks like at a moment: two neighbouring frames of the flame, how far it is from the one
+    // 0.19.1: what the animated wisp looks like at a moment: two neighbouring frames of the flame, how far it is from the one
     // to the next, and how bright the light inside is (0 to 1).
     public readonly struct WispPose
     {
