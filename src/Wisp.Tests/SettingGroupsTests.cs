@@ -128,7 +128,8 @@ namespace Wisp.Tests
             Assert.True(keys.Count >= 30);
             Assert.All(keys, k => Assert.Contains(SettingGroups.GroupOf(k), SettingGroups.Order));
 
-            // 0.19.8: Unload turns Wisp's routes off before it saves, so the file never holds a stale record.
+            // 0.19.9: a disable turns Wisp's routes off before the save; closing Blish keeps the records for the next start.
+            Assert.Contains("this.huntRevertOnUnload.Value && !this.BlishIsClosing()", source, StringComparison.Ordinal);
             var unload = source.Substring(source.IndexOf("override void Unload()", StringComparison.Ordinal));
             Assert.InRange(unload.IndexOf("RevertAllForUnload()", StringComparison.Ordinal), 0, unload.IndexOf("this.SavePersistentInformation()", StringComparison.Ordinal));
 

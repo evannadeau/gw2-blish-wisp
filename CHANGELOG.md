@@ -2,10 +2,10 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
-## Wisp 0.19.8: the first prerelease, with better defaults (2026-12-23)
+## Wisp 0.19.9: the first prerelease, with better defaults (2026-12-23)
 
-- **Fixed:** with **Turn off Wisp's routes on disable** on, a route no longer says "Showing" after a restart when it's off, and a
-  tracked route comes back on.
+- **Fixed:** with **Turn off Wisp's routes on disable** on, the routes you showed are off after a restart, also when you just closed
+  Blish or it crashed. Tracked routes come back on.
 - **Fixed:** the Target List says why it's empty (no API key, or the API is down) with its Here section off too.
 - **Fixed:** closing the game during a fight no longer makes Wisp forget that the Target List was open.
 - **Changed:** new installs start with better settings. Settings you already have stay as they are.
@@ -15,7 +15,7 @@ Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
     doesn't close it.
   - **Inspector and Story:** Large text in the Inspector, and the Story tab in Story order.
   - **Pathing:** routes Wisp turned on are turned off when you disable Wisp.
-- 0.19.7 was a test build and was never released.
+- 0.19.7 and 0.19.8 were test builds and were never released.
 
 ## Wisp 0.19.6: fewer settings (2026-12-23)
 

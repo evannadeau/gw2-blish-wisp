@@ -44,6 +44,7 @@ namespace Wisp
         private SettingEntry<bool> huntMode;
         private SettingEntry<bool> autoUntrackCompleted;
         private SettingEntry<bool> huntRevertOnUnload;
+        private double settleRoutesSeconds;
         private SettingEntry<PackItemsMode> packItems;
         private SettingEntry<bool> escClosesOverview;
         private SettingEntry<bool> escClosesTargetList;
@@ -159,7 +160,7 @@ namespace Wisp
 
             this.autoUntrackCompleted = settings.DefineSetting("AutoUntrackCompleted", true, () => "Untrack when completed", () => "Automatically untrack an achievement once it's Done, with a short \"Done: \" notification.");
 
-            this.huntRevertOnUnload = settings.DefineSetting("HuntRevertOnUnload", true, () => "Turn off Wisp's routes on disable", () => "When the module is disabled, turn off every route Wisp turned on, tracked or shown with a click. Leave off to keep them in Pathing across a restart.");
+            this.huntRevertOnUnload = settings.DefineSetting("HuntRevertOnUnload", true, () => "Turn off Wisp's routes on disable", () => "When you disable Wisp or restart Blish, turn off every route Wisp turned on, tracked or shown with a click. Turn this off to keep them on across a restart.");
 
             this.toggleTrackWindowKeyBind = settings.DefineSetting("ToggleTrackWindow", new KeyBinding(), () => "Toggle Target List", () => "Shows or hides the Target List.");
             this.toggleTrackWindowKeyBind.Value.BlockSequenceFromGw2 = true;
@@ -279,6 +280,7 @@ namespace Wisp
                 this.dependencyInjectionContainer.InspectorBackground = this.inspectorBackground;
                 this.dependencyInjectionContainer.InspectorHeightMode = this.inspectorHeightMode;
                 this.dependencyInjectionContainer.InspectorHideInCombat = this.inspectorHideInCombat;
+                this.dependencyInjectionContainer.RevertRoutesFromLastSession = this.huntRevertOnUnload.Value;
                 await this.dependencyInjectionContainer.InitializeAsync(this.limitAchievements, this.packItems, this.hereGuidanceFilter, this.hereCap, token);
 
                 // 0.12.10: rank the closest-to-done list in the background as soon as the account's progress is in, so the tab
@@ -830,6 +832,15 @@ namespace Wisp
             // 0.13.0: one chunk of a hide or restore pass per frame, and a restore owed once Pathing is ready.
             (this.dependencyInjectionContainer?.PathingBridge as PathingBridge)?.Update();
             this.dependencyInjectionContainer?.PathingHideService?.Update();
+
+            // 0.19.9: routes left on when Blish last closed go off once Pathing has its packs. Asked once a second.
+            this.settleRoutesSeconds += gameTime.ElapsedGameTime.TotalSeconds;
+            if (this.settleRoutesSeconds >= 1)
+            {
+                this.settleRoutesSeconds = 0;
+                this.dependencyInjectionContainer?.HuntService?.SettleLastSession();
+            }
+
             this.escapeForwardingService?.Update();
             this.guideService?.Update(gameTime);
             this.window?.ApplyCombatVisibility(this.targetListHideInCombat.Value, GameService.Gw2Mumble.PlayerCharacter.IsInCombat);
@@ -898,6 +909,11 @@ namespace Wisp
             this.dependencyInjectionContainer.PathingHideService?.ModeChanged(e.PreviousValue, e.NewValue);
         }
 
+        // Blish's ModuleManager.Disable clears Enabled before it unloads the module; on exit ModuleService unloads modules
+        // that are still Enabled.
+        private bool BlishIsClosing()
+            => GameService.Module.Modules.Any(m => ReferenceEquals(m.ModuleInstance, this) && m.Enabled);
+
         protected override void Unload()
         {
             // Position/visibility at the instant Unload starts, for GitHub issue #4 (the Track window
@@ -921,9 +937,10 @@ namespace Wisp
 
             this.logger.Info(this.dependencyInjectionContainer.SessionSummaryService?.GetSummaryLine() ?? "This session: nothing completed");
 
-            // Before the save, so the file never says a route is on that was just turned off: a stale record reads as
-            // "Showing" after a restart, and keeps a tracked route from coming back on.
-            if (this.huntRevertOnUnload.Value)
+            // Disabled by the player: routes off, then the save, so the file never says a route is on that was just turned
+            // off. When Blish itself closes, Pathing never saves the change, so the records are kept instead and the next
+            // start turns the routes off (SettleLastSession).
+            if (this.huntRevertOnUnload.Value && !this.BlishIsClosing())
             {
                 this.dependencyInjectionContainer.HuntService?.RevertAllForUnload();
             }

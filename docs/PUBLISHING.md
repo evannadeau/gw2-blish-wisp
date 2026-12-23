@@ -43,7 +43,7 @@ Prerelease is also the way to hand a fix to whoever reported a bug, so they can 
 ## Every release
 
 1. **Version.** Bump `src/Wisp/manifest.json` and add the `CHANGELOG.md` entry in the same PR (`VERSIONING.md`). SSRD
-   won't publish a version number that has already been released. The first prerelease is 0.19.8,
+   won't publish a version number that has already been released. The first prerelease is 0.19.9,
    and 1.0.0 is kept for the first public release.
 2. **Build from a fresh clone**, because that's what SSRD does:
    `dotnet build src/Wisp/Wisp.csproj -c Release`. Load that `.bhm` in Blish and test it.

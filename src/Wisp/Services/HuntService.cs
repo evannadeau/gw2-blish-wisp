@@ -39,6 +39,10 @@ namespace Wisp.Services
         // (or restored) before then. Only once, so a route the user turned off in Pathing isn't forced back on.
         private bool initialApplyDone;
 
+        // 0.19.9: the loaded records are routes left on when Blish closed (or crashed) with HuntRevertOnUnload on. They're
+        // turned off once Pathing has its packs, before anything is applied.
+        private bool lastSessionOwed;
+
         // Set under the lock when a reveal changes; RevealsChanged is raised after the lock is released.
         private bool revealsDirty;
 
@@ -118,9 +122,9 @@ namespace Wisp.Services
 
         // Restores the persisted bookkeeping only -- never touches Pathing here. Pathing persists its own category
         // state, so with HuntRevertOnUnload off, routes stay on across a restart, and a reveal open at shutdown comes
-        // back as a reveal, so it can still be hidden. With it on (the default since 0.19.7), the records were emptied
-        // before the last save, except for what Pathing couldn't turn off.
-        public void Load(IReadOnlyDictionary<int, List<string>> huntEnabledNamespaces, IReadOnlyDictionary<int, List<string>> packItemsRevealed)
+        // back as a reveal, so it can still be hidden. With it on, revertFirst makes SettleLastSession turn off whatever
+        // the records still hold: Pathing doesn't save what's changed while Blish closes, so it can't be done then.
+        public void Load(IReadOnlyDictionary<int, List<string>> huntEnabledNamespaces, IReadOnlyDictionary<int, List<string>> packItemsRevealed, bool revertFirst = false)
         {
             lock (this.stateLock)
             {
@@ -132,8 +136,59 @@ namespace Wisp.Services
                 foreach (var entry in packItemsRevealed ?? new Dictionary<int, List<string>>())
                 {
                     this.peekNamespacesByAchievementId[entry.Key] = new List<string>(entry.Value ?? new List<string>());
+
+                    if (revertFirst)
+                    {
+                        _ = this.pendingHides.Add(entry.Key);
+                    }
                 }
+
+                this.lastSessionOwed = revertFirst && (this.enabledNamespacesByAchievementId.Count > 0 || this.peekNamespacesByAchievementId.Count > 0);
             }
+        }
+
+        public void SettleLastSession()
+        {
+            this.Locked(() =>
+            {
+                if (this.lastSessionOwed && this.RevertLastSession())
+                {
+                    this.EnsureInitialApply();
+                }
+            });
+        }
+
+        // Caller holds stateLock. True once nothing is owed. It waits for Pathing's packs, not just its state: loading
+        // them rereads the state from disk, which would drop a change made in the middle. A reveal the player clicked
+        // since isn't pending any more, so it stays.
+        private bool RevertLastSession()
+        {
+            if (!this.lastSessionOwed)
+            {
+                return true;
+            }
+
+            if (!this.pathingBridge.IsAvailable || !this.pathingBridge.IsTreeReady)
+            {
+                return false;
+            }
+
+            this.lastSessionOwed = false;
+
+            foreach (var id in this.enabledNamespacesByAchievementId.Keys.ToList())
+            {
+                this.RevertForAchievement(id, this.enabledNamespacesByAchievementId);
+            }
+
+            foreach (var id in this.pendingHides.ToList())
+            {
+                this.RevertReveal(id);
+            }
+
+            // Tracked routes went off with the rest, so they get their one apply pass (again).
+            this.initialApplyDone = false;
+            this.revealsDirty = true;
+            return true;
         }
 
         // Takes the lock, runs body, then raises RevealsChanged outside the lock if body changed a reveal.
@@ -298,6 +353,8 @@ namespace Wisp.Services
         {
             this.Locked(() =>
             {
+                _ = this.RevertLastSession();
+
                 // 0.15.1: a card's badge depends on the mode too, even when no reveal changed.
                 this.revealsDirty = true;
                 this.RetryPendingReverts();
@@ -352,6 +409,8 @@ namespace Wisp.Services
 
             this.Locked(() =>
             {
+                _ = this.RevertLastSession();
+
                 foreach (var id in this.peekNamespacesByAchievementId.Keys.ToList())
                 {
                     if (!this.pendingHides.Contains(id))
@@ -460,6 +519,8 @@ namespace Wisp.Services
         // Caller holds stateLock.
         private void EnsureInitialApply()
         {
+            _ = this.RevertLastSession();
+
             if (this.initialApplyDone || !this.pathingBridge.IsAvailable || !this.markerPackIndexService.Ready)
             {
                 return;
@@ -622,7 +683,7 @@ namespace Wisp.Services
         // Tracked; a reveal is owed when it was hidden (pendingHides) or the mode is Leave alone.
         private void RetryPendingReverts()
         {
-            if (!this.pathingBridge.IsAvailable)
+            if (!this.pathingBridge.IsAvailable || !this.RevertLastSession())
             {
                 return;
             }
