@@ -129,16 +129,10 @@ namespace Wisp.Tests
         [InlineData(NexusFeedStatus.NotFound, "addon not found")]
         [InlineData(NexusFeedStatus.WrongVersion, "addon found, wrong version")]
         [InlineData(NexusFeedStatus.Stale, "addon found, no fresh data")]
-        [InlineData(NexusFeedStatus.Fresh, "addon found, data fresh, units unchecked")]
+        [InlineData(NexusFeedStatus.Fresh, "addon found, sending live positions")]
         public void StatusText_IsPlain(NexusFeedStatus status, string expected)
         {
             Assert.Equal(expected, NexusFeedStatusText.For(status));
-        }
-
-        [Fact]
-        public void SettingName_CarriesTheStatus()
-        {
-            Assert.Equal("Use Nexus addon camera data (addon not found)", NexusFeedStatusText.SettingName(NexusFeedStatus.NotFound));
         }
     }
 }

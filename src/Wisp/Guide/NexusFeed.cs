@@ -200,7 +200,7 @@ namespace Wisp.Guide
             switch (status)
             {
                 case NexusFeedStatus.Fresh:
-                    return "addon found, data fresh, units unchecked";
+                    return "addon found, sending live positions";
                 case NexusFeedStatus.Stale:
                     return "addon found, no fresh data";
                 case NexusFeedStatus.WrongVersion:
@@ -210,9 +210,6 @@ namespace Wisp.Guide
             }
         }
 
-        // The setting's label, so its row says what the addon is doing right now (refreshed each time the page shows).
-        // "units unchecked": RTAPI's units and axes aren't confirmed to be Mumble's yet; NexusFeedFrame falls back if not.
-        public static string SettingName(NexusFeedStatus status) => "Use Nexus addon camera data (" + For(status) + ")";
     }
 
     // Owns the view: opens it lazily, retries a missing mapping at most every RetrySeconds, drops a view that fails.
@@ -368,31 +365,45 @@ namespace Wisp.Guide
                 return false;
             }
 
-            if (!(s.CameraFov > MinFov && s.CameraFov < MaxFov))
+            if (!TryBuild(MumbleSpace.ToWorld(s.CharacterX, s.CharacterY, s.CharacterZ), MumbleSpace.ToWorld(s.CameraX, s.CameraY, s.CameraZ), MumbleSpace.ToWorld(s.CameraFacingX, s.CameraFacingY, s.CameraFacingZ), s.CameraFov, out var built))
             {
                 return false;
             }
 
-            var fwdLength = Math.Sqrt((s.CameraFacingX * s.CameraFacingX) + (s.CameraFacingY * s.CameraFacingY) + (s.CameraFacingZ * s.CameraFacingZ));
-            if (!(fwdLength > 0.5 && fwdLength < 1.5))
-            {
-                return false;
-            }
-
-            var player = MumbleSpace.ToWorld(s.CharacterX, s.CharacterY, s.CharacterZ);
-            var dx = player.X - mumbleRaw.X;
-            var dy = player.Y - mumbleRaw.Y;
-            var dz = player.Z - mumbleRaw.Z;
+            var dx = built.Player.X - mumbleRaw.X;
+            var dy = built.Player.Y - mumbleRaw.Y;
+            var dz = built.Player.Z - mumbleRaw.Z;
             if ((dx * dx) + (dy * dy) + (dz * dz) > MaxPlayerMismatchMetres * MaxPlayerMismatchMetres)
             {
                 return false;
             }
 
-            var k = 1.0 / fwdLength;
+            frame = built;
+            return true;
+        }
+
+        // One frame from positions already in Blish's world space (0.17.0: also what Blish's own client gives when a module
+        // keeps it live). False when the camera makes no sense; the forward it is given needn't be exactly unit length.
+        public static bool TryBuild(GuidePoint player, GuidePoint camera, GuidePoint forward, float fieldOfView, out NexusFeedFrame frame)
+        {
+            frame = default;
+
+            if (!(fieldOfView > MinFov && fieldOfView < MaxFov))
+            {
+                return false;
+            }
+
+            var length = Math.Sqrt((forward.X * forward.X) + (forward.Y * forward.Y) + (forward.Z * forward.Z));
+            if (!(length > 0.5 && length < 1.5))
+            {
+                return false;
+            }
+
+            var k = (float)(1.0 / length);
             frame.Player = player;
-            frame.Camera = MumbleSpace.ToWorld(s.CameraX, s.CameraY, s.CameraZ);
-            frame.Forward = MumbleSpace.ToWorld(s.CameraFacingX * k, s.CameraFacingY * k, s.CameraFacingZ * k);
-            frame.FieldOfView = s.CameraFov;
+            frame.Camera = camera;
+            frame.Forward = new GuidePoint(forward.X * k, forward.Y * k, forward.Z * k);
+            frame.FieldOfView = fieldOfView;
             return true;
         }
     }

@@ -162,7 +162,8 @@ namespace Wisp.UserInterface.Windows
             IObjectiveHintService objectiveHintService,
             Action openTrackedWindow,
             Blish_HUD.Settings.SettingCollection moduleSettings,
-            IPathingHideService pathingHideService = null)
+            IPathingHideService pathingHideService = null,
+            Func<IReadOnlyList<Wisp.Guide.StatusItem>> liveWispStatus = null)
             : base(
                 // Asset 155985: the panel the Target List and the Inspector use too. Pathing ships its own
                 // trimmed copy of 156006, with a clean left edge; PaintBeforeChildren trims this one's rough left edge.
@@ -244,7 +245,9 @@ namespace Wisp.UserInterface.Windows
                 () => new SettingEntriesView(
                     moduleSettings.OrderBy(e => SettingGroups.SortKey(e.EntryKey)),
                     g => g != null && groupIcons.TryGetValue(g, out var icon) ? icon : null,
-                    (key, width) => key == "PackItems" && pathingHideService != null ? new PathingHideRow(pathingHideService, width) : null),
+                    (key, width) => key == "PackItems" && pathingHideService != null ? new PathingHideRow(pathingHideService, width)
+                        : key == "GuideStyle" && liveWispStatus != null ? new StatusDotsRow(textureService.GetRefTexture("status_dot.png"), liveWispStatus, width)
+                        : (Blish_HUD.Controls.Control)null),
                 MainWindowTabs.Tooltip(MainWindowTabs.Settings));
 
             this.Tabs.Add(storyTab);

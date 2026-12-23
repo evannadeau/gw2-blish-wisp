@@ -61,6 +61,8 @@ namespace Wisp.Guide
         private readonly SettingEntry<bool> useNexusFeed;
         private readonly NexusFeedReader nexusFeed;
         private bool usedFeedLastFrame;
+        private static Type checkedClientType;
+        private static bool checkedClientLive;
 
         public WispGuideEntity(AsyncTexture2D texture, SettingEntry<bool> useNexusFeed = null, NexusFeedReader nexusFeed = null)
         {
@@ -203,7 +205,10 @@ namespace Wisp.Guide
             // 0.12.27: with a fresh addon feed, the character and the camera both come from the frame the game is
             // presenting, so the wisp is drawn with the feed's camera (built the way Blish builds PlayerCamera) and
             // needs no smoothing. Anything else falls back to the Mumble path above, silently.
-            var useFeed = this.TryFeedFrame(mumble, raw, out var feed);
+            // 0.17.0: without the addon, Blish's own client can carry the same live data, when a module (BhudLens, with RTAPI)
+            // keeps it live. Read straight from the client: Blish's PlayerCamera only follows it on Mumble ticks.
+            var fromAddon = this.TryFeedFrame(mumble, raw, out var feed);
+            var useFeed = fromAddon || TryLiveFrame(mumble, raw, out feed);
             // BhudLens draws Blish's 3D layer into a render target of its own, then shifts the picture to the game's current
             // camera as if everything in it stood still in the world. The wisp moves with the player, so that shift makes it
             // jitter whichever camera draws it (0.16.0 tried Blish's). Blish's UI layer isn't shifted, so with a feed the
@@ -222,7 +227,7 @@ namespace Wisp.Guide
             {
                 this.usedFeedLastFrame = useFeed;
                 this.smoother.Reset(); // re-snap when Mumble takes over again
-                Logger.Debug(useFeed ? "Wisp guide: using the Nexus addon feed" : "Wisp guide: back to Mumble");
+                Logger.Debug(useFeed ? "Wisp guide: using live positions" : "Wisp guide: back to Mumble");
             }
             var mounted = mumble.PlayerCharacter.CurrentMount != MountType.None;
 
@@ -235,7 +240,7 @@ namespace Wisp.Guide
             var sm = useFeed ? p : this.smoother.Apply(dt, smoothMs / 1000f, p, new GuidePoint(camPos.X, camPos.Y, camPos.Z), raw);
             var position = new Vector3(sm.X, sm.Y, sm.Z);
             this.ObserveSteps(graphicsDevice, now, position, useFeed ? feed.Player : raw, view, projection);
-            this.LogDiagnostics(now, mounted, source, smoothMs, useFeed, captured);
+            this.LogDiagnostics(now, mounted, useFeed ? (fromAddon ? "NexusFeed" : "live Blish client") : source.ToString(), smoothMs, useFeed, captured);
 
             if (useFeed && captured)
             {
@@ -320,6 +325,33 @@ namespace Wisp.Guide
             return status == NexusFeedStatus.Fresh && NexusFeedFrame.TryUse(snapshot, raw, mapId > 0 ? (uint)mapId : 0u, out frame);
         }
 
+        private static bool TryLiveFrame(Blish_HUD.Gw2MumbleService mumble, GuidePoint raw, out NexusFeedFrame frame)
+        {
+            frame = default;
+            var client = mumble.RawClient;
+            if (!IsLive(client))
+            {
+                return false;
+            }
+
+            var camera = client.CameraPosition;
+            var forward = client.CameraFront;
+            return NexusFeedFrame.TryBuild(raw, MumbleSpace.ToWorld(camera.X, camera.Y, camera.Z), MumbleSpace.ToWorld(forward.X, forward.Y, forward.Z), (float)client.FieldOfView, out frame);
+        }
+
+        // Asked every frame, so the answer is kept until the client's type changes (assembly names allocate). Game thread only.
+        internal static bool IsLive(Gw2Sharp.Mumble.IGw2MumbleClient client)
+        {
+            var type = client?.GetType();
+            if (type != checkedClientType)
+            {
+                checkedClientType = type;
+                checkedClientLive = LiveWispStatus.IsLiveClient(type?.Assembly.GetName().Name, typeof(Gw2Sharp.Mumble.IGw2MumbleClient).Assembly.GetName().Name);
+            }
+
+            return checkedClientLive;
+        }
+
         // Smoothness metric, the same for every source so the modes compare. The reference is the game's raw
         // player position (where the character model is drawn). Each frame we take d = wispPosition - rawPlayer
         // and record |d - dPreviousFrame|: in world metres, and in screen pixels after projecting both points
@@ -345,14 +377,14 @@ namespace Wisp.Guide
 
         // "Wisp guide:" line: on the first frame and then at most every LogEverySeconds, with the Mumble tick
         // interval stats, so the log shows whether jitter is bound by the game's tick rate.
-        private void LogDiagnostics(double now, bool mounted, PositionSource source, int smoothMs, bool usingFeed, bool captured)
+        private void LogDiagnostics(double now, bool mounted, string source, int smoothMs, bool usingFeed, bool captured)
         {
             if (!this.logGate.TryPass(now))
             {
                 return;
             }
 
-            var line = "Wisp guide: source " + (usingFeed ? "NexusFeed" : source.ToString()) + ", drawn on " + (usingFeed && captured ? "the UI layer" : "the 3D layer") + (captured ? " (3D layer captured)" : string.Empty) + ", smoothing " + smoothMs + " ms, mounted " + mounted + ", ahead " + GuideMath.Ahead(mounted).ToString("F0") + " m, height "
+            var line = "Wisp guide: source " + source + ", drawn on " + (usingFeed && captured ? "the UI layer" : "the 3D layer") + (captured ? " (3D layer captured)" : string.Empty) + ", smoothing " + smoothMs + " ms, mounted " + mounted + ", ahead " + GuideMath.Ahead(mounted).ToString("F0") + " m, height "
                 + GuideMath.Height(mounted).ToString("F0") + " m";
             if (this.tickStats.TryGet(now, out var min, out var mean, out var max))
             {
