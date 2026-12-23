@@ -2,7 +2,12 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
-## Wisp 0.19.5: the first prerelease (2026-12-23)
+## Wisp 0.19.6: the first prerelease, with fewer settings (2026-12-23)
+
+- **Removed:** the settings **2D wisp smoothing**, **2D wisp diagnostics log** and **Validate bit alignment**. The 2D wisp keeps
+  the default smoothing; the other two were only for troubleshooting.
+
+## Wisp 0.19.5: a shorter description in Blish (2026-12-23)
 
 - **Changed:** Wisp's description in Blish is shorter and says what it does for you. The module itself is the same as 0.19.4.
 

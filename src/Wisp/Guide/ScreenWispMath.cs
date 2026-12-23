@@ -77,13 +77,9 @@ namespace Wisp.Guide
         public const float PulseAmplitude = 0.12f;
         public const float PulseRadiansPerSecond = 7f;
 
-        // Smoothing setting (ms): the easing time constant, a step glides in about three times this. 0 = off.
-        public const int MinSmoothingMs = 0;
-        public const int MaxSmoothingMs = 300;
-        public const int DefaultSmoothingMs = 140;
+        // Tune here: the easing time constant (ms), a step glides in about three times this. A setting until 0.19.6.
+        public const int SmoothingMs = 140;
         public const float MaxDtSeconds = 0.1f;
-
-        public static int ClampSmoothing(int ms) => Math.Min(MaxSmoothingMs, Math.Max(MinSmoothingMs, ms));
 
         public static int ClampBoxPct(int pct) => Math.Min(MaxBoxPct, Math.Max(MinBoxPct, pct));
 

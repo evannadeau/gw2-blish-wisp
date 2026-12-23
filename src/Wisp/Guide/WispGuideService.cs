@@ -27,7 +27,6 @@ namespace Wisp.Guide
         private readonly SettingEntry<int> screenSpritePct;
         private readonly SettingEntry<int> screenOffsetX;
         private readonly SettingEntry<int> screenOffsetY;
-        private readonly SettingEntry<int> screenSmoothingMs;
         private readonly SettingEntry<bool> screenDiagnostics;
         private readonly SettingEntry<bool> hideInCombat;
         private readonly SettingEntry<WispLayer> layer;
@@ -58,7 +57,6 @@ namespace Wisp.Guide
             SettingEntry<int> screenSpritePct,
             SettingEntry<int> screenOffsetX,
             SettingEntry<int> screenOffsetY,
-            SettingEntry<int> screenSmoothingMs,
             SettingEntry<bool> screenDiagnostics,
             Logger logger,
             SettingEntry<bool> hideInCombat,
@@ -78,7 +76,6 @@ namespace Wisp.Guide
             this.screenSpritePct = screenSpritePct;
             this.screenOffsetX = screenOffsetX;
             this.screenOffsetY = screenOffsetY;
-            this.screenSmoothingMs = screenSmoothingMs;
             this.screenDiagnostics = screenDiagnostics;
             this.logger = logger;
             this.hideInCombat = hideInCombat;
@@ -197,7 +194,7 @@ namespace Wisp.Guide
             {
                 if (this.screenWisp is null)
                 {
-                    this.screenWisp = new ScreenWispControl(this.Art, this.screenBoxPct, this.screenSpritePct, this.screenOffsetX, this.screenOffsetY, this.screenSmoothingMs, this.screenDiagnostics);
+                    this.screenWisp = new ScreenWispControl(this.Art, this.screenBoxPct, this.screenSpritePct, this.screenOffsetX, this.screenOffsetY, this.screenDiagnostics);
                     this.logger.Info("Wisp guide: screen wisp added");
                 }
 

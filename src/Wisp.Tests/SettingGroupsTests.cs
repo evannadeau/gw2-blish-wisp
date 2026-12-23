@@ -135,10 +135,11 @@ namespace Wisp.Tests
         [Fact]
         public void HiddenKeysAreOnNoPage()
         {
+            Assert.Equal(new[] { "HuntMode", "BitAlignmentValidation", "GuideScreenDiagnostics" }, SettingGroups.Hidden);
             var keys = SettingGroups.HuntEsc.Concat(SettingGroups.Hidden).ToList();
             foreach (var group in SettingGroups.Order)
             {
-                Assert.DoesNotContain("HuntMode", SettingGroups.KeysIn(keys, group));
+                Assert.All(SettingGroups.Hidden, k => Assert.DoesNotContain(k, SettingGroups.KeysIn(keys, group)));
             }
 
             Assert.Equal("PackItems", SettingGroups.KeysIn(keys, SettingGroups.HuntEscGroup).First());
