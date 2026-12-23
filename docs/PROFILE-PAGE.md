@@ -21,8 +21,7 @@ So I built Wisp. It gives you hints as you go, for what's nearby and where you a
 - **The wisp:** pick a target, and a small blue wisp floats ahead and leads you to it.
 - **Stuck?** Show the route for just that one achievement, then hide it again.
 
-Screenshots (`docs/images/`): `story.png`, `here.png`, `closest-to-done.png`, `target-list.png`. All four show the old wisp icon and need retaking with 0.19.4
-or later, plus one of the wisp in game.
+Screenshots, to be added in `docs/images/`: Story, Here, Closest to done, the Target List, and the 3D wisp in game.
 
 ## A clean map (approved 2026-12-22)
 
