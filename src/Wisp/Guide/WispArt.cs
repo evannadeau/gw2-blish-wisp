@@ -33,8 +33,7 @@ namespace Wisp.Guide
         public Vector2 SourceMax { get; }
     }
 
-    // 0.19.2: the animated wisp as a stack of pictures: a halo behind, the flame (one frame fading into the next) and the light
-    // on top. Every way of drawing the wisp uses this, so it looks the same in 3D and 2D.
+    // 0.19.3: the animated wisp as a stack of pictures: a halo behind, the flame and the light on top. Every way of drawing the wisp uses this, so it looks the same in 3D and 2D.
     internal sealed class WispArt
     {
         // The drawing leaves room around the flame for its glow, so it is drawn this much larger than the old icon was.
@@ -66,13 +65,12 @@ namespace Wisp.Guide
 
             var pose = this.animation.At(this.stopwatch.Elapsed.TotalSeconds);
             pictures[0] = Whole(this.halo.Texture, new Vector2(0, OrbY * Scale), Scale * (1.05f + (0.3f * pose.Light)), 0.45f + (0.5f * pose.Light));
-            pictures[1] = this.Flame(pose.Frame, 1f);
-            pictures[2] = this.Flame(pose.NextFrame, pose.Mix);
-            pictures[3] = Whole(this.light.Texture, Vector2.Zero, Scale, 0.15f + (0.85f * pose.Light));
+            pictures[1] = this.Flame(pose.Frame);
+            pictures[2] = Whole(this.light.Texture, Vector2.Zero, Scale, 0.15f + (0.85f * pose.Light));
             return true;
         }
 
-        public const int PictureCount = 4;
+        public const int PictureCount = 3;
 
         public static void Draw(SpriteBatch spriteBatch, WispLayerPicture[] pictures, Vector2 centre, float size, float alpha)
         {
@@ -93,11 +91,11 @@ namespace Wisp.Guide
         private static WispLayerPicture Whole(Texture2D texture, Vector2 centre, float size, float alpha)
             => new WispLayerPicture(texture, centre, size, alpha, Vector2.Zero, Vector2.One);
 
-        private WispLayerPicture Flame(int frame, float alpha)
+        private WispLayerPicture Flame(int frame)
         {
-            const float Cell = 1f / WispAnimation.Columns;
-            var min = new Vector2(frame % WispAnimation.Columns * Cell, frame / WispAnimation.Columns * Cell);
-            return new WispLayerPicture(this.flame.Texture, Vector2.Zero, Scale, alpha, min, min + new Vector2(Cell));
+            var cell = new Vector2(1f / WispAnimation.Columns, 1f / WispAnimation.Rows);
+            var min = new Vector2(frame % WispAnimation.Columns, frame / WispAnimation.Columns) * cell;
+            return new WispLayerPicture(this.flame.Texture, Vector2.Zero, Scale, 1f, min, min + cell);
         }
     }
 }

@@ -68,7 +68,7 @@ namespace Wisp.Guide
         public const float FullSizeWithinMetres = 3.5f;
         public const float MaxQuadScale = 3f;
 
-        // The player's own size for the 3D wisp, in percent (0.19.2).
+        // The player's own size for the 3D wisp, in percent (0.19.3).
         public const int MinSizePct = 50;
         public const int MaxSizePct = 300;
 

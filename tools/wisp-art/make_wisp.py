@@ -2,14 +2,14 @@
 """Draws Wisp's wisp: the looping flame, its light and halo, the corner icons and the logo.
 Pure standard library; Chrome turns the drawings into transparent PNGs.
 Run: python3 tools/wisp-art/make_wisp.py [path to Chrome]
-Writes src/Wisp/ref/wisp_flame.png (64 frames, 8 x 8), wisp_light.png, wisp_halo.png, corner_icon_active.png,
+Writes src/Wisp/ref/wisp_flame.png (128 frames, 16 x 8), wisp_light.png, wisp_halo.png, corner_icon_active.png,
 corner_icon_inactive.png, achievement_icon.png (window emblems) and closest_tab_icon.png, and docs/images/logo.png. WispAnimation.cs holds the frame count and grid."""
 import math,os,subprocess,sys,tempfile
 from concurrent.futures import ThreadPoolExecutor
 CHROME=sys.argv[1] if len(sys.argv)>1 else 'google-chrome'
 ROOT=os.path.abspath(os.path.join(os.path.dirname(__file__),'..','..'))
 D=tempfile.mkdtemp(prefix='wisp-art-')
-N,COLS,PX=64,8,192
+N,COLS,PX=128,16,192
 TAU=2*math.pi
 def tongue(t,cx,cy,R,tip,amp,waves,cyc,ph,a,lean=0,rag=.12,breath=.05,grow=1.5,n=60):
     """a flame tongue at loop time t (0..1); every motion runs a whole number of cycles, so the loop has no seam"""
@@ -54,9 +54,9 @@ def body(t,i,icon=0,squash=1):
     if not icon: s+=f'<g filter="url(#z{i})" fill="#62c4ff">{loose}</g>'
     return s+f'<g filter="url(#z{i})"><g fill="url(#B{i})">{P(b)}</g><g fill="url(#M{i})">{P(m)}</g><g fill="url(#F{i})">{P(f)}</g></g><circle cx="{X}" cy="{Y}" r="{R}" fill="url(#O{i})"/><ellipse cx="{X}" cy="{Y-28}" rx="{R*.72}" ry="{R*.8}" fill="#f4fcff" opacity=".8" filter="url(#q{i})"/>'
 def page(name,w,h,inner,vb=None): open(f'{D}/{name}.html','w').write(f'<body style="margin:0;background:transparent"><svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="{vb or f"0 0 {w} {h}"}" style="display:block">{inner}</svg>')
-S=COLS*PX; cells=''
+S=(COLS*PX,N//COLS*PX); cells=''
 for k in range(N): cells+=f'<svg x="{k%COLS*PX}" y="{k//COLS*PX}" width="{PX}" height="{PX}" viewBox="0 0 256 256">{body(k/N,"a")}</svg>'
-page('flame',S,S,f'<defs>{defs("a")}</defs>'+cells)
+page('flame',*S,f'<defs>{defs("a")}</defs>'+cells)
 page('light',PX,PX,f'''<defs><radialGradient id="H" gradientUnits="userSpaceOnUse" cx="{X}" cy="{Y-8}" r="64"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#fff" stop-opacity=".95"/><stop offset=".72" stop-color="#8fdcff" stop-opacity=".55"/><stop offset="1" stop-color="#2a97ff" stop-opacity="0"/></radialGradient></defs><circle cx="{X}" cy="{Y-8}" r="64" fill="url(#H)"/>''','0 0 256 256')
 page('logo',256,256,f'<defs>{defs("l")}</defs>'+body(.02,'l',12),'-2 -2 260 260')
 icon=body(.02,'i',15,.72)
@@ -69,7 +69,7 @@ page('closest',64,64,f'''<g fill="none" stroke-linecap="butt"><circle cx="128" c
 page('halo',PX,PX,'''<defs><radialGradient id="H" gradientUnits="userSpaceOnUse" cx="128" cy="128" r="126"><stop offset="0" stop-color="#7fd0ff" stop-opacity=".8"/><stop offset=".35" stop-color="#3aa2ff" stop-opacity=".5"/><stop offset=".65" stop-color="#1c8dff" stop-opacity=".16"/><stop offset="1" stop-color="#1c8dff" stop-opacity="0"/></radialGradient></defs><circle cx="128" cy="128" r="126" fill="url(#H)"/>''','0 0 256 256')
 def shot(job):
     name,size,out=job
-    subprocess.run([CHROME,'--headless=new','--disable-gpu','--hide-scrollbars',f'--user-data-dir={D}/profile-{name}','--default-background-color=00000000',f'--window-size={size},{size}',f'--screenshot={os.path.join(ROOT,out)}',f'file://{D}/{name}.html'],check=True,timeout=120,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    subprocess.run([CHROME,'--headless=new','--disable-gpu','--hide-scrollbars',f'--user-data-dir={D}/profile-{name}','--default-background-color=00000000','--window-size=%d,%d'%(size if isinstance(size,tuple) else (size,size)),f'--screenshot={os.path.join(ROOT,out)}',f'file://{D}/{name}.html'],check=True,timeout=120,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     print(out)
 R='src/Wisp/ref/'
 with ThreadPoolExecutor(6) as pool:

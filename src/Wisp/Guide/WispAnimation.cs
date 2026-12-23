@@ -2,23 +2,16 @@ using System;
 
 namespace Wisp.Guide
 {
-    // 0.19.2: what the animated wisp looks like at a moment: two neighbouring frames of the flame, how far it is from the one
-    // to the next, and how bright the light inside is (0 to 1).
+    // 0.19.3: what the animated wisp looks like at a moment: the frame of the flame, and how bright the light inside is (0 to 1).
     public readonly struct WispPose
     {
-        public WispPose(int frame, int nextFrame, float mix, float light)
+        public WispPose(int frame, float light)
         {
             this.Frame = frame;
-            this.NextFrame = nextFrame;
-            this.Mix = mix;
             this.Light = light;
         }
 
         public int Frame { get; }
-
-        public int NextFrame { get; }
-
-        public float Mix { get; }
 
         public float Light { get; }
     }
@@ -27,9 +20,10 @@ namespace Wisp.Guide
     // to a random strength over a random time, so the whole never looks like a loop. Pure.
     public sealed class WispAnimation
     {
-        public const int Frames = 64;
-        public const int Columns = 8;
-        public const double FramesPerSecond = 22;
+        public const int Frames = 128;
+        public const int Columns = 16;
+        public const int Rows = Frames / Columns;
+        public const double FramesPerSecond = 44; // fast enough to look smooth without fading one frame into the next
 
         private const double ShortestSwell = 0.5;
         private const double LongestSwell = 2.2;
@@ -62,7 +56,7 @@ namespace Wisp.Guide
             var light = this.from + ((this.to - this.from) * u * u * (3f - (2f * u)));
             var at = (seconds * FramesPerSecond) % Frames;
             var frame = Math.Min((int)at, Frames - 1);
-            return new WispPose(frame, (frame + 1) % Frames, (float)(at - frame), light);
+            return new WispPose(frame, light);
         }
     }
 }

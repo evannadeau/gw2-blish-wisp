@@ -2,7 +2,7 @@ using System;
 
 namespace Wisp.Guide
 {
-    // 0.19.2: when the wisp gets another target it swings around the player to its new spot instead of jumping there. It works on
+    // 0.19.3: when the wisp gets another target it swings around the player to its new spot instead of jumping there. It works on
     // the wisp's spot relative to the player, by angle, distance and height, so the wisp goes around the player and not through
     // them, and keeps up while they run. Pure.
     public sealed class TargetGlide
@@ -19,6 +19,7 @@ namespace Wisp.Guide
         private bool gliding;
         private double seconds;
         private double length;
+        private double turn;
         private GuidePoint last;
         private GuidePoint from;
 
@@ -37,7 +38,8 @@ namespace Wisp.Guide
                 this.gliding = true;
                 this.from = this.last;
                 this.seconds = 0;
-                this.length = ShortestSeconds + ((HalfTurnSeconds - ShortestSeconds) * Math.Abs(Turn(this.from, spot)) / Math.PI);
+                this.turn = Turn(this.from, spot);
+                this.length = ShortestSeconds + ((HalfTurnSeconds - ShortestSeconds) * Math.Abs(this.turn) / Math.PI);
             }
 
             if (this.gliding)
@@ -49,7 +51,11 @@ namespace Wisp.Guide
                 }
                 else
                 {
-                    spot = Between(this.from, spot, this.seconds / this.length);
+                    // The spot moves while the player does. Keep turning the way it started, even when the other way has become the
+                    // shorter one: changing over halfway would throw the wisp across.
+                    var now = Turn(this.from, spot);
+                    this.turn = now + (2 * Math.PI * Math.Round((this.turn - now) / (2 * Math.PI)));
+                    spot = Between(this.from, spot, this.turn, this.seconds / this.length);
                 }
             }
 
@@ -58,11 +64,11 @@ namespace Wisp.Guide
             return spot;
         }
 
-        private static GuidePoint Between(GuidePoint a, GuidePoint b, double share)
+        private static GuidePoint Between(GuidePoint a, GuidePoint b, double turn, double share)
         {
             var u = share * share * (3 - (2 * share));
             double ra = Ground(a), rb = Ground(b);
-            var angle = ra < NoAngleMetres ? Math.Atan2(b.Y, b.X) : Math.Atan2(a.Y, a.X) + (Turn(a, b) * u);
+            var angle = ra < NoAngleMetres ? Math.Atan2(b.Y, b.X) : Math.Atan2(a.Y, a.X) + (turn * u);
             var r = ra + ((rb - ra) * u);
             return new GuidePoint((float)(r * Math.Cos(angle)), (float)(r * Math.Sin(angle)), (float)(a.Z + ((b.Z - a.Z) * u)));
         }

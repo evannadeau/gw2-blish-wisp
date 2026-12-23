@@ -2,7 +2,7 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
-## Wisp 0.19.2: an animated wisp (2026-12-22)
+## Wisp 0.19.3: an animated wisp (2026-12-22)
 
 - **Changed:** the wisp is redrawn, sharper and animated, in 3D and 2D: a bright orb with blue flames licking upward, small
   wisps drifting off the top, and a light that pulses at uneven moments.
@@ -12,7 +12,7 @@ Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 - **Added:** **3D wisp size**.
 - **Changed:** **Guide wisp style** is now **Guide wisp render style**, and the settings that only change the 2D wisp say so in
   their names.
-- 0.19.0 and 0.19.1 were test builds and were never released.
+- 0.19.0 to 0.19.2 were test builds and were never released.
 
 ## Wisp 0.18.4: the 3D wisp gets left behind, and the main window hides in cutscenes (2026-12-22)
 

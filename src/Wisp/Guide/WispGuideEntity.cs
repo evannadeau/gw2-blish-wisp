@@ -173,11 +173,12 @@ namespace Wisp.Guide
             var mounted = GameService.Gw2Mumble.PlayerCharacter.CurrentMount != MountType.None;
             this.direction.Update(live.Player, this.target, out var dirX, out var dirY);
             var p = GuideMath.Position(live.Player, this.target, this.heightKnown, mounted, dirX, dirY, (float)(this.clock * GuideMath.BobRadiansPerSecond));
-            var spot = this.glide.Update(elapsed, new GuidePoint(p.X - live.Player.X, p.Y - live.Player.Y, p.Z - live.Player.Z));
-            p = new GuidePoint(live.Player.X + spot.X, live.Player.Y + spot.Y, live.Player.Z + spot.Z);
             var trail = this.spring.Update(elapsed, live.Player, this.trailing.Value);
             var free = 1f - GuideMath.HoverWeight(GuideMath.GroundDistance(live.Player, this.target), GuideMath.Ahead(mounted)); // over the target it stays put
-            p = new GuidePoint(p.X + (trail.X * free), p.Y + (trail.Y * free), p.Z + (trail.Z * free));
+
+            // The glide comes last, so that whatever a new target changes, the trailing too, it changes smoothly.
+            var spot = this.glide.Update(elapsed, new GuidePoint(p.X + (trail.X * free) - live.Player.X, p.Y + (trail.Y * free) - live.Player.Y, p.Z + (trail.Z * free) - live.Player.Z));
+            p = new GuidePoint(live.Player.X + spot.X, live.Player.Y + spot.Y, live.Player.Z + spot.Z);
             var position = new Vector3(p.X, p.Y, p.Z);
             var camPos = new Vector3(live.Camera.X, live.Camera.Y, live.Camera.Z);
 

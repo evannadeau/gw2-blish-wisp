@@ -39,6 +39,28 @@ namespace Wisp.Tests
             Assert.Equal(0, Distance(last, next), 4);
         }
 
+        // The player runs or turns while it swings to a target nearly opposite: the short way around changes side.
+        [Theory]
+        [InlineData(1)]
+        [InlineData(-1)]
+        public void ATargetThatPassesTheOppositeSide_DoesNotThrowItAcross(int side)
+        {
+            var glide = new TargetGlide();
+            var last = glide.Update(Dt, Ahead);
+            glide.Start();
+            var next = Ahead;
+            for (var t = 0.0; t < 1.5; t += Dt)
+            {
+                var angle = (-Math.PI / 2) + (side * (0.1 - (t * 0.4)));
+                next = new GuidePoint((float)(5 * Math.Cos(angle)), (float)(5 * Math.Sin(angle)), 3);
+                var spot = glide.Update(Dt, next);
+                Assert.InRange(Distance(spot, last), 0, 0.6);
+                last = spot;
+            }
+
+            Assert.Equal(0, Distance(last, next), 4);
+        }
+
         [Fact]
         public void AnotherTargetHalfway_CarriesOnFromThere()
         {

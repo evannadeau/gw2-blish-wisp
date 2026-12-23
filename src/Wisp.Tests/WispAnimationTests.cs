@@ -13,10 +13,7 @@ namespace Wisp.Tests
             var animation = new WispAnimation(1);
             for (var i = 0; i < WispAnimation.Frames * 2; i++)
             {
-                var pose = animation.At((i + 0.25) / WispAnimation.FramesPerSecond);
-                Assert.Equal(i % WispAnimation.Frames, pose.Frame);
-                Assert.Equal((i + 1) % WispAnimation.Frames, pose.NextFrame);
-                Assert.InRange(pose.Mix, 0.2f, 0.3f);
+                Assert.Equal(i % WispAnimation.Frames, animation.At((i + 0.25) / WispAnimation.FramesPerSecond).Frame);
             }
         }
 
@@ -48,7 +45,7 @@ namespace Wisp.Tests
             Assert.InRange(pose.Frame, 0, WispAnimation.Frames - 1);
         }
 
-        // The flame's picture is a square grid of whole frames.
+        // The flame's picture is a grid of whole, square frames.
         [Fact]
         public void TheFlamePicture_FitsTheGrid()
         {
@@ -70,9 +67,10 @@ namespace Wisp.Tests
             }
 
             int Size(int at) => (header[at] << 24) | (header[at + 1] << 16) | (header[at + 2] << 8) | header[at + 3];
-            Assert.Equal(Size(16), Size(20));
             Assert.Equal(0, Size(16) % WispAnimation.Columns);
-            Assert.Equal(WispAnimation.Frames, WispAnimation.Columns * WispAnimation.Columns);
+            Assert.Equal(0, Size(20) % WispAnimation.Rows);
+            Assert.Equal(Size(16) / WispAnimation.Columns, Size(20) / WispAnimation.Rows);
+            Assert.Equal(WispAnimation.Frames, WispAnimation.Columns * WispAnimation.Rows);
         }
     }
 }
