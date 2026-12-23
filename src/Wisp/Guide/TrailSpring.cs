@@ -2,10 +2,11 @@ using System;
 
 namespace Wisp.Guide
 {
-    // 0.18.0: lets the wisp trail the player on a soft spring. It works on the wisp's offset from its usual spot, and only a
-    // change of speed pushes that offset: running steadily leaves it at zero, so the wisp rides exactly as it does without
-    // it, while a jump or a dash leaves the wisp behind for a moment and it glides back. The spring is critically damped, so
-    // it returns without bouncing.
+    // 0.18.0: the wisp gets left behind when the player moves off quickly (a jump, a dash, a sprint) and takes a moment to
+    // catch up. It works on the wisp's offset from its usual spot, and only getting faster pushes that offset: running
+    // steadily leaves it at zero, so the wisp rides exactly as it does without it. Slowing down pushes nothing (0.18.2): it
+    // used to throw the wisp past its spot and back, which looked like a spring. The way back is critically damped, so it
+    // doesn't bounce either.
     //
     // It is deliberately not "chase the player's position": frames sample the game at slightly uneven times, and a wisp with
     // a motion of its own in the world would show that as jitter against the camera, which steps with the player. Pure.
@@ -20,11 +21,16 @@ namespace Wisp.Guide
         private const double TeleportMetres = 15;
         private const double MaxStepSeconds = 0.1;
 
+        // After slowing down, how fast (per second) the old speed is forgotten: until then, getting back up to it doesn't
+        // count as moving off again. The margin keeps uneven frames in a steady run from counting either.
+        private const double ForgetRate = 2;
+        private const double SteadyMargin = 0.1;
+
         private bool have;
         private GuidePoint last;
         private double time, mx, my, mz;   // decaying sums of time and movement: their ratio is the smoothed velocity
         private bool haveVelocity;
-        private double ux, uy, uz;
+        private double rx, ry, rz;         // the speed the wisp is used to: only what goes beyond it pushes
         private double ex, ey, ez;         // the offset, and its speed
         private double vx, vy, vz;
 
@@ -33,23 +39,22 @@ namespace Wisp.Guide
         {
             switch (trailing)
             {
-                case WispTrailing.Light: return 4f;
-                case WispTrailing.Medium: return 3f;
-                case WispTrailing.Strong: return 2.3f;
+                case WispTrailing.Light: return 2f;
+                case WispTrailing.Medium: return 1.5f;
+                case WispTrailing.Strong: return 1.2f;
                 default: return 0f;
             }
         }
 
-        // How far it trails: a sudden change of speed of d m/s trails by about gain * d / (2.7 * rate) metres at most. 1 is what
-        // a wisp left behind would really do. In game that was barely visible (0.18.0: a jump is about a metre, and a dodge is
-        // little faster than running), so the motion is exaggerated.
+        // How far it trails: moving off by d m/s leaves it about gain * d / (2.7 * rate) metres behind at most. 1 is a wisp that
+        // really stays where it was; more exaggerates it, for the stronger settings.
         public static float Gain(WispTrailing trailing)
         {
             switch (trailing)
             {
-                case WispTrailing.Light: return 2f;
-                case WispTrailing.Medium: return 3f;
-                case WispTrailing.Strong: return 4.5f;
+                case WispTrailing.Light: return 1f;
+                case WispTrailing.Medium: return 1.5f;
+                case WispTrailing.Strong: return 2.35f;
                 default: return 0f;
             }
         }
@@ -90,15 +95,20 @@ namespace Wisp.Guide
             {
                 // The player sped up by this much, the wisp didn't: relative to its spot it now moves the other way.
                 var gain = Gain(trailing);
-                this.vx -= gain * (nx - this.ux);
-                this.vy -= gain * (ny - this.uy);
-                this.vz -= gain * (nz - this.uz);
+                SpeedUp(nx, ny, ref this.rx, ref this.ry, elapsedSeconds, out var px, out var py);
+                double none = 0;
+                SpeedUp(nz, 0, ref this.rz, ref none, elapsedSeconds, out var pz, out _);
+                this.vx -= gain * px;
+                this.vy -= gain * py;
+                this.vz -= gain * pz;
             }
-
-            this.haveVelocity = true;
-            this.ux = nx;
-            this.uy = ny;
-            this.uz = nz;
+            else
+            {
+                this.haveVelocity = true;
+                this.rx = nx;
+                this.ry = ny;
+                this.rz = nz;
+            }
 
             // Exact critically damped motion over the frame, so any frame rate gives the same path.
             var t = Math.Min(elapsedSeconds, MaxStepSeconds);
@@ -108,6 +118,40 @@ namespace Wisp.Guide
             Step(ref this.ez, ref this.vz, rate, t, decay);
 
             return this.Limited();
+        }
+
+        // How much of velocity (nx, ny) is new next to the one the wisp is used to (rx, ry): faster the same way, sideways, or
+        // the other way. Merely slower is nothing new, and the old speed is forgotten bit by bit.
+        private static void SpeedUp(double nx, double ny, ref double rx, ref double ry, double seconds, out double px, out double py)
+        {
+            var used = Math.Sqrt((rx * rx) + (ry * ry));
+            var along = used < 1e-6 ? 0 : ((nx * rx) + (ny * ry)) / used;
+            if (along <= 0)
+            {
+                // From a standstill, or turned around.
+                px = nx;
+                py = ny;
+                rx = nx;
+                ry = ny;
+                return;
+            }
+
+            double hx = rx / used, hy = ry / used;
+            if (along >= used)
+            {
+                px = nx - rx;
+                py = ny - ry;
+                rx = nx;
+                ry = ny;
+                return;
+            }
+
+            px = nx - (along * hx);
+            py = ny - (along * hy);
+            var floor = Math.Min(along * (1 + SteadyMargin), used);
+            var kept = floor + ((used - floor) * Math.Exp(-ForgetRate * seconds));
+            rx = px + (kept * hx);
+            ry = py + (kept * hy);
         }
 
         // The limits are approached smoothly, so reaching one doesn't show as a sudden stop.

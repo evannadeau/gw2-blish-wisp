@@ -1,6 +1,6 @@
 namespace Wisp.Guide
 {
-    // 0.18.0: how much the World wisp trails when the player's speed changes suddenly (a jump, a dash, a stop).
+    // 0.18.0: how far the World wisp gets left behind when the player moves off suddenly (a jump, a dash, a sprint).
     public enum WispTrailing
     {
         Off = 0,

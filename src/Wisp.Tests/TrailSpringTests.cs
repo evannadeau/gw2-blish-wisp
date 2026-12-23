@@ -33,11 +33,11 @@ namespace Wisp.Tests
         [Theory]
         [InlineData(WispTrailing.Light, 1.0, 1.6)]
         [InlineData(WispTrailing.Medium, 2.0, 2.9)]
-        [InlineData(WispTrailing.Strong, 3.2, 4.3)]
+        [InlineData(WispTrailing.Strong, 3.4, 4.5)]
         public void ADash_LeavesItBehind_ThenItGlidesBack(WispTrailing trailing, double least, double most)
         {
             double furthest = 0, end = 1;
-            Run(trailing, 6, Dash, (t, o) =>
+            Run(trailing, 9, Dash, (t, o) =>
             {
                 Assert.True(o.Y <= 0.001, "it never gets ahead");
                 furthest = Math.Max(furthest, -o.Y);
@@ -48,19 +48,52 @@ namespace Wisp.Tests
         }
 
         [Theory]
-        [InlineData(WispTrailing.Light, 0.5, 1.0)]
-        [InlineData(WispTrailing.Medium, 0.9, 1.5)]
-        [InlineData(WispTrailing.Strong, 1.2, 2.1)]
+        [InlineData(WispTrailing.Light, 0.4, 1.0)]
+        [InlineData(WispTrailing.Medium, 0.8, 1.5)]
+        [InlineData(WispTrailing.Strong, 1.3, 2.2)]
         public void AJump_DipsIt_ThenLiftsIt(WispTrailing trailing, double least, double most)
         {
             float lowest = 0, highest = 0;
-            Run(trailing, 4, Jump, (t, o) =>
+            Run(trailing, 6, Jump, (t, o) =>
             {
                 lowest = Math.Min(lowest, o.Z);
                 highest = Math.Max(highest, o.Z);
             });
             Assert.InRange(-lowest, least, most);
-            Assert.InRange(highest, 0.5, 2.3);
+            Assert.InRange(highest, 0.1, 1.4);
+            Assert.True(highest < -lowest, "it mostly stays below, then settles");
+        }
+
+        // 0.18.2: stopping used to throw it as far ahead as starting had left it behind.
+        [Theory]
+        [InlineData(WispTrailing.Light)]
+        [InlineData(WispTrailing.Medium)]
+        [InlineData(WispTrailing.Strong)]
+        public void Stopping_OrADodge_NeverThrowsItAhead(WispTrailing trailing)
+        {
+            Run(trailing, 9, t => new GuidePoint(0, (float)(7.5 * Math.Min(Math.Max(0, t - 1), 3)), 0), (t, o) => Assert.InRange(o.Y, -5, 0.01));
+            Run(trailing, 9, t => new GuidePoint(0, (float)((7.5 * t) + (2.7 * Math.Min(Math.Max(0, t - 1), 0.75))), 0), (t, o) => Assert.InRange(o.Y, -5, 0.01));
+        }
+
+        [Fact]
+        public void Landing_NeverThrowsItIntoTheGround()
+            => Run(WispTrailing.Strong, 6, t => new GuidePoint(0, 0, (float)(-10 * Math.Pow(Math.Min(Math.Max(0, t - 1), 1), 2))), (t, o) => Assert.InRange(o.Z, -0.01, TrailSpring.MaxHeightMetres));
+
+        [Fact]
+        public void TurningAround_LeavesItBehindAgain()
+        {
+            var furthest = 0f;
+            Run(WispTrailing.Medium, 7, t => new GuidePoint(0, (float)(7.5 * (Math.Min(t, 5) - Math.Max(0, t - 5))), 0), (t, o) => furthest = Math.Max(furthest, o.Y));
+            Assert.InRange(furthest, 1.5f, 3f);
+        }
+
+        // Still behind a second after moving off: it takes a moment, it doesn't snap back.
+        [Fact]
+        public void ItTakesAMomentToCatchUp()
+        {
+            var after = 0f;
+            Run(WispTrailing.Medium, 2.5, Dash, (t, o) => after = o.Y);
+            Assert.InRange(-after, 1.2f, 3f);
         }
 
         // The reason it isn't a plain follower: uneven frames while running steadily must not show.
