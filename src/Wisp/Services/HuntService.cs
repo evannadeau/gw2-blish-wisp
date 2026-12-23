@@ -336,7 +336,8 @@ namespace Wisp.Services
             return RouteStatus.PackNotLoaded;
         }
 
-        // Idempotent. In Tracked mode a tracked id is already shown, so this does nothing for it. An id whose namespaces
+        // Idempotent. In Tracked mode a tracked id is already shown, unless its categories were turned off in Pathing's own
+        // list since; then this turns them back on (0.20.2). An id whose namespaces
         // are all on already still counts as revealed (an empty record), so the controls flip to "hide".
         public void Peek(int achievementId)
         {
@@ -349,7 +350,13 @@ namespace Wisp.Services
             {
                 this.EnsureInitialApply();
 
-                if (this.IsTrackedRoute(achievementId) || this.IsRevealedLocked(achievementId))
+                if (this.IsTrackedRoute(achievementId))
+                {
+                    this.EnableTrackedRoute(achievementId);
+                    return;
+                }
+
+                if (this.IsRevealedLocked(achievementId))
                 {
                     return;
                 }
@@ -484,17 +491,24 @@ namespace Wisp.Services
                         continue;
                     }
 
-                    var flipped = this.EnableRoute(id);
-                    if (flipped.Count == 0)
-                    {
-                        continue;
-                    }
-
-                    this.enabledNamespacesByAchievementId[id] = this.enabledNamespacesByAchievementId.TryGetValue(id, out var held)
-                        ? held.Concat(flipped).Distinct(StringComparer.OrdinalIgnoreCase).ToList()
-                        : flipped;
+                    this.EnableTrackedRoute(id);
                 }
             });
+        }
+
+        // Turns on whatever is off now and adds it to what Wisp already holds for the route. Caller holds stateLock.
+        private void EnableTrackedRoute(int achievementId)
+        {
+            var flipped = this.EnableRoute(achievementId);
+            if (flipped.Count == 0)
+            {
+                return;
+            }
+
+            this.enabledNamespacesByAchievementId[achievementId] = this.enabledNamespacesByAchievementId.TryGetValue(achievementId, out var held)
+                ? held.Concat(flipped).Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+                : flipped;
+            this.revealsDirty = true;
         }
 
         public void DropFromRecords(ICollection<string> namespaces)

@@ -312,6 +312,7 @@ namespace Wisp
                 this.dependencyInjectionContainer.HuntService.RevealsChanged += () => this.DebounceSave(0);
                 this.dependencyInjectionContainer.RoutePartsService.Changed += () => this.DebounceSave(0);
                 this.packItems.SettingChanged += this.PackItems_SettingChanged;
+                this.routeParts.SettingChanged += this.RouteParts_SettingChanged;
                 this.dependencyInjectionContainer.AchievementTrackerService.AchievementTracked += this.PrefetchBitAlignment;
                 this.dependencyInjectionContainer.SessionSummaryService.AchievementCompleted += this.SessionSummaryService_AchievementCompleted;
 
@@ -359,6 +360,7 @@ namespace Wisp
                     this.dependencyInjectionContainer.AchievementService,
                     this.dependencyInjectionContainer.InspectorWindowManager,
                     this.dependencyInjectionContainer.HuntService,
+                    this.dependencyInjectionContainer.RoutePartsService,
                     this.dependencyInjectionContainer.PersistenceService,
                     this.dependencyInjectionContainer.SessionSummaryService,
                     this.dependencyInjectionContainer.NearestObjectiveService,
@@ -375,7 +377,6 @@ namespace Wisp
                     Parent = GameService.Graphics.SpriteScreen,
                 };
 
-                this.window.RoutePartsService = this.dependencyInjectionContainer.RoutePartsService;
                 this.window.PathingHideService = this.dependencyInjectionContainer.PathingHideService;
                 this.window.OpenAll = () => { this.OpenOverview(); this.overviewWindow?.ShowAchievementsTab(); };
                 this.window.OpenNearby = () => { this.OpenOverview(); this.overviewWindow?.ShowHereTab(); };
@@ -917,6 +918,9 @@ namespace Wisp
         }
 
         /// <inheritdoc />
+        private void RouteParts_SettingChanged(object sender, ValueChangedEventArgs<Wisp.Models.RouteParts> e)
+            => this.dependencyInjectionContainer?.RoutePartsService?.SettingChanged();
+
         private void PackItems_SettingChanged(object sender, ValueChangedEventArgs<PackItemsMode> e)
         {
             // Hunt first: switching to Leave alone reverts Wisp's routes, then the hide service restores its snapshot.
@@ -941,6 +945,7 @@ namespace Wisp
 
             this.Gw2ApiManager.SubtokenUpdated -= this.Gw2ApiManager_SubtokenUpdated;
             this.packItems.SettingChanged -= this.PackItems_SettingChanged;
+            this.routeParts.SettingChanged -= this.RouteParts_SettingChanged;
 
             if (this.dependencyInjectionContainer.SessionSummaryService != null)
             {

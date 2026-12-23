@@ -13,7 +13,7 @@ Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
   only is the default.
 - **Changed:** with Pack items set to Tracked, you can now turn off the route of one tracked achievement.
 - **Changed:** **Pack items** is now Tracked by default: tracking an achievement shows its points. If you've used Wisp before, your
-  setting stays as it is.
+  Pack items setting stays as it is; if it was already Tracked, set **Tracked routes show** to both to see the paths again.
 - It works even when a pack keeps points and paths in one category.
 
 ## Wisp 0.19.10: better defaults (2026-12-23)

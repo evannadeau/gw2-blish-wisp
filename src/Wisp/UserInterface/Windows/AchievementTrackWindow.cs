@@ -76,6 +76,7 @@ namespace Wisp.UserInterface.Windows
         private readonly IAchievementService achievementService;
         private readonly IInspectorWindowManager inspectorWindowManager;
         private readonly IHuntService huntService;
+        private readonly IRoutePartsService routeParts;
         private readonly IPersistenceService persistenceService;
         private readonly ISessionSummaryService sessionSummaryService;
         private readonly INearestObjectiveService nearestObjectiveService;
@@ -165,9 +166,6 @@ namespace Wisp.UserInterface.Windows
 
         // 0.13.0: set by the module after construction; the window menu's No Spoilers items read it on open and click.
         public IPathingHideService PathingHideService { get; set; }
-
-        // 0.20.1: set right after construction, like PathingHideService.
-        public IRoutePartsService RoutePartsService { get; set; }
         private Point windowSize;
         private EventHandler<Blish_HUD.Input.MouseEventArgs> currentNearestWaypointHandler;
 
@@ -230,6 +228,7 @@ namespace Wisp.UserInterface.Windows
             IAchievementService achievementService,
             IInspectorWindowManager inspectorWindowManager,
             IHuntService huntService,
+            IRoutePartsService routeParts,
             IPersistenceService persistenceService,
             ISessionSummaryService sessionSummaryService,
             INearestObjectiveService nearestObjectiveService,
@@ -248,6 +247,7 @@ namespace Wisp.UserInterface.Windows
             this.achievementService = achievementService;
             this.inspectorWindowManager = inspectorWindowManager;
             this.huntService = huntService;
+            this.routeParts = routeParts;
             this.persistenceService = persistenceService;
             this.sessionSummaryService = sessionSummaryService;
             this.nearestObjectiveService = nearestObjectiveService;
@@ -1121,7 +1121,7 @@ namespace Wisp.UserInterface.Windows
 
             // 0.20.1: one item for the route's points and one for its paths. The menu is built once per row, and the route, the
             // mode and Pathing can change after that, so the items are always there and are read when the menu opens.
-            if (this.nearestObjectiveService.HasAnyObjectives(achievementId) && this.RoutePartsService != null)
+            if (this.nearestObjectiveService.HasAnyObjectives(achievementId))
             {
                 foreach (var part in new[] { RouteParts.PointsOnly, RouteParts.PathsOnly })
                 {
@@ -1130,8 +1130,8 @@ namespace Wisp.UserInterface.Windows
 
                     void Refresh()
                     {
-                        var has = (this.RoutePartsService.Kinds(achievementId) & part) != 0;
-                        var lit = (this.RoutePartsService.Lit(achievementId) & part) != 0;
+                        var has = (this.routeParts.Kinds(achievementId) & part) != 0;
+                        var lit = (this.routeParts.Lit(achievementId) & part) != 0;
                         item.Text = lit ? $"Hide {name} in Pathing" : $"Show {name} in Pathing";
                         item.Enabled = has && this.huntService.CanPeek;
                         item.BasicTooltipText = !has
@@ -1141,7 +1141,7 @@ namespace Wisp.UserInterface.Windows
 
                     Refresh();
                     menu.Shown += (s, e) => Refresh();
-                    item.Click += (s, e) => this.RoutePartsService.Toggle(achievementId, part);
+                    item.Click += (s, e) => this.routeParts.Toggle(achievementId, part);
                 }
             }
 

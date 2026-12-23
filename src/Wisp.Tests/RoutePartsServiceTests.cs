@@ -180,6 +180,26 @@ namespace Wisp.Tests
         }
 
         [Fact]
+        public void ATrackedRouteTurnedOffInPathing_ASwitchTurnsItBackOn()
+        {
+            this.mode = PackItemsMode.Tracked;
+            _ = this.tracker.TrackAchievement(Mixed);
+            _ = this.pathing.TrySetInactive("r.mixed", true);
+            Assert.Equal(Nothing, this.service.Lit(Mixed));
+
+            this.service.Toggle(Mixed, RouteParts.PointsOnly);
+            Assert.Equal(RouteParts.PointsOnly, this.service.Lit(Mixed));
+
+            _ = this.pathing.TrySetInactive("r.mixed", true);
+            Assert.Equal(Nothing, this.service.Lit(Mixed));
+
+            // Dropping it still turns off what Wisp turned on.
+            this.service.Toggle(Mixed, RouteParts.PointsOnly);
+            this.tracker.RemoveAchievement(Mixed);
+            Assert.True(this.pathing.TryGetRawInactive("r.mixed", out var inactive) && inactive);
+        }
+
+        [Fact]
         public void LeaveAloneShowsAndSwitchesNothing()
         {
             this.service.Toggle(Mixed, RouteParts.PointsOnly);

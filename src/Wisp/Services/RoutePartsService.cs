@@ -111,13 +111,18 @@ namespace Wisp.Services
                 // All a route has counts as both, so it stays whole if a pack update adds the other kind.
                 this.Choose(achievementId, wanted == kinds ? RouteParts.PointsAndPaths : wanted);
 
-                // Nothing to do for a route that's already on.
-                this.huntService.Peek(achievementId);
+                if ((wanted & part) != Nothing)
+                {
+                    this.huntService.Peek(achievementId);
+                }
             }
 
             // Now, not at the next look: the part that's off mustn't show first.
             this.Update();
         }
+
+        // The cards and the Inspector re-read what's lit.
+        public void SettingChanged() => this.Changed?.Invoke();
 
         // The achievement's own choice; else a tracked route starts from the setting, and any other shows whole.
         private RouteParts Wanted(int achievementId)

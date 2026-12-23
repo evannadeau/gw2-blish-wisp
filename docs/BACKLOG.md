@@ -329,6 +329,9 @@ known issues that aren't filed.*
   - Hide or untrack while Pathing loads, then close Blish before it's done: the route is back, and reads as shown.
   - If Pathing's category tree never becomes readable while last session's routes are owed, no route goes off that session.
   - Hiding one of two routes that share a category before Wisp has read the packs turns the shared category off.
+- **A path can still show under "points only"** (2026-12-23, from the review of PR 131; not seen in game). Turning on a route also
+  shows subcategories that are on by default. If the pack didn't tag one with the achievement, the points and paths switches don't
+  know it, so its path or points always show.
 - **A pack's category-level `achievementId` can put an achievement on maps it doesn't cover (2026-09-24).**
   Lady Elyssa's AP pack tags its parent `goggles` category with Dive Master (335), so every diving goggle
   inherits it and Dive Master shows in Here on Dragon's End, Verdant Brink and the rest. Being reported to the
