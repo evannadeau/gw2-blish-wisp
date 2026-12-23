@@ -10,7 +10,7 @@ namespace Wisp.Guide
 {
     /// <summary>
     /// Paints the in-world wisp on Blish's flat UI layer, where WispGuideEntity says it is on screen this frame.
-    /// Used only while something captures Blish's 3D layer (BhudLens): see WispGuideEntity.Render for why.
+    /// Used only while BhudLens captures Blish's 3D layer and the wisp is set to Over Game UI: see WispGuideEntity.Render.
     /// </summary>
     internal sealed class WispOverlayControl : Control
     {

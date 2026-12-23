@@ -6,6 +6,7 @@ using System.Diagnostics;
 using Blish_HUD;
 using Blish_HUD.Content;
 using Blish_HUD.Entities;
+using Blish_HUD.Settings;
 using Gw2Sharp.Models;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -44,14 +45,19 @@ namespace Wisp.Guide
         private double lastRenderSeconds = -1;
         private float drawOrder;
         private bool drawnThisFrame; // the quad is built once per Update; a second Render that frame draws the same one
+        private readonly SettingEntry<WispLayer> layer;
+        private WispOverlayControl overlay; // paints nothing unless the wisp goes on the UI layer
+        private bool drawnOnOverlay;
         private bool captured;
-        private bool? loggedCaptured;
+        private string loggedWhere;
         private Matrix frameView;
         private Matrix frameProjection;
 
-        public WispGuideEntity(AsyncTexture2D texture)
+        public WispGuideEntity(AsyncTexture2D texture, SettingEntry<WispLayer> layer)
         {
             this.texture = texture;
+            this.layer = layer;
+            this.overlay = new WispOverlayControl(texture);
         }
 
         public float DrawOrder => this.drawOrder;
@@ -80,6 +86,8 @@ namespace Wisp.Guide
         public void Retire()
         {
             this.retired = true;
+            this.overlay?.Dispose();
+            this.overlay = null;
             this.effect?.Dispose();
             this.effect = null;
             this.writeDepth.Dispose();
@@ -91,6 +99,8 @@ namespace Wisp.Guide
         {
             this.active = false;
             this.drawnThisFrame = false;
+            this.drawnOnOverlay = false;
+            this.overlay?.Clear();
 
             if (this.retired)
             {
@@ -129,7 +139,11 @@ namespace Wisp.Guide
             // BhudLens can render the 3D layer twice a frame, colour then depth. Both have to show the same wisp.
             if (this.drawnThisFrame)
             {
-                this.Draw(graphicsDevice, tex);
+                if (!this.drawnOnOverlay)
+                {
+                    this.Draw(graphicsDevice, tex);
+                }
+
                 return;
             }
 
@@ -156,18 +170,34 @@ namespace Wisp.Guide
 
             // BhudLens draws Blish's 3D layer into a render target of its own, hides it behind the game's interface, and shifts
             // the picture from Blish's camera to the game's current one as if everything in it stood still in the world. The
-            // wisp moves with the player, so it is drawn at the distance where that shift comes out right for it (ShiftDepth),
-            // with the camera BhudLens shifts from: Blish's.
+            // wisp moves with the player, so that shift makes it jitter. Two ways around it, the player's choice (WispLayer):
+            // paint it on Blish's UI layer, which isn't shifted (WispOverlayControl), or draw it at the distance where the
+            // shift comes out right for it (ShiftDepth), with the camera BhudLens shifts from, Blish's.
             this.captured = graphicsDevice.GetRenderTargets().Length > 0;
-            if (this.captured != this.loggedCaptured)
+            var onOverlay = this.captured && this.layer.Value == WispLayer.OverGameUi;
+            var where = !this.captured ? "the 3D layer" : onOverlay ? "the UI layer, over BhudLens's 3D layer" : "BhudLens's 3D layer";
+            if (where != this.loggedWhere)
             {
-                this.loggedCaptured = this.captured;
-                Logger.Info("Wisp guide: drawn from live positions on the 3D layer" + (this.captured ? ", captured (drawn for BhudLens's shift)" : string.Empty));
+                this.loggedWhere = where;
+                Logger.Info("Wisp guide: drawn from live positions on " + where);
             }
 
             this.drawOrder = Vector3.DistanceSquared(position, camPos);
 
             var further = this.shiftDepth.Update(elapsed, live.Camera, p);
+            if (onOverlay)
+            {
+                var screen = GameService.Graphics.SpriteScreen.Size;
+                this.drawnThisFrame = true;
+                this.drawnOnOverlay = true;
+                if (BillboardProjection.TryProject(p, half, live.Camera, live.Forward, live.FieldOfView, screen.X, screen.Y, out var x, out var y, out var sizePx))
+                {
+                    this.overlay?.Show(x, y, sizePx);
+                }
+
+                return;
+            }
+
             if (this.captured)
             {
                 position = camPos + ((position - camPos) * further);
