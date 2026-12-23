@@ -125,6 +125,9 @@ Batch F, Batch E) are in COMPLETED.md.*
   window-edge and background texture ids and bring back a textured, possibly 9-sliced, body. Both windows
   already paint through `WindowBodyPainter` (`UserInterface/WindowBodyPainter.cs`), so either direction
   lands in one file.
+- **The wisp pops out when combat starts and back in when it ends** (2026-12-23, operator). **Hide the guide wisp in
+  combat** already knows when a fight starts and ends, but today the wisp just disappears. Needs a guard so quick
+  in-and-out fights don't make it flicker.
 
 ## Features
 
