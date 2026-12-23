@@ -39,8 +39,8 @@ when I need it.
 
 | Value | Wisp does |
 |---|---|
-| **Off** (default) | Nothing on its own. A reveal click shows one route; Wisp reverts it. |
-| **Tracked** | Today's Hunt mode, plus reveal for untracked items. |
+| **Off** (the default until 0.20.2) | Nothing on its own. A reveal click shows one route; Wisp reverts it. |
+| **Tracked** (default) | Today's Hunt mode, plus reveal for untracked items. |
 | **Leave alone** | Never touches Pathing. No reveal controls. |
 
 `CanPeek` becomes `mode != LeaveAlone && pathingBridge.IsAvailable`. The "only what Wisp enabled" rule
