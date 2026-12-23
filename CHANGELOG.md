@@ -2,7 +2,7 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
-## Wisp 0.20.2: points and paths, one switch each (unreleased)
+## Wisp 0.20.2: the first prerelease, with a switch each for points and paths (2026-12-23)
 
 - **Added:** cards have two switches for a route: a pin for its **points** and a dotted trail for its **paths**. Start with the
   points, and turn on the path if you get stuck. They're dim when off and lit when on. A route with one kind has one switch.

@@ -207,6 +207,11 @@ in COMPLETED.md.*
 summarises the first three. The older "Core Tyria, second attempt" and "personal marker pack" entries that
 sat here duplicated the Core Tyria entry above and the marker-pack idea, and were removed 2026-09-21.*
 
+### Show that a Target List row has a right-click menu (added 2026-12-23, operator)
+
+Nothing on screen says it's there, and a left click opens the Inspector. Either a line in the row's hover text ("Click for details,
+right-click for points, paths and drop"), or the points and paths icons on each row, which makes the list busier.
+
 ### Preferred marker pack (added 2026-12-23, operator)
 
 Today a route is every pack's categories for that achievement, so the same path can show two or three times (725 of 1,750
