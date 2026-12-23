@@ -128,6 +128,23 @@ namespace Wisp.Tests
             Assert.True(keys.Count >= 30);
             Assert.All(keys, k => Assert.Contains(SettingGroups.GroupOf(k), SettingGroups.Order));
 
+            // 0.19.7: the defaults the operator picked.
+            var defaults = Regex.Matches(source, "DefineSetting\\(\"([A-Za-z]+)\", ([^,]+),").Cast<Match>().ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value);
+            foreach (var on in new[] { "GuideToNearest", "GuideHideInCombat", "TargetListHideInCombat", "InspectorHideInCombat", "HuntRevertOnUnload" })
+            {
+                Assert.Equal("true", defaults[on]);
+            }
+
+            foreach (var off in new[] { "EscClosesTargetList", "HereInTargetList", "ShowArrowOnListItems", "ShowDistance" })
+            {
+                Assert.Equal("false", defaults[off]);
+            }
+
+            Assert.EndsWith(".TwoLines", defaults["TargetListRowLayout"]);
+            Assert.EndsWith(".StoryOrder", defaults["StorySort"]);
+            Assert.Equal(50, Wisp.Guide.ScreenWispMath.DefaultBoxPct);
+            Assert.Equal(200, Wisp.Guide.ScreenWispMath.DefaultSpritePct);
+
             var explicitKeys = GuideSettingKeys.All.Concat(WindowSettingKeys.All).Concat(SettingGroups.General).Concat(SettingGroups.HuntEsc);
             Assert.All(explicitKeys, k => Assert.Contains(k, keys));
         }

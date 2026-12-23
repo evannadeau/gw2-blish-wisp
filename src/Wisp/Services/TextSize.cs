@@ -19,9 +19,9 @@ namespace Wisp.Services
         // The size every window used before 0.12.4 (UiStyle.BodyFont).
         public const int BasePx = 14;
 
-        // Target List: one step larger than it was (it was Medium). Inspector: one step smaller.
-        public const TextSizeStep TargetListDefault = TextSizeStep.Large;
-        public const TextSizeStep InspectorDefault = TextSizeStep.Small;
+        // 0.19.7: the operator's own sizes. Before that Large and Small.
+        public const TextSizeStep TargetListDefault = TextSizeStep.Medium;
+        public const TextSizeStep InspectorDefault = TextSizeStep.Large;
 
         // Body text pixel size per step. All four exist as regular and bold Menomonia in Blish.
         public static int BodyPx(TextSizeStep step)

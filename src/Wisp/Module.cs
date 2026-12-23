@@ -136,7 +136,7 @@ namespace Wisp
 
             this.escClosesOverview = settings.DefineSetting("EscClosesOverview", true, () => "Esc closes Achievements window", () => "Pressing Esc closes the main Achievements window. Turn off to keep it open; close it with its X instead.");
 
-            this.escClosesTargetList = settings.DefineSetting("EscClosesTargetList", true, () => "Esc closes the Target List", () => "Pressing Esc closes the Target List. Turn off to keep it open; close it with its X or the keybind instead.");
+            this.escClosesTargetList = settings.DefineSetting("EscClosesTargetList", false, () => "Esc closes the Target List", () => "Pressing Esc closes the Target List. Turn off to keep it open; close it with its X or the keybind instead.");
 
             this.escClosesInspector = settings.DefineSetting("EscClosesInspector", true, () => "Esc closes Inspector windows", () => "Pressing Esc closes Inspector windows, pinned ones included. Turn off to keep them open; close them with their X instead.");
 
@@ -159,7 +159,7 @@ namespace Wisp
 
             this.autoUntrackCompleted = settings.DefineSetting("AutoUntrackCompleted", true, () => "Untrack when completed", () => "Automatically untrack an achievement once it's Done, with a short \"Done: \" notification.");
 
-            this.huntRevertOnUnload = settings.DefineSetting("HuntRevertOnUnload", false, () => "Turn off Wisp's routes on disable", () => "When the module is disabled, turn off every route Wisp turned on, tracked or shown with a click. Leave off to keep them in Pathing across a restart.");
+            this.huntRevertOnUnload = settings.DefineSetting("HuntRevertOnUnload", true, () => "Turn off Wisp's routes on disable", () => "When the module is disabled, turn off every route Wisp turned on, tracked or shown with a click. Leave off to keep them in Pathing across a restart.");
 
             this.toggleTrackWindowKeyBind = settings.DefineSetting("ToggleTrackWindow", new KeyBinding(), () => "Toggle Target List", () => "Shows or hides the Target List.");
             this.toggleTrackWindowKeyBind.Value.BlockSequenceFromGw2 = true;
@@ -172,18 +172,18 @@ namespace Wisp
             this.targetListOverlayOpacity = settings.DefineSetting("TargetListOverlayOpacity", 0, () => "Overlay background opacity (%)", () => "How dark the backdrop behind the Target List is in overlay mode. 0 is fully transparent.");
             this.targetListOverlayOpacity.SetRange(0, 100);
 
-            this.targetListTextSize = settings.DefineSetting("TargetListTextSize", Wisp.Services.TextSize.TargetListDefault, () => "Target List text size", () => "Text size in the Target List: Small, Medium, Large or ExtraLarge (real Blish font sizes 12, 14, 16 and 18). Medium is the size before 0.12.4; the default is Large. Applies at once.");
+            this.targetListTextSize = settings.DefineSetting("TargetListTextSize", Wisp.Services.TextSize.TargetListDefault, () => "Target List text size", () => "Text size in the Target List: Small, Medium, Large or ExtraLarge (real Blish font sizes 12, 14, 16 and 18). The default is Medium. Applies at once.");
 
-            this.inspectorTextSize = settings.DefineSetting("InspectorTextSize", Wisp.Services.TextSize.InspectorDefault, () => "Inspector text size", () => "Text size in the Inspector: Small, Medium, Large or ExtraLarge (real Blish font sizes 12, 14, 16 and 18). Medium is the size before 0.12.4; the default is Small. Applies at once.");
+            this.inspectorTextSize = settings.DefineSetting("InspectorTextSize", Wisp.Services.TextSize.InspectorDefault, () => "Inspector text size", () => "Text size in the Inspector: Small, Medium, Large or ExtraLarge (real Blish font sizes 12, 14, 16 and 18). The default is Large. Applies at once.");
 
             this.inspectorOverlay = settings.DefineSetting("InspectorOverlay", false, () => "Inspector overlay mode", () => "Show the Inspector as floating text with no window body. The ◐ button on the Inspector flips this too.");
 
             this.inspectorOverlayOpacity = settings.DefineSetting("InspectorOverlayOpacity", 0, () => "Inspector overlay opacity (%)", () => "How dark the backdrop behind the Inspector is in overlay mode. 0 is fully transparent.");
             this.inspectorOverlayOpacity.SetRange(0, 100);
 
-            this.targetListHideInCombat = settings.DefineSetting("TargetListHideInCombat", false, () => "Hide the Target List in combat", () => "Hide the Target List while in combat and bring it back afterwards.");
+            this.targetListHideInCombat = settings.DefineSetting("TargetListHideInCombat", true, () => "Hide the Target List in combat", () => "Hide the Target List while in combat and bring it back afterwards.");
 
-            this.inspectorHideInCombat = settings.DefineSetting("InspectorHideInCombat", false, () => "Hide the Inspector in combat", () => "Hide the Inspector (the main one and any pinned ones) while in combat and bring back the ones it hid afterwards. A window you close yourself stays closed.");
+            this.inspectorHideInCombat = settings.DefineSetting("InspectorHideInCombat", true, () => "Hide the Inspector in combat", () => "Hide the Inspector (the main one and any pinned ones) while in combat and bring back the ones it hid afterwards. A window you close yourself stays closed.");
 
             this.targetListBackground = settings.DefineSetting("TargetListBackground", Wisp.Services.WindowBackgroundStyle.Textured, () => "Target List background", () => "Textured = the game's panel texture, like the main Wisp window. Black = the flat black body. Overlay mode hides both. Applies at once.");
 
@@ -198,20 +198,20 @@ namespace Wisp
             this.hereToastDelay = settings.DefineSetting("HereToastDelaySeconds", 5, () => "Notification delay (sec)", () => "How long to wait after you arrive on a map before the notification shows, so it doesn't land on top of the game's map-name text. 0 shows it straight away. If you change map again before it shows, it is dropped.");
             this.hereToastDelay.SetRange(0, 30);
 
-            this.hereInTargetList = settings.DefineSetting("HereInTargetList", true, () => "Show Here in the Target List", () => "Show the Here section at the bottom of the Target List. Turn off to keep it out of the way; Here is still in the main window's Here tab.");
+            this.hereInTargetList = settings.DefineSetting("HereInTargetList", false, () => "Show Here in the Target List", () => "Show the Here section at the bottom of the Target List. Turn off to keep it out of the way; Here is still in the main window's Here tab.");
 
 
             // 0.12.15: list-rows-only (the guide heading has its own two switches since 0.14.0). Key kept so the stored value stays.
-            this.showArrowOnListItems = settings.DefineSetting("ShowArrowOnListItems", true, () => "Show arrow on list items", () => "Show the small direction arrow on each Target List row. Turn off to leave it out (the row's name then starts at the left edge). The guide heading has its own arrow switch.");
-            this.showDistance = settings.DefineSetting("ShowDistance", true, () => "Show distance on list items", () => "Show how far the nearest objective is (for example 233 m) on each Target List row. Turn off to hide the number on the rows. The guide heading has its own distance switch. The Inspector's Next line and the Here cards keep their own wording.");
-            this.targetListRowLayout = settings.DefineSetting("TargetListRowLayout", Wisp.Services.TargetListRowLayout.SingleLine, () => "Target List row layout", () => "Single line = each target is one line: arrow, name, distance, then the count, the eye and the wisp icon on the right; the name takes the leftover width. Two lines = the name on the first line, and the arrow, objective, distance, count, eye and wisp icon on the second.");
+            this.showArrowOnListItems = settings.DefineSetting("ShowArrowOnListItems", false, () => "Show arrow on list items", () => "Show the small direction arrow on each Target List row. Turn off to leave it out (the row's name then starts at the left edge). The guide heading has its own arrow switch.");
+            this.showDistance = settings.DefineSetting("ShowDistance", false, () => "Show distance on list items", () => "Show how far the nearest objective is (for example 233 m) on each Target List row. Turn off to hide the number on the rows. The guide heading has its own distance switch. The Inspector's Next line and the Here cards keep their own wording.");
+            this.targetListRowLayout = settings.DefineSetting("TargetListRowLayout", Wisp.Services.TargetListRowLayout.TwoLines, () => "Target List row layout", () => "Single line = each target is one line: arrow, name, distance, then the count, the eye and the wisp icon on the right; the name takes the leftover width. Two lines = the name on the first line, and the arrow, objective, distance, count, eye and wisp icon on the second.");
             this.targetListGuideHeading = settings.DefineSetting("TargetListGuideHeading", true, () => "Show guide heading in the Target List", () => "A highlighted strip under the Target List's title bar that says what the wisp is guiding you to right now (the nearest objective, or the one a row's wisp icon pinned). It takes no space while nothing is being guided to.");
             this.showArrowOnGuideHeading = settings.DefineSetting("ShowArrowOnGuideHeading", true, () => "Show arrow on guide heading", () => "Show the small direction arrow at the left of the Target List's guide heading, pointing the way to the objective the wisp is guiding you to, relative to where your camera looks. It turns smoothly with the camera, becomes a dot within 3 m, and is dimmer for wiki-sourced positions, which are only good to the ground plane. Areas (no exact spot) get no arrow. Turn off to leave it out.");
             this.showDistanceOnGuideHeading = settings.DefineSetting("ShowDistanceOnGuideHeading", true, () => "Show distance on guide heading", () => "Show how far the objective is (for example 233 m) at the end of the Target List's guide heading. Turn off to hide the number.");
 
-            this.guideToNearest = settings.DefineSetting("GuideToNearest", false, () => "Guide to nearest objective", () => "Wisp guides to the nearest tracked objective. A small blue wisp floats ahead of you in the world and leads the way to the nearest remaining objective across everything you track (locked items and objectives with no exact spot are skipped). Off by default. A Target List row's wisp icon overrides this while it is on.");
+            this.guideToNearest = settings.DefineSetting("GuideToNearest", true, () => "Guide to nearest objective", () => "Wisp guides to the nearest tracked objective. A small blue wisp floats ahead of you in the world and leads the way to the nearest remaining objective across everything you track (locked items and objectives with no exact spot are skipped). On by default. A Target List row's wisp icon overrides this while it is on.");
 
-            this.guideHideInCombat = settings.DefineSetting("GuideHideInCombat", false, () => "Hide the guide wisp in combat", () => "Hide the guide wisp (3D or 2D) while in combat and bring it back afterwards, still leading to the same target. The direction arrows in the Target List and Here cards are not part of the wisp and are not hidden; they follow their own arrow settings.");
+            this.guideHideInCombat = settings.DefineSetting("GuideHideInCombat", true, () => "Hide the guide wisp in combat", () => "Hide the guide wisp (3D or 2D) while in combat and bring it back afterwards, still leading to the same target. The direction arrows in the Target List and Here cards are not part of the wisp and are not hidden; they follow their own arrow settings.");
 
             this.guideStyle = settings.DefineSetting("GuideStyle", Wisp.Guide.GuideStyle.World, () => "Guide wisp render style", () => "World (3D) = the wisp floats in the game world (default). It needs live positions from the BhudLens module and the RTAPI addon in Nexus; without them you get the 2D wisp. Screen (2D) = a flat wisp drawn in a fixed box on your screen that drifts toward the objective's direction, is bigger the nearer you are, and pulses when you arrive. It circles around the middle of its area following where the objective is relative to where the camera looks: dead ahead at the top, to the right or left on that edge, directly behind you at the bottom (smaller, in a narrower sweep); an objective above or below you nudges it slightly up or down. Only one is shown at a time. Changes apply instantly.");
             this.guideLayer = settings.DefineSetting("GuideLayer", Wisp.Guide.WispLayer.OverGameUi, () => "Draw 3D wisp", () => "Where the 3D wisp is drawn while BhudLens draws Blish HUD's 3D elements inside the game. Over Game UI = on top of the game's windows and HUD, and the steadiest. Behind Game UI = the game's windows and HUD cover it. It changes nothing when BhudLens is off, when its own Draw 3D Elements is set to Over Game UI, or without the gw2-good-render addon in Nexus. Changes apply instantly.");
@@ -230,7 +230,7 @@ namespace Wisp
 
             this.hereGuidanceFilter = settings.DefineSetting("HereGuidanceFilter", HereGuidanceFilter.Everything, () => "Here: minimum guidance", () => "Only list achievements this well guided on the current map. TaggedOnly = marker-pack objectives that disappear as you finish them; CoordinatesOrBetter = those plus wiki coordinates; AnyGuidance = anything with a route or an area; Everything = no filter.");
 
-            this.storySort = settings.DefineSetting("StorySort", StorySortOrder.DefaultOrder, () => "Story: achievement order", () => "How the Story tab orders a story's unfinished achievements. Closest to done puts the ones in progress first; Story order follows the story's quests; Wiki order follows the wiki's achievement pages.");
+            this.storySort = settings.DefineSetting("StorySort", StorySortOrder.StoryOrder, () => "Story: achievement order", () => "How the Story tab orders a story's unfinished achievements. Closest to done puts the ones in progress first; Story order follows the story's quests; Wiki order follows the wiki's achievement pages.");
 
             this.hereCap = settings.DefineSetting("HereCap", 10, () => "Here: how many to list", () => "How many achievements Here lists for the current map. Smaller is the point.");
             this.hereCap.SetRange(5, 15);
