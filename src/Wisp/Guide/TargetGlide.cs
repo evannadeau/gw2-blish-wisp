@@ -2,14 +2,14 @@ using System;
 
 namespace Wisp.Guide
 {
-    // 0.19.3: when the wisp gets another target it swings around the player to its new spot instead of jumping there. It works on
+    // 0.19.4: when the wisp gets another target it swings around the player to its new spot instead of jumping there. It works on
     // the wisp's spot relative to the player, by angle, distance and height, so the wisp goes around the player and not through
     // them, and keeps up while they run. Pure.
     public sealed class TargetGlide
     {
         // How long it takes: longer the further it has to swing.
-        public const double ShortestSeconds = 0.5;
-        public const double HalfTurnSeconds = 1.1;
+        public const double ShortestSeconds = 0.9;
+        public const double HalfTurnSeconds = 1.9;
 
         // This close to the player's own spot there is no angle to speak of.
         private const double NoAngleMetres = 0.05;
@@ -66,7 +66,9 @@ namespace Wisp.Guide
 
         private static GuidePoint Between(GuidePoint a, GuidePoint b, double turn, double share)
         {
-            var u = share * share * (3 - (2 * share));
+            // Gathers speed, then takes longer to settle: a smooth curve whose middle comes early.
+            var x = Math.Pow(share, 0.8);
+            var u = x * x * x * (10 + (x * ((6 * x) - 15)));
             double ra = Ground(a), rb = Ground(b);
             var angle = ra < NoAngleMetres ? Math.Atan2(b.Y, b.X) : Math.Atan2(a.Y, a.X) + (turn * u);
             var r = ra + ((rb - ra) * u);

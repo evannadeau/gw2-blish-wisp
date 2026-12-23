@@ -2,17 +2,18 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
-## Wisp 0.19.3: an animated wisp (2026-12-22)
+## Wisp 0.19.4: an animated wisp (2026-12-22)
 
 - **Changed:** the wisp is redrawn, sharper and animated, in 3D and 2D: a bright orb with blue flames licking upward, small
   wisps drifting off the top, and a light that pulses at uneven moments.
-- **Changed:** the corner icon, the window emblems and the Target List's wisp icons match it. Closest to Done has an icon of its
+- **Changed:** the corner icon, the window emblems and the Target List's wisp icons match it, the corner icon in the plain
+  light grey of Blish's own. Closest to Done has an icon of its
   own, a ring that's nearly full.
 - **Changed:** when the 3D wisp gets another target, it swings around you to the new direction instead of jumping there.
-- **Added:** **3D wisp size**.
+- **Added:** **3D wisp size**, from 20 to 200%. The default, 50, makes it a little over half as big as the old wisp.
 - **Changed:** **Guide wisp style** is now **Guide wisp render style**, and the settings that only change the 2D wisp say so in
   their names.
-- 0.19.0 to 0.19.2 were test builds and were never released.
+- 0.19.0 to 0.19.3 were test builds and were never released.
 
 ## Wisp 0.18.4: the 3D wisp gets left behind, and the main window hides in cutscenes (2026-12-22)
 

@@ -28,7 +28,7 @@ namespace Wisp.Tests
 
             var next = new GuidePoint((float)x, (float)y, 4);
             glide.Start();
-            for (var t = 0.0; t < 1.3; t += Dt)
+            for (var t = 0.0; t < 2; t += Dt)
             {
                 var spot = glide.Update(Dt, next);
                 Assert.InRange(Distance(spot, last), 0, 0.5); // metres in one frame
@@ -49,9 +49,9 @@ namespace Wisp.Tests
             var last = glide.Update(Dt, Ahead);
             glide.Start();
             var next = Ahead;
-            for (var t = 0.0; t < 1.5; t += Dt)
+            for (var t = 0.0; t < 2; t += Dt)
             {
-                var angle = (-Math.PI / 2) + (side * (0.1 - (t * 0.4)));
+                var angle = (-Math.PI / 2) + (side * (0.1 - (t * 0.3)));
                 next = new GuidePoint((float)(5 * Math.Cos(angle)), (float)(5 * Math.Sin(angle)), 3);
                 var spot = glide.Update(Dt, next);
                 Assert.InRange(Distance(spot, last), 0, 0.6);
@@ -59,6 +59,29 @@ namespace Wisp.Tests
             }
 
             Assert.Equal(0, Distance(last, next), 4);
+        }
+
+        // 0.19.4: it gathers speed and settles, slower to settle than to start, and never stands still or turns back in between.
+        [Fact]
+        public void TheSwing_SpeedsUp_ThenSettlesGently()
+        {
+            var glide = new TargetGlide();
+            var last = glide.Update(Dt, Ahead);
+            glide.Start();
+            double top = 0, topAt = 0, first = -1, final = 0;
+            for (var t = 0.0; t < 1.85; t += Dt)
+            {
+                var spot = glide.Update(Dt, new GuidePoint(0.01f, -5, 3));
+                var speed = Distance(spot, last) / Dt;
+                first = first < 0 ? speed : first;
+                (top, topAt) = speed > top ? (speed, t) : (top, topAt);
+                final = speed;
+                last = spot;
+            }
+
+            Assert.InRange(first, 0, top * 0.05);
+            Assert.InRange(final, 0, top * 0.05);
+            Assert.InRange(topAt, 0.5, 0.9); // of 1.9 seconds
         }
 
         [Fact]
@@ -97,7 +120,7 @@ namespace Wisp.Tests
             glide.Update(Dt, new GuidePoint(0, 0, 4));
             glide.Start();
             var spot = glide.Update(0.25, Ahead);
-            Assert.InRange(spot.Y, 1, 4);
+            Assert.InRange(spot.Y, 0.2, 4);
             Assert.Equal(0, spot.X, 3);
         }
     }

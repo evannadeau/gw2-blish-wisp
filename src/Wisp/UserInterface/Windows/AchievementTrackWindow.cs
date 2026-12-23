@@ -1062,7 +1062,7 @@ namespace Wisp.UserInterface.Windows
                 Width = GuideIconSize,
                 Height = GuideIconSize,
                 Location = new Point(row.Width - GuideIconSize - 2, 2),
-                Texture = this.contentsManager.GetTexture("corner_icon_active.png"),
+                Texture = this.contentsManager.GetTexture("wisp_icon.png"),
                 Visible = false,
             };
 

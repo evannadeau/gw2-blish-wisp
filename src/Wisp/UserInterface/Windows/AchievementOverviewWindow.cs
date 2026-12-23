@@ -233,7 +233,7 @@ namespace Wisp.UserInterface.Windows
             // SettingCollection, so no setting key or stored value moves. Asset 155052: the cog icon (unchecked).
             var groupIcons = new Dictionary<string, AsyncTexture2D>
             {
-                [SettingGroups.GuideGroup] = contentsManager.GetTexture("corner_icon_active.png"),
+                [SettingGroups.GuideGroup] = contentsManager.GetTexture("wisp_icon.png"),
                 [SettingGroups.TargetListGroup] = contentsManager.GetTexture("track_enabled.png"),
                 [SettingGroups.InspectorGroup] = contentsManager.GetTexture("achievement_tab_icon.png"),
                 [SettingGroups.GeneralGroup] = AsyncTexture2D.FromAssetId(155052),

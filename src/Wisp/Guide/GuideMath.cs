@@ -68,9 +68,10 @@ namespace Wisp.Guide
         public const float FullSizeWithinMetres = 3.5f;
         public const float MaxQuadScale = 3f;
 
-        // The player's own size for the 3D wisp, in percent (0.19.3).
-        public const int MinSizePct = 50;
-        public const int MaxSizePct = 300;
+        // The player's own size for the 3D wisp, in percent (0.19.4).
+        public const int MinSizePct = 20;
+        public const int MaxSizePct = 200;
+        public const int DefaultSizePct = 50;
 
         public static float SizeFactor(int percent) => Math.Max(MinSizePct, Math.Min(MaxSizePct, percent)) / 100f;
 

@@ -33,7 +33,7 @@ namespace Wisp.Guide
         public Vector2 SourceMax { get; }
     }
 
-    // 0.19.3: the animated wisp as a stack of pictures: a halo behind, the flame and the light on top. Every way of drawing the wisp uses this, so it looks the same in 3D and 2D.
+    // 0.19.4: the animated wisp as a stack of pictures: a halo behind, the flame and the light on top. Every way of drawing the wisp uses this, so it looks the same in 3D and 2D.
     internal sealed class WispArt
     {
         // The drawing leaves room around the flame for its glow, so it is drawn this much larger than the old icon was.
