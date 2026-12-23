@@ -68,7 +68,8 @@ migrating loses Hunt mode; acceptable.
 - **Reverting.** Click again to hide; changing maps hides every reveal (today's rule); completing the
   achievement reverts it (`RevertForCompletion`, `Module.cs:643`).
 - **Tracking.** In Tracked mode, tracking a revealed id takes over its record (today's takeover), so
-  the route stays on and untracking reverts it. In Off mode, tracking doesn't touch the reveal.
+  the route stays on and untracking reverts it. In Off mode, tracking doesn't touch the reveal; since
+  0.19.10, untracking hides it.
 
 ## Edge cases
 
@@ -114,7 +115,7 @@ The five open questions, decided by the operator on 2026-12-21 (Discord DM, "Yes
 
 1. Hunt mode off migrates to **Off**, so reveal clicks appear. Hunt mode on migrates to Tracked.
 2. A reveal **survives a map change** and stays until you hide it (or finish the achievement, or switch to Leave
-   alone). This replaces "changing maps hides every reveal" under Reveal UX.
+   alone; since 0.19.10 also when you untrack it, operator 2026-12-23). This replaces "changing maps hides every reveal" under Reveal UX.
 3. The badge reads **"Showing"** while a route is revealed. Since 0.15.1 it reads **"Tracked"** when the route
    is on because the achievement is tracked (Tracked mode).
 4. Switching to **Leave alone reverts** what Wisp turned on.

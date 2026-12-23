@@ -12,7 +12,7 @@ namespace Wisp.Services
     // enabledNamespacesByAchievementId for tracked achievements in Tracked mode (Storage.HuntEnabledNamespaces), and
     // peekNamespacesByAchievementId for reveals, the "show me this one" click (Storage.PackItemsRevealed). A record
     // holds only what Wisp turned on, so whatever the user had on is never turned off. A reveal lasts until it's
-    // hidden, the achievement is done, or the mode goes to Leave alone; map changes and restarts keep it.
+    // hidden, the achievement is untracked or done, or the mode goes to Leave alone; map changes and restarts keep it.
     public class HuntService : IHuntService
     {
         private readonly IPathingBridge pathingBridge;
@@ -499,7 +499,12 @@ namespace Wisp.Services
 
         private void OnAchievementUntracked(int achievementId)
         {
-            this.Locked(() => this.RevertForAchievement(achievementId, this.enabledNamespacesByAchievementId));
+            // 0.19.10: a route the player showed goes too (operator, 2026-12-23); before that it stayed until hidden.
+            this.Locked(() =>
+            {
+                this.RevertForAchievement(achievementId, this.enabledNamespacesByAchievementId);
+                this.RevertReveal(achievementId);
+            });
         }
 
         private void OnMapChanged()

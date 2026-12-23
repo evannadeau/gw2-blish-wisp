@@ -52,7 +52,7 @@ namespace Wisp.Interfaces
         // the pack(s) the route comes from, set when the status is PackNotLoaded.
         RouteStatus GetRouteStatus(int achievementId, out string packName);
 
-        // Reveals achievementId's route: enables its namespaces under the reveal record, kept until Hide, completion
+        // Reveals achievementId's route: enables its namespaces under the reveal record, kept until Hide, untracking, completion
         // or Leave alone. Idempotent; no-op if CanPeek is false or the achievement has no route.
         void Peek(int achievementId);
 

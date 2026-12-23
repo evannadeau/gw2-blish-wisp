@@ -324,17 +324,46 @@ namespace Wisp.Tests
         }
 
         [Fact]
-        public void Off_TrackingAndUntrackingLeaveARevealAlone()
+        public void Off_TrackingLeavesARevealAloneAndUntrackingHidesIt()
         {
             this.mode = PackItemsMode.Off;
             using var hunt = this.Create();
             hunt.Peek(A);
+            hunt.Peek(B);
 
+            _ = this.tracker.TrackAchievement(A);
+            Assert.True(hunt.IsRevealed(A));
+            Assert.True(this.pathing.IsOn("a.b.c"));
+
+            var changes = 0;
+            hunt.RevealsChanged += () => changes++;
+            this.tracker.RemoveAchievement(A);
+
+            Assert.False(hunt.IsRevealed(A));
+            Assert.False(this.pathing.IsOn("a.b.c") || this.pathing.IsOn("a.b.d") || this.pathing.IsOn("a.b"));
+            Assert.Equal(1, changes);
+
+            // B was never tracked, so its route stays, and so does the parent it shares with A.
+            Assert.True(hunt.IsRevealed(B));
+            Assert.True(this.pathing.IsOn("a.x") && this.pathing.IsOn("a"));
+        }
+
+        [Fact]
+        public void Off_UntrackingLeavesWhatThePlayerTurnedOnInPathing()
+        {
+            this.mode = PackItemsMode.Off;
+            foreach (var ns in new[] { "a", "a.b", "a.b.c", "a.b.d" })
+            {
+                _ = this.pathing.Inactive.Remove(ns);
+            }
+
+            using var hunt = this.Create();
+            hunt.Peek(A);
             _ = this.tracker.TrackAchievement(A);
             this.tracker.RemoveAchievement(A);
 
-            Assert.True(hunt.IsRevealed(A));
-            Assert.True(this.pathing.IsOn("a.b.c"));
+            Assert.False(hunt.IsRevealed(A));
+            Assert.True(this.pathing.IsOn("a.b.c") && this.pathing.IsOn("a.b.d"));
         }
 
         [Fact]

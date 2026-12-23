@@ -12,6 +12,13 @@ and why, 1–3 lines, and the date it was added.
 
 The product rule applies to everything here: **bounded sessions, not completeness**.
 
+## Watching
+
+- **All markers flash on at startup, then go off** (2026-12-23). Seen after Hide all; the operator couldn't reproduce it later
+  the same day. Suspect, unproven: Hide all turns off some 33,000 categories one by one, and Pathing can evaluate its category
+  states while it's still reloading that list. If it's confirmed: turn off far fewer categories, or report it to Pathing. Also seen
+  once: some paths stayed on after Hide all while Pathing's list showed them off.
+
 ## 2.0.x — first maintenance release (collecting)
 
 *Opened 2026-09-20, right after 2.0.2 shipped and the in-game listing PR went in. Unlike the rest of this
