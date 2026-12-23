@@ -1,7 +1,7 @@
 # Profile page
 
-The text for Wisp's page on SSRD (`PUBLISHING.md`, first-time setup), approved 2026-12-23. The pictures load from `main`,
-so a new or changed one shows only once it's merged.
+The text for Wisp's page on SSRD (`PUBLISHING.md`, first-time setup), approved 2026-12-23. On SSRD the pictures are
+uploaded with **Add image**; its preview didn't show the links used here.
 
 ## Module Summary
 
@@ -17,7 +17,7 @@ Paste everything below the line into the Profile Page field.
 
 ## Why Wisp
 
-Guild Wars 2 has years of things to do packed into it. Coming back and playing the story, I wanted the achievements along the way, and I didn't want to replay instances for the ones I'd missed. But turn on every marker in the world and there's not much mystery left.
+Guild Wars 2 has years' worth of content packed into it. Coming back to play the story, I wanted the achievements along the way, and I didn't want to replay instances for the ones I'd missed. But turn on every marker in the world, and there's not much mystery left.
 
 So I built Wisp. It gives you hints as you go, for what's nearby and where you are in the story, so you don't miss the good stuff and still get to discover it.
 
@@ -44,14 +44,14 @@ So I built Wisp. It gives you hints as you go, for what's nearby and where you a
 
 ## A clean map
 
-Marker packs are great, but with everything switched on, there's a lot on your map. **Hide all** clears it in one click, and your packs stay loaded, so Wisp can still show you one route when you're stuck. **Hide story items** hides only the story markers, and **Restore** puts back what you had on.
+Marker packs are great, but with everything on, your map gets cluttered. **Hide all** clears it in one click, and your packs stay loaded, so Wisp can still show you one route when you're stuck. **Hide story items** hides only the story markers, and **Restore** puts back what you had on.
 
 ## What you need
 
 - **Blish HUD** 1.0.0 or later.
 - **An API key** with `account` and `progression`. Add `characters` for the Story tab.
-- **Pathing and a marker pack or two.** They're optional, but Wisp's routes come from them, and it's pretty boring without. I'd start with Lady Elyssa's AP Guides, Tekkit's Guides and the ReActif Pack.
-- **BhudLens** (optional). It hides markers behind hills and buildings, so you only see what's really in front of you. It's in Blish's module list, and it needs two game addons, Nexus and gw2-good-render. Add RTAPI too, so markers keep up with your camera. With RTAPI you also get the 3D wisp, which floats in the world ahead of you; without it, you get a flat one on your screen.
+- **Pathing and a marker pack or two.** They're optional, but Wisp's routes come from them, and it's pretty boring without them. I'd start with Lady Elyssa's AP Guides, Tekkit's Guides, and the ReActif Pack.
+- **BhudLens** (optional, but highly recommended). It gives you the 3D wisp, which floats in the world ahead of you, and that's the best way to use Wisp. Without it, you get a flat one on your screen. BhudLens is in Blish's module list, and the 3D wisp needs two game addons with it: Nexus and RTAPI. Add gw2-good-render too, and BhudLens can also hide markers behind hills and buildings, so you only see what's really in front of you.
 
 ## Credits and help
 
