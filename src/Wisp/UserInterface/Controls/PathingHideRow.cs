@@ -11,7 +11,7 @@ namespace Wisp.UserInterface.Controls
     // and while a pass runs; the state is re-read twice a second, since Pathing can finish loading at any time.
     public class PathingHideRow : Panel
     {
-        public const string HideAllText = "Hide all (No Spoilers)";
+        public const string HideAllText = "Hide all";
         public const string RestoreText = "Restore";
         public const string HideStoryText = "Hide story items";
 
@@ -35,9 +35,9 @@ namespace Wisp.UserInterface.Controls
             this.Width = width;
             this.Height = ButtonHeight + 26;
 
-            this.hideAll = this.Button(HideAllText, HideAllTooltip, 0, 170, () => this.hideService.HideAllAsync());
-            this.restore = this.Button(RestoreText, RestoreTooltip, 176, 80, () => this.hideService.RestoreAsync());
-            this.hideStory = this.Button(HideStoryText, HideStoryTooltip, 262, 130, () => this.hideService.HideStoryAsync());
+            this.hideAll = this.Button(HideAllText, HideAllTooltip, 0, 100, () => this.hideService.HideAllAsync());
+            this.restore = this.Button(RestoreText, RestoreTooltip, 106, 100, () => this.hideService.RestoreAsync());
+            this.hideStory = this.Button(HideStoryText, HideStoryTooltip, 212, 140, () => this.hideService.HideStoryAsync());
 
             this.result = new Label
             {

@@ -1,6 +1,6 @@
 # Wisp
 
-Wisp is a Blish HUD module for players who are going through the GW2 story and don't want to miss the hidden extras. It tracks your story progress and highlights achievements as you go, with friendly, spoiler-free guidance (turn-by-turn is an option). It's also a full achievement tracker, dailies included.
+Wisp is a Blish HUD module for players who are going through the GW2 story and don't want to miss the hidden extras. It tracks your story progress and highlights achievements as you go, with friendly guidance (turn-by-turn is an option). It's also a full achievement tracker, dailies included.
 
 ## Requirements
 
