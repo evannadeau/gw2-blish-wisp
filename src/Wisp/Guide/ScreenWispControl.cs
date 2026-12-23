@@ -24,7 +24,6 @@ namespace Wisp.Guide
         private readonly SettingEntry<int> offsetY;
         private static readonly Logger Logger = Logger.GetLogger<ScreenWispControl>();
 
-        private readonly SettingEntry<int> smoothingMs;
         private readonly SettingEntry<bool> diagnostics;
         private readonly LogGate logGate = new LogGate(1.0);
         private readonly ScreenWispMotion motion = new ScreenWispMotion();
@@ -34,7 +33,7 @@ namespace Wisp.Guide
         private bool heightKnown;
         private double lastSeconds = -1;
 
-        public ScreenWispControl(WispArt art, SettingEntry<int> boxPct, SettingEntry<int> spritePct, SettingEntry<int> offsetX, SettingEntry<int> offsetY, SettingEntry<int> smoothingMs, SettingEntry<bool> diagnostics)
+        public ScreenWispControl(WispArt art, SettingEntry<int> boxPct, SettingEntry<int> spritePct, SettingEntry<int> offsetX, SettingEntry<int> offsetY, SettingEntry<bool> diagnostics)
         {
             this.art = art;
             this.SpriteBatchParameters = new SpriteBatchParameters(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp);
@@ -42,7 +41,6 @@ namespace Wisp.Guide
             this.spritePct = spritePct;
             this.offsetX = offsetX;
             this.offsetY = offsetY;
-            this.smoothingMs = smoothingMs;
             this.diagnostics = diagnostics;
             this.Parent = GameService.Graphics.SpriteScreen;
             this.Location = Point.Zero;
@@ -102,8 +100,7 @@ namespace Wisp.Guide
             var screen = GameService.Graphics.SpriteScreen.Size;
             var box = ScreenWispMath.BoxPx(this.boxPct != null ? this.boxPct.Value : ScreenWispMath.DefaultBoxPct, screen.Y);
             var basis = ScreenWispMath.SpriteBasisPx(this.spritePct != null ? this.spritePct.Value : ScreenWispMath.DefaultSpritePct, screen.Y);
-            var smoothing = ScreenWispMath.ClampSmoothing(this.smoothingMs != null ? this.smoothingMs.Value : ScreenWispMath.DefaultSmoothingMs);
-            var frame = this.motion.Update(dt, smoothing, bearing.RelativeRadians, vertical, bearing.GroundMetres, bearing.DistanceMetres, bearing.Arrived, box, basis);
+            var frame = this.motion.Update(dt, ScreenWispMath.SmoothingMs, bearing.RelativeRadians, vertical, bearing.GroundMetres, bearing.DistanceMetres, bearing.Arrived, box, basis);
 
             if (this.diagnostics != null && this.diagnostics.Value && this.logGate.TryPass(now))
             {

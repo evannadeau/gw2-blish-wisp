@@ -29,14 +29,15 @@ namespace Wisp.Services
             "HereToast",
             "HereToastDelaySeconds",
             "HideInCutscenes", // 0.18.1
-            "BitAlignmentValidation",
         };
 
         // 0.12.25: keys still defined (so Blish can read the stored value) but never shown. HuntMode is migrated to
-        // PackItems on load and kept for a release.
+        // PackItems on load and kept for a release; the others are for troubleshooting.
         public static readonly string[] Hidden =
         {
             "HuntMode",
+            "BitAlignmentValidation", // 0.19.6: troubleshooting only, set in Blish's settings file
+            "GuideScreenDiagnostics", // 0.19.6: same
         };
 
         public static readonly string[] HuntEsc =

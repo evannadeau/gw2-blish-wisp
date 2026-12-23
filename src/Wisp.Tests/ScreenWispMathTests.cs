@@ -257,13 +257,11 @@ namespace Wisp.Tests
         }
 
         [Fact]
-        public void Clamps_BoxAndSmoothing()
+        public void Clamps_BoxAndSprite()
         {
             Assert.Equal(ScreenWispMath.MinBoxPct, ScreenWispMath.ClampBoxPct(-5));
             Assert.Equal(ScreenWispMath.MaxBoxPct, ScreenWispMath.ClampBoxPct(99999));
             Assert.Equal(ScreenWispMath.MaxSpritePct, ScreenWispMath.ClampSpritePct(99999));
-            Assert.Equal(0, ScreenWispMath.ClampSmoothing(-1));
-            Assert.Equal(ScreenWispMath.MaxSmoothingMs, ScreenWispMath.ClampSmoothing(9999));
         }
     }
 

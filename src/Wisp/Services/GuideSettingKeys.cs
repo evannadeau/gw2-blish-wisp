@@ -21,8 +21,6 @@ namespace Wisp.Services
             "GuideScreenSpritePct",
             "GuideScreenOffsetX",
             "GuideScreenOffsetY",
-            "GuideScreenSmoothingMs",
-            "GuideScreenDiagnostics",
         };
 
         public static bool IsGuide(string key) => key != null && All.Contains(key, StringComparer.Ordinal);

@@ -79,7 +79,6 @@ namespace Wisp
         private SettingEntry<int> guideScreenSpritePct;
         private SettingEntry<int> guideScreenOffsetX;
         private SettingEntry<int> guideScreenOffsetY;
-        private SettingEntry<int> guideScreenSmoothingMs;
         private SettingEntry<bool> guideScreenDiagnostics;
         private Wisp.Guide.WispGuideService guideService;
 
@@ -227,9 +226,7 @@ namespace Wisp
             this.guideScreenOffsetX.SetRange(-2500, 2500);
             this.guideScreenOffsetY = settings.DefineSetting("GuideScreenOffsetY", 0, () => "2D wisp box Y offset (px)", () => "Moves the box up (negative) or down (positive) from its default spot, a little above the screen's vertical centre. Only for the 2D wisp: the Screen style, or World without live positions.");
             this.guideScreenOffsetY.SetRange(-1500, 1500);
-            this.guideScreenSmoothingMs = settings.DefineSetting("GuideScreenSmoothingMs", Wisp.Guide.ScreenWispMath.DefaultSmoothingMs, () => "2D wisp smoothing (ms)", () => "0 = off. Higher = the 2D wisp glides more smoothly but lags the camera slightly. Only for the 2D wisp: the Screen style, or World without live positions.");
             this.guideScreenDiagnostics = settings.DefineSetting("GuideScreenDiagnostics", false, () => "2D wisp diagnostics log", () => "Writes a 'Wisp screen:' line to the Blish log about once a second while the 2D wisp is showing: target, bearing, elevation, camera pitch and where the wisp is. For troubleshooting; off by default.");
-            this.guideScreenSmoothingMs.SetRange(Wisp.Guide.ScreenWispMath.MinSmoothingMs, Wisp.Guide.ScreenWispMath.MaxSmoothingMs);
 
             this.hereGuidanceFilter = settings.DefineSetting("HereGuidanceFilter", HereGuidanceFilter.Everything, () => "Here: minimum guidance", () => "Only list achievements this well guided on the current map. TaggedOnly = marker-pack objectives that disappear as you finish them; CoordinatesOrBetter = those plus wiki coordinates; AnyGuidance = anything with a route or an area; Everything = no filter.");
 
@@ -755,7 +752,6 @@ namespace Wisp
                 this.guideScreenSpritePct,
                 this.guideScreenOffsetX,
                 this.guideScreenOffsetY,
-                this.guideScreenSmoothingMs,
                 this.guideScreenDiagnostics,
                 this.logger,
                 this.guideHideInCombat,
