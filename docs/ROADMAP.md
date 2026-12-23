@@ -34,8 +34,9 @@ Upstream PR ✅  →  RC1 ✅  →  RC2 ✅  →  RC3 ✅ (Batches D, F, G, E)  
 ```
 
 - Every milestone through the publish gate is done and confirmed in-game. Those milestones were built
-  under the Quarry name, before Wisp started from it (README, History). Wisp versions are 0.x, and 1.0.0
-  is the first Blish module catalogue release (`docs/VERSIONING.md`).
+  under the Quarry name, before Wisp started from it (README, History). Wisp versions are 0.x; 0.19.4
+  is the first prerelease in Blish's module catalogue, and 1.0.0 will be the first public release
+  (`docs/VERSIONING.md`).
 - Bugs and ideas live in this repo's GitHub issues and BACKLOG.md. The 2.1 and 2.2 sections below are
   still the longer-running plan; 2.2 is a candidate, not a commitment.
 
