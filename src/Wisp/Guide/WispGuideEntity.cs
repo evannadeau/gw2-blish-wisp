@@ -1,4 +1,4 @@
-// The promoted 0.10.0 form of the chore/wisp-guide-spike entity (f4cfed6). 0.17.1: drawn only from live positions
+// The promoted 0.10.0 form of the chore/wisp-guide-spike entity (f4cfed6). 0.17.3: drawn only from live positions
 // (LiveCamera). The Mumble-driven version, its smoothing and Wisp's own Nexus feed are gone; without live positions the
 // guide shows the 2D wisp instead (WispGuideService).
 using System;

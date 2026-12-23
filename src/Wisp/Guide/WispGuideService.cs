@@ -134,7 +134,7 @@ namespace Wisp.Guide
             }
 
             // Only one style is ever active: the setting is read every frame, so a switch takes effect now.
-            // 0.17.1: World needs live positions; without them it is the 2D wisp, because the 3D one would jitter.
+            // 0.17.3: World needs live positions; without them it is the 2D wisp, because the 3D one would jitter.
             var live = this.liveHold.Update(LiveCamera.IsLive, gameTime.ElapsedGameTime.TotalSeconds);
             var screenStyle = !live || (this.style != null && this.style.Value == GuideStyle.Screen);
             if (screenStyle != this.lastScreenStyle)
