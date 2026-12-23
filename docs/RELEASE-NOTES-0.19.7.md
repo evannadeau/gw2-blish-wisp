@@ -7,7 +7,7 @@ Wisp helps you get the most out of the Guild Wars 2 story. It follows your progr
 - **Story** shows the achievements in each story instance, so you get them the first time through.
 - **Here** lists what you can finish on the map you're on, mastery insights included.
 - **Closest to done** lists the achievements you've nearly finished.
-- **Target List** keeps your picks on screen, with the direction and distance to each.
+- **Target List** keeps your picks on screen, with the direction and distance to the one the wisp is leading you to.
 - **The wisp:** pick a target, and a small blue wisp floats ahead and leads you to it.
 - **Stuck?** Show the route for just one achievement, then hide it again.
 
