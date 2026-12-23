@@ -51,7 +51,7 @@ Marker packs are great, but with everything on, your map gets cluttered. **Hide 
 - **Blish HUD** 1.0.0 or later.
 - **An API key** with `account` and `progression`. Add `characters` for the Story tab.
 - **Pathing and a marker pack or two.** They're optional, but Wisp's routes come from them, and it's pretty boring without them. I'd start with Lady Elyssa's AP Guides, Tekkit's Guides, and the ReActif Pack.
-- **BhudLens** (optional). It hides markers behind hills and buildings, so you only see what's really in front of you. It's in Blish's module list, and it needs two game addons, Nexus and gw2-good-render. Add RTAPI too so markers keep up with your camera. With RTAPI, you also get the 3D wisp, which floats in the world ahead of you; without it, you get a flat one on your screen.
+- **BhudLens** (optional, but highly recommended). It gives you the 3D wisp, which floats in the world ahead of you, and that's the best way to use Wisp. Without it, you get a flat one on your screen. BhudLens is in Blish's module list, and the 3D wisp needs three game addons with it: Nexus, gw2-good-render, and RTAPI. It can also hide markers behind hills and buildings, so you only see what's really in front of you.
 
 ## Credits and help
 

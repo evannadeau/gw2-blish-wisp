@@ -7,7 +7,7 @@ Enjoy the story without missing the good stuff. Wisp follows your progress, find
 - [Blish HUD](https://blishhud.com/) 1.0.0 or later.
 - An API key with `account` and `progression`, plus `characters` for the Story tab.
 - Optional, but highly recommended: the [Pathing](https://blishhud.com/modules/?module=bh.community.pathing) module and marker packs. Wisp is designed to work with them, and it's pretty boring without them.
-- Optional, and recommended: [BhudLens](https://github.com/Obi-Wan-Cantobi/BhudLens). It hides markers behind hills and buildings, so you only see what's really in front of you. It's in Blish's module list, and it needs two game addons, Nexus and gw2-good-render. Add RTAPI too so markers keep up with your camera. With RTAPI, you also get the 3D wisp, which floats in the world ahead of you; without it, you get a flat one on your screen.
+- Optional, but highly recommended: [BhudLens](https://github.com/Obi-Wan-Cantobi/BhudLens). It gives you the 3D wisp, which floats in the world ahead of you, and that's the best way to use Wisp. Without it, you get a flat one on your screen. BhudLens is in Blish's module list, and the 3D wisp needs three game addons with it: Nexus, gw2-good-render, and RTAPI. It can also hide markers behind hills and buildings, so you only see what's really in front of you.
 
 ## Install
 
