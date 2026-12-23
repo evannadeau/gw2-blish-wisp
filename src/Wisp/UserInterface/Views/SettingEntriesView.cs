@@ -34,6 +34,7 @@ namespace Wisp.UserInterface.Views
         private readonly IReadOnlyList<SettingEntry> entries;
         private readonly Func<string, AsyncTexture2D> groupIcon;
         private readonly Func<string, int, Control> rowAfter;
+        private readonly Func<string, int, Control> rowBefore;
         private Panel menuPanel;
         private Menu menu;
         private SettleFlowPanel flow;
@@ -41,10 +42,11 @@ namespace Wisp.UserInterface.Views
         private string shownGroup;
 
         // groupIcon (optional): the icon a group's menu item shows, like Blish's own Settings menu.
-        // rowAfter (optional, 0.13.0): a control to show right under a setting's row (key, width), or null. The No Spoilers
-        // buttons sit under Pack items this way.
-        public SettingEntriesView(IEnumerable<SettingEntry> entries, Func<string, AsyncTexture2D> groupIcon = null, Func<string, int, Control> rowAfter = null)
+        // rowAfter (optional, 0.13.0): a control to show right under a setting's row (key, width), or null.
+        // rowBefore (optional, 0.20.2): the same, right above it. The No Spoilers buttons sit above Pack items this way.
+        public SettingEntriesView(IEnumerable<SettingEntry> entries, Func<string, AsyncTexture2D> groupIcon = null, Func<string, int, Control> rowAfter = null, Func<string, int, Control> rowBefore = null)
         {
+            this.rowBefore = rowBefore;
             this.rowAfter = rowAfter;
             // Same filter as Blish's own SettingsView: only settings this version defines, so stored keys no longer
             // defined (AutoSave, the 0.12.3 test settings) do not show as rows.
@@ -181,6 +183,8 @@ namespace Wisp.UserInterface.Views
                     continue;
                 }
 
+                this.AddExtra(this.rowBefore, entry.EntryKey);
+
                 var container = new ViewContainer
                 {
                     Parent = this.flow,
@@ -190,13 +194,17 @@ namespace Wisp.UserInterface.Views
 
                 container.Show(settingView);
 
-                var extra = this.rowAfter?.Invoke(entry.EntryKey, this.flow.Width - ScrollBarReserve);
-                if (extra != null)
-                {
-                    extra.Parent = this.flow;
-                }
+                this.AddExtra(this.rowAfter, entry.EntryKey);
             }
+        }
 
+        private void AddExtra(Func<string, int, Control> row, string key)
+        {
+            var extra = row?.Invoke(key, this.flow.Width - ScrollBarReserve);
+            if (extra != null)
+            {
+                extra.Parent = this.flow;
+            }
         }
 
         // A FlowPanel that tells its owner once its size has stopped changing for a moment.
