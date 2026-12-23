@@ -52,6 +52,8 @@ namespace Wisp.Guide
         private readonly LogGate logGate = new LogGate(LogEverySeconds);
         private float drawOrder;
         private bool drawnThisFrame; // the quad is built once per Update; a second Render that frame draws the same one
+        private bool drawnOnOverlay;
+        private WispOverlayControl overlay; // paints nothing unless the 3D layer is captured
         private Matrix frameView;
         private Matrix frameProjection;
 
@@ -63,6 +65,7 @@ namespace Wisp.Guide
         public WispGuideEntity(AsyncTexture2D texture, SettingEntry<bool> useNexusFeed = null, NexusFeedReader nexusFeed = null)
         {
             this.texture = texture;
+            this.overlay = new WispOverlayControl(texture);
             this.useNexusFeed = useNexusFeed;
             this.nexusFeed = nexusFeed;
         }
@@ -97,6 +100,8 @@ namespace Wisp.Guide
         public void Retire()
         {
             this.retired = true;
+            this.overlay?.Dispose();
+            this.overlay = null;
             this.effect?.Dispose();
             this.effect = null;
         }
@@ -107,6 +112,8 @@ namespace Wisp.Guide
         {
             this.active = false;
             this.drawnThisFrame = false;
+            this.drawnOnOverlay = false;
+            this.overlay?.Clear();
 
             if (this.retired)
             {
@@ -148,9 +155,13 @@ namespace Wisp.Guide
             }
 
             // BhudLens can render the 3D layer twice a frame, colour then depth. Both have to show the same wisp.
-            if (this.drawnThisFrame && this.effect != null)
+            if (this.drawnThisFrame)
             {
-                this.Draw(graphicsDevice, tex);
+                if (!this.drawnOnOverlay)
+                {
+                    this.Draw(graphicsDevice, tex);
+                }
+
                 return;
             }
 
@@ -193,17 +204,14 @@ namespace Wisp.Guide
             // presenting, so the wisp is drawn with the feed's camera (built the way Blish builds PlayerCamera) and
             // needs no smoothing. Anything else falls back to the Mumble path above, silently.
             var useFeed = this.TryFeedFrame(mumble, raw, out var feed);
-            // 0.16.0: BhudLens draws Blish's 3D layer into a render target of its own, notes Blish's camera with it, and then
-            // shifts the picture from that camera to the game's. Drawn with the feed's camera, the wisp would be shifted
-            // by a camera it wasn't drawn with (seen in game as jitter), so then only the position comes from the feed.
+            // BhudLens draws Blish's 3D layer into a render target of its own, then shifts the picture to the game's current
+            // camera as if everything in it stood still in the world. The wisp moves with the player, so that shift makes it
+            // jitter whichever camera draws it (0.16.0 tried Blish's). Blish's UI layer isn't shifted, so with a feed the
+            // wisp is placed here and painted there (WispOverlayControl).
             var captured = graphicsDevice.GetRenderTargets().Length > 0;
             if (useFeed)
             {
                 player = feed.Player;
-            }
-
-            if (useFeed && !captured)
-            {
                 camPos = new Vector3(feed.Camera.X, feed.Camera.Y, feed.Camera.Z);
                 camFwd = new Vector3(feed.Forward.X, feed.Forward.Y, feed.Forward.Z);
                 view = Matrix.CreateLookAt(camPos, camPos + camFwd, VectorUtil.UpVectorFromCameraForward(camFwd));
@@ -228,6 +236,19 @@ namespace Wisp.Guide
             var position = new Vector3(sm.X, sm.Y, sm.Z);
             this.ObserveSteps(graphicsDevice, now, position, useFeed ? feed.Player : raw, view, projection);
             this.LogDiagnostics(now, mounted, source, smoothMs, useFeed, captured);
+
+            if (useFeed && captured)
+            {
+                var screen = GameService.Graphics.SpriteScreen.Size;
+                this.drawnOnOverlay = true;
+                this.drawnThisFrame = true;
+                if (BillboardProjection.TryProject(sm, GuideMath.QuadHalfSize(Vector3.Distance(position, camPos)), feed.Camera, feed.Forward, feed.FieldOfView, screen.X, screen.Y, out var x, out var y, out var sizePx))
+                {
+                    this.overlay?.Show(x, y, sizePx);
+                }
+
+                return;
+            }
 
             // Camera-facing quad axes: right = Cross(fwd, Z), up = Cross(right, fwd) (same as Blish's own camera up).
             Vector3 cr = Vector3.Cross(camFwd, Vector3.Backward);
@@ -331,7 +352,7 @@ namespace Wisp.Guide
                 return;
             }
 
-            var line = "Wisp guide: source " + (usingFeed ? "NexusFeed" : source.ToString()) + ", camera " + (usingFeed && !captured ? "NexusFeed" : "Blish") + (captured ? " (3D layer captured)" : string.Empty) + ", smoothing " + smoothMs + " ms, mounted " + mounted + ", ahead " + GuideMath.Ahead(mounted).ToString("F0") + " m, height "
+            var line = "Wisp guide: source " + (usingFeed ? "NexusFeed" : source.ToString()) + ", drawn on " + (usingFeed && captured ? "the UI layer" : "the 3D layer") + (captured ? " (3D layer captured)" : string.Empty) + ", smoothing " + smoothMs + " ms, mounted " + mounted + ", ahead " + GuideMath.Ahead(mounted).ToString("F0") + " m, height "
                 + GuideMath.Height(mounted).ToString("F0") + " m";
             if (this.tickStats.TryGet(now, out var min, out var mean, out var max))
             {

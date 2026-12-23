@@ -10,6 +10,7 @@
   <ItemGroup>
     <Compile Include="..\Wisp\Services\DirectionMath.cs" Link="DirectionMath.cs" />
     <Compile Include="..\Wisp\Guide\GuideMath.cs" Link="GuideMath.cs" />
+    <Compile Include="..\Wisp\Guide\BillboardProjection.cs" Link="BillboardProjection.cs" />
     <Compile Include="..\Wisp\Guide\PlayerMotion.cs" Link="PlayerMotion.cs" />
     <Compile Include="..\Wisp\Guide\PositionSource.cs" Link="PositionSource.cs" />
     <Compile Include="..\Wisp\Guide\CameraRelativeSmoother.cs" Link="CameraRelativeSmoother.cs" />
