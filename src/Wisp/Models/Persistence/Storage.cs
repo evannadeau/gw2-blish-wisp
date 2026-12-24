@@ -50,6 +50,9 @@ namespace Wisp.Models.Persistence
 
         public Dictionary<string, CharacterList> Characters { get; set; } = new Dictionary<string, CharacterList>();
 
+        // 0.23.0: the version of the newest "What's new" note the player has dismissed. Null in older files.
+        public string NotesSeen { get; set; }
+
         public int TrackWindowLocationX { get; set; } = -1;
 
         public int TrackWindowLocationY { get; set; } = -1;

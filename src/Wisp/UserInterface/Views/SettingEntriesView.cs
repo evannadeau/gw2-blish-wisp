@@ -31,6 +31,9 @@ namespace Wisp.UserInterface.Views
 
         private static string lastGroup;
 
+        // The page the tab shows when it's opened next.
+        public static void OpenAt(string group) => lastGroup = group;
+
         private readonly IReadOnlyList<SettingEntry> entries;
         private readonly Func<string, AsyncTexture2D> groupIcon;
         private readonly Func<string, int, Control> rowAfter;
