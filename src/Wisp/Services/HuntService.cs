@@ -55,6 +55,9 @@ namespace Wisp.Services
         // such a route may still be off, so the record doesn't mean it was applied.
         private readonly HashSet<int> handedOver = new HashSet<int>();
 
+        // 0.22.0: a Pathing profile is being swapped (PathingProfileService). Until ReleaseRoutes nothing is turned on; it's owed.
+        private bool held;
+
         // Which routes a revert leaves alone when they need the same category.
         private enum Keep
         {
@@ -153,7 +156,7 @@ namespace Wisp.Services
         {
             lock (this.stateLock)
             {
-                return this.peekNamespacesByAchievementId.ContainsKey(achievementId) && !this.pendingHides.Contains(achievementId);
+                return this.IsRevealedLocked(achievementId) || this.revealsOwed.Contains(achievementId);
             }
         }
 
@@ -246,7 +249,7 @@ namespace Wisp.Services
             }
 
             // On Leave alone they stay owed, so a character visited then keeps its routes for later.
-            if (this.MustWaitToRevert() || !this.CanPeek || !this.CanShowRoutes)
+            if (this.held || this.MustWaitToRevert() || !this.CanPeek || !this.CanShowRoutes)
             {
                 return;
             }
@@ -298,6 +301,41 @@ namespace Wisp.Services
             });
         }
 
+        public void HoldRoutes() => this.Locked(() => this.held = true);
+
+        public void ForgetRoutes(ICollection<string> loaded)
+        {
+            this.Locked(() =>
+            {
+                // The profile says how every loaded category goes on from here. One whose pack isn't loaded isn't in the pass,
+                // so what Wisp turned on there goes off now.
+                foreach (var ns in this.HeldNamespaces.Where(ns => !loaded.Contains(ns)))
+                {
+                    _ = this.pathingBridge.TrySetInactive(ns, true);
+                }
+
+                this.revealsOwed.UnionWith(this.ShownIds(withTracked: false));
+                this.trackedOwed.UnionWith(this.achievementTrackerService.ActiveAchievements);
+                this.enabledNamespacesByAchievementId.Clear();
+                this.peekNamespacesByAchievementId.Clear();
+                this.pendingHides.Clear();
+                this.handedOver.Clear();
+                this.lastSessionOwed = false;
+                this.revertDeferred = false;
+                this.initialApplyDone = true;
+                this.revealsDirty = true;
+            });
+        }
+
+        public void ReleaseRoutes()
+        {
+            this.Locked(() =>
+            {
+                this.held = false;
+                this.ShowOwed();
+            });
+        }
+
         // Caller holds stateLock. True once nothing is owed. It waits for Pathing's packs, not just its state: loading
         // them rereads the state from disk, which would drop a change made in the middle. A reveal the player clicked
         // since isn't pending any more, so it stays.
@@ -315,7 +353,9 @@ namespace Wisp.Services
 
             this.lastSessionOwed = false;
 
-            foreach (var id in this.enabledNamespacesByAchievementId.Keys.ToList())
+            // An empty record is a route that was on already: nothing to turn off. If it needs something that goes off here,
+            // RevertForAchievement drops it, and it's applied again with the rest.
+            foreach (var id in this.enabledNamespacesByAchievementId.Where(kv => kv.Value.Count > 0).Select(kv => kv.Key).ToList())
             {
                 this.RevertForAchievement(id, this.enabledNamespacesByAchievementId, Keep.Reveals);
             }
@@ -441,8 +481,20 @@ namespace Wisp.Services
         {
             this.EnsureInitialApply();
 
+            // A click while Pathing loads its packs, or while a profile is swapped, is kept for when it's done.
+            var wait = this.held || !this.pathingBridge.IsTreeReady;
+
             if (this.IsTrackedRoute(achievementId))
             {
+                if (wait)
+                {
+                    _ = this.trackedOwed.Add(achievementId);
+
+                    // It may have a record already; this has ApplyForAchievement turn on the rest.
+                    _ = this.handedOver.Add(achievementId);
+                    return;
+                }
+
                 this.EnableTrackedRoute(achievementId);
                 return;
             }
@@ -454,6 +506,13 @@ namespace Wisp.Services
 
             if (!this.markerPackIndexService.TryGet(achievementId, out _))
             {
+                return;
+            }
+
+            if (wait)
+            {
+                _ = this.revealsOwed.Add(achievementId);
+                this.revealsDirty = true;
                 return;
             }
 
@@ -526,6 +585,12 @@ namespace Wisp.Services
                         break;
 
                     case PackItemsMode.Tracked:
+                        if (this.held)
+                        {
+                            this.trackedOwed.UnionWith(this.achievementTrackerService.ActiveAchievements);
+                            break;
+                        }
+
                         foreach (var id in this.achievementTrackerService.ActiveAchievements.ToList())
                         {
                             this.ApplyForAchievement(id);
@@ -567,6 +632,12 @@ namespace Wisp.Services
             {
                 _ = this.RevertLastSession();
 
+                // The hide may have turned off what these need; the ones that are on get theirs back below.
+                foreach (var id in this.enabledNamespacesByAchievementId.Where(kv => kv.Value.Count == 0).Select(kv => kv.Key).ToList())
+                {
+                    _ = this.enabledNamespacesByAchievementId.Remove(id);
+                }
+
                 foreach (var id in this.peekNamespacesByAchievementId.Keys.ToList())
                 {
                     if (!this.pendingHides.Contains(id))
@@ -598,6 +669,14 @@ namespace Wisp.Services
             var flipped = this.EnableRoute(achievementId);
             if (flipped.Count == 0)
             {
+                // 0.22.0: an empty record says the route was on already, so there was nothing to turn on. Without it the next start would turn
+                // on what they've turned off in Pathing since.
+                if (!this.enabledNamespacesByAchievementId.ContainsKey(achievementId) && this.IsWholeRouteOn(achievementId))
+                {
+                    this.enabledNamespacesByAchievementId[achievementId] = flipped;
+                    this.revealsDirty = true;
+                }
+
                 return;
             }
 
@@ -622,13 +701,8 @@ namespace Wisp.Services
                 {
                     foreach (var id in dict.Keys.ToList())
                     {
+                        // An empty record still says the route was turned on or shown.
                         dict[id] = dict[id].Where(ns => !drop.Contains(ns)).ToList();
-
-                        // An empty tracked record means nothing to revert; an empty reveal still reads as revealed.
-                        if (dict == this.enabledNamespacesByAchievementId && dict[id].Count == 0)
-                        {
-                            _ = dict.Remove(id);
-                        }
                     }
                 }
             });
@@ -654,7 +728,7 @@ namespace Wisp.Services
         {
             this.Locked(() =>
             {
-                if (this.achievementTrackerService.IsReplacing && (this.MustWaitToRevert() || !this.CanShowRoutes))
+                if (this.held || (this.achievementTrackerService.IsReplacing && (this.MustWaitToRevert() || !this.CanShowRoutes)))
                 {
                     _ = this.trackedOwed.Add(achievementId);
                     return;
@@ -699,7 +773,7 @@ namespace Wisp.Services
         {
             _ = this.RevertLastSession();
 
-            if (this.initialApplyDone || !this.CanShowRoutes)
+            if (this.held || this.initialApplyDone || !this.CanShowRoutes)
             {
                 return;
             }
@@ -715,6 +789,8 @@ namespace Wisp.Services
             {
                 this.ApplyForAchievement(id);
             }
+
+            this.revealsDirty = true;
         }
 
         private bool IsRevealedLocked(int achievementId)
@@ -758,13 +834,13 @@ namespace Wisp.Services
                 }
             }
 
-            var flipped = this.EnableRoute(achievementId);
-
-            if (flipped.Count > 0)
-            {
-                this.enabledNamespacesByAchievementId[achievementId] = flipped;
-            }
+            this.EnableTrackedRoute(achievementId);
         }
+
+        // Caller holds stateLock. Every category the route needs is on, by its own state.
+        private bool IsWholeRouteOn(int achievementId)
+            => this.markerPackIndexService.TryGet(achievementId, out AchievementRoute route)
+                && route.Objectives.Select(o => o.Namespace).Where(ns => !string.IsNullOrEmpty(ns)).Distinct(StringComparer.OrdinalIgnoreCase).All(this.IsOnInPathing);
 
         // Turns on every inactive ancestor, top down, then the route's leaves; returns what Wisp actually flipped.
         private List<string> EnableRoute(int achievementId)
@@ -849,6 +925,7 @@ namespace Wisp.Services
             }
 
             var stillPending = new List<string>();
+            var wentOff = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var shownRoutes = this.CategoriesOfOtherShownRoutes(achievementId, keep);
 
             foreach (var ns in namespaces)
@@ -858,10 +935,19 @@ namespace Wisp.Services
                     continue;
                 }
 
-                if (!this.pathingBridge.TrySetInactive(ns, true))
+                if (this.pathingBridge.TrySetInactive(ns, true))
+                {
+                    _ = wentOff.Add(ns);
+                }
+                else
                 {
                     stillPending.Add(ns);
                 }
+            }
+
+            if (wentOff.Count > 0)
+            {
+                this.DropEmptyRecords(wentOff);
             }
 
             if (stillPending.Count == 0)
@@ -880,6 +966,20 @@ namespace Wisp.Services
             }
         }
 
+        // Caller holds stateLock. A tracked route with an empty record was on already when it was applied. Once Wisp turns off
+        // something it needs, that no longer holds: without the record the next apply pass turns it on again. When the route
+        // isn't known (its pack isn't indexed), it might need it.
+        private void DropEmptyRecords(HashSet<string> wentOff)
+        {
+            foreach (var id in this.enabledNamespacesByAchievementId.Where(kv => kv.Value.Count == 0).Select(kv => kv.Key).ToList())
+            {
+                if (!this.markerPackIndexService.TryGet(id, out AchievementRoute route) || RouteCategories(route).Any(wentOff.Contains))
+                {
+                    _ = this.enabledNamespacesByAchievementId.Remove(id);
+                }
+            }
+        }
+
         // A change made while Pathing loads its packs can be lost, and so would the record of it.
         private bool MustWaitToRevert() => this.lastSessionOwed || this.pathingBridge.IsLoading;
 
@@ -895,7 +995,7 @@ namespace Wisp.Services
             {
                 if (this.markerPackIndexService.TryGet(id, out AchievementRoute route))
                 {
-                    routes[id] = new HashSet<string>(route.Objectives.Select(o => o.Namespace).Where(ns => !string.IsNullOrEmpty(ns)).SelectMany(WalkAncestors), StringComparer.OrdinalIgnoreCase);
+                    routes[id] = new HashSet<string>(RouteCategories(route), StringComparer.OrdinalIgnoreCase);
                 }
             }
 
@@ -982,6 +1082,10 @@ namespace Wisp.Services
 
             return false;
         }
+
+        // What a route needs on, parents included. Can repeat.
+        private static IEnumerable<string> RouteCategories(AchievementRoute route)
+            => route.Objectives.Select(o => o.Namespace).Where(ns => !string.IsNullOrEmpty(ns)).SelectMany(WalkAncestors);
 
         // Namespace segments, "a.b.c" -> "a.b.c", "a.b", "a" -- Pathing treats a category as inactive when
         // it or any ancestor is inactive, so enabling a leaf under an unticked parent shows nothing.

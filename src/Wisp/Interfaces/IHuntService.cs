@@ -41,6 +41,16 @@ namespace Wisp.Interfaces
         // 0.21.0: makes these the routes shown by hand. While Pathing is loading, they wait for SettleLastSession.
         void ReplaceReveals(IReadOnlyCollection<int> achievementIds);
 
+        // 0.22.0 (PathingProfileService): from here until ReleaseRoutes Wisp turns nothing on in Pathing. What's tracked or shown
+        // meanwhile waits.
+        void HoldRoutes();
+
+        // 0.22.0: a profile is about to decide how every category in loaded goes. Wisp's records are dropped and its routes
+        // owed again, so ReleaseRoutes turns them back on over the new profile.
+        void ForgetRoutes(ICollection<string> loaded);
+
+        void ReleaseRoutes();
+
         // Raised (outside the service's lock, on whatever thread made the change) when a reveal starts or ends, or the
         // mode changes, so the module saves soon after and the cards' badges catch up.
         event Action RevealsChanged;
@@ -52,7 +62,7 @@ namespace Wisp.Interfaces
         // Tracked mode (its routes are already shown).
         bool CanReveal(int achievementId);
 
-        // True while achievementId's route is revealed (and not waiting on a failed hide).
+        // True while achievementId's route is revealed, or will be once Pathing is ready (and it isn't waiting on a failed hide).
         bool IsRevealed(int achievementId);
 
         // 0.15.1: true while achievementId is tracked in Tracked mode and Pathing shows at least part of its route. Tracking

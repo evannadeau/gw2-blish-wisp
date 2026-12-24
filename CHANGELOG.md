@@ -2,6 +2,20 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.22.0: Pathing profiles (2026-12-24)
+
+- **Added:** **Pathing profile** on the **Profiles** settings page: named sets of what's on in Pathing. Pick one to load it, and
+  copy, rename or delete it. What you turn on or off in Pathing is saved in the loaded profile. You start with one, **Main**, and
+  until you make another or tick the box below, nothing changes.
+- **Added:** **Each character keeps its own changes on top**, off by default. Characters share a profile and Wisp remembers what
+  each one has different, and which profile it last used. **Add to the profile** makes one character's changes everyone's,
+  **Drop** goes back to the profile, and **New characters use** picks what a new character starts with.
+- **Changed:** **Hide all**, **Restore** and **Hide story items** moved from Hunt & Esc to the Profiles page, under the loaded
+  profile. Restore belongs to the profile, or to the character's changes on it.
+- **Fixed:** a tracked route that was already on when you tracked it, and that you then turned off in Pathing, stays off at the
+  next start.
+- **Fixed:** showing a route while Pathing is still loading its packs works once they're loaded.
+
 ## Wisp 0.21.0: a Target List per character (2026-12-24)
 
 - **Added:** a **Profiles** page in the settings, with **Target List per character**. Turn it on and each character keeps its own

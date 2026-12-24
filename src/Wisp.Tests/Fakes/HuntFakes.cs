@@ -39,6 +39,25 @@ namespace Wisp.Tests.Fakes
 
         public bool IsLoading { get; set; }
 
+        public int? ChangeVersion => this.Sets.Count;
+
+        // While set, a hide, restore or profile pass doesn't finish until RunPass.
+        public bool HoldPasses { get; set; }
+
+        private readonly Queue<ChunkedPass> passes = new Queue<ChunkedPass>();
+
+        public int PassesWaiting => this.passes.Count;
+
+        public void RunPass()
+        {
+            var pass = this.passes.Dequeue();
+            while (!pass.Step())
+            {
+            }
+        }
+
+        public void CancelPass() => this.passes.Dequeue().Cancel();
+
         // 0.20.0: what Pathing has loaded for the map; null when it can't be read.
         public PathableSnapshot Pathables { get; set; }
 
@@ -83,6 +102,12 @@ namespace Wisp.Tests.Fakes
         public Task<PassResult> SetInactiveManyAsync(IReadOnlyList<PathingCategoryInfo> items, bool inactive)
         {
             var pass = new ChunkedPass(items, c => this.TrySetInactive(c.Namespace, inactive), 1000);
+
+            if (this.HoldPasses)
+            {
+                this.passes.Enqueue(pass);
+                return pass.Completion;
+            }
 
             while (!pass.Step())
             {

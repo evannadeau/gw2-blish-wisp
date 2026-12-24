@@ -300,7 +300,7 @@ namespace Wisp.Tests
             var next = this.Restart("Main");
             next.Hunt.SettleLastSession();
             this.map.Change();
-            Assert.False(next.Hunt.IsRevealed(Shown));
+            Assert.False(this.pathing.IsOn("r.shown"));
             Assert.Equal(new[] { Shown }, next.Hunt.RevealedIds);
 
             this.pathing.TreeReady = true;

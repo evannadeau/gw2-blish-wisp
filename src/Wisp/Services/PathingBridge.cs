@@ -194,6 +194,22 @@ namespace Wisp.Services
             }
         }
 
+        public int? ChangeVersion
+        {
+            get
+            {
+                try
+                {
+                    return GetProp(this.ResolveCategoryStates(), "InactiveVersion") as int?;
+                }
+                catch (Exception ex)
+                {
+                    this.LogHideShapeMismatchOnce(ex);
+                    return null;
+                }
+            }
+        }
+
         public bool IsTreeReady
         {
             get

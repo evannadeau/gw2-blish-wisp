@@ -2021,8 +2021,8 @@ namespace Wisp.UserInterface.Windows
                 ScreenNotification.ShowNotification("Tracked achievements saved");
             };
 
-            // 0.13.0 (docs/NO-SPOILERS-DESIGN.md): the No Spoilers buttons, the same three as under Pack items in
-            // Settings. Their state is read when the menu opens; the result shows as a notification.
+            // 0.13.0 (docs/NO-SPOILERS-DESIGN.md): the No Spoilers buttons, the same three as on the Profiles
+            // settings page. Their state is read when the menu opens; the result shows as a notification.
             var hideAll = this.windowMenu.AddMenuItem("Hide all pack items in Pathing");
             var restorePathing = this.windowMenu.AddMenuItem("Restore Pathing");
             var hideStory = this.windowMenu.AddMenuItem("Hide story items in Pathing");

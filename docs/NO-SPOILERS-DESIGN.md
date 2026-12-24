@@ -121,7 +121,8 @@ count ("Hid 2,638 story categories"), not reliable enough to promise.
 
 ## UI
 
-- **Settings:** the three buttons above with one-line tooltips (#99 asks for short ones) and a result line.
+- **Settings:** the three buttons above with one-line tooltips (#99 asks for short ones) and a result line. Since 0.22.0 on
+  the Profiles page, and Restore goes by the loaded profile (docs/PER-CHARACTER-DESIGN.md).
 - **Target List:** the window menu gets "Hide all pack items in Pathing", "Restore Pathing" and "Hide story items in
   Pathing", enabled by the same rules when the menu opens.
 - **Reveal badge:** no change. After Hide all, every route reads "Click to show". After Hide story items, a non-story

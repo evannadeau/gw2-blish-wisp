@@ -812,6 +812,7 @@ namespace Wisp
                 this.ToggleTrackWindow,
                 this.SettingsManager.ModuleSettings,
                 this.dependencyInjectionContainer.PathingHideService,
+                this.dependencyInjectionContainer.PathingProfileService,
                 this.ReadLiveWispStatus)
             {
                 Parent = GameService.Graphics.SpriteScreen,
@@ -861,7 +862,9 @@ namespace Wisp
             (this.dependencyInjectionContainer?.PathingBridge as PathingBridge)?.Update();
             this.dependencyInjectionContainer?.PathingHideService?.Update();
 
+            // The list first, so a profile swap finds the new character's routes.
             this.dependencyInjectionContainer?.CharacterSwitchService?.Update();
+            this.dependencyInjectionContainer?.PathingProfileService?.Update(gameTime.ElapsedGameTime.TotalSeconds);
 
             // 0.19.9: routes left on when Blish last closed go off once Pathing has its packs. Asked once a second.
             this.settleRoutesSeconds += gameTime.ElapsedGameTime.TotalSeconds;
@@ -964,6 +967,7 @@ namespace Wisp
             // Cancelled first, before anything else, so any LoadAsync/CurrentMapService_Changed work still
             // in flight stops touching state we're about to tear down below.
             this.cts?.Cancel();
+            this.dependencyInjectionContainer.PathingProfileService?.Dispose();
 
             this.Gw2ApiManager.SubtokenUpdated -= this.Gw2ApiManager_SubtokenUpdated;
             this.packItems.SettingChanged -= this.PackItems_SettingChanged;
@@ -1008,7 +1012,8 @@ namespace Wisp
             this.dependencyInjectionContainer.HuntService?.Dispose();
             this.dependencyInjectionContainer.RoutePartsService?.RestoreAll();
 
-            // A pass still running ends here; what didn't run stays in the snapshot for Restore.
+            // A pass still running ends here; what didn't run stays in the snapshot for Restore, and a profile is put on again at
+            // the next start.
             (this.dependencyInjectionContainer.PathingBridge as PathingBridge)?.CancelPasses();
 
             // CurrentMapService subscribes to the Blish-wide static Gw2Mumble.CurrentMap.MapChanged event;

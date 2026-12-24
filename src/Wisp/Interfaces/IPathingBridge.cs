@@ -35,6 +35,10 @@ namespace Wisp.Interfaces
         // made in the middle. False when it can't be read.
         bool IsLoading { get; }
 
+        // 0.22.0: a number that changes some time after any category does (Pathing's InactiveVersion), or null when this
+        // Pathing doesn't have one.
+        int? ChangeVersion { get; }
+
         // 0.20.0: the markers and trails loaded for this map, or null when they can't be read. Main thread only.
         PathableSnapshot GetPathables();
 
