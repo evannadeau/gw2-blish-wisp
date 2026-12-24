@@ -26,7 +26,6 @@ namespace Wisp.UserInterface.Controls
         private const string DropTooltip = "Forget this character's changes and go back to the profile.";
         private const string NewCharactersText = "New characters use";
         private const string NewCharactersTooltip = "The profile for a character Wisp hasn't seen yet.";
-        private const string LoadedOne = "The loaded one";
 
         private const int RowHeight = 27;
         private const int RowGap = 6;
@@ -59,6 +58,9 @@ namespace Wisp.UserInterface.Controls
         private double askTurnOffLeft;
         private double sinceRefresh;
 
+        // The profile and character the page shows, which is what a question is about.
+        private (string Profile, string Character) shown;
+
         public PathingProfilePanel(PathingProfileService service, IPathingHideService hideService, int width)
         {
             this.service = service;
@@ -75,7 +77,7 @@ namespace Wisp.UserInterface.Controls
 
             this.copy = this.AddButton(new StandardButton { Text = "Copy" }, 0, y, ButtonWidth);
             this.rename = this.AddButton(new StandardButton { Text = "Rename" }, ButtonWidth + 6, y, ButtonWidth);
-            this.delete = this.AddButton(new ConfirmButton("Delete", "Sure? Delete", () => this.Run(this.service.DeleteAsync)), (ButtonWidth + 6) * 2, y, 120);
+            this.delete = this.AddButton(new ConfirmButton("Delete", "Sure? Delete", () => this.Confirmed(this.service.DeleteAsync)), (ButtonWidth + 6) * 2, y, 120);
             this.saveName = this.AddButton(new StandardButton { Text = "Save name", Visible = false }, 0, y, ButtonWidth);
             this.cancelName = this.AddButton(new StandardButton { Text = "Cancel", Visible = false }, ButtonWidth + 6, y, ButtonWidth);
             y += RowHeight + RowGap;
@@ -91,8 +93,8 @@ namespace Wisp.UserInterface.Controls
 
             this.changes = this.AddLabel(string.Empty, 20, y, Math.Max(width - 24, 0), UiStyle.TextSecondary);
             y += RowHeight;
-            this.add = this.AddButton(new ConfirmButton("Add to the profile", "Sure? Add them", () => this.Run(this.service.AddLayerToProfileAsync)), 20, y, 150);
-            this.drop = this.AddButton(new ConfirmButton("Drop", "Sure? Drop them", () => this.Run(this.service.DropLayerAsync)), 176, y, 130);
+            this.add = this.AddButton(new ConfirmButton("Add to the profile", "Sure? Add them", () => this.Confirmed(this.service.AddLayerToProfileAsync)), 20, y, 150);
+            this.drop = this.AddButton(new ConfirmButton("Drop", "Sure? Drop them", () => this.Confirmed(this.service.DropLayerAsync)), 176, y, 130);
             this.turnOff = this.AddButton(new StandardButton { Text = "Turn off", Visible = false }, 20, y, 150);
             y += RowHeight + RowGap;
 
@@ -110,7 +112,7 @@ namespace Wisp.UserInterface.Controls
             this.cancelName.Click += (s, e) => this.StopRenaming();
             this.saveName.Click += (s, e) => this.SaveName();
             this.nameBox.EnterPressed += (s, e) => this.SaveName();
-            this.turnOff.Click += (s, e) => this.Run(() => this.service.SetPerCharacterAsync(false));
+            this.turnOff.Click += (s, e) => this.Confirmed(() => this.service.SetPerCharacterAsync(false));
             this.loaded.ValueChanged += (s, e) => this.Picked(this.loaded, id => this.service.LoadProfileAsync(id));
             this.newCharacters.ValueChanged += (s, e) => this.Picked(this.newCharacters, id => this.service.SetNewCharactersAsync(id));
             this.perCharacter.CheckedChanged += (s, e) => this.PerCharacterChanged();
@@ -191,6 +193,21 @@ namespace Wisp.UserInterface.Controls
             this.Run(() => this.service.RenameAsync(name));
         }
 
+        // Not when the character or profile changed since the question.
+        private void Confirmed(Func<Task<string>> change)
+        {
+            if (this.shown == this.Live)
+            {
+                this.Run(change);
+            }
+            else
+            {
+                this.Refresh();
+            }
+        }
+
+        private (string Profile, string Character) Live => (this.service.Loaded.Id, this.service.LiveCharacter);
+
         private async void Run(Func<Task<string>> change)
         {
             if (this.working)
@@ -244,6 +261,15 @@ namespace Wisp.UserInterface.Controls
             this.sinceRefresh = 0;
             this.service.PollLayerCount();
 
+            if (this.shown != this.Live)
+            {
+                this.shown = this.Live;
+                this.askTurnOffLeft = 0;
+                this.delete.Reset();
+                this.add.Reset();
+                this.drop.Reset();
+            }
+
             var why = this.working ? "Working..." : this.service.Unavailable;
             var can = why is null;
             var names = this.service.Profiles.Select(p => p.Name).ToList();
@@ -255,7 +281,7 @@ namespace Wisp.UserInterface.Controls
             try
             {
                 Fill(this.loaded, names, this.service.Loaded.Name);
-                Fill(this.newCharacters, new[] { LoadedOne }.Concat(names).ToList(), this.service.Profiles.FirstOrDefault(p => p.Id == this.service.NewCharacters)?.Name ?? LoadedOne);
+                Fill(this.newCharacters, new[] { PathingChoices.LoadedOne }.Concat(names).ToList(), this.service.Profiles.FirstOrDefault(p => p.Id == this.service.NewCharacters)?.Name ?? PathingChoices.LoadedOne);
                 this.perCharacter.Checked = this.service.PerCharacter;
             }
             finally

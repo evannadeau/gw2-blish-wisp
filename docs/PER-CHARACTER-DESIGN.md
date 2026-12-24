@@ -134,7 +134,7 @@ The log has timings for a pass of 33,000 categories, about the worst case: 175 t
   half-changed state over any other. A change made in Pathing in those 10 seconds is lost if Blish closes in them too.
 - **Pathing loads packs during the pass.** It rereads its choices from disk then, so the pass is done again after it.
 - **Leave alone, and another character.** Wisp doesn't switch then. What's changed in Pathing meanwhile counts for the
-  character whose layer was on.
+  character whose layer was on. A switch that was cut off isn't finished on Leave alone either: what's on then stays.
 - **Switching again during a switch.** The running pass finishes, then the latest name is applied. Names in between are skipped.
 - **Hide, Restore and switch at once.** They share the hide service's one-at-a-time rule, so a switch waits.
 - **A layer entry that matches the base** (after the base changed) is dropped the next time the layer is saved.

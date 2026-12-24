@@ -117,7 +117,7 @@ namespace Wisp.Services
             var name = string.Join(" ", (wanted ?? string.Empty).Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
             name = name.Length == 0 ? "Profile" : name.Length > MaxName ? name.Substring(0, MaxName).TrimEnd() : name;
 
-            var used = new HashSet<string>(taken, StringComparer.OrdinalIgnoreCase);
+            var used = new HashSet<string>(taken, StringComparer.OrdinalIgnoreCase) { LoadedOne };
             var result = name;
             for (var i = 2; used.Contains(result); i++)
             {
@@ -129,5 +129,8 @@ namespace Wisp.Services
         }
 
         public const int MaxName = 30;
+
+        // An entry in the "New characters use" dropdown, so no profile can be called that.
+        public const string LoadedOne = "The loaded one";
     }
 }

@@ -738,6 +738,24 @@ namespace Wisp.Tests
             Assert.Equal(33000 + All.Length, this.pathing.Inactive.Count);
         }
 
+        // Blish closed right after a switch, and Pack items was on Leave alone from the next start on.
+        [Fact]
+        public async Task LeaveAloneAfterACutOffSwitchKeepsWhatThePlayerDoesSince()
+        {
+            _ = await this.service.CopyAsync();
+            _ = await this.service.LoadProfileAsync(this.Id("Main"));
+            this.mode = PackItemsMode.LeaveAlone;
+            this.Start();
+            await this.Tick();
+            Assert.False(this.store.Index.Applying);
+            this.TurnOff("a");
+            this.mode = PackItemsMode.Tracked;
+            await this.Tick();
+            this.Start();
+            await this.Tick();
+            this.AssertOff("a", "r", "r.x", "r.y");
+        }
+
         [Fact]
         public async Task LeaveAloneTouchesNothing()
         {
@@ -755,6 +773,7 @@ namespace Wisp.Tests
         [Theory]
         [InlineData("Main", "Main 2")]
         [InlineData("  story   run ", "story run")]
+        [InlineData("the loaded one", "the loaded one 2")]
         [InlineData(null, "Profile")]
         [InlineData("123456789012345678901234567890123", "123456789012345678901234567890")]
         public void UniqueName(string wanted, string expected) => Assert.Equal(expected, PathingChoices.UniqueName(wanted, new[] { "main" }));

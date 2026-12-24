@@ -664,7 +664,7 @@ namespace Wisp.Services
             {
                 // 0.22.0: an empty record says the route was already on, the player's own. Without it the next start would turn
                 // on what they've turned off in Pathing since.
-                if (!this.enabledNamespacesByAchievementId.ContainsKey(achievementId) && this.IsWholeRouteOn(achievementId))
+                if (!this.enabledNamespacesByAchievementId.ContainsKey(achievementId) && this.IsWholeRouteThePlayers(achievementId))
                 {
                     this.enabledNamespacesByAchievementId[achievementId] = flipped;
                     this.revealsDirty = true;
@@ -830,10 +830,19 @@ namespace Wisp.Services
             this.EnableTrackedRoute(achievementId);
         }
 
-        // Caller holds stateLock. Every category the route needs is on, by its own state.
-        private bool IsWholeRouteOn(int achievementId)
-            => this.markerPackIndexService.TryGet(achievementId, out AchievementRoute route)
-                && route.Objectives.Select(o => o.Namespace).Where(ns => !string.IsNullOrEmpty(ns)).Distinct(StringComparer.OrdinalIgnoreCase).All(this.IsOnInPathing);
+        // Caller holds stateLock. Every category the route needs is on, and none of them because Wisp turned it on for another
+        // route: that one can go off without this one.
+        private bool IsWholeRouteThePlayers(int achievementId)
+        {
+            if (!this.markerPackIndexService.TryGet(achievementId, out AchievementRoute route))
+            {
+                return false;
+            }
+
+            var wisps = this.HeldNamespaces;
+            return route.Objectives.Select(o => o.Namespace).Where(ns => !string.IsNullOrEmpty(ns)).Distinct(StringComparer.OrdinalIgnoreCase)
+                .All(ns => this.IsOnInPathing(ns) && !WalkAncestors(ns).Any(wisps.Contains));
+        }
 
         // Turns on every inactive ancestor, top down, then the route's leaves; returns what Wisp actually flipped.
         private List<string> EnableRoute(int achievementId)

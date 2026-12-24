@@ -797,6 +797,31 @@ namespace Wisp.Tests
             Assert.True(this.pathing.IsOn("a.b.c"));
         }
 
+        // The tracked route found everything on, but only because Wisp had turned it on for the one shown by hand.
+        [Theory]
+        [InlineData("a.b.c")]
+        [InlineData("a.b.e")]
+        public void ARouteThatWasOnForAnother_ComesOnByItselfAfterARestart(string needed)
+        {
+            // Everything on except what A needs; the second case only shares the folder.
+            this.index.Add(B, needed);
+            this.pathing.Inactive.Clear();
+            this.pathing.Inactive.UnionWith(new[] { "a.b", "a.b.c", "a.b.d" });
+            var saved = this.FirstRun(
+                h =>
+                {
+                    h.Peek(A);
+                    this.tracker.TrackAchievement(B);
+                },
+                false);
+
+            using var restarted = this.Create();
+            restarted.Load(saved.Tracked, saved.Revealed, revertFirst: true);
+            restarted.SettleLastSession();
+            Assert.True(this.pathing.IsOn("a.b") && this.pathing.IsOn(needed));
+            Assert.False(this.pathing.IsOn("a.b.d"));
+        }
+
         [Theory]
         [InlineData(true)]
         [InlineData(false)]

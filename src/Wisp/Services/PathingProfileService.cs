@@ -82,6 +82,9 @@ namespace Wisp.Services
 
         public bool PerCharacter => this.index.PerCharacter;
 
+        // Whose changes are on top now; null when there's no such character.
+        public string LiveCharacter => this.index.LiveCharacter;
+
         // The id, or null for "the loaded one".
         public string NewCharacters => this.index.NewCharacters;
 
@@ -159,17 +162,21 @@ namespace Wisp.Services
                 return;
             }
 
-            // Also on Leave alone: it's over, and the player's changes after it are theirs.
-            if (!this.redo && this.index.Applying && (this.settled += seconds) >= SettleSeconds)
+            // Also on Leave alone: it's over, and the player's changes after it are theirs. A swap that wasn't finished isn't
+            // finished then either: that could be weeks later, over everything they've changed since.
+            var leaveAlone = this.mode() == PackItemsMode.LeaveAlone;
+            if (this.redo ? leaveAlone : this.index.Applying && (this.settled += seconds) >= SettleSeconds)
             {
                 this.Start(async () =>
                 {
                     var next = this.index.Clone();
                     next.Applying = false;
-                    return (await this.CommitAsync(next), null);
+                    var saved = await this.CommitAsync(next);
+                    this.redo = this.redo && !saved;
+                    return (saved, null);
                 });
             }
-            else if (this.mode() == PackItemsMode.LeaveAlone)
+            else if (leaveAlone)
             {
                 return;
             }
