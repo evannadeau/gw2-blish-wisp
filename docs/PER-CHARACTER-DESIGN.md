@@ -21,10 +21,19 @@ Two settings under Hunt & Esc, both **off** by default:
 Per character
   [ ] Tracked list per character      Each character keeps its own Target List and routes.   [Untrack all]
   [ ] Pathing choices per character   Each character keeps its own markers on and off in Pathing.
+
+Pathing snapshots                                                              [Save what's on now...]
+  Story run        (new characters)   [Load] [Delete]
+  Map completion                      [Load] [Delete]
 ```
 
-- **Turning one on:** the character you're on keeps what's there now. Any character Wisp hasn't seen since then starts
-  with a copy of what's on when it first logs in. So nobody meets an empty list and thinks it was lost.
+- **Turning one on:** the character you're on keeps what's there now.
+- **A character Wisp hasn't seen yet** starts with the snapshot marked "new characters" for its markers. With none marked,
+  it starts with a copy of what's on when it first logs in. Its Target List always starts as a copy, so nobody meets an
+  empty list and thinks it was lost.
+- **Pathing snapshots** (operator's idea, 2026-12-24): save Pathing's on/off choices under a name and load them on any
+  character. One can be marked for new characters. They work with both settings off too. Loading one replaces what's on
+  now, so Wisp first keeps the current choices as "Before the last load", which can be loaded to go back.
 - **Untrack all** (new, asks once first) empties the current list: the quick start for a fresh character. For markers,
   the Hide all button already does that.
 - **Turning one off:** what's on now becomes the shared state again. The saved characters are kept. If it's turned back
@@ -54,8 +63,11 @@ be shared between two accounts; that's an existing gap and goes to the backlog.
 2. **A separate module for Pathing's choices.** Helps people who don't use Wisp. But Wisp turns routes on and off in the same
    switches, so the module would save Wisp's routes as the player's choices, and each would undo the other. Could still be
    split out later.
-3. **Named profiles assigned to characters.** More flexible, but a new thing to learn and manage.
+3. **Named profiles assigned to characters.** More flexible, but every character would need one picked. Snapshots give most
+   of it: a saved setup to start from, after which each character goes its own way.
 4. **Swapping Pathing's `category_preferences.txt`.** Pathing reads it only when its packs load, and writes over it.
+
+Snapshots hold Pathing's choices only: not the Target List, and not the routes Wisp has turned on.
 
 ## How a switch works
 
@@ -79,6 +91,10 @@ that differs from the last one. No name (character select, loading) changes noth
 With both on, routes go off once, both parts are swapped, and routes come back once.
 
 The log has timings for a pass of 33,000 categories, about the worst case: 175 to 277 ms, spread over 17 frames.
+
+**Loading a snapshot** is the same Pathing pass, with the snapshot in place of the new character's file: routes off, write
+"Before the last load" (stop if that fails), change what differs, routes back on. It also clears what Restore remembers,
+since the snapshot is now what the player wants.
 
 ### Cases that need care
 
@@ -105,19 +121,20 @@ The log has timings for a pass of 33,000 categories, about the worst case: 175 t
 - `wisp/characters/` gets one compressed file per character for Pathing. A full copy is 2.3 MB as text and 176 KB
   compressed, and these folders are often synced. Written to a temp file and moved into place, like the hide snapshot. The
   file name is a hash of the character's name, since names can hold letters Windows treats as equal; the name is inside.
-- An unreadable file is moved aside, never overwritten. That character then starts with a copy.
+- `wisp/snapshots/` holds the snapshots in the same format, about 176 KB each at most.
+- An unreadable file is moved aside, never overwritten. That character then starts like a new one.
 
 ## Delivery
 
 Two builds, so a problem in one is easy to place:
 
 1. **0.21.0:** Tracked list per character, Untrack all.
-2. **0.22.0:** Pathing choices per character, with the hide snapshot.
+2. **0.22.0:** Pathing choices per character, with what Restore remembers, and Pathing snapshots.
 
 **Tests:** each case above, with fakes for Pathing and the clock: both settings alone and together, a failed write, a crash
-at each step, a fast double switch, a start on another character, shared categories between two characters' routes.
+at each step, a snapshot load and going back, a new character with and without a marked snapshot, a fast double switch, a start on another character, shared categories between two characters' routes.
 **In game:** two characters with different lists; one with Hide all on; close on one, start on the other; Restore on each.
 
 ## Not in this
 
-Profiles, copying from a chosen character, per-character settings, separate hand ticks per account.
+Snapshots of the Target List, assigning a snapshot to a character for good, per-character settings, separate hand ticks per account.
