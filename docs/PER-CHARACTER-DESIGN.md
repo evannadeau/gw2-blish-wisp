@@ -1,6 +1,6 @@
 # Per character: design
 
-Status: proposed 2026-12-24, not built. Read against 0.20.2 and Pathing's source.
+Status: agreed with the operator 2026-12-24, not built yet. Read against 0.20.2 and Pathing's source.
 
 ## Why
 
@@ -26,7 +26,8 @@ Settings         | Profiles
   General        |
   Hunt & Esc     | Pathing profile
 > Profiles       |   Loaded  [ Story run        v ]              [Copy] [Rename] [Delete]
-                 |   [ ] Remember the profile per character
+                 |   [ ] Each character keeps its own changes on top
+                 |       12 changes on this character   [Add to the profile] [Drop]
                  |       New characters use  [ the loaded one  v ]
 ```
 
@@ -44,14 +45,22 @@ Hide and Restore buttons stay on Hunt & Esc.
 **Pathing profiles** (operator's idea, 2026-12-24)
 
 - A profile is a named set of Pathing's on/off choices. There's one to begin with, **Main**: whatever is on now.
-- **Changes save themselves.** Turn markers on or off in Pathing as usual; they belong to the profile that's on.
-- **Load** by picking one in the dropdown. **Copy** makes a new profile from the one that's on and switches to it, so it's
-  also "save as". **Rename** and **Delete** do what they say; Delete asks
-  once and loads the first of the others, for every character that used it. The last one can't be deleted.
-- Changes save themselves, so there's no undo: the tooltip on Copy says to copy first when trying things out.
-- **Remember the profile per character:** each character comes back to the profile it last used. Two can share one, and
-  then a change on either shows on both. A character Wisp hasn't seen yet uses the one picked under "New characters use".
-- With that off, the profile that's on stays on for every character.
+- **Load** by picking one in the dropdown. **Copy** makes a new profile from what's on now and switches to it, so it's also
+  "save as". **Rename** and **Delete** do what they say; Delete asks once and loads the first of the others, for every
+  character that used it. The last one can't be deleted.
+- **With the checkbox off,** the loaded profile is on for every character, and what you turn on or off in Pathing is saved
+  into it. There's no undo: the tooltip on Copy says to copy first when trying things out.
+- **With it on,** the profile is a base that characters share, and each character has a layer on top: only the markers it
+  has different, on or off.
+  - Each character comes back to the profile it last used, with its layer. One Wisp hasn't seen yet gets the profile
+    picked under "New characters use", with an empty layer.
+  - What you turn on or off in Pathing goes in the layer of the character you're on. The base doesn't change by itself.
+  - **Add to the profile** moves the layer into the base: every character on it gets the changes, except where its own
+    layer says otherwise. **Drop** empties the layer, back to the base. Both ask once.
+  - Loading another profile starts an empty layer on it; the layer on the old one is kept for when you come back.
+- **Turning the checkbox on:** what's on now stays, as the loaded profile with an empty layer. **Off:** what's on now, layer
+  included, stays on. If the layer isn't empty Wisp asks first, since it becomes part of the profile. Other characters'
+  layers are kept, in case it's turned on again.
 - **Pack items on Leave alone:** Wisp never touches Pathing, so profiles are greyed out and the tooltip says why.
 
 ## What is kept where
@@ -61,8 +70,8 @@ Hide and Restore buttons stay on Hunt & Esc.
 | Tracked list, and its limit of 15 | character | The point of the feature. |
 | Points/paths choice of each route | character | Belongs to the tracked route. |
 | Routes switched on by hand | character | Same. |
-| Pathing's category choices | profile | The point of the feature. |
-| What Hide all / Hide story items turned off | profile | Restore in one profile must not turn on another's markers. |
+| Pathing's category choices | profile, plus the character's layer | The point of the feature. |
+| What Hide all / Hide story items turned off | the same place as the hide itself | Restore must not turn on another character's or profile's markers. |
 | Progress, hand ticks, picked-up pins | shared | Achievements are account-wide. |
 | "Not interested" and "Not today" | shared | They're about an achievement, not a character. |
 | Settings, window places | shared | One setup per player. |
@@ -72,11 +81,11 @@ be shared between two accounts; that's an existing gap and goes to the backlog.
 
 ## Approaches considered
 
-1. **Named Pathing profiles in Wisp, remembered per character (the operator's direction, 2026-12-24).** One profile can serve
-   several characters, and it's useful with one character too. Uses the category read and write that Hide and Restore
-   already have, and one owner for every change to Pathing.
-2. **A hidden copy of Pathing's choices per character, plus snapshots.** Nothing to name, but two ideas to learn, and
-   characters that should match drift apart.
+1. **Named Pathing profiles in Wisp, with a layer per character (the operator's idea, 2026-12-24).** Characters share a base
+   and keep only their differences, so a change to the base reaches all of them. Uses the category read and write that
+   Hide and Restore already have, and one owner for every change to Pathing.
+2. **A full copy of Pathing's choices per character.** Simpler inside, but characters that should match drift apart, and a
+   change for everyone has to be made on each.
 3. **A separate module.** Helps people who don't use Wisp. But Wisp turns routes on and off in the same switches, so the
    module would save Wisp's routes as the player's choices, and each would undo the other. Could be split out later.
 4. **Swapping Pathing's `category_preferences.txt`.** Pathing reads it only when its packs load, and writes over it.
@@ -97,13 +106,15 @@ that differs from the last one. No name (character select, loading) changes noth
 **Pathing profile**, once Pathing has loaded its packs, on a character change or a pick in the dropdown:
 
 1. Turn off all of Wisp's routes.
-2. Read every category's own state and write it to the old profile's file. Categories Wisp still holds are saved as
-   off. **If the file can't be written, stop: nothing in Pathing is changed.**
-3. Change only the categories that differ in the new profile, parents first.
+2. Read every category's own state; one Wisp still holds counts as off. Layer = what differs from the profile. Write
+   it to the character's layer, or with the checkbox off write the state to the profile. **If the file can't be written,
+   stop: nothing in Pathing is changed.**
+3. Work out the new state, the new profile with the new layer over it, and change only the categories that differ from
+   what's on, parents first.
 4. Turn Wisp's routes back on for the list that's now current.
 
-Pathing itself saves the choices that are on, so the profile that's on needs no saving as you play: its file is written
-when you leave it, copy it, or change characters.
+Pathing itself saves the choices that are on, so nothing needs saving as you play: files are written on a switch, Copy, Add
+to the profile or Drop.
 
 If a character change swaps both, routes go off once, both are swapped, and routes come back once.
 
@@ -121,8 +132,10 @@ The log has timings for a pass of 33,000 categories, about the worst case: 175 t
   that profile again and doesn't save the half-changed state over any other.
 - **Switching again during a switch.** The running pass finishes, then the latest name is applied. Names in between are skipped.
 - **Hide, Restore and switch at once.** They share the hide service's one-at-a-time rule, so a switch waits.
+- **A layer entry that matches the base** (after the base changed) is dropped the next time the layer is saved.
 - **Packs not loaded.** Their categories stay in the profile's file and are applied when the pack is loaded at a switch.
-  A category the file doesn't know (a new pack) is left as it is.
+  A category the profile doesn't know (a new pack) is left as
+  it is and added to the profile, not to the layer.
 - **Renamed character.** Reads as a new one and starts with a copy. The old name's data stays. The same goes for a deleted
   character whose name is used again: it gets the old list and profile. Rare enough to leave.
 
@@ -132,7 +145,8 @@ The log has timings for a pass of 33,000 categories, about the worst case: 175 t
   live profile and the profile for new characters.
   `TrackedAchievements` and the rest stay as the **current** character's, so an older Wisp and the outside-edit merge
   still work. Missing fields read as "off", so no migration.
-- `wisp/profiles/` gets one compressed file per Pathing profile, with what Restore remembers for it. A full copy is 2.3 MB as text and 176 KB
+- `wisp/profiles/` gets one compressed file per Pathing profile and a small one per character's layer on it, each with what
+  Restore remembers. A full copy is 2.3 MB as text and 176 KB
   compressed, and these folders are often synced. Written to a temp file and moved into place, like the hide snapshot. The
   file name is an id and the profile's name is inside, so any name works and a rename moves nothing.
 - Nothing is written there until a second profile is made.
@@ -143,10 +157,10 @@ The log has timings for a pass of 33,000 categories, about the worst case: 175 t
 Two builds, so a problem in one is easy to place:
 
 1. **0.21.0:** Tracked list per character, Untrack all.
-2. **0.22.0:** Pathing profiles, and remembering them per character.
+2. **0.22.0:** Pathing profiles and the layer per character.
 
 **Tests:** each case above, with fakes for Pathing and the clock: lists and profiles alone and together, a failed write, a crash
-at each step, copy, rename and delete, a new character with and without a picked profile, two characters on one profile, a fast double switch, a start on another character, shared categories between two characters' routes.
+at each step, copy, rename and delete, a new character with and without a picked profile, two characters on one profile with different layers, Add to the profile and Drop, a fast double switch, a start on another character, shared categories between two characters' routes.
 **In game:** two characters with different lists and profiles; one profile with Hide all on; close on one, start on the other; Restore on each.
 
 ## Not in this
