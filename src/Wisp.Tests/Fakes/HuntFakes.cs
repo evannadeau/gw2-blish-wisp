@@ -44,7 +44,7 @@ namespace Wisp.Tests.Fakes
 
         public PathableSnapshot GetPathables() => this.Available ? this.Pathables : null;
 
-        public bool IsTreeReady => this.Available && !this.IsLoading && this.TreeReady && this.Tree.Count > 0;
+        public bool IsTreeReady => this.Available && !this.IsLoading && this.TreeReady;
 
         public void AddTree(params string[] namespaces)
         {
@@ -62,8 +62,9 @@ namespace Wisp.Tests.Fakes
 
         public bool TryGetRawInactive(string categoryNamespace, out bool inactive)
         {
+            // Like the real one: no tree, no answer.
             inactive = this.Inactive.Contains(categoryNamespace);
-            return this.Available;
+            return this.Available && this.TreeReady;
         }
 
         public bool TryGetCategories(out IReadOnlyList<PathingCategoryInfo> categories)

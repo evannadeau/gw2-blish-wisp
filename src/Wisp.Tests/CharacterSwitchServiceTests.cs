@@ -289,6 +289,38 @@ namespace Wisp.Tests
             this.AssertOn("r.a", "r.common", "r.shown");
         }
 
+        // At character select, just after Blish starts, Pathing answers but has no categories yet.
+        [Fact]
+        public void BeforePathingHasItsCategoriesRoutesWait()
+        {
+            this.TwoCharacters();
+            this.pathing.TreeReady = false;
+            this.Play("Main");
+            this.hunt.SettleLastSession();
+            var next = this.Restart("Main");
+            next.Hunt.SettleLastSession();
+            this.map.Change();
+            Assert.False(next.Hunt.IsRevealed(Shown));
+            Assert.Equal(new[] { Shown }, next.Hunt.RevealedIds);
+
+            this.pathing.TreeReady = true;
+            next.Hunt.SettleLastSession();
+            Assert.True(next.Hunt.IsRevealed(Shown));
+            this.AssertOn("r.a", "r.common", "r.shown");
+        }
+
+        [Fact]
+        public void ASwitchBeforePathingHasItsCategoriesShowsTheRoutesLater()
+        {
+            this.TwoCharacters();
+            this.pathing.TreeReady = false;
+            this.Play("Main");
+            this.hunt.SettleLastSession();
+            this.pathing.TreeReady = true;
+            this.hunt.SettleLastSession();
+            this.AssertOn("r.a", "r.common", "r.shown");
+        }
+
         [Fact]
         public void AHideStillOwedAtTheCloseStaysHidden()
         {
@@ -305,7 +337,6 @@ namespace Wisp.Tests
 
             this.pathing.IsLoading = false;
             next.Hunt.SettleLastSession();
-            this.map.Change();
             this.AssertOn("r.b", "r.common");
         }
 

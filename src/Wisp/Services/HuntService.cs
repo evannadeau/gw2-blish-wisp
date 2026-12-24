@@ -221,16 +221,21 @@ namespace Wisp.Services
                     this.EnsureInitialApply();
                 }
 
-                if (this.revertDeferred && this.pathingBridge.IsAvailable && !this.MustWaitToRevert())
+                // With the pack index too, which says what the routes still shown need.
+                if (this.revertDeferred && this.CanShowRoutes && !this.MustWaitToRevert())
                 {
                     this.revertDeferred = false;
                     this.RetryPendingReverts();
                     this.revealsDirty = true;
                 }
 
+                this.EnsureInitialApply();
                 this.ShowOwed();
             });
         }
+
+        // Pathing answers before it has read its packs (its category tree comes with the first map), but turns nothing on then.
+        private bool CanShowRoutes => this.pathingBridge.IsAvailable && this.pathingBridge.IsTreeReady && this.markerPackIndexService.Ready;
 
         // Caller holds stateLock.
         private void ShowOwed()
@@ -241,7 +246,7 @@ namespace Wisp.Services
             }
 
             // On Leave alone they stay owed, so a character visited then keeps its routes for later.
-            if (this.MustWaitToRevert() || !this.CanPeek || !this.markerPackIndexService.Ready)
+            if (this.MustWaitToRevert() || !this.CanPeek || !this.CanShowRoutes)
             {
                 return;
             }
@@ -649,7 +654,7 @@ namespace Wisp.Services
         {
             this.Locked(() =>
             {
-                if (this.achievementTrackerService.IsReplacing && (this.MustWaitToRevert() || !this.pathingBridge.IsAvailable))
+                if (this.achievementTrackerService.IsReplacing && (this.MustWaitToRevert() || !this.CanShowRoutes))
                 {
                     _ = this.trackedOwed.Add(achievementId);
                     return;
@@ -694,7 +699,7 @@ namespace Wisp.Services
         {
             _ = this.RevertLastSession();
 
-            if (this.initialApplyDone || !this.pathingBridge.IsAvailable || !this.markerPackIndexService.Ready)
+            if (this.initialApplyDone || !this.CanShowRoutes)
             {
                 return;
             }

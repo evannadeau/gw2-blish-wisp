@@ -114,6 +114,7 @@ namespace Wisp.Services
                     storage.HuntEnabledNamespaces = this.huntService.HuntEnabledNamespaces.ToDictionary(kv => kv.Key, kv => new List<string>(kv.Value));
                     storage.PackItemsRevealed = this.huntService.PackItemsRevealed.ToDictionary(kv => kv.Key, kv => new List<string>(kv.Value));
 
+                    // After the records: a route hidden or shown in between then loads as just that (HuntService.Load).
                     storage.HandShown = this.huntService.RevealedIds.ToList();
 
                     storage.RouteParts = this.routePartsService.Choices.ToDictionary(kv => kv.Key, kv => kv.Value);
