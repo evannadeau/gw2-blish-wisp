@@ -315,7 +315,7 @@ namespace Wisp
                 this.dependencyInjectionContainer.HereExclusionService.Changed += () => this.DebounceSave(0);
                 this.dependencyInjectionContainer.HuntService.RevealsChanged += () => this.DebounceSave(0);
                 this.dependencyInjectionContainer.RoutePartsService.Changed += () => this.DebounceSave(0);
-                this.dependencyInjectionContainer.CharacterSwitchService.Changed += () => this.DebounceSave(0);
+                this.dependencyInjectionContainer.CharacterSwitchService.Changed += this.CharacterSwitchService_Changed;
                 this.packItems.SettingChanged += this.PackItems_SettingChanged;
                 this.routeParts.SettingChanged += this.RouteParts_SettingChanged;
                 this.dependencyInjectionContainer.AchievementTrackerService.AchievementTracked += this.PrefetchBitAlignment;
@@ -673,6 +673,12 @@ namespace Wisp
         // window control is ever built, since the Track window panel's embedded control needs it too.
         private void PrefetchBitAlignment(int achievementId)
         {
+            // 0.21.0: a character switch asks for the whole list at once (CharacterSwitchService_Changed).
+            if (this.dependencyInjectionContainer.AchievementTrackerService.IsReplacing)
+            {
+                return;
+            }
+
             // A counter has no parts list to align, but its target count lives in the same API record.
             this.dependencyInjectionContainer.AchievementService.RequestTargetCounts(new[] { achievementId });
 
@@ -682,6 +688,14 @@ namespace Wisp
             {
                 _ = this.dependencyInjectionContainer.BitAlignmentService.PrefetchAsync(achievementId, achievement, this.cts?.Token ?? default);
             }
+        }
+
+        private void CharacterSwitchService_Changed()
+        {
+            this.DebounceSave(0);
+            this.dependencyInjectionContainer.AchievementService.RequestTargetCounts(this.dependencyInjectionContainer.AchievementTrackerService.ActiveAchievements.ToList());
+            var token = this.cts?.Token ?? default;
+            _ = Task.Run(() => this.PrefetchTrackedBitAlignment(token), token);
         }
 
         // SessionSummaryService fires this on a background thread (both the baseline sweep and the live

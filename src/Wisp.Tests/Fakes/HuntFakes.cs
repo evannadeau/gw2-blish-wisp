@@ -173,14 +173,10 @@ namespace Wisp.Tests.Fakes
 
         public bool IsReplacing { get; private set; }
 
-        // Like AchievementTrackerService.Replace.
         public void Replace(IReadOnlyCollection<int> achievements)
         {
             this.IsReplacing = true;
-            this.active.Except(achievements).ToList().ForEach(this.RemoveAchievement);
-            achievements.Except(this.active).ToList().ForEach(id => this.TrackAchievement(id));
-            this.active.Clear();
-            this.active.AddRange(achievements);
+            TrackedList.Replace(this.active, achievements, this.AchievementUntracked, this.AchievementTracked, null);
             this.IsReplacing = false;
         }
 

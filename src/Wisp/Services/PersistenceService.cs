@@ -114,6 +114,8 @@ namespace Wisp.Services
                     storage.HuntEnabledNamespaces = this.huntService.HuntEnabledNamespaces.ToDictionary(kv => kv.Key, kv => new List<string>(kv.Value));
                     storage.PackItemsRevealed = this.huntService.PackItemsRevealed.ToDictionary(kv => kv.Key, kv => new List<string>(kv.Value));
 
+                    storage.HandShown = this.huntService.RevealedIds.ToList();
+
                     storage.RouteParts = this.routePartsService.Choices.ToDictionary(kv => kv.Key, kv => kv.Value);
 
                     storage.LiveCharacter = this.characterSwitchService.LiveCharacter;
@@ -253,17 +255,10 @@ namespace Wisp.Services
             {
                 this.storage = this.ReadStorageFromDisk();
 
-                // 0.21.0: the file was written for another character, so its list isn't this one's.
-                if (this.storage.LiveCharacter != this.characterSwitchService.LiveCharacter)
-                {
-                    this.logger.Info($"Reloaded {SAVE_FILE_NAME}: it holds another character's list, so nothing was merged.");
-                    return;
-                }
-
                 // Merge, don't replace: add anything newly tracked in the file, but never untrack
                 // something the live session already has tracked just because the file doesn't
                 // (yet) have it too -- e.g. it was tracked in Blish after the file was last written.
-                var mergedCount = 0;
+                var known = new List<int>();
                 foreach (var achievementId in this.storage.TrackedAchievements)
                 {
                     if (this.achievementService.Achievements != null && !this.achievementService.Achievements.Any(x => x.Id == achievementId))
@@ -272,11 +267,19 @@ namespace Wisp.Services
                         continue;
                     }
 
-                    _ = this.achievementTrackerService.TrackAchievement(achievementId);
-                    mergedCount++;
+                    known.Add(achievementId);
                 }
 
-                this.logger.Info($"Reloaded {SAVE_FILE_NAME}: merged {mergedCount} tracked achievement(s) from disk.");
+                // 0.21.0: under the switch's lock, and into the list of the character the file was written for.
+                lock (this.characterSwitchService.SyncRoot)
+                {
+                    if (!this.characterSwitchService.AddTracked(this.storage.LiveCharacter, known))
+                    {
+                        known.ForEach(id => this.achievementTrackerService.TrackAchievement(id));
+                    }
+                }
+
+                this.logger.Info($"Reloaded {SAVE_FILE_NAME}: merged {known.Count} tracked achievement(s) from disk.");
             }
             catch (Exception ex)
             {

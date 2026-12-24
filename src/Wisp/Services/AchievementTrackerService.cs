@@ -69,22 +69,8 @@ namespace Wisp.Services
 
             try
             {
-                foreach (var gone in this.activeAchievements.Except(achievements).ToList())
-                {
-                    this.RemoveAchievement(gone);
-                }
-
                 // The limit isn't checked: the list was within it when it was saved.
-                foreach (var added in achievements.Except(this.activeAchievements).ToList())
-                {
-                    this.activeAchievements.Add(added);
-                    this.AchievementTracked?.Invoke(added);
-                }
-
-                // In the order it was saved in.
-                var ordered = achievements.Where(this.activeAchievements.Contains).Distinct().ToList();
-                this.activeAchievements.Clear();
-                this.activeAchievements.AddRange(ordered);
+                TrackedList.Replace(this.activeAchievements, achievements, this.AchievementUntracked, this.AchievementTracked, ex => this.logger.Error(ex, "Exception occured on switching the Target List"));
             }
             finally
             {

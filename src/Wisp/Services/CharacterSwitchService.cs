@@ -72,6 +72,22 @@ namespace Wisp.Services
             }
         }
 
+        // The saved file was edited outside Wisp while another character's list was live there: adds to that character's list.
+        // False when the list is the live one, or everyone's.
+        public bool AddTracked(string character, IReadOnlyCollection<int> achievements)
+        {
+            lock (this.SyncRoot)
+            {
+                if (character is null || this.LiveCharacter is null || character == this.LiveCharacter || !this.others.TryGetValue(character, out var list))
+                {
+                    return false;
+                }
+
+                list.Tracked = list.Tracked.Union(achievements).ToList();
+                return true;
+            }
+        }
+
         // Every frame. Does nothing until the setting or the character changes.
         public void Update()
         {
@@ -127,13 +143,27 @@ namespace Wisp.Services
             Revealed = this.huntService.RevealedIds.ToList(),
         };
 
-        // The choices go last: dropping an achievement forgets its choice.
+        // The choices go last: dropping an achievement forgets its choice. A step that fails (a window that listens, say) doesn't
+        // stop the next: half a list must never be saved as this character's.
         private void Apply(CharacterList list)
         {
-            this.huntService.ReplaceReveals(Array.Empty<int>());
-            this.achievementTrackerService.Replace(list.Tracked);
-            this.huntService.ReplaceReveals(list.Revealed);
-            this.routePartsService.Replace(list.RouteParts);
+            foreach (var step in new Action[]
+            {
+                () => this.huntService.ReplaceReveals(Array.Empty<int>()),
+                () => this.achievementTrackerService.Replace(list.Tracked),
+                () => this.huntService.ReplaceReveals(list.Revealed),
+                () => this.routePartsService.Replace(list.RouteParts),
+            })
+            {
+                try
+                {
+                    step();
+                }
+                catch (Exception ex)
+                {
+                    this.logInfo($"Target List per character: a step of the switch failed: {ex}");
+                }
+            }
         }
     }
 }

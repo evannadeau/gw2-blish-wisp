@@ -134,6 +134,11 @@ namespace Wisp.Tests
             var unload = source.Substring(source.IndexOf("override void Unload()", StringComparison.Ordinal));
             Assert.InRange(unload.IndexOf("RevertAllForUnload()", StringComparison.Ordinal), 0, unload.IndexOf("this.SavePersistentInformation()", StringComparison.Ordinal));
 
+            // 0.21.0: no save before every service has its saved state back.
+            var container = File.ReadAllText(Path.Combine(dir.FullName, "Wisp", "Services", "DependencyInjectionContainer.cs"));
+            var restored = container.IndexOf(".MarkRestored()", StringComparison.Ordinal);
+            Assert.InRange(container.LastIndexOf(".Load(", StringComparison.Ordinal), 0, restored);
+
             // 0.19.7: the defaults the operator picked.
             var defaults = Regex.Matches(source, "DefineSetting\\(\"([A-Za-z]+)\", ([^,]+),").Cast<Match>().ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value);
             foreach (var on in new[] { "GuideToNearest", "GuideHideInCombat", "TargetListHideInCombat", "InspectorHideInCombat" })

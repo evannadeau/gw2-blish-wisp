@@ -28,6 +28,10 @@ namespace Wisp.Models.Persistence
         // hidden after a restart. Defaults empty so older files load.
         public Dictionary<int, List<string>> PackItemsRevealed { get; set; } = new Dictionary<int, List<string>>();
 
+        // 0.21.0: the achievements whose routes are shown by hand. PackItemsRevealed can lag behind it while Pathing is away or
+        // loading. Null in older files.
+        public List<int> HandShown { get; set; }
+
         // 0.20.0: points, paths or both, for the achievements that don't follow the setting. Owned at runtime by
         // RoutePartsService. Defaults empty so older files load.
         public Dictionary<int, RouteParts> RouteParts { get; set; } = new Dictionary<int, RouteParts>();

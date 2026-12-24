@@ -61,6 +61,7 @@
     <Compile Include="..\Wisp\Interfaces\IPathingHideService.cs" Link="IPathingHideService.cs" />
     <Compile Include="..\Wisp\Interfaces\IPathingSnapshotStore.cs" Link="IPathingSnapshotStore.cs" />
     <Compile Include="..\Wisp\Services\CharacterSwitchService.cs" Link="CharacterSwitchService.cs" />
+    <Compile Include="..\Wisp\Services\TrackedList.cs" Link="TrackedList.cs" />
     <Compile Include="..\Wisp\Models\Persistence\CharacterList.cs" Link="CharacterList.cs" />
     <Compile Include="..\Wisp\Services\SnapshotFileGuard.cs" Link="SnapshotFileGuard.cs" />
   </ItemGroup>

@@ -1,6 +1,8 @@
 using Blish_HUD.Controls;
 using Microsoft.Xna.Framework;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Wisp.Interfaces;
 
 namespace Wisp.UserInterface.Controls
@@ -18,6 +20,7 @@ namespace Wisp.UserInterface.Controls
         private readonly StandardButton button;
         private readonly Label count;
         private double askLeft;
+        private IReadOnlyList<int> askedAbout = Array.Empty<int>();
         private int shownCount = -1;
 
         public UntrackAllRow(IAchievementTrackerService achievementTrackerService, int width)
@@ -59,6 +62,7 @@ namespace Wisp.UserInterface.Controls
             if (this.askLeft <= 0)
             {
                 this.askLeft = AskSeconds;
+                this.askedAbout = this.achievementTrackerService.ActiveAchievements.ToList();
             }
             else
             {
@@ -80,7 +84,8 @@ namespace Wisp.UserInterface.Controls
             {
                 this.Refresh();
             }
-            else if (this.shownCount != this.achievementTrackerService.ActiveAchievements.Count)
+            else if (this.shownCount != this.achievementTrackerService.ActiveAchievements.Count
+                || (this.askLeft > 0 && !this.askedAbout.SequenceEqual(this.achievementTrackerService.ActiveAchievements)))
             {
                 // Another list than the one asked about.
                 this.askLeft = 0;

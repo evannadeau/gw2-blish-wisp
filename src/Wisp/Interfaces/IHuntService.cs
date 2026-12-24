@@ -34,7 +34,8 @@ namespace Wisp.Interfaces
         // items is Leave alone.
         IReadOnlyCollection<int> ShownRoutes { get; }
 
-        // 0.21.0: the achievements whose routes are shown by hand, those still waiting for Pathing included.
+        // 0.21.0: the achievements whose routes are shown by hand, those still waiting for Pathing included and
+        // those being turned off left out -- Storage.HandShown.
         IReadOnlyCollection<int> RevealedIds { get; }
 
         // 0.21.0: makes these the routes shown by hand. While Pathing is loading, they wait for SettleLastSession.

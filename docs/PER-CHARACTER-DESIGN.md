@@ -31,8 +31,9 @@ Settings         | Profiles
                  |       New characters use  [ the loaded one  v ]
 ```
 
-0.21.0 brings the page with its Target List part; the Pathing part joins it in 0.22.0. Pack items, Tracked routes show and the
-Hide and Restore buttons stay on Hunt & Esc.
+0.21.0 brings the page with its Target List part; the Pathing part joins it in 0.22.0. **Hide all**, **Hide story
+items** and **Restore** move here with it, under the loaded profile (operator, 2026-12-24): hiding everything and turning on
+what you want is how a base gets made. Pack items and Tracked routes show stay on Hunt & Esc.
 
 **Target List per character**
 
@@ -144,7 +145,9 @@ The log has timings for a pass of 33,000 categories, about the worst case: 175 t
 - `persistanceStorage.json` gets `Characters` (name to list, choices, hand-shown routes, profile), the live character, the
   live profile and the profile for new characters.
   `TrackedAchievements` and the rest stay as the **current** character's, so an older Wisp and the outside-edit merge
-  still work. Missing fields read as "off", so no migration.
+  still work. A save by an older Wisp drops the other characters' lists, though: it doesn't know the field. Missing fields read as "off", so no migration.
+- `HandShown` says which routes are shown by hand. The records of what Wisp turned on lag behind it while Pathing is away or
+  loading, so a close at that moment neither loses a route nor moves it to another character.
 - `wisp/profiles/` gets one compressed file per Pathing profile and a small one per character's layer on it, each with what
   Restore remembers. A full copy is 2.3 MB as text and 176 KB
   compressed, and these folders are often synced. Written to a temp file and moved into place, like the hide snapshot. The

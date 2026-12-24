@@ -251,6 +251,107 @@ namespace Wisp.Tests
             Assert.True(this.pathing.IsOn("r.a"));
         }
 
+        // What a save holds, loaded by the next start: the services are new, Pathing keeps its state.
+        private (HuntService Hunt, FakeTracker Tracker, CharacterSwitchService Service) Restart(string character)
+        {
+            var tracker2 = new FakeTracker();
+            this.tracker.ActiveAchievements.ToList().ForEach(tracker2.Restore);
+            var hunt2 = new HuntService(this.pathing, this.index, tracker2, this.map, () => this.mode, null, null);
+            hunt2.Load(this.hunt.HuntEnabledNamespaces, this.hunt.PackItemsRevealed, false, this.hunt.RevealedIds.ToList());
+            var parts2 = new RoutePartsService(this.pathing, hunt2, this.index, tracker2, () => RouteParts.PointsOnly);
+            parts2.Load(this.parts.Choices);
+            var service2 = new CharacterSwitchService(tracker2, hunt2, parts2, () => true, () => this.name, null);
+            service2.Load(this.service.LiveCharacter, this.service.Snapshot(), forgetRevealed: false);
+            this.hunt.Dispose();
+            this.name = character;
+            service2.Update();
+            return (hunt2, tracker2, service2);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ClosedBeforePathingCaughtUpNothingIsLostOrMoved(bool available)
+        {
+            this.TwoCharacters();
+            this.pathing.IsLoading = available;
+            this.pathing.Available = available;
+            this.Play("Main");
+            Assert.Equal(new[] { Shown }, this.hunt.RevealedIds);
+
+            this.pathing.IsLoading = false;
+            this.pathing.Available = true;
+            var next = this.Restart("Main");
+            next.Hunt.SettleLastSession();
+            this.map.Change();
+            next.Hunt.SettleLastSession();
+            Assert.Equal(new[] { Shown }, next.Hunt.RevealedIds);
+            this.AssertOn("r.a", "r.common", "r.shown");
+        }
+
+        [Fact]
+        public void AHideStillOwedAtTheCloseStaysHidden()
+        {
+            // Back on Alt, whose list has nothing shown by hand, while Main's Shown can't be turned off yet.
+            this.TwoCharacters();
+            this.Play("Main");
+            this.pathing.IsLoading = true;
+            this.Play("Alt");
+            Assert.True(this.pathing.IsOn("r.shown"));
+
+            var next = this.Restart("Alt");
+            Assert.Empty(next.Hunt.RevealedIds);
+            Assert.Equal(new[] { Shown }, next.Service.Snapshot()["Main"].Revealed);
+
+            this.pathing.IsLoading = false;
+            next.Hunt.SettleLastSession();
+            this.map.Change();
+            this.AssertOn("r.b", "r.common");
+        }
+
+        [Fact]
+        public void AnOutsideEditGoesToTheCharacterItWasMadeFor()
+        {
+            this.TwoCharacters();
+            Assert.True(this.service.AddTracked("Main", new[] { A, B }));
+            Assert.False(this.service.AddTracked("Alt", new[] { A }));
+            Assert.False(this.service.AddTracked(null, new[] { A }));
+            Assert.Equal(new[] { B, Shared }, this.tracker.ActiveAchievements);
+            this.Play("Main");
+            Assert.Equal(new[] { A, B }, this.tracker.ActiveAchievements);
+        }
+
+        [Fact]
+        public void AListenerThatThrowsDoesntCostAnyoneTheirList()
+        {
+            this.TwoCharacters();
+            this.tracker.AchievementTracked += _ => throw new System.InvalidOperationException();
+            this.tracker.AchievementUntracked += _ => throw new System.InvalidOperationException();
+            this.parts.Changed += () => throw new System.InvalidOperationException();
+            this.hunt.RevealsChanged += () => throw new System.InvalidOperationException();
+
+            this.Play("Main");
+            this.service.Update();
+            Assert.Equal(new[] { A }, this.tracker.ActiveAchievements);
+            Assert.Equal(new[] { Shown }, this.hunt.RevealedIds);
+            this.Play("Alt");
+            Assert.Equal(new[] { B, Shared }, this.tracker.ActiveAchievements);
+            this.AssertOn("r.b", "r.common");
+        }
+
+        [Fact]
+        public void LeaveAloneKeepsTheRoutesShownByHandForLater()
+        {
+            this.TwoCharacters();
+            this.mode = PackItemsMode.LeaveAlone;
+            this.hunt.ModeChanged(PackItemsMode.Tracked, PackItemsMode.LeaveAlone);
+            this.Play("Main");
+            this.hunt.SettleLastSession();
+            Assert.False(this.pathing.IsOn("r.shown"));
+            this.Play("Alt");
+            Assert.Equal(new[] { Shown }, this.service.Snapshot()["Main"].Revealed);
+        }
+
         [Fact]
         public void LeaveAloneSwitchesTheListAndNeverTouchesPathing()
         {
