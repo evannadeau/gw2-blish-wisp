@@ -15,17 +15,25 @@ anything at all.
 
 ## What the player sees
 
-Under Hunt & Esc. Everything is **off** or unused by default:
+A new page in the Settings menu, **Profiles**, last on the left (operator, 2026-12-24). Everything on it is **off** or unused
+by default:
 
 ```
-[ ] Tracked list per character      Each character keeps its own Target List and routes.   [Untrack all]
-
-Pathing profile   [ Story run        v ]   [Copy] [Rename] [Delete]
-[ ] Remember the profile per character
-    New characters use  [ the one that's on  v ]
+Settings         | Profiles
+  Guide wisp     |
+  Target List    | Target List
+  Inspector      |   [ ] Each character keeps its own Target List                    [Untrack all]
+  General        |
+  Hunt & Esc     | Pathing profile
+> Profiles       |   Loaded  [ Story run        v ]              [Copy] [Rename] [Delete]
+                 |   [ ] Remember the profile per character
+                 |       New characters use  [ the loaded one  v ]
 ```
 
-**Tracked list per character**
+0.21.0 brings the page with its Target List part; the Pathing part joins it in 0.22.0. Pack items, Tracked routes show and the
+Hide and Restore buttons stay on Hunt & Esc.
+
+**Target List per character**
 
 - **Turning it on:** the character you're on keeps what's there now. A character Wisp hasn't seen yet starts with a copy,
   so nobody meets an empty list and thinks it was lost.
