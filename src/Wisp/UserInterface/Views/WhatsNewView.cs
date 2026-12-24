@@ -3,6 +3,7 @@ using Blish_HUD.Graphics.UI;
 using Microsoft.Xna.Framework;
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Wisp.Services;
 
 namespace Wisp.UserInterface.Views
@@ -35,6 +36,8 @@ namespace Wisp.UserInterface.Views
             this.openPage = openPage;
             this.dismiss = dismiss;
         }
+
+        protected override Task<bool> Load(IProgress<string> progress) => this.inner.DoLoad(progress);
 
         protected override void Build(Container buildPanel)
         {
@@ -98,7 +101,7 @@ namespace Wisp.UserInterface.Views
             this.host = new Host { Parent = buildPanel };
             this.Layout();
             buildPanel.Resized += this.BuildPanel_Resized;
-            this.host.Show(this.inner);
+            this.inner.DoBuild(this.host);
         }
 
         private void BuildPanel_Resized(object sender, ResizedEventArgs e) => this.Layout();
@@ -127,20 +130,16 @@ namespace Wisp.UserInterface.Views
                 this.buildPanel.Resized -= this.BuildPanel_Resized;
             }
 
-            // Unloads the tab's own view with it. The window only takes its children off, it doesn't dispose them.
-            this.host?.Dispose();
-            this.note?.Dispose();
+            // The controls are left to the window, as with the tab's own view.
+            this.inner.DoUnload();
             base.Unload();
         }
 
-        // Blish's Panel updates its ContentRegion after Resized is raised; the tabs lay themselves out from it in that event.
-        private sealed class Host : ViewContainer
+        // Not a Panel: that updates its ContentRegion only after Resized is raised, and the tabs lay themselves out from it in that
+        // event. Not a ViewContainer either: when the window is disposed it would take the tab's controls off without disposing
+        // them.
+        private sealed class Host : Container
         {
-            protected override void OnResized(ResizedEventArgs e)
-            {
-                this.ContentRegion = new Rectangle(0, 0, this.Width, this.Height);
-                base.OnResized(e);
-            }
         }
     }
 }
