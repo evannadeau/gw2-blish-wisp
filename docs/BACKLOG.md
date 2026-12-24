@@ -324,6 +324,12 @@ build and CHANGELOG shipped with 2.0.0. The four NuGet warnings are tracked priv
 
 ## Known quirks / bugs
 
+- **Pathing profiles: rare cases left from the review of #134 (2026-12-24, by reading).**
+  - Hide all pressed while a cut-off switch waits to be finished is undone, and its Restore memory is replaced.
+  - After three passes with failed categories in a row, the next save can put the half-changed state in the profile.
+  - A profile file that's locked while a lost `index.json` is put together again is left out of the list.
+  - Blish closing during a Hide all pass: a tracked route that was on before you tracked it isn't turned on at the next start.
+  - A route you turned off in Pathing does come back at a start where Wisp turns off its last routes before the packs are indexed.
 - **Hand ticks are shared between two GW2 accounts on one PC (2026-12-24, from the code).** `ManualCompletedAchievements`
   has no account in its key, so a step ticked by hand on one account shows as done on the other. Progress from the API is
   right. The Target List is covered by Target List per character (0.21.0), since character names are unique.
