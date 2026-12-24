@@ -324,6 +324,8 @@ build and CHANGELOG shipped with 2.0.0. The four NuGet warnings are tracked priv
 
 ## Known quirks / bugs
 
+- **An achievement the API doesn't know is asked for again every 5 minutes (seen 2026-12-24).** `BitAlignmentService` logs a Warn with
+  a stack trace each time ("all ids provided are invalid"). Harmless; a NotFound should be remembered for the session and logged once.
 - **Pathing profiles: rare cases left from the review of #134 (2026-12-24, by reading).**
   - Hide all pressed while a cut-off switch waits to be finished is undone, and its Restore memory is replaced.
   - After three passes with failed categories in a row, the next save can put the half-changed state in the profile.
