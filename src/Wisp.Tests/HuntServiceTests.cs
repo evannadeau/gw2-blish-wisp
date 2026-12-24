@@ -771,5 +771,93 @@ namespace Wisp.Tests
             Assert.False(this.pathing.IsOn("a.b.d"));
             Assert.Equal(new[] { "a.b.c" }, hunt.HuntEnabledNamespaces[A]);
         }
+
+        // ---- 0.22.0 ----
+
+        // The route was on already when it was tracked, and the player turned part of it off in Pathing after that.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ARouteThatWasOnAlready_StaysAsThePlayerLeftIt_AfterARestart(bool revertFirst)
+        {
+            this.pathing.Inactive.Clear();
+            var saved = this.FirstRun(h => this.tracker.TrackAchievement(A), false);
+            Assert.Empty(saved.Tracked[A]);
+            _ = this.pathing.Inactive.Add("a.b.d");
+
+            using var restarted = this.Create();
+            restarted.Load(saved.Tracked, saved.Revealed, revertFirst);
+            restarted.SettleLastSession();
+            this.map.Change();
+            Assert.False(this.pathing.IsOn("a.b.d"));
+            Assert.True(this.pathing.IsOn("a.b.c"));
+
+            this.tracker.RemoveAchievement(A);
+            Assert.Empty(restarted.HuntEnabledNamespaces);
+            Assert.True(this.pathing.IsOn("a.b.c"));
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AShowBeforePathingHasItsCategories_ComesOnLater(bool tracked)
+        {
+            this.pathing.TreeReady = false;
+            using var hunt = this.Create();
+            if (tracked)
+            {
+                this.tracker.Restore(A);
+            }
+
+            hunt.Peek(A);
+            hunt.SettleLastSession();
+            Assert.False(this.pathing.IsOn("a.b.c"));
+            Assert.Equal(!tracked, hunt.IsRevealed(A));
+
+            this.pathing.TreeReady = true;
+            hunt.SettleLastSession();
+            Assert.True(this.pathing.IsOn("a.b.c") && this.pathing.IsOn("a.b.d"));
+        }
+
+        [Fact]
+        public void AHideBeforePathingHasItsCategories_TakesTheShowBack()
+        {
+            this.pathing.TreeReady = false;
+            using var hunt = this.Create();
+            hunt.Peek(A);
+            hunt.Hide(A);
+            Assert.False(hunt.IsRevealed(A));
+            this.pathing.TreeReady = true;
+            hunt.SettleLastSession();
+            Assert.False(this.pathing.IsOn("a.b.c"));
+        }
+
+        [Fact]
+        public void AWaitingRevertAlsoWaitsForThePackIndex()
+        {
+            using var hunt = this.Create();
+            this.mode = PackItemsMode.Off;
+            hunt.Peek(A);
+            this.pathing.IsLoading = true;
+            hunt.Hide(A);
+            this.pathing.IsLoading = false;
+            this.index.Ready = false;
+            hunt.SettleLastSession();
+            Assert.True(this.pathing.IsOn("a.b.c"));
+            this.index.Ready = true;
+            hunt.SettleLastSession();
+            Assert.False(this.pathing.IsOn("a.b.c"));
+        }
+
+        [Fact]
+        public void TheFirstApplyIsSaved()
+        {
+            this.tracker.Restore(A);
+            using var hunt = this.Create();
+            var raised = 0;
+            hunt.RevealsChanged += () => raised++;
+            hunt.SettleLastSession();
+            Assert.Equal(1, raised);
+        }
     }
 }

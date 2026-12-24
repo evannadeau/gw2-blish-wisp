@@ -61,6 +61,9 @@ namespace Wisp.Services
         // 0.13.0: the No Spoilers buttons (Hide all, Restore, Hide story items).
         public PathingHideService PathingHideService { get; private set; }
 
+        // 0.22.0: named Pathing profiles, with a layer per character.
+        public PathingProfileService PathingProfileService { get; private set; }
+
         // 0.20.0: points, paths or both for a shown route.
         public RoutePartsService RoutePartsService { get; private set; }
 
@@ -173,6 +176,9 @@ namespace Wisp.Services
             var storyJournal = new StoryJournalSource(this.directoriesManager, this.logger);
             this.PathingHideService = new PathingHideService(this.PathingBridge, huntService, new PathingSnapshotStore(this.directoriesManager, this.logger), storyJournal.GetAsync, () => packItems.Value, ToMainThread, m => this.logger.Info(m));
 
+            var profileStore = new PathingProfileStore(() => System.IO.Path.Combine(this.directoriesManager.GetFullDirectoryPath(ModuleConstants.DataDirectoryName), "profiles"), m => this.logger.Warn(m));
+            this.PathingProfileService = new PathingProfileService(this.PathingBridge, huntService, this.PathingHideService, profileStore, () => packItems.Value, () => GameService.Gw2Mumble.PlayerCharacter.Name, ToMainThread, m => this.logger.Info(m));
+
             this.AchievementCardFactory = new AchievementCardFactory(this.AchievementTrackerService, this.AchievementService, this.TextureService, this.HuntService, this.NearestObjectiveService, this.CurrentMapService, this.ObjectiveHintService, this.RoutePartsService);
             this.InspectorWindowManager = new InspectorWindowManager(this.graphicsService, this.contentsManager, this.AchievementService, this.WikiSubpageDataService, this.BitAlignmentService, this.HuntService, this.NearestObjectiveService, this.DismissedPinService, this.CurrentMapService, this.FormattedLabelHtmlService, this.ExternalImageService, this.AchievementTrackerService, this.ObjectiveHintService, this.TextureService, () => this.PersistenceService, this.InspectorTextSize, this.InspectorOverlay, this.InspectorOverlayOpacity, this.InspectorBackground, this.InspectorHeightMode, this.InspectorHideInCombat, this.RoutePartsService);
             this.AchievementItemOverviewFactory = new AchievementItemOverviewFactory(this.AchievementCardFactory, this.AchievementService, this.BitAlignmentService);
@@ -202,6 +208,7 @@ namespace Wisp.Services
             huntService.Load(this.PersistenceService.Get().HuntEnabledNamespaces, this.PersistenceService.Get().PackItemsRevealed, this.RevertRoutesFromLastSession, this.PersistenceService.Get().HandShown);
             this.RoutePartsService.Load(this.PersistenceService.Get().RouteParts);
             this.CharacterSwitchService.Load(this.PersistenceService.Get().LiveCharacter, this.PersistenceService.Get().Characters, this.RevertRoutesFromLastSession);
+            this.PathingProfileService.Load();
             hereExclusionService.Load(this.PersistenceService);
             dismissedPinService.Load(this.PersistenceService);
             persistenceService.MarkRestored();

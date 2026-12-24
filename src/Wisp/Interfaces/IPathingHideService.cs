@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using Wisp.Models;
+using Wisp.Services;
 
 namespace Wisp.Interfaces
 {
@@ -32,6 +33,17 @@ namespace Wisp.Interfaces
         Task<string> HideStoryAsync();
 
         Task<string> RestoreAsync();
+
+        // 0.22.0 (PathingProfileService): runs body in the same one-at-a-time turn as the buttons, on the main thread. Returns
+        // its line, which doesn't become LastResult.
+        Task<string> RunExclusiveAsync(Func<Task<string>> body, bool evenLeaveAlone = false);
+
+        // 0.22.0: a copy of what Restore goes by now; empty when there's nothing.
+        PathingSnapshot CurrentSnapshot();
+
+        // 0.22.0: what Restore goes by after a profile was swapped. False when it couldn't be saved; the old one then stays.
+        // Only from inside RunExclusiveAsync.
+        Task<bool> ReplaceSnapshotAsync(PathingSnapshot snapshot);
 
         // Called by the Pack items setting's owner. Switching to Leave alone restores the snapshot.
         void ModeChanged(PackItemsMode oldMode, PackItemsMode newMode);

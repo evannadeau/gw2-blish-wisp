@@ -163,6 +163,7 @@ namespace Wisp.UserInterface.Windows
             Action openTrackedWindow,
             Blish_HUD.Settings.SettingCollection moduleSettings,
             IPathingHideService pathingHideService = null,
+            PathingProfileService pathingProfileService = null,
             Func<(IReadOnlyList<Wisp.Guide.StatusItem> Items, string Note)> liveWispStatus = null)
             : base(
                 // Asset 155985: the panel the Target List and the Inspector use too. Pathing ships its own
@@ -247,9 +248,8 @@ namespace Wisp.UserInterface.Windows
                     moduleSettings.OrderBy(e => SettingGroups.SortKey(e.EntryKey)),
                     g => g != null && groupIcons.TryGetValue(g, out var icon) ? icon : null,
                     (key, width) => key == "GuideStyle" && liveWispStatus != null ? new StatusDotsRow(textureService.GetRefTexture("status_dot.png"), liveWispStatus, width)
-                        : key == "TargetListPerCharacter" ? new UntrackAllRow(achievementTrackerService, width)
-                        : (Control)null,
-                    (key, width) => key == "PackItems" && pathingHideService != null ? new PathingHideRow(pathingHideService, width) : null),
+                        : key == "TargetListPerCharacter" ? ProfilesRows(achievementTrackerService, pathingHideService, pathingProfileService, width)
+                        : (Control)null),
                 MainWindowTabs.Tooltip(MainWindowTabs.Settings));
 
             this.Tabs.Add(storyTab);
@@ -331,6 +331,26 @@ namespace Wisp.UserInterface.Windows
             {
                 this.WindowBackground = panel;
             }
+        }
+
+        // Under "Target List per character" on the Profiles page.
+        private static Control ProfilesRows(IAchievementTrackerService achievementTrackerService, IPathingHideService pathingHideService, PathingProfileService pathingProfileService, int width)
+        {
+            var rows = new FlowPanel
+            {
+                Width = width,
+                HeightSizingMode = SizingMode.AutoSize,
+                FlowDirection = ControlFlowDirection.SingleTopToBottom,
+            };
+
+            _ = new UntrackAllRow(achievementTrackerService, width) { Parent = rows };
+
+            if (pathingProfileService != null)
+            {
+                _ = new PathingProfilePanel(pathingProfileService, pathingHideService, width) { Parent = rows };
+            }
+
+            return rows;
         }
     }
 }

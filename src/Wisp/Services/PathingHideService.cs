@@ -96,6 +96,37 @@ namespace Wisp.Services
 
         public Task<string> RestoreAsync() => this.Run(this.RestoreCoreAsync, force: false);
 
+        public Task<string> RunExclusiveAsync(Func<Task<string>> body, bool evenLeaveAlone = false) => this.Run(body, evenLeaveAlone, keepResult: false);
+
+        public PathingSnapshot CurrentSnapshot()
+        {
+            lock (this.stateLock)
+            {
+                return this.LoadedSnapshot()?.Clone() ?? new PathingSnapshot();
+            }
+        }
+
+        public async Task<bool> ReplaceSnapshotAsync(PathingSnapshot snapshot)
+        {
+            var next = snapshot?.Clone() ?? new PathingSnapshot();
+            var written = await Task.Run(() => next.IsEmpty ? this.store.Delete() : this.store.Save(next));
+            await this.toMainThread();
+
+            if (!written)
+            {
+                return false;
+            }
+
+            lock (this.stateLock)
+            {
+                this.snapshot = next;
+                this.snapshotLoaded = true;
+                this.lastResult = null;
+            }
+
+            return true;
+        }
+
         public void ModeChanged(PackItemsMode oldMode, PackItemsMode newMode)
         {
             if (newMode != PackItemsMode.LeaveAlone || oldMode == PackItemsMode.LeaveAlone)
@@ -156,7 +187,7 @@ namespace Wisp.Services
             return this.snapshot;
         }
 
-        private async Task<string> Run(Func<Task<string>> body, bool force)
+        private async Task<string> Run(Func<Task<string>> body, bool force, bool keepResult = true)
         {
             TaskCompletionSource<bool> done;
 
@@ -194,7 +225,11 @@ namespace Wisp.Services
             lock (this.stateLock)
             {
                 this.busy = false;
-                this.lastResult = result;
+
+                if (keepResult)
+                {
+                    this.lastResult = result;
+                }
             }
 
             this.StateChanged?.Invoke();

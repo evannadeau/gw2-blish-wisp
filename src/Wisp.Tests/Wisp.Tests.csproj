@@ -64,6 +64,11 @@
     <Compile Include="..\Wisp\Services\TrackedList.cs" Link="TrackedList.cs" />
     <Compile Include="..\Wisp\Models\Persistence\CharacterList.cs" Link="CharacterList.cs" />
     <Compile Include="..\Wisp\Services\SnapshotFileGuard.cs" Link="SnapshotFileGuard.cs" />
+    <Compile Include="..\Wisp\Models\Persistence\PathingProfileIndex.cs" Link="PathingProfileIndex.cs" />
+    <Compile Include="..\Wisp\Interfaces\IPathingProfileStore.cs" Link="IPathingProfileStore.cs" />
+    <Compile Include="..\Wisp\Services\PathingProfileStore.cs" Link="PathingProfileStore.cs" />
+    <Compile Include="..\Wisp\Services\PathingProfileService.cs" Link="PathingProfileService.cs" />
+    <Compile Include="..\Wisp\Services\PathingChoices.cs" Link="PathingChoices.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />

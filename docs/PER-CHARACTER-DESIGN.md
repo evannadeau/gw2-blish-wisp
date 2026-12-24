@@ -1,6 +1,6 @@
 # Per character: design
 
-Status: agreed with the operator 2026-12-24. The Target List part is built (0.21.0); profiles aren't yet. Read against 0.20.2 and Pathing's source.
+Status: agreed with the operator 2026-12-24. Built: the Target List part in 0.21.0, profiles in 0.22.0. Read against 0.20.2 and Pathing's source.
 
 ## Why
 
@@ -106,18 +106,19 @@ that differs from the last one. No name (character select, loading) changes noth
 
 **Pathing profile**, once Pathing has loaded its packs, on a character change or a pick in the dropdown:
 
-1. Turn off all of Wisp's routes.
-2. Read every category's own state; one Wisp still holds counts as off. Layer = what differs from the profile. Write
+1. Read every category's own state; one Wisp turned on counts as off. Layer = what differs from the profile. Write
    it to the character's layer, or with the checkbox off write the state to the profile. **If the file can't be written,
    stop: nothing in Pathing is changed.**
-3. Work out the new state, the new profile with the new layer over it, and change only the categories that differ from
-   what's on, parents first.
+2. Record the new profile as live and "being applied", and put its Restore memory in place.
+3. Work out the new state, the new profile with the new layer over it, forget what Wisp had turned on, and change only the
+   categories that differ from what's on, parents first. Until it's done Wisp turns no route on; one tracked or shown
+   meanwhile waits.
 4. Turn Wisp's routes back on for the list that's now current.
 
 Pathing itself saves the choices that are on, so nothing needs saving as you play: files are written on a switch, Copy, Add
 to the profile or Drop.
 
-If a character change swaps both, routes go off once, both are swapped, and routes come back once.
+If a character change swaps both, the list goes first, so the profile pass ends with the new character's routes.
 
 The log has timings for a pass of 33,000 categories, about the worst case: 175 to 277 ms, spread over 17 frames.
 
@@ -128,9 +129,12 @@ The log has timings for a pass of 33,000 categories, about the worst case: 175 t
 - **Closing on one character and starting on another.** Wisp records whose state is live, one character for the list and
   one profile for Pathing. On start, what's on is still the old one's, so it's a normal switch. Routes left from the last
   session are settled first (`SettleLastSession`).
-- **A crash or exit halfway.** Before step 3 the target profile is recorded as "being applied", and cleared once the pass
-  is done and Pathing has had time to save (it saves every 5 seconds). If it's still there on the next start, Wisp applies
-  that profile again and doesn't save the half-changed state over any other.
+- **A crash or exit halfway.** "Being applied" is cleared 10 seconds after the pass, when Pathing and Wisp have had time to
+  save (every 5 seconds). If it's still there on the next start, Wisp applies that profile again and doesn't save the
+  half-changed state over any other. A change made in Pathing in those 10 seconds is lost if Blish closes in them too.
+- **Pathing loads packs during the pass.** It rereads its choices from disk then, so the pass is done again after it.
+- **Leave alone, and another character.** Wisp doesn't switch then. What's changed in Pathing meanwhile counts for the
+  character whose layer was on.
 - **Switching again during a switch.** The running pass finishes, then the latest name is applied. Names in between are skipped.
 - **Hide, Restore and switch at once.** They share the hide service's one-at-a-time rule, so a switch waits.
 - **A layer entry that matches the base** (after the base changed) is dropped the next time the layer is saved.
@@ -142,18 +146,22 @@ The log has timings for a pass of 33,000 categories, about the worst case: 175 t
 
 ## Storage
 
-- `persistanceStorage.json` gets `Characters` (name to list, choices, hand-shown routes, profile), the live character, the
-  live profile and the profile for new characters.
+- `persistanceStorage.json` gets `Characters` (name to list, choices, hand-shown routes) and the live character.
   `TrackedAchievements` and the rest stay as the **current** character's, so an older Wisp and the outside-edit merge
   still work. A save by an older Wisp drops the other characters' lists, though: it doesn't know the field. Missing fields read as "off", so no migration.
 - `HandShown` says which routes are shown by hand. The records of what Wisp turned on lag behind it while Pathing is away or
   loading, so a close at that moment neither loses a route nor moves it to another character.
+- `wisp/profiles/index.json` has the profiles' names, which one is live, the live character, each character's last profile,
+  the one for new characters and "being applied". Its own file, so it's written at the switch itself, and an older Wisp doesn't
+  drop it.
 - `wisp/profiles/` gets one compressed file per Pathing profile and a small one per character's layer on it, each with what
   Restore remembers. A full copy is 2.3 MB as text and 176 KB
   compressed, and these folders are often synced. Written to a temp file and moved into place, like the hide snapshot. The
-  file name is an id and the profile's name is inside, so any name works and a rename moves nothing.
-- Nothing is written there until a second profile is made.
-- An unreadable file is moved aside, never overwritten. That profile then takes what's on now, and says so.
+  file name is an id, so any name works and a rename moves nothing.
+- Nothing is written there until a second profile is made, the first is renamed, or the checkbox is turned on.
+- An unreadable file is moved aside, never overwritten. That profile then takes what's on now, and says so. A lost
+  `index.json` is put together again from the other files, with what's on now as a profile of its own. A file that's only
+  locked decides nothing: the switch is tried again later.
 
 ## Delivery
 
