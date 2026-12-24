@@ -228,12 +228,17 @@ namespace Wisp.Services
             return $"Copied {from}. You're on {copy.Name} now";
         });
 
-        public Task<string> RenameAsync(string name) => this.RunAsync(async () =>
+        public Task<string> RenameAsync(string id, string name) => this.RunAsync(async () =>
         {
             var next = this.index.Clone();
-            var entry = next.Find(next.Live);
+            var entry = next.Find(id);
+            if (entry is null)
+            {
+                return this.LastResult;
+            }
+
             entry.Name = string.IsNullOrWhiteSpace(name) ? entry.Name : PathingChoices.UniqueName(name, next.Profiles.Where(p => p != entry).Select(p => p.Name));
-            return await this.CommitAsync(next) ? $"This profile is called {entry.Name}" : "Couldn't save the name";
+            return await this.CommitAsync(next) ? $"The profile is called {entry.Name}" : "Couldn't save the name";
         });
 
         // Deletes the loaded one and loads the first of the others, for every character that used it.
@@ -279,7 +284,7 @@ namespace Wisp.Services
 
             if (!await this.CommitAsync(next))
             {
-                return CouldntSave;
+                return on ? CouldntSave : $"Couldn't turn it off. This character's changes are part of {this.Loaded.Name} already";
             }
 
             this.liveLayer = null;
@@ -540,7 +545,7 @@ namespace Wisp.Services
 
             if (!await this.EnsureLiveAsync()
                 || !(snapshotReplaced || await this.hideService.ReplaceSnapshotAsync(this.liveLayer?.Hidden ?? this.liveProfile.Hidden))
-                || !this.pathingBridge.TryGetCategories(out var categories))
+                || this.disposed || !this.pathingBridge.TryGetCategories(out var categories))
             {
                 return false;
             }

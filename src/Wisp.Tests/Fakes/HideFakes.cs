@@ -68,6 +68,8 @@ namespace Wisp.Tests.Fakes
 
         public bool FailIndexLoad { get; set; }
 
+        public Action OnIndexSave { get; set; }
+
         public int Writes { get; private set; }
 
         public static string Key(string profile, string character) => character is null ? profile : $"{profile}.{character}";
@@ -85,6 +87,7 @@ namespace Wisp.Tests.Fakes
                 return false;
             }
 
+            this.OnIndexSave?.Invoke();
             this.Writes++;
             this.Index = index.Clone();
             return true;

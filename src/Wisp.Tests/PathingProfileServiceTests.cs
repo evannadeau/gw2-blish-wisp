@@ -168,11 +168,11 @@ namespace Wisp.Tests
         public async Task RenameKeepsNamesApart()
         {
             _ = await this.service.CopyAsync();
-            _ = await this.service.RenameAsync("  main ");
+            _ = await this.service.RenameAsync(this.service.Loaded.Id, "  main ");
             Assert.Equal("main 2", this.service.Loaded.Name);
-            _ = await this.service.RenameAsync("Story   run");
+            _ = await this.service.RenameAsync(this.service.Loaded.Id, "Story   run");
             Assert.Equal("Story run", this.service.Loaded.Name);
-            _ = await this.service.RenameAsync("  ");
+            _ = await this.service.RenameAsync(this.service.Loaded.Id, "  ");
             Assert.Equal("Story run", this.service.Loaded.Name);
             Assert.Equal(new[] { "Main", "Story run" }, this.store.Index.Profiles.Select(p => p.Name));
         }
@@ -662,6 +662,25 @@ namespace Wisp.Tests
             this.pathing.CancelPass();
             await this.hide.WaitIdleAsync();
             Assert.DoesNotContain(this.pathing.Sets, s => s.Namespace.StartsWith("r"));
+        }
+
+        [Fact]
+        public async Task UnloadingWhileFilesAreWritten_TouchesNothing_AndTheNextStartFinishes()
+        {
+            _ = await this.service.CopyAsync();
+            this.TurnOff("s");
+            this.hunt.Peek(Route);
+            this.pathing.Sets.Clear();
+            this.store.OnIndexSave = () => this.service.Dispose();
+            _ = await this.service.LoadProfileAsync(this.Id("Main"));
+            Assert.Empty(this.pathing.Sets);
+            Assert.NotEmpty(this.hunt.PackItemsRevealed[Route]);
+
+            this.store.OnIndexSave = null;
+            this.Start();
+            await this.Tick();
+            this.AssertOff("r.y");
+            Assert.Equal("Main", this.service.Loaded.Name);
         }
 
         // ---- Lost files ----

@@ -822,6 +822,79 @@ namespace Wisp.Tests
             Assert.False(this.pathing.IsOn("a.b.d"));
         }
 
+        // B's record was empty rightly, but a hide turned its category off, and it came back on for A.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ARouteThatCameBackOnForAnother_ComesOnByItselfAfterARestart(bool revertFirst)
+        {
+            this.index.Add(B, "a.b.c");
+            this.pathing.Inactive.Clear();
+            var saved = this.FirstRun(
+                h =>
+                {
+                    this.tracker.TrackAchievement(B);
+                    h.Peek(A);
+                    Assert.Empty(h.HuntEnabledNamespaces[B]);
+                    this.pathing.Inactive.UnionWith(new[] { "a", "a.b", "a.b.c", "a.b.d", "a.x" });
+                    h.ReapplyAfterHide();
+                },
+                false);
+
+            using var restarted = this.Create();
+            restarted.Load(saved.Tracked, saved.Revealed, revertFirst);
+            restarted.SettleLastSession();
+            Assert.True(this.pathing.IsOn("a") && this.pathing.IsOn("a.b") && this.pathing.IsOn("a.b.c"));
+            Assert.Equal(revertFirst, !this.pathing.IsOn("a.b.d"));
+
+            // Nothing of Wisp's is left behind.
+            restarted.Hide(A);
+            this.tracker.RemoveAchievement(B);
+            Assert.False(this.pathing.IsOn("a.b.c") || this.pathing.IsOn("a.b.d") || this.pathing.IsOn("a"));
+        }
+
+        // Before the packs are indexed Wisp can't tell that B needs what goes off, so B is on again at the next start.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ARouteTurnedOffBeforeThePacksAreIndexed_ComesOnAfterARestart(bool byAHide)
+        {
+            this.index.Add(B, "a.b.c");
+            this.pathing.Inactive.Clear();
+            this.pathing.Inactive.UnionWith(new[] { "a.b.c", "a.b.d" });
+            var packsGone = new FakePackIndex();
+            var saved = this.FirstRun(
+                h =>
+                {
+                    h.Peek(A);
+                    this.tracker.TrackAchievement(B);
+                    Assert.Empty(h.HuntEnabledNamespaces[B]);
+                },
+                false);
+
+            using (var second = new HuntService(this.pathing, packsGone, this.tracker, this.map, () => this.mode, null, null))
+            {
+                second.Load(saved.Tracked, saved.Revealed);
+                if (byAHide)
+                {
+                    this.pathing.Inactive.UnionWith(new[] { "a", "a.b", "a.b.c", "a.b.d", "a.x" });
+                    second.ReapplyAfterHide();
+                }
+                else
+                {
+                    second.Hide(A);
+                }
+
+                Assert.False(this.pathing.IsOn("a.b.c"));
+                saved = (second.HuntEnabledNamespaces.ToDictionary(kv => kv.Key, kv => kv.Value), second.PackItemsRevealed.ToDictionary(kv => kv.Key, kv => kv.Value));
+            }
+
+            using var third = this.Create();
+            third.Load(saved.Tracked, saved.Revealed);
+            third.SettleLastSession();
+            Assert.True(this.pathing.IsOn("a.b.c"));
+        }
+
         [Theory]
         [InlineData(true)]
         [InlineData(false)]

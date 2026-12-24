@@ -54,6 +54,7 @@ namespace Wisp.UserInterface.Controls
         // Set while the controls are filled in, so that doesn't count as a pick.
         private bool filling;
         private bool renaming;
+        private string renamingId;
         private bool working;
         private double askTurnOffLeft;
         private double sinceRefresh;
@@ -174,6 +175,7 @@ namespace Wisp.UserInterface.Controls
         private void StartRenaming()
         {
             this.renaming = true;
+            this.renamingId = this.service.Loaded.Id;
             this.nameBox.Text = this.service.Loaded.Name;
             this.nameBox.Focused = true;
             this.Refresh();
@@ -188,9 +190,9 @@ namespace Wisp.UserInterface.Controls
 
         private void SaveName()
         {
-            var name = this.nameBox.Text;
+            var (id, name) = (this.renamingId, this.nameBox.Text);
             this.StopRenaming();
-            this.Run(() => this.service.RenameAsync(name));
+            this.Run(() => this.service.RenameAsync(id, name));
         }
 
         // Not when the character or profile changed since the question.
