@@ -1,6 +1,6 @@
 # Per character: design
 
-Status: agreed with the operator 2026-12-24, not built yet. Read against 0.20.2 and Pathing's source.
+Status: agreed with the operator 2026-12-24. The Target List part is built (0.21.0); profiles aren't yet. Read against 0.20.2 and Pathing's source.
 
 ## Why
 
@@ -22,7 +22,7 @@ by default:
 Settings         | Profiles
   Guide wisp     |
   Target List    | Target List
-  Inspector      |   [ ] Each character keeps its own Target List                    [Untrack all]
+  Inspector      |   [ ] Target List per character      [Untrack all]  12 tracked now
   General        |
   Hunt & Esc     | Pathing profile
 > Profiles       |   Loaded  [ Story run        v ]              [Copy] [Rename] [Delete]

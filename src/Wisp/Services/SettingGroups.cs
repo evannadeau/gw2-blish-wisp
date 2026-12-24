@@ -15,9 +15,10 @@ namespace Wisp.Services
         public const string InspectorGroup = WindowSettingKeys.InspectorGroup;
         public const string GeneralGroup = "General";
         public const string HuntEscGroup = "Hunt & Esc";
+        public const string ProfilesGroup = "Profiles"; // 0.21.0
 
         // Section order, top to bottom.
-        public static readonly string[] Order = { GuideGroup, TargetListGroup, InspectorGroup, GeneralGroup, HuntEscGroup };
+        public static readonly string[] Order = { GuideGroup, TargetListGroup, InspectorGroup, GeneralGroup, HuntEscGroup, ProfilesGroup };
 
         public static readonly string[] General =
         {
@@ -51,11 +52,18 @@ namespace Wisp.Services
             "EscClosesInspector",
         };
 
+        // 0.21.0 (docs/PER-CHARACTER-DESIGN.md)
+        public static readonly string[] Profiles =
+        {
+            "TargetListPerCharacter",
+        };
+
         private static IReadOnlyList<string> KeysOf(string group)
             => group == GuideGroup ? GuideSettingKeys.All
             : group == TargetListGroup ? WindowSettingKeys.TargetList
             : group == InspectorGroup ? WindowSettingKeys.Inspector
             : group == HuntEscGroup ? HuntEsc
+            : group == ProfilesGroup ? Profiles
             : General;
 
         // The section a key sits under; never null for a non-null key (unknown keys are General).

@@ -40,6 +40,12 @@ namespace Wisp.Models.Persistence
         // StoryService; defaults empty so older files load.
         public Dictionary<string, StoryCharacterState> StoryCharacters { get; set; } = new Dictionary<string, StoryCharacterState>();
 
+        // 0.21.0 (docs/PER-CHARACTER-DESIGN.md): with "Target List per character" on, whose list the fields above hold, and
+        // the other characters' lists by name. Null and empty otherwise.
+        public string LiveCharacter { get; set; }
+
+        public Dictionary<string, CharacterList> Characters { get; set; } = new Dictionary<string, CharacterList>();
+
         public int TrackWindowLocationX { get; set; } = -1;
 
         public int TrackWindowLocationY { get; set; } = -1;

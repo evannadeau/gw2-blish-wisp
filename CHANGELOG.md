@@ -2,6 +2,14 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.21.0: a Target List per character (2026-12-24)
+
+- **Added:** a **Profiles** page in the settings, with **Target List per character**. Turn it on and each character keeps its own
+  Target List, routes, and points and paths choices, and Wisp switches when you do. It's off by default. The character you're on
+  keeps the current list, and a character you haven't played since starts with a copy.
+- **Added:** **Untrack all**, on the same page, empties the Target List. It asks first.
+- **Fixed:** turning Wisp off, or closing Blish, while Wisp was still starting could empty your saved Target List.
+
 ## Wisp 0.20.2: the first prerelease, with a switch each for points and paths (2026-12-23)
 
 - **Added:** cards have two switches for a route: a pin for its **points** and a dotted trail for its **paths**. Start with the

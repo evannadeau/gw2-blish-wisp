@@ -34,6 +34,12 @@ namespace Wisp.Interfaces
         // items is Leave alone.
         IReadOnlyCollection<int> ShownRoutes { get; }
 
+        // 0.21.0: the achievements whose routes are shown by hand, those still waiting for Pathing included.
+        IReadOnlyCollection<int> RevealedIds { get; }
+
+        // 0.21.0: makes these the routes shown by hand. While Pathing is loading, they wait for SettleLastSession.
+        void ReplaceReveals(IReadOnlyCollection<int> achievementIds);
+
         // Raised (outside the service's lock, on whatever thread made the change) when a reveal starts or ends, or the
         // mode changes, so the module saves soon after and the cards' badges catch up.
         event Action RevealsChanged;

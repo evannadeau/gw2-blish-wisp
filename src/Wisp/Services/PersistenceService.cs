@@ -23,8 +23,10 @@ namespace Wisp.Services
         private readonly IDismissedPinService dismissedPinService;
         private readonly IStoryService storyService;
         private readonly IRoutePartsService routePartsService;
+        private readonly CharacterSwitchService characterSwitchService;
         private Storage storage;
         private DateTime? lastKnownFileWriteTimeUtc;
+        private volatile bool restored;
 
         public PersistenceService(
             DirectoriesManager directoriesManager,
@@ -35,7 +37,8 @@ namespace Wisp.Services
             IHereExclusionService hereExclusionService,
             IDismissedPinService dismissedPinService,
             IStoryService storyService,
-            IRoutePartsService routePartsService)
+            IRoutePartsService routePartsService,
+            CharacterSwitchService characterSwitchService)
         {
             this.directoriesManager = directoriesManager;
             this.achievementTrackerService = achievementTrackerService;
@@ -46,11 +49,16 @@ namespace Wisp.Services
             this.dismissedPinService = dismissedPinService;
             this.storyService = storyService;
             this.routePartsService = routePartsService;
+            this.characterSwitchService = characterSwitchService;
         }
 
         public void Dispose()
         {
         }
+
+        // 0.21.0: every service has its saved state back. Until then a save (Wisp turned off or Blish closed while it was
+        // still starting) would write empty lists over the player's.
+        public void MarkRestored() => this.restored = true;
 
         private string GetSaveFilePath()
         {
@@ -60,6 +68,12 @@ namespace Wisp.Services
 
         public void Save(int achievementTrackWindowLocationX, int achievementTrackWindowLocationY, bool showTrackWindow, int trackWindowCompactWidth, int trackWindowCompactHeight, int overviewWindowWidth = -1, int overviewWindowHeight = -1, PlacementFractions? placement = null)
         {
+            if (!this.restored)
+            {
+                this.logger.Info($"Not saving {SAVE_FILE_NAME}: Wisp hadn't finished starting.");
+                return;
+            }
+
             var file = this.GetSaveFilePath();
 
             if (System.IO.File.Exists(file) && this.lastKnownFileWriteTimeUtc.HasValue &&
@@ -80,11 +94,6 @@ namespace Wisp.Services
             {
                 var storage = new Storage();
 
-                // Snapshot before enumerating -- Save() can run on the autosave background thread while
-                // the main thread is concurrently mutating these same collections (tracking/untracking
-                // achievements).
-                var trackedAchievements = this.achievementTrackerService.ActiveAchievements.ToList();
-
                 // Phase 56 (review item 23): a deep copy under the same lock the two AchievementService
                 // mutators take -- this runs on the autosave/debounce thread while a tick or the poll
                 // can be editing the live dictionary, and a collision threw the whole save away.
@@ -94,12 +103,22 @@ namespace Wisp.Services
                         .ToDictionary(kv => kv.Key, kv => new List<int>(kv.Value));
                 }
 
-                storage.TrackedAchievements.AddRange(trackedAchievements);
+                // 0.21.0: under the switch's lock, so the lists and the names they're under belong together.
+                lock (this.characterSwitchService.SyncRoot)
+                {
+                    // Snapshot before enumerating -- Save() can run on the autosave background thread while
+                    // the main thread is concurrently mutating these same collections (tracking/untracking
+                    // achievements).
+                    storage.TrackedAchievements.AddRange(this.achievementTrackerService.ActiveAchievements.ToList());
 
-                storage.HuntEnabledNamespaces = this.huntService.HuntEnabledNamespaces.ToDictionary(kv => kv.Key, kv => new List<string>(kv.Value));
-                storage.PackItemsRevealed = this.huntService.PackItemsRevealed.ToDictionary(kv => kv.Key, kv => new List<string>(kv.Value));
+                    storage.HuntEnabledNamespaces = this.huntService.HuntEnabledNamespaces.ToDictionary(kv => kv.Key, kv => new List<string>(kv.Value));
+                    storage.PackItemsRevealed = this.huntService.PackItemsRevealed.ToDictionary(kv => kv.Key, kv => new List<string>(kv.Value));
 
-                storage.RouteParts = this.routePartsService.Choices.ToDictionary(kv => kv.Key, kv => kv.Value);
+                    storage.RouteParts = this.routePartsService.Choices.ToDictionary(kv => kv.Key, kv => kv.Value);
+
+                    storage.LiveCharacter = this.characterSwitchService.LiveCharacter;
+                    storage.Characters = this.characterSwitchService.Snapshot();
+                }
 
                 // Phase 31: contributed from the service, not carried over from the previous Storage --
                 // this method rebuilds Storage from scratch every time.
@@ -233,6 +252,13 @@ namespace Wisp.Services
             try
             {
                 this.storage = this.ReadStorageFromDisk();
+
+                // 0.21.0: the file was written for another character, so its list isn't this one's.
+                if (this.storage.LiveCharacter != this.characterSwitchService.LiveCharacter)
+                {
+                    this.logger.Info($"Reloaded {SAVE_FILE_NAME}: it holds another character's list, so nothing was merged.");
+                    return;
+                }
 
                 // Merge, don't replace: add anything newly tracked in the file, but never untrack
                 // something the live session already has tracked just because the file doesn't

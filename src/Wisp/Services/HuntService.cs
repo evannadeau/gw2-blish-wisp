@@ -46,6 +46,11 @@ namespace Wisp.Services
         // 0.19.10: a revert waits because Pathing is loading; SettleLastSession retries it.
         private bool revertDeferred;
 
+        // 0.21.0: a character switch lands while Pathing loads the new map, when a change can be lost. Tracked routes and reveals
+        // that couldn't be shown then; SettleLastSession shows them.
+        private readonly HashSet<int> trackedOwed = new HashSet<int>();
+        private readonly HashSet<int> revealsOwed = new HashSet<int>();
+
         // Which routes a revert leaves alone when they need the same category.
         private enum Keep
         {
@@ -208,6 +213,79 @@ namespace Wisp.Services
                     this.RetryPendingReverts();
                     this.revealsDirty = true;
                 }
+
+                this.ShowOwed();
+            });
+        }
+
+        // Caller holds stateLock.
+        private void ShowOwed()
+        {
+            if (this.trackedOwed.Count == 0 && this.revealsOwed.Count == 0)
+            {
+                return;
+            }
+
+            if (this.mode() == PackItemsMode.LeaveAlone)
+            {
+                this.trackedOwed.Clear();
+                this.revealsOwed.Clear();
+                return;
+            }
+
+            if (this.MustWaitToRevert() || !this.CanPeek || !this.markerPackIndexService.Ready)
+            {
+                return;
+            }
+
+            var tracked = this.trackedOwed.ToList();
+            var reveals = this.revealsOwed.ToList();
+            this.trackedOwed.Clear();
+            this.revealsOwed.Clear();
+
+            foreach (var id in tracked)
+            {
+                if (this.IsTrackedRoute(id))
+                {
+                    this.ApplyForAchievement(id);
+
+                    // The old character's route may have handed it a shared category just now; then it has a record, and
+                    // the rest of its route is still off.
+                    this.EnableTrackedRoute(id);
+                    this.revealsDirty = true;
+                }
+            }
+
+            foreach (var id in reveals)
+            {
+                this.PeekLocked(id);
+            }
+        }
+
+        public IReadOnlyCollection<int> RevealedIds
+        {
+            get
+            {
+                lock (this.stateLock)
+                {
+                    return new HashSet<int>(this.ShownIds(withTracked: false).Concat(this.revealsOwed));
+                }
+            }
+        }
+
+        public void ReplaceReveals(IReadOnlyCollection<int> achievementIds)
+        {
+            this.Locked(() =>
+            {
+                this.revealsOwed.Clear();
+
+                foreach (var id in this.ShownIds(withTracked: false).Except(achievementIds).ToList())
+                {
+                    this.RevertReveal(id);
+                }
+
+                this.revealsOwed.UnionWith(achievementIds.Where(id => !this.IsRevealedLocked(id)));
+                this.ShowOwed();
             });
         }
 
@@ -346,57 +424,65 @@ namespace Wisp.Services
                 return;
             }
 
-            this.Locked(() =>
+            this.Locked(() => this.PeekLocked(achievementId));
+        }
+
+        // Caller holds stateLock and has checked CanPeek.
+        private void PeekLocked(int achievementId)
+        {
+            this.EnsureInitialApply();
+
+            if (this.IsTrackedRoute(achievementId))
             {
-                this.EnsureInitialApply();
+                this.EnableTrackedRoute(achievementId);
+                return;
+            }
 
-                if (this.IsTrackedRoute(achievementId))
-                {
-                    this.EnableTrackedRoute(achievementId);
-                    return;
-                }
+            if (this.IsRevealedLocked(achievementId))
+            {
+                return;
+            }
 
-                if (this.IsRevealedLocked(achievementId))
-                {
-                    return;
-                }
+            if (!this.markerPackIndexService.TryGet(achievementId, out _))
+            {
+                return;
+            }
 
-                if (!this.markerPackIndexService.TryGet(achievementId, out _))
-                {
-                    return;
-                }
+            // A record still held for this id (a tracked revert or a hide that failed) has namespaces that are on
+            // now; they'd read as active and go unrecorded, so they move into the reveal rather than get lost.
+            var record = new List<string>();
 
-                // A record still held for this id (a tracked revert or a hide that failed) has namespaces that are on
-                // now; they'd read as active and go unrecorded, so they move into the reveal rather than get lost.
-                var record = new List<string>();
+            if (this.peekNamespacesByAchievementId.TryGetValue(achievementId, out var pending))
+            {
+                record.AddRange(pending);
+            }
 
-                if (this.peekNamespacesByAchievementId.TryGetValue(achievementId, out var pending))
-                {
-                    record.AddRange(pending);
-                }
+            if (this.enabledNamespacesByAchievementId.TryGetValue(achievementId, out var leftover))
+            {
+                record.AddRange(leftover);
+                _ = this.enabledNamespacesByAchievementId.Remove(achievementId);
+            }
 
-                if (this.enabledNamespacesByAchievementId.TryGetValue(achievementId, out var leftover))
-                {
-                    record.AddRange(leftover);
-                    _ = this.enabledNamespacesByAchievementId.Remove(achievementId);
-                }
-
-                record.AddRange(this.EnableRoute(achievementId));
-                this.peekNamespacesByAchievementId[achievementId] = record.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-                _ = this.pendingHides.Remove(achievementId);
-                this.revealsDirty = true;
-            });
+            record.AddRange(this.EnableRoute(achievementId));
+            this.peekNamespacesByAchievementId[achievementId] = record.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            _ = this.pendingHides.Remove(achievementId);
+            this.revealsDirty = true;
         }
 
         public void Hide(int achievementId)
         {
-            this.Locked(() => this.RevertReveal(achievementId));
+            this.Locked(() =>
+            {
+                _ = this.revealsOwed.Remove(achievementId);
+                this.RevertReveal(achievementId);
+            });
         }
 
         public void RevertForCompletion(int achievementId)
         {
             this.Locked(() =>
             {
+                _ = this.revealsOwed.Remove(achievementId);
                 this.RevertForAchievement(achievementId, this.enabledNamespacesByAchievementId);
                 this.RevertReveal(achievementId);
             });
@@ -555,6 +641,12 @@ namespace Wisp.Services
         {
             this.Locked(() =>
             {
+                if (this.achievementTrackerService.IsReplacing && (this.MustWaitToRevert() || !this.pathingBridge.IsAvailable))
+                {
+                    _ = this.trackedOwed.Add(achievementId);
+                    return;
+                }
+
                 this.EnsureInitialApply();
 
                 if (this.mode() == PackItemsMode.Tracked)
@@ -569,6 +661,7 @@ namespace Wisp.Services
             // 0.19.10: a route the player showed goes too (operator, 2026-12-23); before that it stayed until hidden.
             this.Locked(() =>
             {
+                _ = this.revealsOwed.Remove(achievementId);
                 this.RevertForAchievement(achievementId, this.enabledNamespacesByAchievementId);
                 this.RevertReveal(achievementId);
             });

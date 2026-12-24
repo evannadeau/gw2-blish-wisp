@@ -460,7 +460,7 @@ since Blish hit-tests children outside the clipped content area and they would o
 shows their tooltips itself.
 
 **Settings menu (0.12.16).** The Settings tab is laid out like Blish's own Settings window: a "Settings" panel on the left with
-a Blish `Menu` of the five groups (Guide wisp, Target List, Inspector, General, Hunt & Esc; icons from the module's own
+a Blish `Menu` of the six groups (Guide wisp, Target List, Inspector, General, Hunt & Esc and, since 0.21.0, Profiles; icons from the module's own
 textures and the cog/map assets), and a scrolling page on the right with only the selected group's settings
 (`SettingGroups.KeysIn`; every key is on exactly one page). The menu is a quarter of the tab, 120 to 220 px
 (`SettingGroups.MenuWidth`). The group picked last is remembered for the session.

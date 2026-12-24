@@ -61,6 +61,37 @@ namespace Wisp.Services
             this.AchievementUntracked?.Invoke(achievement);
         }
 
+        public bool IsReplacing { get; private set; }
+
+        public void Replace(IReadOnlyCollection<int> achievements)
+        {
+            this.IsReplacing = true;
+
+            try
+            {
+                foreach (var gone in this.activeAchievements.Except(achievements).ToList())
+                {
+                    this.RemoveAchievement(gone);
+                }
+
+                // The limit isn't checked: the list was within it when it was saved.
+                foreach (var added in achievements.Except(this.activeAchievements).ToList())
+                {
+                    this.activeAchievements.Add(added);
+                    this.AchievementTracked?.Invoke(added);
+                }
+
+                // In the order it was saved in.
+                var ordered = achievements.Where(this.activeAchievements.Contains).Distinct().ToList();
+                this.activeAchievements.Clear();
+                this.activeAchievements.AddRange(ordered);
+            }
+            finally
+            {
+                this.IsReplacing = false;
+            }
+        }
+
         public void Load(IPersistenceService persistenceService)
         {
             try

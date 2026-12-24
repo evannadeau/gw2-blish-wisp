@@ -12,14 +12,14 @@ namespace Wisp.Tests
         [Fact]
         public void KnownListsDoNotOverlap()
         {
-            var all = GuideSettingKeys.All.Concat(WindowSettingKeys.All).Concat(SettingGroups.General).Concat(SettingGroups.HuntEsc).ToList();
+            var all = GuideSettingKeys.All.Concat(WindowSettingKeys.All).Concat(SettingGroups.General).Concat(SettingGroups.HuntEsc).Concat(SettingGroups.Profiles).ToList();
             Assert.Equal(all.Count, all.Distinct().Count());
         }
 
         [Fact]
         public void EveryKeyIsInExactlyOneGroup()
         {
-            foreach (var key in GuideSettingKeys.All.Concat(WindowSettingKeys.All).Concat(SettingGroups.General).Concat(SettingGroups.HuntEsc))
+            foreach (var key in GuideSettingKeys.All.Concat(WindowSettingKeys.All).Concat(SettingGroups.General).Concat(SettingGroups.HuntEsc).Concat(SettingGroups.Profiles))
             {
                 Assert.Contains(SettingGroups.GroupOf(key), SettingGroups.Order);
             }
@@ -30,6 +30,7 @@ namespace Wisp.Tests
             Assert.Equal("Target List", SettingGroups.GroupOf("ToggleTrackWindow"));
             Assert.Equal("Inspector", SettingGroups.GroupOf("InspectorHideInCombat"));
             Assert.Equal("Hunt & Esc", SettingGroups.GroupOf("EscClosesInspector"));
+            Assert.Equal("Profiles", SettingGroups.GroupOf("TargetListPerCharacter"));
             Assert.Equal("General", SettingGroups.GroupOf("ShowCornerIcon"));
             Assert.Equal("General", SettingGroups.GroupOf("SomethingNew"));
             Assert.Null(SettingGroups.GroupOf(null));
@@ -72,7 +73,7 @@ namespace Wisp.Tests
         [Fact]
         public void EveryKeyIsOnExactlyOnePage()
         {
-            var keys = GuideSettingKeys.All.Concat(WindowSettingKeys.All).Concat(SettingGroups.General).Concat(SettingGroups.HuntEsc).Concat(new[] { "SomethingNew" }).ToList();
+            var keys = GuideSettingKeys.All.Concat(WindowSettingKeys.All).Concat(SettingGroups.General).Concat(SettingGroups.HuntEsc).Concat(SettingGroups.Profiles).Concat(new[] { "SomethingNew" }).ToList();
             var pages = SettingGroups.PresentGroups(keys).SelectMany(g => SettingGroups.KeysIn(keys, g)).ToList();
             Assert.Equal(keys.Count, pages.Count);
             Assert.Equal(keys.OrderBy(k => k), pages.OrderBy(k => k));
@@ -83,7 +84,7 @@ namespace Wisp.Tests
         [Fact]
         public void MenuListsOnlyGroupsThatHaveSettingsInOrder()
         {
-            Assert.Equal(SettingGroups.Order, SettingGroups.PresentGroups(GuideSettingKeys.All.Concat(WindowSettingKeys.All).Concat(SettingGroups.General).Concat(SettingGroups.HuntEsc)));
+            Assert.Equal(SettingGroups.Order, SettingGroups.PresentGroups(GuideSettingKeys.All.Concat(WindowSettingKeys.All).Concat(SettingGroups.General).Concat(SettingGroups.HuntEsc).Concat(SettingGroups.Profiles)));
             Assert.Equal(new[] { SettingGroups.GuideGroup, SettingGroups.HuntEscGroup }, SettingGroups.PresentGroups(new[] { "PackItems", "GuideToNearest" }));
             Assert.Equal(new[] { SettingGroups.GuideGroup }, SettingGroups.PresentGroups(new[] { "HuntMode", "GuideToNearest" }));
         }
@@ -140,7 +141,7 @@ namespace Wisp.Tests
                 Assert.Equal("true", defaults[on]);
             }
 
-            foreach (var off in new[] { "EscClosesTargetList", "HereInTargetList", "ShowArrowOnListItems", "ShowDistance", "HuntRevertOnUnload" })
+            foreach (var off in new[] { "EscClosesTargetList", "HereInTargetList", "ShowArrowOnListItems", "ShowDistance", "HuntRevertOnUnload", "TargetListPerCharacter" })
             {
                 Assert.Equal("false", defaults[off]);
             }
@@ -150,7 +151,7 @@ namespace Wisp.Tests
             Assert.Equal(50, Wisp.Guide.ScreenWispMath.DefaultBoxPct);
             Assert.Equal(200, Wisp.Guide.ScreenWispMath.DefaultSpritePct);
 
-            var explicitKeys = GuideSettingKeys.All.Concat(WindowSettingKeys.All).Concat(SettingGroups.General).Concat(SettingGroups.HuntEsc);
+            var explicitKeys = GuideSettingKeys.All.Concat(WindowSettingKeys.All).Concat(SettingGroups.General).Concat(SettingGroups.HuntEsc).Concat(SettingGroups.Profiles);
             Assert.All(explicitKeys, k => Assert.Contains(k, keys));
         }
 
