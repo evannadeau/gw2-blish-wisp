@@ -2,6 +2,11 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.23.0: a note after an update (2026-12-24)
+
+- **Added:** after an update with something new to find, the Wisp window shows a short **What's new** note above the tab, with a
+  button to the page it's about. **Got it** or the button puts it away. New installs don't get one.
+
 ## Wisp 0.22.0: Pathing profiles (2026-12-24)
 
 - **Added:** **Pathing profile** on the **Profiles** settings page: named sets of what's on in Pathing. Pick one to load it, and

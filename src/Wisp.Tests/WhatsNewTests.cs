@@ -1,0 +1,47 @@
+using System;
+using System.Linq;
+using Wisp.Services;
+using Xunit;
+
+namespace Wisp.Tests
+{
+    public class WhatsNewTests
+    {
+        private static readonly WhatsNew.Note[] Some =
+        {
+            new WhatsNew.Note("0.30.0", null, "d", "e"),
+            new WhatsNew.Note("0.22.0", "Profiles", "a", "b"),
+            new WhatsNew.Note("0.9.0", null, "c"),
+        };
+
+        [Theory]
+        [InlineData(null, 3)] // from a version without notes
+        [InlineData("", 3)]
+        [InlineData("0.9.0", 2)] // compared as versions, not as text
+        [InlineData("0.22.0", 1)]
+        [InlineData("0.30.0", 0)]
+        [InlineData("1.0.0", 0)] // went back a version
+        public void ShowsWhatCameAfterTheLastOneSeen(string seen, int expected)
+            => Assert.Equal(expected, WhatsNew.Unseen(Some, seen).Count);
+
+        [Fact]
+        public void TheNewestLinesWinWhenTheyDontAllFit()
+            => Assert.Equal(new[] { "d", "e", "a" }, WhatsNew.Lines(Some));
+
+        [Fact]
+        public void DismissingShowsNothingMore() => Assert.Empty(WhatsNew.Unseen(WhatsNew.Latest));
+
+        [Fact]
+        public void TheNotesAreNewestFirst_Fit_AndPointToARealPage()
+        {
+            var versions = WhatsNew.Notes.Select(n => Version.Parse(n.Version)).ToList();
+            Assert.Equal(versions.OrderByDescending(v => v), versions);
+            Assert.All(WhatsNew.Notes, n =>
+            {
+                Assert.InRange(n.Lines.Count, 1, WhatsNew.MaxLines);
+                Assert.All(n.Lines, l => Assert.InRange(l.Length, 1, WhatsNew.MaxLineLength));
+                Assert.True(n.SettingsGroup is null || SettingGroups.Order.Contains(n.SettingsGroup));
+            });
+        }
+    }
+}

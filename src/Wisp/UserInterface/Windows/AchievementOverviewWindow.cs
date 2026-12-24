@@ -1,6 +1,7 @@
 ﻿using Blish_HUD;
 using Blish_HUD.Content;
 using Blish_HUD.Controls;
+using Blish_HUD.Graphics.UI;
 using Blish_HUD.Modules.Managers;
 using Wisp.Interfaces;
 using Wisp.Services;
@@ -44,7 +45,7 @@ namespace Wisp.UserInterface.Windows
         private readonly Texture2D targetListIcon;
         private readonly AsyncTexture2D transparentBackground = new AsyncTexture2D(ContentService.Textures.TransparentPixel);
 
-        // Called when the placement has settled after a move or resize; the module saves.
+        // Called when the placement has settled after a move or resize, or the "What's new" note is dismissed; the module saves.
         public Action PlacementSettled { get; set; }
 
         // 0.12.4: after the module has set the default Location. Saved fractions win; otherwise the (pixel) size
@@ -207,26 +208,26 @@ namespace Wisp.UserInterface.Windows
             // Padded copy of the Wisp icon so it sits inside the sidebar like the Here and Settings icons.
             var achievementsTab = new Tab(
                 contentsManager.GetTexture("achievement_tab_icon.png"),
-                () => new AchievementTrackerView(achievementItemOverviewFactory, achievementService, textureService),
+                this.WithNote(() => new AchievementTrackerView(achievementItemOverviewFactory, achievementService, textureService)),
                 MainWindowTabs.Tooltip(MainWindowTabs.AllAchievements));
 
             // Asset 157123: the icon Pathing uses for its own Map Settings tab.
             var hereTab = new Tab(
                 AsyncTexture2D.FromAssetId(157123),
-                () => new HereView(hereService, currentMapService, achievementCardFactory, hereExclusionService, achievementTrackerService, hereCap, objectiveHintService),
+                this.WithNote(() => new HereView(hereService, currentMapService, achievementCardFactory, hereExclusionService, achievementTrackerService, hereCap, objectiveHintService)),
                 MainWindowTabs.Tooltip(MainWindowTabs.Here));
 
             // 0.8.9: the old "Anywhere" block of Here, as a tab of its own.
             var closestTab = new Tab(
                 contentsManager.GetTexture("closest_tab_icon.png"),
-                () => new HereView(hereService, currentMapService, achievementCardFactory, hereExclusionService, achievementTrackerService, hereCap, objectiveHintService, closestToDone: true),
+                this.WithNote(() => new HereView(hereService, currentMapService, achievementCardFactory, hereExclusionService, achievementTrackerService, hereCap, objectiveHintService, closestToDone: true)),
                 MainWindowTabs.Tooltip(MainWindowTabs.ClosestToDone));
 
             // 0.2.0: the current character's story progress (read-only groundwork for story-aware
             // suggestions). An open-book glyph.
             var storyTab = new Tab(
                 contentsManager.GetTexture("story_tab_icon.png"),
-                () => new StoryView(storyService, achievementService, inspectorWindowManager, achievementTrackerService, textureService, bitAlignmentService, objectiveHintService, storySort),
+                this.WithNote(() => new StoryView(storyService, achievementService, inspectorWindowManager, achievementTrackerService, textureService, bitAlignmentService, objectiveHintService, storySort)),
                 MainWindowTabs.Tooltip(MainWindowTabs.Story));
 
             // 0.12.15: ONE Settings tab. 0.12.16: laid out like Blish's own Settings window, a left menu of the groups
@@ -244,12 +245,12 @@ namespace Wisp.UserInterface.Windows
 
             var settingsTab = new Tab(
                 AsyncTexture2D.FromAssetId(155052),
-                () => new SettingEntriesView(
+                this.WithNote(() => new SettingEntriesView(
                     moduleSettings.OrderBy(e => SettingGroups.SortKey(e.EntryKey)),
                     g => g != null && groupIcons.TryGetValue(g, out var icon) ? icon : null,
                     (key, width) => key == "GuideStyle" && liveWispStatus != null ? new StatusDotsRow(textureService.GetRefTexture("status_dot.png"), liveWispStatus, width)
                         : key == "TargetListPerCharacter" ? ProfilesRows(achievementTrackerService, pathingHideService, pathingProfileService, width)
-                        : (Control)null),
+                        : (Control)null)),
                 MainWindowTabs.Tooltip(MainWindowTabs.Settings));
 
             this.Tabs.Add(storyTab);
@@ -330,6 +331,45 @@ namespace Wisp.UserInterface.Windows
             finally
             {
                 this.WindowBackground = panel;
+            }
+        }
+
+        // 0.23.0 (docs/WHATS-NEW-DESIGN.md): after an update the tabs open with a note above them, until it's dismissed.
+        private Func<IView> WithNote(Func<IView> view) => () =>
+        {
+            var unseen = WhatsNew.Unseen(this.persistenceService.Get().NotesSeen);
+
+            if (unseen.Count == 0)
+            {
+                return view();
+            }
+
+            var group = unseen.Select(n => n.SettingsGroup).FirstOrDefault(g => g != null);
+
+            return new WhatsNewView(
+                view(),
+                WhatsNew.Lines(unseen),
+                group,
+                () =>
+                {
+                    SettingEntriesView.OpenAt(group);
+                    this.DismissNote(this.settingsTab);
+                },
+                () => this.DismissNote(this.SelectedTab));
+        };
+
+        private void DismissNote(Tab next)
+        {
+            this.persistenceService.Get().NotesSeen = WhatsNew.Latest;
+            this.PlacementSettled?.Invoke();
+
+            if (this.SelectedTab != next)
+            {
+                this.SelectedTab = next;
+            }
+            else
+            {
+                this.ShowView(next.View());
             }
         }
 

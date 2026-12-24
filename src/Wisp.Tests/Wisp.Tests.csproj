@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\Wisp\Services\DirectionMath.cs" Link="DirectionMath.cs" />
+    <Compile Include="..\Wisp\Services\WhatsNew.cs" Link="WhatsNew.cs" />
     <Compile Include="..\Wisp\Guide\GuideMath.cs" Link="GuideMath.cs" />
     <Compile Include="..\Wisp\Guide\BillboardProjection.cs" Link="BillboardProjection.cs" />
     <Compile Include="..\Wisp\Guide\LiveFrame.cs" Link="LiveFrame.cs" />

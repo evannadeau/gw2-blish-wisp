@@ -83,10 +83,11 @@ namespace Wisp.Services
                 var inMemory = this.storage;
                 this.Reload();
 
-                // Window placements not yet written must survive the reload.
+                // Window placements and a dismissed note not yet written must survive the reload.
                 if (inMemory != null && this.storage != null)
                 {
                     CopyWindowPlacements(inMemory, this.storage);
+                    this.storage.NotesSeen = inMemory.NotesSeen;
                 }
             }
 
@@ -149,6 +150,8 @@ namespace Wisp.Services
                 storage.TrackWindowLocationYFraction = fractions.Y;
                 storage.TrackWindowWidthFraction = fractions.W;
                 storage.TrackWindowHeightFraction = fractions.H;
+
+                storage.NotesSeen = previous.NotesSeen;
 
                 // 0.12.4: the Inspector's and the Wisp window's placements are kept by SetWindowPlacement; carry them over.
                 storage.InspectorXFraction = previous.InspectorXFraction;
@@ -294,7 +297,8 @@ namespace Wisp.Services
 
             if (!System.IO.File.Exists(file))
             {
-                return new Storage();
+                // A new install: nothing is news.
+                return new Storage { NotesSeen = WhatsNew.Latest };
             }
 
             try
