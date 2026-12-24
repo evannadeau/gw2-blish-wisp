@@ -20,5 +20,12 @@ namespace Wisp.Interfaces
         bool IsBeingTracked(int achievement);
         
         bool TrackAchievement(int achievement);
+
+        // 0.21.0: makes this the whole list, raising AchievementUntracked and AchievementTracked for what differs, right
+        // away. Main thread only.
+        void Replace(IReadOnlyCollection<int> achievements);
+
+        // True while Replace raises its events: the player didn't track anything themselves.
+        bool IsReplacing { get; }
     }
 }

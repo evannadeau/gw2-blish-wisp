@@ -238,6 +238,7 @@ namespace Wisp.UserInterface.Windows
                 [SettingGroups.InspectorGroup] = contentsManager.GetTexture("achievement_tab_icon.png"),
                 [SettingGroups.GeneralGroup] = AsyncTexture2D.FromAssetId(155052),
                 [SettingGroups.HuntEscGroup] = AsyncTexture2D.FromAssetId(157123),
+                [SettingGroups.ProfilesGroup] = contentsManager.GetTexture("story_tab_icon.png"),
             };
 
             var settingsTab = new Tab(
@@ -245,7 +246,9 @@ namespace Wisp.UserInterface.Windows
                 () => new SettingEntriesView(
                     moduleSettings.OrderBy(e => SettingGroups.SortKey(e.EntryKey)),
                     g => g != null && groupIcons.TryGetValue(g, out var icon) ? icon : null,
-                    (key, width) => key == "GuideStyle" && liveWispStatus != null ? new StatusDotsRow(textureService.GetRefTexture("status_dot.png"), liveWispStatus, width) : null,
+                    (key, width) => key == "GuideStyle" && liveWispStatus != null ? new StatusDotsRow(textureService.GetRefTexture("status_dot.png"), liveWispStatus, width)
+                        : key == "TargetListPerCharacter" ? new UntrackAllRow(achievementTrackerService, width)
+                        : (Control)null,
                     (key, width) => key == "PackItems" && pathingHideService != null ? new PathingHideRow(pathingHideService, width) : null),
                 MainWindowTabs.Tooltip(MainWindowTabs.Settings));
 

@@ -70,6 +70,20 @@ namespace Wisp.Services
             }
         }
 
+        public void Replace(IReadOnlyDictionary<int, RouteParts> choices)
+        {
+            lock (this.choicesLock)
+            {
+                this.choices.Clear();
+                this.Load(choices);
+            }
+
+            this.Changed?.Invoke();
+
+            // Now, not at the next look: a part that's off mustn't show first.
+            this.Update();
+        }
+
         public RouteParts Kinds(int achievementId, int? mapId = null)
         {
             var categories = this.CategoriesOf(achievementId);

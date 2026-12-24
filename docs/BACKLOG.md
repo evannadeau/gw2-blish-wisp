@@ -324,6 +324,9 @@ build and CHANGELOG shipped with 2.0.0. The four NuGet warnings are tracked priv
 
 ## Known quirks / bugs
 
+- **Hand ticks are shared between two GW2 accounts on one PC (2026-12-24, from the code).** `ManualCompletedAchievements`
+  has no account in its key, so a step ticked by hand on one account shows as done on the other. Progress from the API is
+  right. The Target List is covered by Target List per character (0.21.0), since character names are unique.
 *Filed bugs live in this repo's GitHub issues. Two carried over from before Wisp and not refiled yet: the
 Target List position resetting on restart, and partially-tagged-pack suppression. Below are quirks and
 known issues that aren't filed.*

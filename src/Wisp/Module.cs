@@ -47,6 +47,7 @@ namespace Wisp
         private double settleRoutesSeconds;
         private SettingEntry<Wisp.Models.RouteParts> routeParts;
         private double routePartsSeconds;
+        private SettingEntry<bool> targetListPerCharacter;
         private SettingEntry<PackItemsMode> packItems;
         private SettingEntry<bool> escClosesOverview;
         private SettingEntry<bool> escClosesTargetList;
@@ -165,6 +166,8 @@ namespace Wisp
             this.autoUntrackCompleted = settings.DefineSetting("AutoUntrackCompleted", true, () => "Untrack when completed", () => "Automatically untrack an achievement once it's Done, with a short \"Done: \" notification.");
 
             this.huntRevertOnUnload = settings.DefineSetting("HuntRevertOnUnload", false, () => "Turn off Wisp's routes on disable", () => "When you disable Wisp or restart Blish, turn off every route Wisp turned on, tracked or shown with a click. Leave it off to find your routes still on when you come back.");
+
+            this.targetListPerCharacter = settings.DefineSetting("TargetListPerCharacter", false, () => "Target List per character", () => "Each character keeps its own Target List and routes, and Wisp switches when you do. The character you're on keeps the current list; a character you haven't played since starts with a copy.\nTurn off to use the current list for every character. The other lists are kept for when you turn it back on.");
 
             this.toggleTrackWindowKeyBind = settings.DefineSetting("ToggleTrackWindow", new KeyBinding(), () => "Toggle Target List", () => "Shows or hides the Target List.");
             this.toggleTrackWindowKeyBind.Value.BlockSequenceFromGw2 = true;
@@ -285,6 +288,7 @@ namespace Wisp
                 this.dependencyInjectionContainer.InspectorHeightMode = this.inspectorHeightMode;
                 this.dependencyInjectionContainer.InspectorHideInCombat = this.inspectorHideInCombat;
                 this.dependencyInjectionContainer.RouteParts = this.routeParts;
+                this.dependencyInjectionContainer.TargetListPerCharacter = this.targetListPerCharacter;
                 this.dependencyInjectionContainer.RevertRoutesFromLastSession = this.huntRevertOnUnload.Value;
                 await this.dependencyInjectionContainer.InitializeAsync(this.limitAchievements, this.packItems, this.hereGuidanceFilter, this.hereCap, token);
 
@@ -311,6 +315,7 @@ namespace Wisp
                 this.dependencyInjectionContainer.HereExclusionService.Changed += () => this.DebounceSave(0);
                 this.dependencyInjectionContainer.HuntService.RevealsChanged += () => this.DebounceSave(0);
                 this.dependencyInjectionContainer.RoutePartsService.Changed += () => this.DebounceSave(0);
+                this.dependencyInjectionContainer.CharacterSwitchService.Changed += this.CharacterSwitchService_Changed;
                 this.packItems.SettingChanged += this.PackItems_SettingChanged;
                 this.routeParts.SettingChanged += this.RouteParts_SettingChanged;
                 this.dependencyInjectionContainer.AchievementTrackerService.AchievementTracked += this.PrefetchBitAlignment;
@@ -603,8 +608,9 @@ namespace Wisp
 
         private void AchievementTrackerService_AchievementTracked(int achievement)
         {
-            // Can fire before OnModuleLoaded has built the guide service; the window needs it.
-            if (this.guideService is null)
+            // Can fire before OnModuleLoaded has built the guide service; the window needs it. 0.21.0: a character switch
+            // doesn't open a Target List the player closed.
+            if (this.guideService is null || this.dependencyInjectionContainer.AchievementTrackerService.IsReplacing)
             {
                 return;
             }
@@ -667,6 +673,12 @@ namespace Wisp
         // window control is ever built, since the Track window panel's embedded control needs it too.
         private void PrefetchBitAlignment(int achievementId)
         {
+            // 0.21.0: a character switch asks for the whole list at once (CharacterSwitchService_Changed).
+            if (this.dependencyInjectionContainer.AchievementTrackerService.IsReplacing)
+            {
+                return;
+            }
+
             // A counter has no parts list to align, but its target count lives in the same API record.
             this.dependencyInjectionContainer.AchievementService.RequestTargetCounts(new[] { achievementId });
 
@@ -676,6 +688,14 @@ namespace Wisp
             {
                 _ = this.dependencyInjectionContainer.BitAlignmentService.PrefetchAsync(achievementId, achievement, this.cts?.Token ?? default);
             }
+        }
+
+        private void CharacterSwitchService_Changed()
+        {
+            this.DebounceSave(0);
+            this.dependencyInjectionContainer.AchievementService.RequestTargetCounts(this.dependencyInjectionContainer.AchievementTrackerService.ActiveAchievements.ToList());
+            var token = this.cts?.Token ?? default;
+            _ = Task.Run(() => this.PrefetchTrackedBitAlignment(token), token);
         }
 
         // SessionSummaryService fires this on a background thread (both the baseline sweep and the live
@@ -840,6 +860,8 @@ namespace Wisp
             // 0.13.0: one chunk of a hide or restore pass per frame, and a restore owed once Pathing is ready.
             (this.dependencyInjectionContainer?.PathingBridge as PathingBridge)?.Update();
             this.dependencyInjectionContainer?.PathingHideService?.Update();
+
+            this.dependencyInjectionContainer?.CharacterSwitchService?.Update();
 
             // 0.19.9: routes left on when Blish last closed go off once Pathing has its packs. Asked once a second.
             this.settleRoutesSeconds += gameTime.ElapsedGameTime.TotalSeconds;

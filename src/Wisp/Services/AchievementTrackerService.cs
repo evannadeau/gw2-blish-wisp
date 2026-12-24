@@ -61,6 +61,23 @@ namespace Wisp.Services
             this.AchievementUntracked?.Invoke(achievement);
         }
 
+        public bool IsReplacing { get; private set; }
+
+        public void Replace(IReadOnlyCollection<int> achievements)
+        {
+            this.IsReplacing = true;
+
+            try
+            {
+                // The limit isn't checked: the list was within it when it was saved.
+                TrackedList.Replace(this.activeAchievements, achievements, this.AchievementUntracked, this.AchievementTracked, ex => this.logger.Error(ex, "Exception occured on switching the Target List"));
+            }
+            finally
+            {
+                this.IsReplacing = false;
+            }
+        }
+
         public void Load(IPersistenceService persistenceService)
         {
             try
