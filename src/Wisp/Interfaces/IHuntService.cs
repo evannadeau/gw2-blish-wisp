@@ -86,8 +86,12 @@ namespace Wisp.Interfaces
         void Hide(int achievementId);
 
         // Reverts achievementId's namespaces (tracked or revealed) whatever the mode -- called on completion, since a
-        // finished achievement has nothing left to show either way.
+        // finished achievement has nothing left to show either way. One that stays tracked isn't shown again by tracking until
+        // StartAgain, or a click on its route.
         void RevertForCompletion(int achievementId);
+
+        // 0.24.0: a tracked daily or weekly was reset: its route comes back as when it was tracked.
+        void StartAgain(int achievementId);
 
         // Reverts every namespace we've recorded (tracked + revealed) -- called from Module.Unload() only when
         // HuntRevertOnUnload is on and the module is being disabled (not when Blish closes).

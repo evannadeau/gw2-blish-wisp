@@ -55,6 +55,9 @@ namespace Wisp.Services
         // such a route may still be off, so the record doesn't mean it was applied.
         private readonly HashSet<int> handedOver = new HashSet<int>();
 
+        // 0.24.0: done and still tracked, such as a weekly in All characters: tracking doesn't show its route.
+        private readonly HashSet<int> finished = new HashSet<int>();
+
         // 0.22.0: a Pathing profile is being swapped (PathingProfileService). Until ReleaseRoutes nothing is turned on; it's owed.
         private bool held;
 
@@ -127,7 +130,7 @@ namespace Wisp.Services
 
             if (withTracked)
             {
-                ids.UnionWith(this.achievementTrackerService.ActiveAchievements);
+                ids.UnionWith(this.achievementTrackerService.ActiveAchievements.Where(id => !this.finished.Contains(id)));
             }
 
             return ids;
@@ -512,6 +515,8 @@ namespace Wisp.Services
 
             if (this.IsTrackedRoute(achievementId))
             {
+                _ = this.finished.Remove(achievementId);
+
                 if (wait)
                 {
                     _ = this.trackedOwed.Add(achievementId);
@@ -583,9 +588,29 @@ namespace Wisp.Services
         {
             this.Locked(() =>
             {
+                if (this.achievementTrackerService.IsBeingTracked(achievementId))
+                {
+                    _ = this.finished.Add(achievementId);
+                }
+
                 _ = this.revealsOwed.Remove(achievementId);
                 this.RevertForAchievement(achievementId, this.enabledNamespacesByAchievementId);
                 this.RevertReveal(achievementId);
+            });
+        }
+
+        public void StartAgain(int achievementId)
+        {
+            this.Locked(() =>
+            {
+                if (!this.finished.Remove(achievementId) || !this.IsTrackedRoute(achievementId))
+                {
+                    return;
+                }
+
+                // As ReleaseRoutes does: now, or once Pathing is ready.
+                _ = this.trackedOwed.Add(achievementId);
+                this.ShowOwed();
             });
         }
 
@@ -685,7 +710,7 @@ namespace Wisp.Services
 
                 foreach (var id in this.achievementTrackerService.ActiveAchievements.ToList())
                 {
-                    if (this.peekNamespacesByAchievementId.ContainsKey(id))
+                    if (this.peekNamespacesByAchievementId.ContainsKey(id) || this.finished.Contains(id))
                     {
                         continue;
                     }
@@ -780,6 +805,7 @@ namespace Wisp.Services
             // 0.19.10: a route the player showed goes too (operator, 2026-12-23); before that it stayed until hidden.
             this.Locked(() =>
             {
+                _ = this.finished.Remove(achievementId);
                 _ = this.revealsOwed.Remove(achievementId);
                 this.RevertForAchievement(achievementId, this.enabledNamespacesByAchievementId);
                 this.RevertReveal(achievementId);
@@ -834,7 +860,7 @@ namespace Wisp.Services
         // that already has a tracked record keeps it.
         private void ApplyForAchievement(int achievementId)
         {
-            if (!this.pathingBridge.IsAvailable)
+            if (!this.pathingBridge.IsAvailable || this.finished.Contains(achievementId))
             {
                 return;
             }
@@ -1051,7 +1077,7 @@ namespace Wisp.Services
 
             foreach (var id in this.enabledNamespacesByAchievementId.Keys.ToList())
             {
-                if (!tracked || !this.achievementTrackerService.IsBeingTracked(id))
+                if (!tracked || this.finished.Contains(id) || !this.achievementTrackerService.IsBeingTracked(id))
                 {
                     this.RevertForAchievement(id, this.enabledNamespacesByAchievementId);
                 }

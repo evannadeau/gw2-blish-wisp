@@ -163,7 +163,7 @@ namespace Wisp
                 this.huntMode.Value = migrated.HuntMode;
             }
 
-            this.autoUntrackCompleted = settings.DefineSetting("AutoUntrackCompleted", true, () => "Untrack when completed", () => "Automatically untrack an achievement once it's Done, with a short \"Done: \" notification.");
+            this.autoUntrackCompleted = settings.DefineSetting("AutoUntrackCompleted", true, () => "Untrack when completed", () => "Automatically untrack an achievement once it's Done, with a short \"Done: \" notification. A daily or weekly in All characters stays for the next time.");
 
             this.huntRevertOnUnload = settings.DefineSetting("HuntRevertOnUnload", false, () => "Turn off Wisp's routes on disable", () => "When you disable Wisp or restart Blish, turn off every route Wisp turned on, tracked or shown with a click. Leave it off to find your routes still on when you come back.");
 
@@ -321,6 +321,7 @@ namespace Wisp
                 this.routeParts.SettingChanged += this.RouteParts_SettingChanged;
                 this.dependencyInjectionContainer.AchievementTrackerService.AchievementTracked += this.PrefetchBitAlignment;
                 this.dependencyInjectionContainer.SessionSummaryService.AchievementCompleted += this.SessionSummaryService_AchievementCompleted;
+                this.dependencyInjectionContainer.SessionSummaryService.AchievementStartedAgain += this.SessionSummaryService_AchievementStartedAgain;
 
                 if (this.bitAlignmentValidation.Value)
                 {
@@ -708,17 +709,47 @@ namespace Wisp
                 // Always, hunt mode on or off -- a finished achievement has nothing left to hunt either way.
                 this.dependencyInjectionContainer.HuntService.RevertForCompletion(achievementId);
 
-                if (!this.autoUntrackCompleted.Value || !this.dependencyInjectionContainer.AchievementTrackerService.IsBeingTracked(achievementId))
-                {
-                    return;
-                }
+                this.UntrackCompleted(achievementId, askApi: true);
+            });
+        }
 
+        // A daily or weekly in All characters stays: it's there for the next time (docs/PROFILES-PAGE-DESIGN.md).
+        private void UntrackCompleted(int achievementId, bool askApi)
+        {
+            var container = this.dependencyInjectionContainer;
+            var next = CompletionRule.Decide(
+                this.autoUntrackCompleted.Value,
+                container.AchievementTrackerService.IsBeingTracked(achievementId),
+                container.CharacterSwitchService.IsForAll(achievementId),
+                container.BitAlignmentService.Resets(achievementId));
+
+            if (next == AfterCompletion.Untrack)
+            {
                 var name = this.dependencyInjectionContainer.AchievementService.Achievements?.FirstOrDefault(a => a.Id == achievementId)?.Name ?? $"#{achievementId}";
                 this.dependencyInjectionContainer.AchievementTrackerService.RemoveAchievement(achievementId);
 
                 ScreenNotification.ShowNotification($"Done: {name}");
-            });
+            }
+            else if (next == AfterCompletion.AskTheApi && askApi)
+            {
+                var token = this.cts?.Token ?? new CancellationToken(canceled: true);
+
+                _ = Task.Run(async () =>
+                {
+                    _ = await container.BitAlignmentService.GetAchievementsAsync(new[] { achievementId }, token);
+                    GameService.Overlay.QueueMainThreadUpdate(gameTime =>
+                    {
+                        if (!token.IsCancellationRequested)
+                        {
+                            this.UntrackCompleted(achievementId, askApi: false);
+                        }
+                    });
+                }, token);
+            }
         }
+
+        private void SessionSummaryService_AchievementStartedAgain(int achievementId)
+            => GameService.Overlay.QueueMainThreadUpdate(gameTime => this.dependencyInjectionContainer.HuntService.StartAgain(achievementId));
 
         // Saves soon after a change (there is no periodic save since 0.12.5), so without this a crash or a killed process loses every
         // track/untrack since the last clean Unload(). Debounced so a burst of tracks/untracks writes
@@ -977,6 +1008,7 @@ namespace Wisp
             if (this.dependencyInjectionContainer.SessionSummaryService != null)
             {
                 this.dependencyInjectionContainer.SessionSummaryService.AchievementCompleted -= this.SessionSummaryService_AchievementCompleted;
+                this.dependencyInjectionContainer.SessionSummaryService.AchievementStartedAgain -= this.SessionSummaryService_AchievementStartedAgain;
             }
 
             this.guideService?.Dispose();

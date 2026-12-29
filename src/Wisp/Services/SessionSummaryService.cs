@@ -36,9 +36,11 @@ namespace Wisp.Services
 
         public event Action<int> AchievementCompleted;
 
+        public event Action<int> AchievementStartedAgain;
+
         // Separate from everSeenDoneIds: that one governs session stats (so AP isn't double counted),
         // this one only stops the "Done:" toast repeating for something already dealt with.
-        private readonly HashSet<int> completionFiredIds = new HashSet<int>();
+        private readonly CompletionLatch completionFired = new CompletionLatch();
 
         public SessionSummaryService(IAchievementService achievementService, IBitAlignmentService bitAlignmentService, IAchievementTrackerService achievementTrackerService, Logger logger)
         {
@@ -76,6 +78,7 @@ namespace Wisp.Services
         {
             var current = this.BuildSnapshot();
             var fireCompleted = new List<int>();
+            IReadOnlyList<int> startedAgain = Array.Empty<int>();
             var runDiff = false;
 
             lock (this.baselineLock)
@@ -104,6 +107,13 @@ namespace Wisp.Services
                             if (this.achievementTrackerService.IsBeingTracked(entry.Key))
                             {
                                 fireCompleted.Add(entry.Key);
+
+                                // A daily or weekly stays tracked, so without this the next poll would report it again. Before the
+                                // module listens nobody hears this one, and the next poll has to.
+                                if (this.AchievementCompleted != null)
+                                {
+                                    this.completionFired.Reported(entry.Key);
+                                }
                             }
                         }
 
@@ -120,7 +130,12 @@ namespace Wisp.Services
                     // when it isn't tracked (or while completion data is briefly incomplete), that latch
                     // is spent and auto-untrack could never fire for it again. Its own latch, keyed on
                     // having actually acted, and only ever consulted for achievements tracked right now.
-                    fireCompleted.AddRange(this.SweepFinishedTrackedAchievements());
+                    var swept = this.completionFired.Sweep(
+                        this.achievementTrackerService.ActiveAchievements.ToList(),
+                        this.achievementService.HasFinishedAchievement,
+                        id => this.bitAlignmentService.Resets(id) == true);
+                    fireCompleted.AddRange(swept.Done);
+                    startedAgain = swept.StartedAgain;
                     runDiff = true;
                 }
             }
@@ -131,29 +146,15 @@ namespace Wisp.Services
                 this.AchievementCompleted?.Invoke(id);
             }
 
+            foreach (var id in startedAgain)
+            {
+                this.AchievementStartedAgain?.Invoke(id);
+            }
+
             if (runDiff)
             {
                 _ = Task.Run(() => this.DiffAndUpdateAsync(current));
             }
-        }
-
-        // Caller holds baselineLock. Returns the ids to raise AchievementCompleted for.
-        private List<int> SweepFinishedTrackedAchievements()
-        {
-            var finished = new List<int>();
-
-            foreach (var id in this.achievementTrackerService.ActiveAchievements.ToList())
-            {
-                if (this.completionFiredIds.Contains(id) || !this.achievementService.HasFinishedAchievement(id))
-                {
-                    continue;
-                }
-
-                _ = this.completionFiredIds.Add(id);
-                finished.Add(id);
-            }
-
-            return finished;
         }
 
         private Dictionary<int, (int Current, bool Done, int BitCount)> BuildSnapshot()
