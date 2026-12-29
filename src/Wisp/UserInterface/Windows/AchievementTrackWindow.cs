@@ -12,6 +12,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -98,6 +99,7 @@ namespace Wisp.UserInterface.Windows
         private Panel sectionHeading;
         private Label sectionLabel;
         private int forAllOnThisMap;
+        private readonly RefreshTimer refreshTimer = new RefreshTimer();
 
         // The menus say different things for a row that's for all; what each row's says now.
         private readonly Dictionary<int, (bool IsOn, bool ForAll)> menuStates = new Dictionary<int, (bool, bool)>();
@@ -1670,6 +1672,27 @@ namespace Wisp.UserInterface.Windows
         // nearest-waypoint icon -- the same GetRemaining calls each row already needs, so this reuses them
         // rather than asking twice. The guide heading follows what the wisp is leading to.
         private void RefreshNearestObjectives()
+        {
+            var start = Stopwatch.GetTimestamp();
+            this.RefreshRows();
+            var end = Stopwatch.GetTimestamp();
+
+            if (!this.Visible)
+            {
+                return;
+            }
+
+            var count = this.trackedAchievements.Count;
+            var folded = this.sections.Folded ? this.sections.CountForAll(this.trackedAchievements.Keys) : 0;
+            var line = this.refreshTimer.Add((double)end / Stopwatch.Frequency, (end - start) * 1000d / Stopwatch.Frequency, count, folded);
+
+            if (line != null)
+            {
+                this.logger.Info(line);
+            }
+        }
+
+        private void RefreshRows()
         {
             var tops = new Dictionary<int, RemainingObjective>();
 
