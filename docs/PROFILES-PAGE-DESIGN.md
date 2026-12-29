@@ -1,0 +1,101 @@
+# The Profiles page, reworked: design
+
+Status: **draft, waiting for the operator's approval. No code yet.** Covers the Target List half of the page. The Pathing half
+comes after it, as its own change. Builds on `PER-CHARACTER-DESIGN.md`, and replaces what that says about a character Wisp
+hasn't seen yet and about the page's order.
+
+## Why
+
+The operator tested 0.22.0 and found the page doesn't flow (2026-12-29). A first visit should show the two choices and the
+three buttons, nothing else. The rest should appear when it's of use.
+
+Per-character lists were also hard to see and to fill: nothing showed what another character tracks, or let you take it over.
+
+**This has failed if** anyone loses a tracked list, or if turning the feature on takes more than one answer.
+
+## What the player sees
+
+First visit, everything off:
+
+```
+[ ] Target List per character
+[ ] Each character keeps its own changes on top
+[Hide all] [Hide story items] [Restore]
+```
+
+Turned on:
+
+```
+[x] Target List per character
+    You track 12: [Keep on Aria] [For all characters]
+    All characters   3  [View]
+    Aria (you)       9  [View]
+    Bram             4  [View] [Copy to Aria]
+    [Untrack all]
+[ ] Each character keeps its own changes on top
+[Hide all] [Hide story items] [Restore]
+```
+
+Agreed with the operator, 2026-12-29:
+
+- The two checkboxes come first, then **Hide all**, **Hide story items**, **Restore**, in that order.
+- **All characters** is a list that's always shown along with the list of the character you're on. It's for account-wide things
+  any character can work on, such as Dive Master, jumping puzzles and weeklies.
+- Turning the feature on asks once what to do with what's tracked: keep it on this character, or put it in All characters.
+- Right-click a tracked item: **Track for all characters**, or back to only this one.
+- A character Wisp hasn't seen yet starts with an empty list of its own.
+- The page lists the characters with how many items they track. **View** shows them, **Copy** adds them to the current
+  character and overwrites nothing.
+
+## Calls made here, for the operator to check
+
+- **No answer to the question** means "keep on this character", which is what's true until a button is pressed. The line goes
+  away on an answer or a character switch. It isn't shown when nothing is tracked.
+- **An achievement is in one place:** in All characters or on a character. Tracking for all takes it off this character; other
+  characters that had it keep it, and it shows once. Copy skips what's already in either list, and what's finished.
+- **Tracking from a card** adds to the character you're on, as now. Untracking takes it off whichever list it's in; for All
+  characters that's everyone's, and the menu says so.
+- **Untrack when completed and things that reset.** That setting is on by default, so a weekly in All characters would be gone
+  after the first time. An achievement the game's API marks as daily or weekly stays in All characters when it's done.
+- **Untrack all** empties the current character's list only. Each row in **View** has its own untrack or copy button.
+- **Copy** tracks the items as if you'd clicked them: routes follow the settings, and the other character's points and paths
+  choices aren't copied.
+- **Turning the feature off** works as before: what's shown now becomes the one list. Which items were for all is remembered.
+- Only characters played with the feature on are listed. Copy to every character is left out; All characters does that job.
+- The Pathing profile controls stay below the three buttons, unchanged, until their own rework.
+
+## Open
+
+- **The limit of 15.** It came with the original Achievement Tracker, and nobody measured it for Wisp. Until it's settled, it
+  counts both lists together, and Copy fills up to it and says what didn't fit.
+
+## Approaches
+
+1. **The shown list stays one list, and Wisp remembers which items are for all (picked by wiz).** The tracker, routes, guide and
+   windows keep working on one list and don't change. Only `CharacterSwitchService` knows the difference: it leaves the "for
+   all" items out when it saves a character's list, and adds them when it puts one in.
+2. **Two trackers, one per list.** Cleaner to describe, but everything that reads the tracked list has to join them.
+3. **Copy each shared item to every character.** No new data, but the copies drift apart, and a new character has none.
+
+## How it's stored
+
+- `Storage` gets `ForAll`: the achievement ids in All characters. Their points and paths choices and hand-shown routes stay in
+  the live fields and aren't saved per character.
+- `TrackedAchievements` stays what's shown now, both lists together, so an older Wisp and the outside-edit merge still work.
+- Files from 0.21.0 to 0.23.0 load as they are, with `ForAll` empty. Those were test builds, so no player has lists that relied
+  on starting with a copy.
+
+## Tests
+
+- A switch keeps the "for all" items, their choices and their routes in place, with none turned off and on again.
+- A new character gets only the "for all" items. An item in both lists shows once, and leaving "for all" doesn't lose it on a
+  character that had its own.
+- Copy: adds only, skips duplicates and finished ones, stops at the limit and reports the rest.
+- A weekly stays after it's done; a normal achievement goes.
+- Off and on again; a save and load in the middle; a file from 0.23.0.
+- In game: first visit, both answers, View and Copy between two characters, a restart on the other character.
+
+## Not in this
+
+Copy to all or to another character, Wizard's Vault (its objectives aren't achievements), removing a deleted character's row,
+and the Pathing half.
