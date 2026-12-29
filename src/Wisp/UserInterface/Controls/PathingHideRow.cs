@@ -6,8 +6,7 @@ using Wisp.Interfaces;
 
 namespace Wisp.UserInterface.Controls
 {
-    // 0.13.0 (docs/NO-SPOILERS-DESIGN.md): the No Spoilers buttons, since 0.22.0 under the loaded
-    // Pathing profile on the Profiles settings page.
+    // 0.13.0 (docs/NO-SPOILERS-DESIGN.md): the No Spoilers buttons, since 0.22.0 on the Profiles settings page.
     // Three one-shot buttons and a result line. Greyed out while Pathing isn't ready, while Pack items is Leave alone,
     // and while a pass runs; the state is re-read twice a second, since Pathing can finish loading at any time.
     public class PathingHideRow : Panel
@@ -37,8 +36,8 @@ namespace Wisp.UserInterface.Controls
             this.Height = ButtonHeight + 26;
 
             this.hideAll = this.Button(HideAllText, HideAllTooltip, 0, 100, () => this.hideService.HideAllAsync());
-            this.restore = this.Button(RestoreText, RestoreTooltip, 106, 100, () => this.hideService.RestoreAsync());
-            this.hideStory = this.Button(HideStoryText, HideStoryTooltip, 212, 140, () => this.hideService.HideStoryAsync());
+            this.hideStory = this.Button(HideStoryText, HideStoryTooltip, 106, 140, () => this.hideService.HideStoryAsync());
+            this.restore = this.Button(RestoreText, RestoreTooltip, 252, 100, () => this.hideService.RestoreAsync());
 
             this.result = new Label
             {

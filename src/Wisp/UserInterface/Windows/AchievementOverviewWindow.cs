@@ -165,6 +165,7 @@ namespace Wisp.UserInterface.Windows
             Blish_HUD.Settings.SettingCollection moduleSettings,
             IPathingHideService pathingHideService = null,
             PathingProfileService pathingProfileService = null,
+            CharacterSwitchService characterSwitchService = null,
             Func<(IReadOnlyList<Wisp.Guide.StatusItem> Items, string Note)> liveWispStatus = null)
             : base(
                 // Asset 155985: the panel the Target List and the Inspector use too. Pathing ships its own
@@ -249,7 +250,7 @@ namespace Wisp.UserInterface.Windows
                     moduleSettings.OrderBy(e => SettingGroups.SortKey(e.EntryKey)),
                     g => g != null && groupIcons.TryGetValue(g, out var icon) ? icon : null,
                     (key, width) => key == "GuideStyle" && liveWispStatus != null ? new StatusDotsRow(textureService.GetRefTexture("status_dot.png"), liveWispStatus, width)
-                        : key == "TargetListPerCharacter" ? ProfilesRows(achievementTrackerService, pathingHideService, pathingProfileService, width)
+                        : key == "TargetListPerCharacter" ? ProfilesRows(characterSwitchService, achievementTrackerService, achievementService, pathingHideService, pathingProfileService, width)
                         : (Control)null)),
                 MainWindowTabs.Tooltip(MainWindowTabs.Settings));
 
@@ -373,8 +374,8 @@ namespace Wisp.UserInterface.Windows
             }
         }
 
-        // Under "Target List per character" on the Profiles page.
-        private static Control ProfilesRows(IAchievementTrackerService achievementTrackerService, IPathingHideService pathingHideService, PathingProfileService pathingProfileService, int width)
+        // Under "Target List per character" on the Profiles page (docs/PROFILES-PAGE-DESIGN.md).
+        private static Control ProfilesRows(CharacterSwitchService characterSwitchService, IAchievementTrackerService achievementTrackerService, IAchievementService achievementService, IPathingHideService pathingHideService, PathingProfileService pathingProfileService, int width)
         {
             var rows = new FlowPanel
             {
@@ -383,7 +384,10 @@ namespace Wisp.UserInterface.Windows
                 FlowDirection = ControlFlowDirection.SingleTopToBottom,
             };
 
-            _ = new UntrackAllRow(achievementTrackerService, width) { Parent = rows };
+            if (characterSwitchService != null)
+            {
+                _ = new CharacterListsPanel(characterSwitchService, achievementTrackerService, achievementService, width) { Parent = rows };
+            }
 
             if (pathingProfileService != null)
             {

@@ -55,6 +55,9 @@ namespace Wisp.Services
 
         public bool IsOn => this.LiveCharacter != null;
 
+        // Turned on, and no character has been seen since.
+        public bool IsWaiting => !this.IsOn && this.enabled();
+
         // The items in All characters. Remembered while the setting is off, when they're part of the one list.
         public IReadOnlyList<int> ForAll => this.forAll;
 

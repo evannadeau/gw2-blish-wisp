@@ -845,6 +845,7 @@ namespace Wisp
                 this.SettingsManager.ModuleSettings,
                 this.dependencyInjectionContainer.PathingHideService,
                 this.dependencyInjectionContainer.PathingProfileService,
+                this.dependencyInjectionContainer.CharacterSwitchService,
                 this.ReadLiveWispStatus)
             {
                 Parent = GameService.Graphics.SpriteScreen,
