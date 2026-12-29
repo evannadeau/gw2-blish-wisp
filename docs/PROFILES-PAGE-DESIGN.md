@@ -1,6 +1,6 @@
 # The Profiles page, reworked: design
 
-Status: **draft, waiting for the operator's approval. No code yet.** Covers the Target List half of the page. The Pathing half
+Status: approved by the operator for a first run on 2026-12-29, to be evaluated in game. Built as 0.24.0. Covers the Target List half of the page. The Pathing half
 comes after it, as its own change. Builds on `PER-CHARACTER-DESIGN.md`, and replaces what that says about a character Wisp
 hasn't seen yet and about the page's order.
 
@@ -51,7 +51,7 @@ Agreed with the operator, 2026-12-29:
 - The page lists the characters with how many items they track. **View** shows them, **Copy** adds them to the current
   character and overwrites nothing.
 
-## Calls made here, for the operator to check
+## Calls made here, in the version the operator approved
 
 - **No answer to the question** means "keep on this character", which is what's true until a button is pressed. The line goes
   away on an answer or a character switch. It isn't shown when nothing is tracked.
@@ -114,3 +114,20 @@ Until then the limit counts both lists together, and Copy fills up to it and say
 
 Copy to all or to another character, Wizard's Vault (its objectives aren't achievements), removing a deleted character's row,
 and the Pathing half.
+
+## Build order
+
+One PR, 0.24.0, a commit per step, each with its tests first:
+
+1. **Data.** `ForAll` in `Storage` and `CharacterSwitchService`: save, load, switch, off and on, an outside edit of the file. New
+   characters start with only the "for all" items. Moving an item between the two lists, and the question's two answers.
+2. **Completion.** Dailies and weeklies in All characters aren't untracked when done.
+3. **The page.** Checkboxes, the question, the rows with View and Copy, Untrack all, the three buttons in their new order. The
+   decisions (which rows, counts, what Copy takes) in a Blish-free class with tests; the controls only draw.
+4. **The Target List.** The folding section, its count on this map, the menu items, and guiding for folded items.
+5. **The timer.** At Info level, at most once a minute while the Target List is open: how many items, and the average and
+   longest refresh in milliseconds. It goes, or drops to Debug, once the limit is decided.
+6. **The note after an update.** Nobody outside the test has had 0.21.0 to 0.23.0, so the 0.22.0 note is replaced by one for
+   0.24.0 that covers the page as it is now. Coming from 0.20.2 must show it.
+
+**Upgrade path to prove:** a `persistanceStorage.json` written by 0.20.2 loads with nothing lost and nothing turned on.
