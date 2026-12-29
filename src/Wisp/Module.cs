@@ -378,6 +378,7 @@ namespace Wisp
                     this.dependencyInjectionContainer.ObjectiveHintService,
                     this.guideService,
                     this.hereCap,
+                    this.dependencyInjectionContainer.CharacterSwitchService,
                     this.logger,
                     this.OpenOverview)
                 {

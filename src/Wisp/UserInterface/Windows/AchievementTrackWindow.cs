@@ -41,6 +41,8 @@ namespace Wisp.UserInterface.Windows
         private const int GuideIconSize = 16;
         private const int GuideIconReserve = GuideIconSize + 4;
         private int SummaryRowHeight => this.S(18);
+        private int SectionHeadingHeight => this.S(20);
+        private const int RowGap = 4;
         private const int CompactMinRows = 3;
         // Phase 33c: the session line's tooltip lists what was completed; capped so a long session
         // doesn't produce a tooltip taller than the screen.
@@ -87,6 +89,18 @@ namespace Wisp.UserInterface.Windows
         private readonly IHereService hereService;
         private readonly IHereExclusionService hereExclusionService;
         private readonly SettingEntry<int> hereCap;
+        private readonly CharacterSwitchService characterSwitchService;
+
+        // 0.24.0: which rows are in the All characters section, and whether it's folded. A folded row is still there, not visible,
+        // so the wisp, the guide heading and the waypoint keep counting it.
+        private readonly TargetListSections sections = new TargetListSections();
+        private readonly Action sectionsChangedHandler;
+        private Panel sectionHeading;
+        private Label sectionLabel;
+        private int forAllOnThisMap;
+
+        // The menus say different things for a row that's for all; what each row's says now.
+        private readonly Dictionary<int, (bool IsOn, bool ForAll)> menuStates = new Dictionary<int, (bool, bool)>();
         private readonly Logger logger;
         private readonly Action openOverview;
         private readonly Texture2D texture;
@@ -215,6 +229,7 @@ namespace Wisp.UserInterface.Windows
             this.sessionSummaryLabel.Font = this.BodyFont;
             this.sessionSummaryLabel.Height = SummaryRowHeight;
             this.noAchievementsLabel.Font = this.BodyFont;
+            this.sectionLabel.Font = this.BodyFont;
             this.hereStripHeaderLabel.Font = this.SectionFont;
             this.hereStripHeaderLabel.Height = HereHeaderHeight;
             this.RecreateEntries(this.TearDownAllEntries());
@@ -239,6 +254,7 @@ namespace Wisp.UserInterface.Windows
             IObjectiveHintService objectiveHintService,
             IWispGuideService guideService,
             SettingEntry<int> hereCap,
+            CharacterSwitchService characterSwitchService,
             Logger logger,
             Action openOverview)
         {
@@ -258,6 +274,7 @@ namespace Wisp.UserInterface.Windows
             this.objectiveHintService = objectiveHintService;
             this.guideService = guideService;
             this.hereCap = hereCap;
+            this.characterSwitchService = characterSwitchService;
             this.logger = logger;
             this.openOverview = openOverview;
             this.Id = "wisp_targets";
@@ -284,6 +301,13 @@ namespace Wisp.UserInterface.Windows
             // Phase 56 (review item 11): everything that changes the strip's answer without a map change
             // or a hide/snooze -- a poll, a tick, the API categories, an alignment, the pack index.
             this.hereService.CandidatesInvalidated += this.RefreshHereStrip;
+
+            // A switch, and an item that moves between the lists. Either can come from a background thread.
+            this.sectionsChangedHandler = () => GameService.Overlay.QueueMainThreadUpdate(gameTime => this.RefreshSections());
+            this.characterSwitchService.Changed += this.sectionsChangedHandler;
+            this.characterSwitchService.ForAllChanged += this.sectionsChangedHandler;
+            this.sections.Folded = this.persistenceService.Get().AllCharactersFolded;
+            this.sections.Update(this.characterSwitchService.IsOn, this.characterSwitchService.ForAll);
 
             this.BuildWindow();
 
@@ -441,6 +465,12 @@ namespace Wisp.UserInterface.Windows
         // lines: the name on line 1 at full width; line 2 is [arrow][objective · distance] ... [count][eye][wisp].
         private void LayoutTrackRow((Panel Row, Label NameLabel, Label ProgressLabel, Label NextLabel, ContextMenuStrip Menu, Image DropEye) c)
         {
+            // Folded away; it's laid out when it opens.
+            if (!c.Row.Visible)
+            {
+                return;
+            }
+
             var rowWidth = this.TrackRowWidth();
             c.Row.Width = rowWidth;
             var single = this.SingleLineRows;
@@ -556,7 +586,7 @@ namespace Wisp.UserInterface.Windows
 
             foreach (var info in this.rowInfos.Values)
             {
-                if (!string.IsNullOrEmpty(info.Distance))
+                if (this.sections.IsShown(info.Id) && !string.IsNullOrEmpty(info.Distance))
                 {
                     widest = Math.Max(widest, (int)this.BodyFont.MeasureString(info.Distance).Width + 4);
                 }
@@ -591,12 +621,16 @@ namespace Wisp.UserInterface.Windows
         }
 
         // The tracked rows' own height (what the list must show without scrolling).
-        private int RowsHeight() => (this.trackedAchievements.Count * (this.CurrentRowHeight + 4)) - (this.trackedAchievements.Count > 0 ? 4 : 0);
+        private int RowsHeight() => Math.Max(this.ShownHeight(this.trackedAchievements.Keys) - RowGap, 0);
+
+        // The rows that show, and the All characters heading, each with the gap under it.
+        private int ShownHeight(IReadOnlyCollection<int> achievementIds)
+            => this.sections.Height(achievementIds, this.CurrentRowHeight, this.SectionHeadingHeight, RowGap);
 
         // The rows' height with their gaps, at least the compact minimum of full-height rows (rows differ in height since
         // 0.12.13: a row with only a name line is shorter).
         private int RowsBlockHeight()
-            => Math.Max(this.trackedAchievements.Count, CompactMinRows) * (this.CurrentRowHeight + 4);
+            => Math.Max(this.ShownHeight(this.trackedAchievements.Keys), CompactMinRows * (this.CurrentRowHeight + RowGap));
 
         // Fit mode: the height follows the content (rows, Here strip, session line), at least a minimum and at most 85%
         // of the screen, the top edge kept. True when the size changed (the resize re-lays everything out).
@@ -615,7 +649,7 @@ namespace Wisp.UserInterface.Windows
             }
 
             var frame = this.Size.Y - this.ContentRegion.Height;
-            var target = WindowFit.FitHeight(this.FitContentHeight(), frame, Math.Max(MinWindowHeight, frame + StripHeight + (CompactMinRows * (this.CurrentRowHeight + 4))), screen.Y);
+            var target = WindowFit.FitHeight(this.FitContentHeight(), frame, Math.Max(MinWindowHeight, frame + StripHeight + (CompactMinRows * (this.CurrentRowHeight + RowGap))), screen.Y);
             return this.SetOwnHeight(target);
         }
 
@@ -991,6 +1025,7 @@ namespace Wisp.UserInterface.Windows
                 Parent = this.flowPanel,
                 Width = this.TrackRowWidth(),
                 Height = this.CurrentRowHeight,
+                Visible = this.sections.IsShown(achievementId),
             };
 
             var dropEye = new Image()
@@ -1000,7 +1035,7 @@ namespace Wisp.UserInterface.Windows
                 Height = DropEyeSize,
                 Location = new Point(row.Width - DropEyeSize, 2),
                 Texture = this.contentsManager.GetTexture("track_enabled.png"),
-                BasicTooltipText = "Drop this",
+                BasicTooltipText = this.DropText(achievementId, "Drop this"),
             };
 
             dropEye.Click += (s, e) => this.achievementTrackerService.RemoveAchievement(achievementId);
@@ -1078,6 +1113,7 @@ namespace Wisp.UserInterface.Windows
 
             var menu = this.BuildRowMenu(achievementId);
             row.Menu = menu;
+            this.menuStates[achievementId] = (this.sections.IsOn, this.sections.IsForAll(achievementId));
 
             // Load-test 2026-09-13: wiring Click on the row *and* on dropEye (which sits on top of it)
             // fired both handlers for one click on the eye -- dropped the achievement and then opened it
@@ -1103,8 +1139,18 @@ namespace Wisp.UserInterface.Windows
         {
             var menu = new ContextMenuStrip();
 
-            var drop = menu.AddMenuItem("Drop");
+            var drop = menu.AddMenuItem(this.DropText(achievementId, "Drop"));
             drop.Click += (s, e) => this.achievementTrackerService.RemoveAchievement(achievementId);
+
+            if (this.sections.IsOn)
+            {
+                var forAll = this.sections.IsForAll(achievementId);
+                var move = menu.AddMenuItem(forAll ? "Track only on this character" : "Track for all characters");
+                move.BasicTooltipText = forAll
+                    ? "Moves it to the list of the character you're on. The others don't have it any more, unless they had it before."
+                    : "Moves it to All characters, the list that shows on every character.";
+                move.Click += (s, e) => this.characterSwitchService.SetForAll(achievementId, !forAll);
+            }
 
             var copyName = menu.AddMenuItem("Copy name");
             copyName.BasicTooltipText = "Copies the achievement's name. Paste it into the achievement window's search box.";
@@ -1148,8 +1194,85 @@ namespace Wisp.UserInterface.Windows
             return menu;
         }
 
+        private string DropText(int achievementId, string text)
+            => this.sections.IsForAll(achievementId) ? $"{text} for all characters" : text;
+
+        // After a switch, "Target List per character" on or off, or an item that moved between the lists.
+        private void RefreshSections()
+        {
+            if (this.flowPanel is null)
+            {
+                return;
+            }
+
+            this.sections.Update(this.characterSwitchService.IsOn, this.characterSwitchService.ForAll);
+
+            foreach (var pair in this.rowControlsById.ToList())
+            {
+                var now = (this.sections.IsOn, this.sections.IsForAll(pair.Key));
+
+                if (this.menuStates.TryGetValue(pair.Key, out var was) && was == now)
+                {
+                    continue;
+                }
+
+                var controls = pair.Value;
+                controls.Menu?.Dispose();
+                controls.Menu = this.BuildRowMenu(pair.Key);
+                controls.Row.Menu = controls.Menu;
+                controls.DropEye.BasicTooltipText = this.DropText(pair.Key, "Drop this");
+                this.rowControlsById[pair.Key] = controls;
+                this.menuStates[pair.Key] = now;
+            }
+
+            this.ShowSections();
+        }
+
+        private void ToggleFold()
+        {
+            this.sections.Folded = !this.sections.Folded;
+            this.persistenceService.Get().AllCharactersFolded = this.sections.Folded;
+            this.PlacementSettled?.Invoke();
+            this.ShowSections();
+        }
+
+        private void ShowSections()
+        {
+            foreach (var pair in this.trackedAchievements)
+            {
+                pair.Value.Visible = this.sections.IsShown(pair.Key);
+            }
+
+            this.SortTrackedPanels();
+            this.RelayoutChildren();
+            this.RefreshNearestObjectives();
+        }
+
+        // Its text and width; its place among the rows comes from SortTrackedPanels.
+        private void LayoutSectionHeading()
+        {
+            var count = this.sections.CountForAll(this.trackedAchievements.Keys);
+
+            if (this.sectionHeading.Visible != count > 0)
+            {
+                this.sectionHeading.Visible = count > 0;
+
+                // Blish doesn't move the other rows for this by itself.
+                this.flowPanel.Invalidate();
+            }
+
+            this.sectionHeading.Width = this.TrackRowWidth();
+            this.sectionHeading.Height = this.SectionHeadingHeight;
+            this.sectionLabel.Width = Math.Max(this.sectionHeading.Width - 8, 0);
+            this.sectionLabel.Height = this.SectionHeadingHeight;
+            this.sectionLabel.Text = StringUtils.TrimNameToWidth(this.sections.Heading(count, this.forAllOnThisMap), RowLayout.TrimWidth(this.sectionLabel.Width, 2), this.BodyFont);
+            this.sectionHeading.BasicTooltipText = this.sectionLabel.BasicTooltipText = this.sections.Folded
+                ? "Show the items every character works on. The wisp and the arrows lead to them either way."
+                : "Fold the items every character works on. The wisp and the arrows still lead to them.";
+        }
+
         // Same ordering AchievementItemOverview uses for its "Nearest to done" mode: never-started
-        // achievements sort after everything in progress, in-progress ones by fraction descending.
+        // achievements sort after everything in progress, in-progress ones by fraction descending. All characters comes last.
         private void SortTrackedPanels()
         {
             if (this.trackedAchievements.Count == 0)
@@ -1157,41 +1280,30 @@ namespace Wisp.UserInterface.Windows
                 return;
             }
 
-            var infoByPanel = new Dictionary<Panel, (bool NeverStarted, double Fraction, string Name)>();
+            var rows = new List<TargetListSections.Row>();
 
-            foreach (var entry in this.trackedAchievements)
+            foreach (var achievementId in this.trackedAchievements.Keys)
             {
-                var achievement = this.achievementService.Achievements?.FirstOrDefault(x => x.Id == entry.Key);
-                if (achievement is null)
+                if (this.achievementService.AchievementsById == null || !this.achievementService.AchievementsById.TryGetValue(achievementId, out var achievement))
                 {
+                    rows.Add(new TargetListSections.Row(achievementId, true, 0, string.Empty));
                     continue;
                 }
 
                 var progress = AchievementProgress.Get(this.achievementService, achievement);
-                infoByPanel[entry.Value] = (progress.Max <= 0, progress.Fraction, achievement.Name);
+                rows.Add(new TargetListSections.Row(achievementId, progress.Max <= 0, progress.Fraction, achievement.Name));
+            }
+
+            var order = this.sections.Order(rows);
+            var places = new Dictionary<Panel, int>();
+
+            for (var i = 0; i < order.Count; i++)
+            {
+                places[order[i] is int id ? this.trackedAchievements[id] : this.sectionHeading] = i;
             }
 
             this.flowPanel.SortChildren<Panel>((a, b) =>
-            {
-                if (!infoByPanel.TryGetValue(a, out var infoA) || !infoByPanel.TryGetValue(b, out var infoB))
-                {
-                    return 0;
-                }
-
-                var neverStartedCompare = infoA.NeverStarted.CompareTo(infoB.NeverStarted);
-                if (neverStartedCompare != 0)
-                {
-                    return neverStartedCompare;
-                }
-
-                var fractionCompare = infoB.Fraction.CompareTo(infoA.Fraction);
-                if (fractionCompare != 0)
-                {
-                    return fractionCompare;
-                }
-
-                return string.Compare(infoA.Name, infoB.Name, StringComparison.OrdinalIgnoreCase);
-            });
+                (places.TryGetValue(a, out var placeA) ? placeA : int.MaxValue).CompareTo(places.TryGetValue(b, out var placeB) ? placeB : int.MaxValue));
         }
 
         private void AchievementService_PlayerAchievementsLoaded()
@@ -1559,24 +1671,25 @@ namespace Wisp.UserInterface.Windows
         // rather than asking twice. The guide heading follows what the wisp is leading to.
         private void RefreshNearestObjectives()
         {
-            RemainingObjective bestObjective = null;
-            var bestAchievementId = 0;
+            var tops = new Dictionary<int, RemainingObjective>();
 
             foreach (var achievementId in this.trackedAchievements.Keys.ToList())
             {
                 var top = this.RefreshNearestForAchievement(achievementId);
 
-                if (top != null && (bestObjective is null || top.DistanceMetres < bestObjective.DistanceMetres))
+                if (top != null)
                 {
-                    bestObjective = top;
-                    bestAchievementId = achievementId;
+                    tops[achievementId] = top;
                 }
             }
 
-            this.UpdateNearestWaypoint(bestObjective, bestAchievementId);
+            var closest = TargetListSections.Closest(tops.Select(t => (t.Key, (double)t.Value.DistanceMetres)));
+            this.UpdateNearestWaypoint(closest is int best ? tops[best] : null, closest ?? 0);
+            this.forAllOnThisMap = this.sections.CountForAll(tops.Keys);
+            this.LayoutSectionHeading();
             var headingChanged = this.UpdateGuideHeading();
 
-            var heightChanged = this.trackedAchievements.Values.Any(r => r.Height != this.CurrentRowHeight);
+            var heightChanged = this.trackedAchievements.Values.Any(r => r.Visible && r.Height != this.CurrentRowHeight);
             this.UpdateDistanceColumn(false);
 
             foreach (var controls in this.rowControlsById.Values)
@@ -1697,13 +1810,10 @@ namespace Wisp.UserInterface.Windows
                 }
                 else if (this.guideToNearestSetting != null && this.guideToNearestSetting.Value)
                 {
-                    foreach (var pair in this.guideTops)
+                    if (TargetListSections.Closest(this.guideTops.Select(t => (t.Key, (double)t.Value.DistanceMetres))) is int closest)
                     {
-                        if (target is null || pair.Value.DistanceMetres < target.DistanceMetres)
-                        {
-                            target = pair.Value;
-                            targetId = pair.Key;
-                        }
+                        target = this.guideTops[closest];
+                        targetId = closest;
                     }
                 }
             }
@@ -1889,6 +1999,7 @@ namespace Wisp.UserInterface.Windows
             _ = this.guideIcons.Remove(achievement);
             _ = this.inlineLabels.Remove(achievement);
             _ = this.guideTops.Remove(achievement);
+            _ = this.menuStates.Remove(achievement);
 
             if (panel != null)
             {
@@ -2122,6 +2233,24 @@ namespace Wisp.UserInterface.Windows
                 Height = this.ContentRegion.Height - StripHeight - SummaryRowHeight,
             };
 
+            // A Panel, like the rows: SortChildren casts every child to one. The click reaches it through the label.
+            this.sectionHeading = new Panel()
+            {
+                Parent = this.flowPanel,
+                Height = this.SectionHeadingHeight,
+                Visible = false,
+            };
+
+            this.sectionLabel = new Label()
+            {
+                Parent = this.sectionHeading,
+                Location = new Point(4, 0),
+                Font = this.BodyFont,
+            };
+
+            UiStyle.ApplyShadow(this.sectionLabel, UiStyle.Accent);
+            this.sectionHeading.Click += (s, e) => this.ToggleFold();
+
             // 0.12.13: the guide heading, a highlighted strip under the title bar saying what the wisp is leading to. Hidden
             // (and taking no space: StripHeight follows it) while nothing is being guided to or the setting is off.
             this.headingPanel = new Panel()
@@ -2184,8 +2313,7 @@ namespace Wisp.UserInterface.Windows
             // this.achievementTrackerService.ActiveAchievements.Count is known synchronously at
             // construction, before the restore loop's rows exist, so the very first size (0 rows built
             // yet) still fits the real tracked count instead of the 3-row floor.
-            var rowCount = Math.Max(this.achievementTrackerService.ActiveAchievements.Count, CompactMinRows);
-            var rowsHeight = rowCount * (this.CurrentRowHeight + 4);
+            var rowsHeight = Math.Max(this.ShownHeight(this.achievementTrackerService.ActiveAchievements.ToList()), CompactMinRows * (this.CurrentRowHeight + RowGap));
 
             // The Here strip hasn't loaded yet at this point in construction (HereStripContentHeight
             // returns 0 until hereStripHeaderLabel exists) and the session line reads the same underlying
@@ -2305,6 +2433,7 @@ namespace Wisp.UserInterface.Windows
             // row's *original* width and never moved when the row was later resized here -- on a
             // narrower row it ended up sitting over ground the row itself still claimed for its own
             // Click, so one click on the eye fired both the drop and the row's "open" handler.
+            this.LayoutSectionHeading();
             this.UpdateDistanceColumn(true);
 
             foreach (var entry in this.rowControlsById)
@@ -2363,6 +2492,7 @@ namespace Wisp.UserInterface.Windows
             this.rowInfos.Clear();
             this.inlineLabels.Clear();
             this.guideTops.Clear();
+            this.menuStates.Clear();
 
             return trackedIds;
         }
@@ -2452,6 +2582,8 @@ namespace Wisp.UserInterface.Windows
             this.achievementTrackerService.AchievementUntracked -= this.AchievementTrackerService_AchievementUntracked;
             this.sessionSummaryService.Changed -= this.sessionSummaryChangedHandler;
             this.guideService.Changed -= this.guideChangedHandler;
+            this.characterSwitchService.Changed -= this.sectionsChangedHandler;
+            this.characterSwitchService.ForAllChanged -= this.sectionsChangedHandler;
             this.achievementService.PlayerAchievementsLoaded -= this.AchievementService_PlayerAchievementsLoaded;
             this.achievementService.TargetCountsLoaded -= this.AchievementService_PlayerAchievementsLoaded;
             this.achievementService.ApiAchievementsLoaded -= this.AchievementService_ApiAchievementsLoaded;
