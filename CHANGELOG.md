@@ -2,6 +2,24 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.24.0: a list for all characters (2026-12-29)
+
+- **Added:** **All characters**, a list that shows with each character's own Target List. It's for what any of them can work on,
+  such as jumping puzzles and weeklies. Right-click a tracked item and pick **Track for all characters**, or **Track only on this
+  character** to take it back. It needs **Target List per character**, which is still off by default.
+- **Added:** in the Target List it's a section at the bottom. Click its heading to fold it. Folded items keep their markers, and
+  the wisp and the closest-item heading still lead to them.
+- **Added:** the Profiles page lists your characters and how many items each tracks. **View** shows them, and **Copy** adds them
+  to the character you're on.
+- **Added:** turning on Target List per character asks once whether what you track stays on this character or is for all of them.
+- **Changed:** the Profiles page starts with its two checkboxes, then **Hide all**, **Hide story items** and **Restore**.
+- **Changed:** a character Wisp hasn't seen yet starts with an empty list of its own, not a copy.
+- **Changed:** a daily or weekly in All characters stays when it's done, also with **Untrack when completed** on. Its route goes
+  off, and comes back after the reset.
+- **Changed:** **Untrack all** shows with Target List per character on, and empties the list of the character you're on only.
+- **Fixed:** a tracked route that two characters share no longer goes off and on when their Pathing changes are swapped.
+- For testing: while the Target List is open, the Blish log gets a line a minute on how long it takes to refresh.
+
 ## Wisp 0.23.0: a note after an update (2026-12-24)
 
 - **Added:** after an update with something new to find, the Wisp window shows a short **What's new** note above the tab, with a

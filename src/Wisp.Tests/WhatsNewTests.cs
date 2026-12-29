@@ -28,6 +28,13 @@ namespace Wisp.Tests
         public void TheNewestLinesWinWhenTheyDontAllFit()
             => Assert.Equal(new[] { "d", "e", "a" }, WhatsNew.Lines(Some));
 
+        // 0.21.0 to 0.23.0 were test builds: players come from 0.20.2, which stored nothing, and testers dismissed the 0.22.0 one.
+        [Theory]
+        [InlineData(null)]
+        [InlineData("0.22.0")]
+        public void TheNoteFor0240Shows(string seen)
+            => Assert.Contains(WhatsNew.Unseen(seen), n => n.Version == "0.24.0" && n.SettingsGroup == SettingGroups.ProfilesGroup);
+
         [Fact]
         public void DismissingShowsNothingMore() => Assert.Empty(WhatsNew.Unseen(WhatsNew.Latest));
 
