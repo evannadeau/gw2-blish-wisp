@@ -50,6 +50,13 @@ namespace Wisp.Models.Persistence
 
         public Dictionary<string, CharacterList> Characters { get; set; } = new Dictionary<string, CharacterList>();
 
+        // 0.24.0 (docs/PROFILES-PAGE-DESIGN.md): which of TrackedAchievements are in All characters. Null in older files. Characters has
+        // the live character too when it has a copy of its own of one of these.
+        public List<int> ForAll { get; set; }
+
+        // 0.24.0: the All characters section of the Target List is folded. For every character, like the window's place.
+        public bool AllCharactersFolded { get; set; }
+
         // 0.23.0: the version of the newest "What's new" note the player has dismissed. Null in older files.
         public string NotesSeen { get; set; }
 

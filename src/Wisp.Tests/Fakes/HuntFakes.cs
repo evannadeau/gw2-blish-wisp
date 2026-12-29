@@ -178,7 +178,10 @@ namespace Wisp.Tests.Fakes
 
         public IReadOnlyList<int> ActiveAchievements => this.active;
 
-        public int FreeSlots => int.MaxValue;
+        // As with the setting for the limit on; null is off.
+        public int? Limit { get; set; }
+
+        public int FreeSlots => this.Limit is int limit ? Math.Max(0, limit - this.active.Count) : int.MaxValue;
 
         public event Action<int> AchievementTracked;
 
@@ -208,7 +211,7 @@ namespace Wisp.Tests.Fakes
 
         public bool TrackAchievement(int achievement)
         {
-            if (this.active.Contains(achievement))
+            if (this.active.Contains(achievement) || this.FreeSlots == 0)
             {
                 return false;
             }

@@ -557,7 +557,8 @@ namespace Wisp.Services
                 var stopwatch = Stopwatch.StartNew();
                 var own = PathingChoices.OwnStates(categories, this.huntService.HeldNamespaces);
                 PathingChoices.Plan(categories, own, this.liveProfile, this.liveLayer, out var turnOn, out var turnOff);
-                this.huntService.ForgetRoutes(new HashSet<string>(own.Keys, StringComparer.OrdinalIgnoreCase));
+                var staying = this.huntService.ForgetRoutes(new HashSet<string>(own.Keys, StringComparer.OrdinalIgnoreCase), turnOff.Select(c => c.Namespace).ToList());
+                _ = turnOff.RemoveAll(c => staying.Contains(c.Namespace));
 
                 this.loadingSeen = false;
                 this.passRunning = true;

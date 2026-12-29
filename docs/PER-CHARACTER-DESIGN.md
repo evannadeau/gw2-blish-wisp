@@ -1,6 +1,8 @@
 # Per character: design
 
 Status: agreed with the operator 2026-12-24. Built: the Target List part in 0.21.0, profiles in 0.22.0. Read against 0.20.2 and Pathing's source.
+`PROFILES-PAGE-DESIGN.md` (0.24.0) adds the All characters list, and replaces what this says about the page's order and about how a
+new character's Target List starts.
 
 ## Why
 
@@ -37,8 +39,8 @@ what you want is how a base gets made. Pack items and Tracked routes show stay o
 
 **Target List per character**
 
-- **Turning it on:** the character you're on keeps what's there now. A character Wisp hasn't seen yet starts with a copy,
-  so nobody meets an empty list and thinks it was lost.
+- **Turning it on:** the character you're on keeps what's there now. A character Wisp hasn't seen yet starts with an
+  empty list (0.24.0; it was a copy before).
 - **Untrack all** (new, asks once first) empties the current list: the quick start for a fresh character.
 - **Turning it off:** what's on now becomes the shared list again. The saved lists are kept. If it's turned back on later,
   the character you're on takes what's there now, and the others return to what they had.
@@ -111,7 +113,7 @@ that differs from the last one. No name (character select, loading) changes noth
    stop: nothing in Pathing is changed.**
 2. Record the new profile as live and "being applied", and put its Restore memory in place.
 3. Work out the new state, the new profile with the new layer over it, forget what Wisp had turned on, and change only the
-   categories that differ from what's on, parents first. Until it's done Wisp turns no route on; one tracked or shown
+   categories that differ from what's on, parents first. A route that's still shown isn't turned off for it (0.24.0). Until it's done Wisp turns no route on; one tracked or shown
    meanwhile waits.
 4. Turn Wisp's routes back on for the list that's now current.
 
@@ -142,7 +144,7 @@ The log has timings for a pass of 33,000 categories, about the worst case: 175 t
 - **Packs not loaded.** Their categories stay in the profile's file and are applied when the pack is loaded at a switch.
   A category the profile doesn't know (a new pack) is left as
   it is and added to the profile, not to the layer.
-- **Renamed character.** Reads as a new one and starts with a copy. The old name's data stays. The same goes for a deleted
+- **Renamed character.** Reads as a new one and starts with an empty list. The old name's data stays. The same goes for a deleted
   character whose name is used again: it gets the old list and profile. Rare enough to leave.
 
 ## Storage

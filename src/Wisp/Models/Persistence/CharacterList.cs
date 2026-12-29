@@ -13,6 +13,9 @@ namespace Wisp.Models.Persistence
         // Routes shown by hand.
         public List<int> Revealed { get; set; } = new List<int>();
 
+        [System.Text.Json.Serialization.JsonIgnore]
+        public bool IsEmpty => this.Tracked.Count == 0 && this.RouteParts.Count == 0 && this.Revealed.Count == 0;
+
         public CharacterList Clone() => new CharacterList
         {
             Tracked = new List<int>(this.Tracked ?? new List<int>()),

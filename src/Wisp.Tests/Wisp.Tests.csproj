@@ -64,6 +64,9 @@
     <Compile Include="..\Wisp\Services\CharacterSwitchService.cs" Link="CharacterSwitchService.cs" />
     <Compile Include="..\Wisp\Services\TrackedList.cs" Link="TrackedList.cs" />
     <Compile Include="..\Wisp\Models\Persistence\CharacterList.cs" Link="CharacterList.cs" />
+    <Compile Include="..\Wisp\Models\Persistence\Storage.cs" Link="Storage.cs" />
+    <Compile Include="..\Wisp\Models\Persistence\DismissedPin.cs" Link="DismissedPin.cs" />
+    <Compile Include="..\Wisp\Models\Persistence\StoryCharacterState.cs" Link="StoryCharacterState.cs" />
     <Compile Include="..\Wisp\Services\SnapshotFileGuard.cs" Link="SnapshotFileGuard.cs" />
     <Compile Include="..\Wisp\Models\Persistence\PathingProfileIndex.cs" Link="PathingProfileIndex.cs" />
     <Compile Include="..\Wisp\Interfaces\IPathingProfileStore.cs" Link="IPathingProfileStore.cs" />

@@ -9,6 +9,9 @@ namespace Wisp.Services
     // 0.21.0 (docs/PER-CHARACTER-DESIGN.md): with the setting on, each character keeps its own Target List, points/paths
     // choices and hand-shown routes. The live character's are in the services themselves, as they are with the setting off;
     // this holds the other characters'. Blish-free, so the test project links it. Update runs on the main thread.
+    //
+    // 0.24.0 (docs/PROFILES-PAGE-DESIGN.md): "All characters" is a list shown along with the live character's. The tracker keeps
+    // one list, both together; only this class knows which items are for all.
     public class CharacterSwitchService
     {
         private readonly IAchievementTrackerService achievementTrackerService;
@@ -19,6 +22,14 @@ namespace Wisp.Services
         private readonly Action<string> logInfo;
         private readonly Dictionary<string, CharacterList> others = new Dictionary<string, CharacterList>(StringComparer.Ordinal);
 
+        // Always a subset of what's tracked. Replaced as a whole, never changed in place, so it can be read without the lock.
+        private volatile IReadOnlyList<int> forAll = Array.Empty<int>();
+
+        // What the live character has of its own among the "for all" items: it had one before it became for all on another
+        // character. It isn't shown twice, and it's still there when the item leaves All characters elsewhere.
+        private CharacterList ownCopies = new CharacterList();
+        private bool asking;
+
         public CharacterSwitchService(IAchievementTrackerService achievementTrackerService, IHuntService huntService, IRoutePartsService routePartsService, Func<bool> enabled, Func<string> characterName, Action<string> logInfo)
         {
             this.achievementTrackerService = achievementTrackerService;
@@ -27,10 +38,14 @@ namespace Wisp.Services
             this.enabled = enabled;
             this.characterName = characterName;
             this.logInfo = logInfo ?? (_ => { });
+            this.achievementTrackerService.AchievementUntracked += this.OnUntracked;
         }
 
         // Raised after a switch, or when the setting was turned on or off, so the module saves soon after.
         public event Action Changed;
+
+        // Raised when an item went into or out of All characters. Can come from a background thread (an outside edit of the file).
+        public event Action ForAllChanged;
 
         // Held for a whole switch. A save takes it too, so it can't write one character's list under another's name.
         public object SyncRoot { get; } = new object();
@@ -38,8 +53,38 @@ namespace Wisp.Services
         // Whose list is live; null while the setting is off or no character has been seen since it was turned on.
         public string LiveCharacter { get; private set; }
 
-        // The other characters' lists, copied for a save.
+        public bool IsOn => this.LiveCharacter != null;
+
+        // The items in All characters. Remembered while the setting is off, when they're part of the one list.
+        public IReadOnlyList<int> ForAll => this.forAll;
+
+        public bool IsForAll(int achievementId) => this.IsOn && this.forAll.Contains(achievementId);
+
+        // The setting was just turned on with something tracked: does that stay on this character, or go to All characters? No
+        // answer means it stays, so nothing waits for one.
+        public bool Asking => this.asking && this.IsOn;
+
+        // What's tracked on the live character itself.
+        public IReadOnlyList<int> Own => this.achievementTrackerService.ActiveAchievements.Except(this.forAll).ToList();
+
+        // The other characters' lists, copied for a save. The live character is among them only for its own copies of "for all" items.
         public Dictionary<string, CharacterList> Snapshot()
+        {
+            lock (this.SyncRoot)
+            {
+                var all = this.Others();
+
+                if (this.LiveCharacter != null && !this.ownCopies.IsEmpty)
+                {
+                    all[this.LiveCharacter] = this.ownCopies.Clone();
+                }
+
+                return all;
+            }
+        }
+
+        // The other characters' lists, for the Profiles page.
+        public Dictionary<string, CharacterList> Others()
         {
             lock (this.SyncRoot)
             {
@@ -47,12 +92,74 @@ namespace Wisp.Services
             }
         }
 
+        public void KeepOnThisCharacter() => this.asking = false;
+
+        public void MoveAllToForAll()
+        {
+            if (this.IsOn)
+            {
+                this.SetForAll(_ => this.achievementTrackerService.ActiveAchievements);
+            }
+
+            this.asking = false;
+        }
+
+        // Track for all characters, or only on the one you're on. The item stays shown either way.
+        public void SetForAll(int achievementId, bool all)
+        {
+            if (!this.IsOn || !this.achievementTrackerService.IsBeingTracked(achievementId))
+            {
+                return;
+            }
+
+            this.SetForAll(now => all ? now.Append(achievementId) : now.Where(id => id != achievementId));
+        }
+
+        // Untrack all: the live character's list, or the one list while the setting is off.
+        public void UntrackOwn()
+        {
+            lock (this.SyncRoot)
+            {
+                this.ownCopies = new CharacterList();
+            }
+
+            this.achievementTrackerService.Replace(this.IsOn ? this.forAll : (IReadOnlyCollection<int>)Array.Empty<int>());
+        }
+
+        private void SetForAll(Func<IReadOnlyList<int>, IEnumerable<int>> change)
+        {
+            lock (this.SyncRoot)
+            {
+                var next = change(this.forAll).Distinct().Where(this.achievementTrackerService.IsBeingTracked).ToList();
+
+                if (next.SequenceEqual(this.forAll))
+                {
+                    return;
+                }
+
+                this.forAll = next;
+                this.ownCopies = Part(this.ownCopies, this.forAll.Contains);
+                this.asking &= this.Own.Count > 0;
+            }
+
+            this.ForAllChanged?.Invoke();
+        }
+
+        // Off whichever list it was in. A switch untracks too, but never a "for all" item.
+        private void OnUntracked(int achievementId)
+        {
+            this.SetForAll(now => now.Where(id => id != achievementId));
+            this.asking &= this.Own.Count > 0;
+        }
+
         // forgetRevealed: "Turn off Wisp's routes on disable" is on, so routes shown by hand don't outlive a restart.
-        public void Load(string liveCharacter, IReadOnlyDictionary<string, CharacterList> saved, bool forgetRevealed)
+        // After the tracker has its list back.
+        public void Load(string liveCharacter, IReadOnlyDictionary<string, CharacterList> saved, bool forgetRevealed, IReadOnlyCollection<int> forAll = null)
         {
             lock (this.SyncRoot)
             {
                 this.LiveCharacter = string.IsNullOrWhiteSpace(liveCharacter) ? null : liveCharacter;
+                this.forAll = (forAll ?? Array.Empty<int>()).Distinct().Where(this.achievementTrackerService.IsBeingTracked).ToList();
 
                 foreach (var entry in saved ?? new Dictionary<string, CharacterList>())
                 {
@@ -69,23 +176,48 @@ namespace Wisp.Services
 
                     this.others[entry.Key] = list;
                 }
+
+                this.TakeOwnCopies(this.LiveCharacter);
             }
         }
 
-        // The saved file was edited outside Wisp while another character's list was live there: adds to that character's list.
-        // False when the list is the live one, or everyone's.
-        public bool AddTracked(string character, IReadOnlyCollection<int> achievements)
+        // The saved file was edited outside Wisp: tracks what's new in it, in the list it was in there. character is the one
+        // that was live in the file, whose items are among the tracked ones. Never untracks or moves anything.
+        public void Merge(string character, IReadOnlyCollection<int> tracked, IReadOnlyCollection<int> trackedForAll)
         {
+            var added = new List<int>();
+
             lock (this.SyncRoot)
             {
-                if (character is null || this.LiveCharacter is null || character == this.LiveCharacter || !this.others.TryGetValue(character, out var list))
+                CharacterList theirs = null;
+
+                if (character != null && this.LiveCharacter != null && character != this.LiveCharacter)
                 {
-                    return false;
+                    _ = this.others.TryGetValue(character, out theirs);
                 }
 
-                list.Tracked = list.Tracked.Union(achievements).ToList();
-                return true;
+                foreach (var id in tracked.Distinct().Except(this.forAll).ToList())
+                {
+                    if (trackedForAll != null && trackedForAll.Contains(id))
+                    {
+                        // Taken back to one character since the file was written: it stays there.
+                        if (theirs?.Tracked.Contains(id) != true && !this.achievementTrackerService.IsBeingTracked(id) && this.achievementTrackerService.TrackAchievement(id))
+                        {
+                            added.Add(id);
+                        }
+                    }
+                    else if (theirs is null)
+                    {
+                        _ = this.achievementTrackerService.TrackAchievement(id);
+                    }
+                    else if (!theirs.Tracked.Contains(id))
+                    {
+                        theirs.Tracked.Add(id);
+                    }
+                }
             }
+
+            this.SetForAll(now => now.Concat(added));
         }
 
         // Every frame. Does nothing until the setting or the character changes.
@@ -107,52 +239,90 @@ namespace Wisp.Services
                     this.others[this.LiveCharacter] = this.Capture();
                 }
 
+                this.asking = false;
+
                 if (!on)
                 {
+                    this.ownCopies = new CharacterList();
                     this.logInfo("Target List per character: off; the current list is now everyone's.");
                 }
                 else if (this.LiveCharacter is null)
                 {
-                    this.logInfo("Target List per character: on; this character keeps the current list.");
-                }
-                else if (this.others.TryGetValue(name, out var next))
-                {
-                    this.Apply(next);
-                    this.logInfo($"Target List per character: switched to this character's list ({next.Tracked.Count} tracked).");
+                    this.TakeOwnCopies(name);
+                    this.asking = this.Own.Count > 0;
+                    this.logInfo($"Target List per character: on; this character keeps the current list ({this.forAll.Count} for all characters).");
                 }
                 else
                 {
-                    this.logInfo("Target List per character: new character, starting with a copy of the current list.");
+                    var seen = this.others.TryGetValue(name, out var next);
+                    next = next ?? new CharacterList();
+                    this.TakeOwnCopies(name);
+                    this.Apply(next);
+                    this.logInfo($"Target List per character: {(seen ? "switched to this character's list" : "new character")} ({next.Tracked.Count} tracked, {this.forAll.Count} for all characters).");
                 }
 
                 this.LiveCharacter = name;
-
-                if (name != null)
-                {
-                    _ = this.others.Remove(name);
-                }
             }
 
             this.Changed?.Invoke();
         }
 
-        private CharacterList Capture() => new CharacterList
+        // The character's saved list becomes the live one; only its own copies of "for all" items are still kept apart.
+        private void TakeOwnCopies(string name)
+        {
+            this.ownCopies = new CharacterList();
+
+            if (name != null && this.others.TryGetValue(name, out var list))
+            {
+                this.ownCopies = Part(list, this.forAll.Contains);
+                _ = this.others.Remove(name);
+            }
+        }
+
+        // The live character's own list: everything that isn't for all, and its copies of what is.
+        private CharacterList Capture()
+        {
+            var own = Part(this.Live(), id => !this.forAll.Contains(id));
+            own.Tracked.AddRange(this.ownCopies.Tracked);
+            own.Revealed.AddRange(this.ownCopies.Revealed);
+
+            foreach (var choice in this.ownCopies.RouteParts)
+            {
+                own.RouteParts[choice.Key] = choice.Value;
+            }
+
+            return own;
+        }
+
+        private CharacterList Live() => new CharacterList
         {
             Tracked = this.achievementTrackerService.ActiveAchievements.ToList(),
             RouteParts = this.routePartsService.Choices.ToDictionary(kv => kv.Key, kv => kv.Value),
             Revealed = this.huntService.RevealedIds.ToList(),
         };
 
+        private static CharacterList Part(CharacterList list, Func<int, bool> of) => new CharacterList
+        {
+            Tracked = list.Tracked.Where(of).ToList(),
+            RouteParts = list.RouteParts.Where(kv => of(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value),
+            Revealed = list.Revealed.Where(of).ToList(),
+        };
+
+        // The "for all" items stay as they are, with their choices and routes: nothing of theirs is turned off and on again.
         // The choices go last: dropping an achievement forgets its choice. A step that fails (a window that listens, say) doesn't
         // stop the next: half a list must never be saved as this character's.
         private void Apply(CharacterList list)
         {
+            var staying = Part(this.Live(), this.forAll.Contains);
+            var coming = Part(list, id => !this.forAll.Contains(id));
+            var choices = staying.RouteParts.Concat(coming.RouteParts).ToDictionary(kv => kv.Key, kv => kv.Value);
+
             foreach (var step in new Action[]
             {
-                () => this.huntService.ReplaceReveals(Array.Empty<int>()),
-                () => this.achievementTrackerService.Replace(list.Tracked),
-                () => this.huntService.ReplaceReveals(list.Revealed),
-                () => this.routePartsService.Replace(list.RouteParts),
+                () => this.huntService.ReplaceReveals(staying.Revealed),
+                () => this.achievementTrackerService.Replace(coming.Tracked.Concat(this.forAll).ToList()),
+                () => this.huntService.ReplaceReveals(staying.Revealed.Concat(coming.Revealed).ToList()),
+                () => this.routePartsService.Replace(choices),
             })
             {
                 try

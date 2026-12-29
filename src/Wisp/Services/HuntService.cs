@@ -303,10 +303,27 @@ namespace Wisp.Services
 
         public void HoldRoutes() => this.Locked(() => this.held = true);
 
-        public void ForgetRoutes(ICollection<string> loaded)
+        public IReadOnlyCollection<string> ForgetRoutes(ICollection<string> loaded, IEnumerable<string> turningOff)
         {
+            var staying = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
             this.Locked(() =>
             {
+                // Nothing stays while routes of the last session are still to be turned off.
+                var held = this.HeldNamespaces;
+                var stillOn = new HashSet<string>(this.lastSessionOwed ? Enumerable.Empty<string>() : turningOff.Where(held.Contains), StringComparer.OrdinalIgnoreCase);
+                var records = new Dictionary<int, List<string>>();
+
+                foreach (var shown in this.CategoriesOfShownRoutes(this.ShownIds(this.mode() == PackItemsMode.Tracked)))
+                {
+                    var kept = shown.Value.Where(stillOn.Contains).ToList();
+                    if (kept.Count > 0)
+                    {
+                        records[shown.Key] = kept;
+                        staying.UnionWith(kept);
+                    }
+                }
+
                 // The profile says how every loaded category goes on from here. One whose pack isn't loaded isn't in the pass,
                 // so what Wisp turned on there goes off now.
                 foreach (var ns in this.HeldNamespaces.Where(ns => !loaded.Contains(ns)))
@@ -324,7 +341,16 @@ namespace Wisp.Services
                 this.revertDeferred = false;
                 this.initialApplyDone = true;
                 this.revealsDirty = true;
+
+                // Among the tracked ones, a reveal's too: Peek takes it over. handedOver: the rest of the route may still be off.
+                foreach (var record in records)
+                {
+                    this.enabledNamespacesByAchievementId[record.Key] = record.Value;
+                    _ = this.handedOver.Add(record.Key);
+                }
             });
+
+            return staying;
         }
 
         public void ReleaseRoutes()
@@ -544,6 +570,12 @@ namespace Wisp.Services
             {
                 _ = this.revealsOwed.Remove(achievementId);
                 this.RevertReveal(achievementId);
+
+                // Hidden while a profile is swapped: what stayed on for it is among the tracked ones (ForgetRoutes).
+                if (!this.IsTrackedRoute(achievementId))
+                {
+                    this.RevertForAchievement(achievementId, this.enabledNamespacesByAchievementId);
+                }
             });
         }
 
@@ -989,7 +1021,11 @@ namespace Wisp.Services
         {
             var ids = keep == Keep.Nothing ? new HashSet<int>() : this.ShownIds(keep == Keep.Shown && this.mode() == PackItemsMode.Tracked);
             _ = ids.Remove(excludingAchievementId);
+            return this.CategoriesOfShownRoutes(ids);
+        }
 
+        private Dictionary<int, HashSet<string>> CategoriesOfShownRoutes(IEnumerable<int> ids)
+        {
             var routes = new Dictionary<int, HashSet<string>>();
             foreach (var id in ids)
             {

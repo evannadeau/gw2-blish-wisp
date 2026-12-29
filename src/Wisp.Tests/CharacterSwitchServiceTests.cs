@@ -63,7 +63,6 @@ namespace Wisp.Tests
             this.tracker.TrackAchievement(A);
             this.hunt.Peek(Shown);
             this.Play("Alt");
-            this.hunt.Hide(Shown);
             this.tracker.Replace(new[] { B, Shared });
         }
 
@@ -92,8 +91,6 @@ namespace Wisp.Tests
             this.parts.Replace(new Dictionary<int, RouteParts> { [A] = RouteParts.PathsOnly });
 
             this.Play("Alt");
-            Assert.Equal(RouteParts.PathsOnly, this.parts.Choices[A]);
-            this.tracker.RemoveAchievement(A);
             this.tracker.TrackAchievement(A);
             Assert.Empty(this.parts.Choices);
 
@@ -104,15 +101,15 @@ namespace Wisp.Tests
         }
 
         [Fact]
-        public void ANewCharacterStartsWithACopy()
+        public void ANewCharacterStartsWithNothing()
         {
             this.service.Update();
             this.tracker.TrackAchievement(A);
-            this.pathing.Sets.Clear();
+            this.hunt.Peek(Shown);
 
             this.Play("New");
-            Assert.Equal(new[] { A }, this.tracker.ActiveAchievements);
-            Assert.Empty(this.pathing.Sets);
+            Assert.Empty(this.tracker.ActiveAchievements);
+            this.AssertOn();
 
             this.tracker.TrackAchievement(B);
             this.Play("Main");
@@ -344,10 +341,10 @@ namespace Wisp.Tests
         public void AnOutsideEditGoesToTheCharacterItWasMadeFor()
         {
             this.TwoCharacters();
-            Assert.True(this.service.AddTracked("Main", new[] { A, B }));
-            Assert.False(this.service.AddTracked("Alt", new[] { A }));
-            Assert.False(this.service.AddTracked(null, new[] { A }));
+            this.service.Merge("Main", new[] { A, B }, null);
             Assert.Equal(new[] { B, Shared }, this.tracker.ActiveAchievements);
+            this.service.Merge("Alt", new[] { B, Shared, Shown }, null);
+            Assert.Equal(new[] { B, Shared, Shown }, this.tracker.ActiveAchievements);
             this.Play("Main");
             Assert.Equal(new[] { A, B }, this.tracker.ActiveAchievements);
         }
