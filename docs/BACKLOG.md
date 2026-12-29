@@ -332,6 +332,11 @@ build and CHANGELOG shipped with 2.0.0. The four NuGet warnings are tracked priv
   - A profile file that's locked while a lost `index.json` is put together again is left out of the list.
   - Blish closing during a Hide all pass: a tracked route that was on before you tracked it isn't turned on at the next start.
   - A route you turned off in Pathing does come back at a start where Wisp turns off its last routes before the packs are indexed.
+- **Many tracked items make a character switch slower (2026-12-29, from the code).** The Target List is laid out and sorted again for
+  each item that's added or removed, so the work grows with the square of the count. Look at it if the limit of 15 goes.
+- **The refresh timer (0.24.0) is temporary.** `RefreshTimer` goes, or drops to Debug, once the limit of 15 is decided.
+- **Steps of a daily or weekly ticked by hand can outlive the reset (2026-12-29, from the code).** A hand tick goes away when the API
+  reports the step or the achievement as done. One the API never reports stays ticked the next day or week, until it's unticked.
 - **Hand ticks are shared between two GW2 accounts on one PC (2026-12-24, from the code).** `ManualCompletedAchievements`
   has no account in its key, so a step ticked by hand on one account shows as done on the other. Progress from the API is
   right. The Target List is covered by Target List per character (0.21.0), since character names are unique.
@@ -340,8 +345,6 @@ Target List position resetting on restart, and partially-tagged-pack suppression
 known issues that aren't filed.*
 
 - **Rare cases in turning routes off** (2026-12-23, from the review of 0.19.10, PR 128; none seen in game).
-  - Pack items on Tracked with "Untrack when completed" off: two finished, still tracked achievements in one category keep it on
-    until one is untracked. A finish that arrives while Pathing is loading stays on until untrack or a mode change.
   - Hide or untrack while Pathing loads, then close Blish before it's done: the route is back, and reads as shown.
   - If Pathing's category tree never becomes readable while last session's routes are owed, no route goes off that session.
   - Hiding one of two routes that share a category before Wisp has read the packs turns the shared category off.

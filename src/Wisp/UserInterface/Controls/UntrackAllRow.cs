@@ -3,29 +3,30 @@ using Microsoft.Xna.Framework;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Wisp.Interfaces;
+using Wisp.Services;
 
 namespace Wisp.UserInterface.Controls
 {
-    // 0.21.0 (docs/PER-CHARACTER-DESIGN.md): Untrack all, under "Target List per character" on the Profiles settings page. The
-    // first click asks, the second one does it; the question goes away by itself.
+    // 0.21.0 (docs/PER-CHARACTER-DESIGN.md): Untrack all, under "Target List per character" on the Profiles settings page. Since
+    // 0.24.0 only for the character you're on; All characters keeps its items. The first click asks, the second one does it; the
+    // question goes away by itself.
     public class UntrackAllRow : Panel
     {
-        private const string ButtonTooltip = "Empty the Target List you have now. Routes that tracking turned on go off too.";
+        private const string ButtonTooltip = "Empty the list of the character you're on. All characters and the other characters keep theirs. Routes that tracking turned on go off too.";
         private const int ButtonHeight = 26;
         private const int ButtonWidth = 160;
         private const double AskSeconds = 5;
 
-        private readonly IAchievementTrackerService achievementTrackerService;
+        private readonly CharacterSwitchService service;
         private readonly StandardButton button;
         private readonly Label count;
         private double askLeft;
         private IReadOnlyList<int> askedAbout = Array.Empty<int>();
         private int shownCount = -1;
 
-        public UntrackAllRow(IAchievementTrackerService achievementTrackerService, int width)
+        public UntrackAllRow(CharacterSwitchService service, int width)
         {
-            this.achievementTrackerService = achievementTrackerService;
+            this.service = service;
             this.Width = width;
             this.Height = ButtonHeight + 6;
 
@@ -62,12 +63,12 @@ namespace Wisp.UserInterface.Controls
             if (this.askLeft <= 0)
             {
                 this.askLeft = AskSeconds;
-                this.askedAbout = this.achievementTrackerService.ActiveAchievements.ToList();
+                this.askedAbout = this.service.Own;
             }
             else
             {
                 this.askLeft = 0;
-                this.achievementTrackerService.Replace(Array.Empty<int>());
+                this.service.UntrackOwn();
             }
 
             this.Refresh();
@@ -84,8 +85,7 @@ namespace Wisp.UserInterface.Controls
             {
                 this.Refresh();
             }
-            else if (this.shownCount != this.achievementTrackerService.ActiveAchievements.Count
-                || (this.askLeft > 0 && !this.askedAbout.SequenceEqual(this.achievementTrackerService.ActiveAchievements)))
+            else if (this.shownCount != this.service.Own.Count || (this.askLeft > 0 && !this.askedAbout.SequenceEqual(this.service.Own)))
             {
                 // Another list than the one asked about.
                 this.askLeft = 0;
@@ -95,10 +95,10 @@ namespace Wisp.UserInterface.Controls
 
         private void Refresh()
         {
-            this.shownCount = this.achievementTrackerService.ActiveAchievements.Count;
+            this.shownCount = this.service.Own.Count;
             this.button.Enabled = this.shownCount > 0;
             this.button.Text = this.askLeft > 0 ? $"Sure? Untrack {this.shownCount}" : "Untrack all";
-            this.count.Text = this.shownCount == 0 ? "Nothing tracked" : $"{this.shownCount} tracked now";
+            this.count.Text = this.shownCount == 0 ? "Nothing on this character" : $"{this.shownCount} on this character";
         }
     }
 }

@@ -15,11 +15,11 @@ namespace Wisp.Services
         public static readonly IReadOnlyList<Note> Notes = new[]
         {
             new Note(
-                "0.22.0",
+                "0.24.0",
                 SettingGroups.ProfilesGroup,
+                "Each character can have its own Target List, plus one list for all. Off until you tick it.",
                 "Pathing profiles: save what's on in Pathing under a name, and switch between them.",
-                "Each character can have its own Target List and Pathing changes. Off until you tick them.",
-                "Hide all, Restore and Hide story items are on the Profiles page now."),
+                "Hide all, Hide story items and Restore are on the Profiles page now."),
         };
 
         public static string Latest => Notes[0].Version;

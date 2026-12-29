@@ -15,6 +15,10 @@ namespace Wisp.Interfaces
         // controls or AchievementTrackerService.
         event Action<int> AchievementCompleted;
 
+        // 0.24.0: a tracked daily or weekly that was done isn't any more: it was reset. AchievementCompleted fires for it again the
+        // next time. On a background thread too.
+        event Action<int> AchievementStartedAgain;
+
         /// <summary>Formats <see cref="Summary"/> as e.g. "This session: +15 AP · 2 completed · 7 steps", omitting zero parts. Null when everything is zero.</summary>
         string GetSummaryLine();
     }

@@ -47,7 +47,9 @@ namespace Wisp.Interfaces
 
         // 0.22.0: a profile is about to decide how every category in loaded goes. Wisp's records are dropped and its routes
         // owed again, so ReleaseRoutes turns them back on over the new profile.
-        void ForgetRoutes(ICollection<string> loaded);
+        // 0.24.0: turningOff is what the pass is about to turn off. What Wisp turned on there and a shown route still needs is
+        // returned: the pass leaves it on, so the route doesn't go off and on again, and the records still have it.
+        IReadOnlyCollection<string> ForgetRoutes(ICollection<string> loaded, IEnumerable<string> turningOff);
 
         void ReleaseRoutes();
 
@@ -84,8 +86,12 @@ namespace Wisp.Interfaces
         void Hide(int achievementId);
 
         // Reverts achievementId's namespaces (tracked or revealed) whatever the mode -- called on completion, since a
-        // finished achievement has nothing left to show either way.
+        // finished achievement has nothing left to show either way. One that stays tracked isn't shown again by tracking until
+        // StartAgain, or a click on its route.
         void RevertForCompletion(int achievementId);
+
+        // 0.24.0: a tracked daily or weekly was reset: its route comes back as when it was tracked.
+        void StartAgain(int achievementId);
 
         // Reverts every namespace we've recorded (tracked + revealed) -- called from Module.Unload() only when
         // HuntRevertOnUnload is on and the module is being disabled (not when Blish closes).

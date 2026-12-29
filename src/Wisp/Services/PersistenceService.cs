@@ -83,11 +83,12 @@ namespace Wisp.Services
                 var inMemory = this.storage;
                 this.Reload();
 
-                // Window placements and a dismissed note not yet written must survive the reload.
+                // Window placements, a fold and a dismissed note not yet written must survive the reload.
                 if (inMemory != null && this.storage != null)
                 {
                     CopyWindowPlacements(inMemory, this.storage);
                     this.storage.NotesSeen = inMemory.NotesSeen;
+                    this.storage.AllCharactersFolded = inMemory.AllCharactersFolded;
                 }
             }
 
@@ -122,6 +123,9 @@ namespace Wisp.Services
 
                     storage.LiveCharacter = this.characterSwitchService.LiveCharacter;
                     storage.Characters = this.characterSwitchService.Snapshot();
+
+                    // An item untracked in between is in neither.
+                    storage.ForAll = this.characterSwitchService.ForAll.Where(storage.TrackedAchievements.Contains).ToList();
                 }
 
                 // Phase 31: contributed from the service, not carried over from the previous Storage --
@@ -152,6 +156,7 @@ namespace Wisp.Services
                 storage.TrackWindowHeightFraction = fractions.H;
 
                 storage.NotesSeen = previous.NotesSeen;
+                storage.AllCharactersFolded = previous.AllCharactersFolded;
 
                 // 0.12.4: the Inspector's and the Wisp window's placements are kept by SetWindowPlacement; carry them over.
                 storage.InspectorXFraction = previous.InspectorXFraction;
@@ -274,14 +279,7 @@ namespace Wisp.Services
                     known.Add(achievementId);
                 }
 
-                // 0.21.0: under the switch's lock, and into the list of the character the file was written for.
-                lock (this.characterSwitchService.SyncRoot)
-                {
-                    if (!this.characterSwitchService.AddTracked(this.storage.LiveCharacter, known))
-                    {
-                        known.ForEach(id => this.achievementTrackerService.TrackAchievement(id));
-                    }
-                }
+                this.characterSwitchService.Merge(this.storage.LiveCharacter, known, this.storage.ForAll);
 
                 this.logger.Info($"Reloaded {SAVE_FILE_NAME}: merged {known.Count} tracked achievement(s) from disk.");
             }

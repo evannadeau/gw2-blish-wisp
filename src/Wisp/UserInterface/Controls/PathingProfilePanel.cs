@@ -10,9 +10,9 @@ using Wisp.Services;
 
 namespace Wisp.UserInterface.Controls
 {
-    // 0.22.0 (docs/PER-CHARACTER-DESIGN.md): the Pathing profile part of the Profiles settings page, with the Hide and Restore
-    // buttons under the loaded profile. Reads the service twice a second, since a character switch or Pathing loading can
-    // change it at any time.
+    // 0.22.0 (docs/PER-CHARACTER-DESIGN.md): the Pathing part of the Profiles settings page. Since 0.24.0 (docs/PROFILES-PAGE-DESIGN.md)
+    // the checkbox comes first, then the Hide and Restore buttons, and the profile below them. Reads the service twice a second,
+    // since a character switch or Pathing loading can change it at any time.
     public class PathingProfilePanel : Panel
     {
         private const string LoadedTooltip = "The set of markers and trails that's on in Pathing. Pick another to load it. What you turn on or off in Pathing is saved in the loaded one.";
@@ -31,6 +31,9 @@ namespace Wisp.UserInterface.Controls
         private const int RowGap = 6;
         private const int ButtonWidth = 94;
         private const int LabelWidth = 130;
+
+        // Blish draws the checkbox of a setting this far in, and the first one on the page is that.
+        private const int CheckboxIndent = 5;
         private const double RefreshSeconds = 0.5;
         private const double AskSeconds = 8;
 
@@ -43,6 +46,10 @@ namespace Wisp.UserInterface.Controls
         private readonly StandardButton saveName;
         private readonly StandardButton cancelName;
         private readonly Checkbox perCharacter;
+        private readonly Label question;
+        private readonly PathingHideRow hideRow;
+        private readonly Label heading;
+        private readonly Label loadedLabel;
         private readonly Label changes;
         private readonly ConfirmButton add;
         private readonly ConfirmButton drop;
@@ -67,46 +74,35 @@ namespace Wisp.UserInterface.Controls
             this.service = service;
             this.Width = width;
 
-            var y = 8;
-            _ = this.AddLabel("Pathing profile", 0, y, width, UiStyle.TextPrimary, UiStyle.SectionFont);
-            y += RowHeight;
-
-            _ = this.AddLabel("Loaded", 0, y, LabelWidth, UiStyle.TextPrimary);
-            this.loaded = this.AddDropdown(LabelWidth, y, width);
-            this.nameBox = new TextBox { Parent = this, Location = this.loaded.Location, Width = this.loaded.Width, MaxLength = PathingChoices.MaxName, Visible = false };
-            y += RowHeight + RowGap;
-
-            this.copy = this.AddButton(new StandardButton { Text = "Copy" }, 0, y, ButtonWidth);
-            this.rename = this.AddButton(new StandardButton { Text = "Rename" }, ButtonWidth + 6, y, ButtonWidth);
-            this.delete = this.AddButton(new ConfirmButton("Delete", "Sure? Delete", () => this.Confirmed(this.service.DeleteAsync)), (ButtonWidth + 6) * 2, y, 120);
-            this.saveName = this.AddButton(new StandardButton { Text = "Save name", Visible = false }, 0, y, ButtonWidth);
-            this.cancelName = this.AddButton(new StandardButton { Text = "Cancel", Visible = false }, ButtonWidth + 6, y, ButtonWidth);
-            y += RowHeight + RowGap;
+            // Place puts each at its height.
+            this.perCharacter = new Checkbox { Parent = this, Text = PerCharacterText, Location = new Point(CheckboxIndent, 0), Height = RowHeight };
+            this.question = this.AddLabel(string.Empty, 25, Math.Max(width - 29, 0), UiStyle.TextSecondary);
+            this.turnOff = this.AddButton(new StandardButton { Text = "Turn off", Visible = false }, 25, 150);
 
             if (hideService != null)
             {
-                var hideRow = new PathingHideRow(hideService, width) { Parent = this, Location = new Point(0, y) };
-                y += hideRow.Height + RowGap;
+                this.hideRow = new PathingHideRow(hideService, width) { Parent = this };
             }
 
-            this.perCharacter = new Checkbox { Parent = this, Text = PerCharacterText, Location = new Point(0, y), Height = RowHeight };
-            y += RowHeight;
+            this.heading = this.AddLabel("Pathing profile", 0, width, UiStyle.TextPrimary, UiStyle.SectionFont);
+            this.loadedLabel = this.AddLabel("Loaded", 0, LabelWidth, UiStyle.TextPrimary);
+            this.loaded = this.AddDropdown(LabelWidth, width);
+            this.nameBox = new TextBox { Parent = this, Left = LabelWidth, Width = this.loaded.Width, MaxLength = PathingChoices.MaxName, Visible = false };
+            this.copy = this.AddButton(new StandardButton { Text = "Copy" }, 0, ButtonWidth);
+            this.rename = this.AddButton(new StandardButton { Text = "Rename" }, ButtonWidth + 6, ButtonWidth);
+            this.delete = this.AddButton(new ConfirmButton("Delete", "Sure? Delete", () => this.Confirmed(this.service.DeleteAsync)), (ButtonWidth + 6) * 2, 120);
+            this.saveName = this.AddButton(new StandardButton { Text = "Save name", Visible = false }, 0, ButtonWidth);
+            this.cancelName = this.AddButton(new StandardButton { Text = "Cancel", Visible = false }, ButtonWidth + 6, ButtonWidth);
 
-            this.changes = this.AddLabel(string.Empty, 20, y, Math.Max(width - 24, 0), UiStyle.TextSecondary);
-            y += RowHeight;
-            this.add = this.AddButton(new ConfirmButton("Add to the profile", "Sure? Add them", () => this.Confirmed(this.service.AddLayerToProfileAsync)), 20, y, 150);
-            this.drop = this.AddButton(new ConfirmButton("Drop", "Sure? Drop them", () => this.Confirmed(this.service.DropLayerAsync)), 176, y, 130);
-            this.turnOff = this.AddButton(new StandardButton { Text = "Turn off", Visible = false }, 20, y, 150);
-            y += RowHeight + RowGap;
+            this.changes = this.AddLabel(string.Empty, 20, Math.Max(width - 24, 0), UiStyle.TextSecondary);
+            this.add = this.AddButton(new ConfirmButton("Add to the profile", "Sure? Add them", () => this.Confirmed(this.service.AddLayerToProfileAsync)), 20, 150);
+            this.drop = this.AddButton(new ConfirmButton("Drop", "Sure? Drop them", () => this.Confirmed(this.service.DropLayerAsync)), 176, 130);
+            this.newLabel = this.AddLabel(NewCharactersText, 20, LabelWidth, UiStyle.TextPrimary);
+            this.newCharacters = this.AddDropdown(20 + LabelWidth, width);
 
-            this.newLabel = this.AddLabel(NewCharactersText, 20, y, LabelWidth, UiStyle.TextPrimary);
-            this.newCharacters = this.AddDropdown(20 + LabelWidth, y, width);
-            y += RowHeight + RowGap;
-
-            this.result = this.AddLabel(string.Empty, 0, y, width, UiStyle.TextSecondary);
+            this.result = this.AddLabel(string.Empty, 0, width, UiStyle.TextSecondary);
             this.result.WrapText = true;
             this.result.Height = 40;
-            this.Height = y + this.result.Height;
 
             this.copy.Click += (s, e) => this.Run(this.service.CopyAsync);
             this.rename.Click += (s, e) => this.StartRenaming();
@@ -121,24 +117,58 @@ namespace Wisp.UserInterface.Controls
             this.Refresh();
         }
 
-        private Label AddLabel(string text, int x, int y, int width, Color color, MonoGame.Extended.BitmapFonts.BitmapFont font = null) => new Label
+        // From the top down; what isn't there now takes no room.
+        private void Place(bool asking, bool perCharacter)
+        {
+            var y = 0;
+
+            void Row(bool there, int height, params Control[] controls)
+            {
+                foreach (var control in controls)
+                {
+                    control.Top = y;
+                }
+
+                y += there ? height : 0;
+            }
+
+            Row(true, RowHeight + RowGap, this.perCharacter);
+            Row(asking, RowHeight, this.question);
+            Row(asking, RowHeight + RowGap, this.turnOff);
+
+            if (this.hideRow != null)
+            {
+                Row(true, this.hideRow.Height + RowGap, this.hideRow);
+            }
+
+            Row(true, RowHeight, this.heading);
+            Row(true, RowHeight + RowGap, this.loadedLabel, this.loaded, this.nameBox);
+            Row(true, RowHeight + RowGap, this.copy, this.rename, this.delete, this.saveName, this.cancelName);
+            Row(perCharacter, RowHeight, this.changes);
+            Row(perCharacter, RowHeight + RowGap, this.add, this.drop);
+            Row(perCharacter, RowHeight + RowGap, this.newLabel, this.newCharacters);
+            Row(true, this.result.Height, this.result);
+            this.Height = y;
+        }
+
+        private Label AddLabel(string text, int x, int width, Color color, MonoGame.Extended.BitmapFonts.BitmapFont font = null) => new Label
         {
             Parent = this,
             Text = text,
-            Location = new Point(x, y),
+            Left = x,
             Width = width,
             Height = RowHeight,
             Font = font ?? UiStyle.BodyFont,
             TextColor = color,
         };
 
-        private Dropdown AddDropdown(int x, int y, int width) => new Dropdown { Parent = this, Location = new Point(x, y), Width = Math.Max(Math.Min(width - x - 4, 260), 80) };
+        private Dropdown AddDropdown(int x, int width) => new Dropdown { Parent = this, Left = x, Width = Math.Max(Math.Min(width - x - 4, 260), 80) };
 
-        private T AddButton<T>(T button, int x, int y, int width)
+        private T AddButton<T>(T button, int x, int width)
             where T : StandardButton
         {
             button.Parent = this;
-            button.Location = new Point(x, y);
+            button.Left = x;
             button.Width = width;
             button.Height = 26;
             return button;
@@ -295,10 +325,11 @@ namespace Wisp.UserInterface.Controls
             this.nameBox.Visible = this.saveName.Visible = this.cancelName.Visible = this.renaming;
             this.changes.Visible = this.newLabel.Visible = this.newCharacters.Visible = this.service.PerCharacter;
             this.add.Visible = this.drop.Visible = this.service.PerCharacter && !asking;
-            this.turnOff.Visible = asking;
+            this.question.Visible = this.turnOff.Visible = asking;
+            this.Place(asking, this.service.PerCharacter);
 
-            this.changes.Text = asking ? $"This character's changes{(count.HasValue ? $" ({count:#,0})" : string.Empty)} become part of {this.service.Loaded.Name}, for everyone."
-                : count.HasValue ? $"{count:#,0} {(count == 1 ? "change" : "changes")} on this character"
+            this.question.Text = $"This character's changes{(count.HasValue ? $" ({count:#,0})" : string.Empty)} become part of {this.service.Loaded.Name}, for everyone.";
+            this.changes.Text = count.HasValue ? $"{count:#,0} {(count == 1 ? "change" : "changes")} on this character"
                 : "This character's changes are counted when Pathing is ready";
 
             Set(this.loaded, can, LoadedTooltip, why);

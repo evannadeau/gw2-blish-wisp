@@ -520,6 +520,42 @@ namespace Wisp.Tests
             this.AssertOff("r", "r.x", "r.y");
         }
 
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task ARouteHiddenOrUntrackedDuringTheSwapGoesOff(bool reveal)
+        {
+            _ = await this.service.CopyAsync();
+            this.TurnOff("s");
+            _ = reveal ? this.Peek(Route) : this.tracker.TrackAchievement(Route);
+            this.pathing.HoldPasses = true;
+            var load = this.service.LoadProfileAsync(this.Id("Main"));
+            await this.WaitForPass();
+
+            if (reveal)
+            {
+                this.hunt.Hide(Route);
+            }
+            else
+            {
+                this.tracker.RemoveAchievement(Route);
+            }
+
+            this.pathing.RunPass();
+            await this.WaitForPass();
+            this.pathing.RunPass();
+            _ = await load;
+            this.hunt.SettleLastSession();
+            this.AssertOff("r", "r.x", "r.y");
+            Assert.Empty(this.hunt.HeldNamespaces);
+        }
+
+        private bool Peek(int achievementId)
+        {
+            this.hunt.Peek(achievementId);
+            return true;
+        }
+
         [Fact]
         public async Task ListAndProfileSwitchTogether()
         {
@@ -544,6 +580,48 @@ namespace Wisp.Tests
             lists.Update();
             await this.Tick();
             this.AssertOff("r.y", "s");
+        }
+
+        // 0.24.0: a route both characters show stays on through the pass, and Wisp still knows it turned it on.
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        public async Task ARouteThatsStillShownIsntTurnedOffAndOnAgain(bool reveal, bool sharedParent)
+        {
+            var parts = new RoutePartsService(this.pathing, this.hunt, this.packs, this.tracker, () => RouteParts.PointsOnly);
+            var lists = new CharacterSwitchService(this.tracker, this.hunt, parts, () => true, () => this.name, null);
+            this.mode = reveal ? PackItemsMode.Off : PackItemsMode.Tracked;
+            this.tracker.TrackAchievement(Route);
+            if (reveal)
+            {
+                this.hunt.Peek(Route);
+            }
+
+            lists.Update();
+            lists.SetForAll(Route, true);
+            if (sharedParent)
+            {
+                this.tracker.TrackAchievement(Other);
+            }
+
+            _ = await this.service.SetPerCharacterAsync(true);
+            this.TurnOff("s");
+            this.pathing.Sets.Clear();
+
+            this.name = "Bo";
+            lists.Update();
+            await this.Tick();
+            this.AssertOff("r.y");
+            Assert.DoesNotContain(this.pathing.Sets, set => set.Namespace == "r" || set.Namespace == "r.x");
+
+            this.name = "Ann";
+            lists.Update();
+            await this.Tick();
+            Assert.DoesNotContain(this.pathing.Sets, set => set.Namespace == "r" || set.Namespace == "r.x");
+
+            this.tracker.Replace(Array.Empty<int>());
+            this.AssertOff("r", "r.x", "r.y", "s");
         }
 
         // ---- Interrupted ----
@@ -655,7 +733,8 @@ namespace Wisp.Tests
             await this.WaitForPass();
             this.pathing.RunPass();
             await this.WaitForPass();
-            Assert.False(this.pathing.IsOn("r.x"));
+            Assert.True(this.pathing.IsOn("r.x"));
+            this.tracker.TrackAchievement(Other);
             this.pathing.Sets.Clear();
             this.service.Dispose();
             this.pathing.HoldPasses = false;

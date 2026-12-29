@@ -575,6 +575,70 @@ namespace Wisp.Tests
             Assert.False(hunt.IsShownByTracking(A));
         }
 
+        // 0.24.0: a weekly in All characters is done and stays tracked.
+        [Fact]
+        public void DoneAndStillTracked_ItsRouteStaysOffUntilItStartsAgain()
+        {
+            using var hunt = this.Create();
+            _ = this.tracker.TrackAchievement(A);
+            hunt.RevertForCompletion(A);
+            Assert.False(this.pathing.IsOn("a.b.c"));
+
+            hunt.ReapplyAfterHide();
+            hunt.HoldRoutes();
+            _ = hunt.ForgetRoutes(new[] { "a", "a.b", "a.b.c", "a.b.d" }, new string[0]);
+            hunt.ReleaseRoutes();
+            this.map.Change();
+            Assert.False(this.pathing.IsOn("a.b.c"));
+            Assert.DoesNotContain(A, hunt.ShownRoutes);
+
+            hunt.StartAgain(A);
+            Assert.True(hunt.IsShownByTracking(A));
+            this.tracker.RemoveAchievement(A);
+            Assert.False(this.pathing.IsOn("a.b.c"));
+        }
+
+        [Fact]
+        public void StartAgainWaitsForPathing_AndIsNothingForTheRest()
+        {
+            using var hunt = this.Create();
+            _ = this.tracker.TrackAchievement(A);
+            hunt.RevertForCompletion(A);
+            this.pathing.IsLoading = true;
+            hunt.StartAgain(A);
+            Assert.False(this.pathing.IsOn("a.b.c"));
+            this.pathing.IsLoading = false;
+            hunt.SettleLastSession();
+            Assert.True(this.pathing.IsOn("a.b.c"));
+
+            // Turned off in Pathing by the player, and never done: not Wisp's to turn on.
+            _ = this.pathing.Inactive.Add("a.b.c");
+            hunt.StartAgain(A);
+            Assert.False(this.pathing.IsOn("a.b.c"));
+        }
+
+        [Fact]
+        public void DoneWhilePathingLoads_ItsRouteGoesOffAfter()
+        {
+            using var hunt = this.Create();
+            _ = this.tracker.TrackAchievement(A);
+            this.pathing.IsLoading = true;
+            hunt.RevertForCompletion(A);
+            this.pathing.IsLoading = false;
+            hunt.SettleLastSession();
+            Assert.False(this.pathing.IsOn("a.b.c"));
+        }
+
+        [Fact]
+        public void AClickShowsADoneRouteAgain()
+        {
+            using var hunt = this.Create();
+            _ = this.tracker.TrackAchievement(A);
+            hunt.RevertForCompletion(A);
+            hunt.Peek(A);
+            Assert.True(hunt.IsShownByTracking(A));
+        }
+
         [Fact]
         public void IsShownByTracking_NeedsOneLeafOnWithEveryParentOn()
         {
