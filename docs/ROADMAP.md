@@ -45,8 +45,9 @@ in DECISIONS.md under its date. The milestone sections below say what each RC co
 
 ## 1.0.0: what the first public release needs
 
-Decided by the operator on 2026-12-29. Work on these starts once the per-character and profile work is done. Each gets its own
-design first.
+Decided by the operator on 2026-12-29: the Profiles page (0.24, then its Pathing half), the two items below, and **nothing else
+is added before 1.0.0**. Bug fixes still go in. New ideas go to BACKLOG.md. Each item ships as a 0.x build and is tested before
+1.0.0. The two below come after the profile work, each with its own design first.
 
 - **Diagnostics package.** A button saves one file for a bug report: the log, settings, versions and which features are on. The
   player can look at it before sharing. Nothing is sent by itself, and names of characters are replaced.
