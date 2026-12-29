@@ -43,6 +43,17 @@ Upstream PR ✅  →  RC1 ✅  →  RC2 ✅  →  RC3 ✅ (Batches D, F, G, E)  
 What each batch built, and its load-test rounds, is in COMPLETED.md under the batch name. The reasoning is
 in DECISIONS.md under its date. The milestone sections below say what each RC contained.
 
+## 1.0.0: what the first public release needs
+
+Decided by the operator on 2026-12-29. Work on these starts once the per-character and profile work is done. Each gets its own
+design first.
+
+- **Diagnostics package.** A button saves one file for a bug report: the log, settings, versions and which features are on. The
+  player can look at it before sharing. Nothing is sent by itself, and names of characters are replaced.
+- **Usage stats, anonymous, with a dashboard.** Which features are used, what players do with Pathing, how many characters they
+  play, whether they use profiles. Proposed, not decided: only for players who turn it on, with a privacy notice that says what's
+  sent. Open: where the data goes, what it costs, and a check by a privacy lawyer before it ships.
+
 ## RC1 — The hunter exists ✅ (Phases 15, 16, 17 — all in COMPLETED.md)
 
 The module stopped being a tracker with a Here tab. What landed:
@@ -359,7 +370,7 @@ item 33 (sync `ReadAllText` on load; do nothing unless it hangs).
 ## Not on the roadmap
 
 Everything in BACKLOG.md's Closed and Explicitly out of scope sections: meta-event timers, Wizard's Vault,
-WvW/PvP, drawing our own markers, raising the tracked cap, and regenerating wiki data as a product feature.
+WvW/PvP, drawing our own markers, and regenerating wiki data as a product feature.
 Also not planned: merging back into an upstream module.
 
 ## Releasing
