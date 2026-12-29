@@ -44,6 +44,10 @@ Agreed with the operator, 2026-12-29:
 - Turning the feature on asks once what to do with what's tracked: keep it on this character, or put it in All characters.
 - Right-click a tracked item: **Track for all characters**, or back to only this one.
 - A character Wisp hasn't seen yet starts with an empty list of its own.
+- In the Target List, All characters is its own section at the bottom. A click on its heading folds it, and it stays as you
+  left it. Folded, it's one line: `> All characters  3  (1 on this map)`.
+- Folding only hides the rows. The wisp, the arrow and the closest-item heading still lead to a folded item when it's the
+  nearest on the map, and its markers stay on.
 - The page lists the characters with how many items they track. **View** shows them, **Copy** adds them to the current
   character and overwrites nothing.
 
@@ -64,10 +68,18 @@ Agreed with the operator, 2026-12-29:
 - Only characters played with the feature on are listed. Copy to every character is left out; All characters does that job.
 - The Pathing profile controls stay below the three buttons, unchanged, until their own rework.
 
-## Open
+- **No option to leave All characters out of the guiding.** The operator offered one. Guiding is the reason to have the list,
+  so it's left out until someone misses it.
+- **The section** shows only with the feature on and something in it.
 
-- **The limit of 15.** It came with the original Achievement Tracker, and nobody measured it for Wisp. Until it's settled, it
-  counts both lists together, and Copy fills up to it and says what didn't fit.
+## The limit of 15
+
+It came with the original Achievement Tracker, warning included, and nobody measured it for Wisp. The operator chose to measure
+and then drop it if it holds up (2026-12-29). The cost that matters is the rows: each is worked out again up to 4 times a
+second while you move, and that only runs in the game. So the test build logs how long a refresh takes and for how many items,
+and the operator tries 15, 50 and 100 with the limit turned off in the settings.
+
+Until then the limit counts both lists together, and Copy fills up to it and says what didn't fit.
 
 ## Approaches
 
@@ -82,6 +94,8 @@ Agreed with the operator, 2026-12-29:
 - `Storage` gets `ForAll`: the achievement ids in All characters. Their points and paths choices and hand-shown routes stay in
   the live fields and aren't saved per character.
 - `TrackedAchievements` stays what's shown now, both lists together, so an older Wisp and the outside-edit merge still work.
+- Whether the section is folded is a window setting, the same for every character.
+- The closest-item heading takes its answer from the rows today, so it has to work for folded items without one.
 - Files from 0.21.0 to 0.23.0 load as they are, with `ForAll` empty. Those were test builds, so no player has lists that relied
   on starting with a copy.
 
@@ -92,6 +106,7 @@ Agreed with the operator, 2026-12-29:
   character that had its own.
 - Copy: adds only, skips duplicates and finished ones, stops at the limit and reports the rest.
 - A weekly stays after it's done; a normal achievement goes.
+- Folded: the guide and the heading still pick a folded item when it's the nearest; the count on this map is right.
 - Off and on again; a save and load in the middle; a file from 0.23.0.
 - In game: first visit, both answers, View and Copy between two characters, a restart on the other character.
 
