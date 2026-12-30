@@ -18,7 +18,7 @@ namespace Wisp.Services
             new Note(
                 "0.24.1",
                 SettingGroups.ProfilesGroup,
-                "New card icon: track for all characters. Drag the Target List's corner to set its longest size."),
+                "Cards can track for all characters (if lists are per character). Drag the Target List taller."),
             new Note(
                 "0.24.0",
                 SettingGroups.ProfilesGroup,
