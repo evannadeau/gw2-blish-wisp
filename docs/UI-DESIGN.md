@@ -330,9 +330,8 @@ the two places.
   Closest to Done tab's ring and `docs/images/logo.png`. The corner icon is the same drawing in light grey.
   **3D wisp size** (20 to 200, default 50) scales the 3D wisp, **2D wisp size** the 2D one.
 - **Outside gameplay (0.18.4):** when Blish's `IsInGame` goes false (no position from the game for half a second: a cutscene,
-  a loading screen, character select) the wisp, the Target List and the Inspector hide, and so does the main window while
-  **Hide the Wisp window in cutscenes** is on (`OutOfGameHide`). It can still be opened meanwhile, and one the player closed
-  stays closed. The log has a line for each change.
+  a loading screen, character select) the wisp, the Target List and the Inspector hide. The main window doesn't since 0.24.1:
+  Blish has its own option for that. The log has a line for each change.
 - **Nearest strip: removed in 0.10.0.** It used to show the closest objective across all targets. The
   waypoint-copy icon survives in the title bar and still copies the waypoint nearest that objective
   (`NearestObjectiveService.NearestWaypoint`), refreshed on the same accumulator as the Next lines.

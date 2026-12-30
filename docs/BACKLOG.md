@@ -238,7 +238,7 @@ action per keypress, never a loop. Fold into the Pathing integration discussion.
 - **Mipmaps for the flame's picture** if the wisp shimmers at small sizes: it has none, and a 20% wisp shrinks it a lot.
 - **Target List can stay closed after a very quick map open and close** (found in the PR 120 review, from the source, not seen in
   game). `Module.Update`'s `purposelyHidden` calls `Show()` while the window may still be fading out, which Blish ignores.
-  `OutOfGameHide` handles this for the main window; use the same idea here.
+  `OutOfGameHide` handled this for the main window until 0.24.1 (it's in git); use the same idea here.
 - **Try Raidcore RTAPI per-frame camera and character data** to feed the existing 3D wisp. Done in 0.17.5:
   it removes the jitter, and Wisp gets the data through BhudLens (see `NEXUS-ADDON-DESIGN.md`).
 - **Optional "Anchor" setting for the Target List** (top-left, top-centre, top-right and so on, with an edge

@@ -28,7 +28,6 @@ namespace Wisp.Services
             "HereGuidanceFilter",
             "HereToast",
             "HereToastDelaySeconds",
-            "HideInCutscenes", // 0.18.1
         };
 
         // 0.12.25: keys still defined (so Blish can read the stored value) but never shown. HuntMode is migrated to

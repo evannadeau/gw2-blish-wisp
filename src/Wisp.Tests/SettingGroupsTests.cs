@@ -162,6 +162,7 @@ namespace Wisp.Tests
             // 0.24.1: gone. Blish keeps what was saved for them, and the Settings tab shows only what this run defines, so a saved
             // value does nothing; a new setting under one of these keys would pick it up.
             Assert.DoesNotContain("LimitAchievements", keys);
+            Assert.DoesNotContain("HideInCutscenes", keys);
         }
 
         [Fact]

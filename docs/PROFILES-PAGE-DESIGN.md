@@ -101,7 +101,7 @@ Calls made here, not yet seen by the operator:
 - Blish's double-click on the resize corner puts the maximum back to 15.
 - **Fixed** height works as before and keeps its own saved height.
 
-Also in 0.24.1: Wisp's own **Hide the Wisp window in cutscenes** goes. The operator found that Blish's own option covers it.
+Also in 0.24.1: Wisp's own **Hide the Wisp window in cutscenes** went. The operator found that Blish's own option covers it.
 
 ## Approaches
 
