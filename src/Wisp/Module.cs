@@ -490,19 +490,36 @@ namespace Wisp
             this.dependencyInjectionContainer.InspectorWindowManager?.SetCanCloseWithEscape(this.escClosesInspector.Value);
         }
 
-        private void ShowCornerIcon_SettingChanged(object sender, ValueChangedEventArgs<bool> e)
+        private void ShowCornerIcon_SettingChanged(object sender, ValueChangedEventArgs<bool> e) => this.UpdateCornerIcon();
+
+        // From every frame too: the icon can be waiting for gameplay, or for Blish's own setting to change.
+        private void UpdateCornerIcon()
         {
-            if (e.NewValue)
+            // Not loaded, or on the way out.
+            if (this.overviewWindow is null || this.cts is null || this.cts.IsCancellationRequested)
             {
-                this.CreateCornerIcon();
+                return;
             }
-            else
+
+            var blishHides = GameService.Overlay.DynamicHUDLoading == Blish_HUD.Graphics.DynamicHUDMethod.NeverShow;
+
+            switch (CornerIconRule.Next(this.showCornerIcon.Value, this.cornerIcon != null, blishHides, GameService.GameIntegration.Gw2Instance.IsInGame))
             {
-                this.cornerIcon?.Dispose();
-                this.cornerIcon = null;
-                this.cornerMenu?.Dispose();
-                this.cornerMenu = null;
+                case CornerIconRule.Step.Create:
+                    this.CreateCornerIcon();
+                    break;
+                case CornerIconRule.Step.Remove:
+                    this.RemoveCornerIcon();
+                    break;
             }
+        }
+
+        private void RemoveCornerIcon()
+        {
+            this.cornerIcon?.Dispose();
+            this.cornerIcon = null;
+            this.cornerMenu?.Dispose();
+            this.cornerMenu = null;
         }
 
         private void ToggleTrackWindowKeyBind_Activated(object sender, EventArgs e) => this.ToggleTrackWindow();
@@ -850,15 +867,12 @@ namespace Wisp
             this.overviewWindow.ApplyStoredPlacement();
             this.overviewWindow.PlacementSettled = this.SavePersistentInformation;
 
-            if (this.showCornerIcon.Value)
-            {
-                this.CreateCornerIcon();
-            }
+            this.UpdateCornerIcon();
 
             // Measured from LoadAsync's start to here; since Phase 56 that includes the wait for Blish's
             // game loop to notice the load task finished, which is real time the user sees but can also be
             // inflated by the overlay idling while GW2 isn't the active window.
-            this.logger.Info($"Startup timing: module load to corner icon visible took {this.loadStopwatch?.ElapsedMilliseconds ?? 0} ms");
+            this.logger.Info($"Startup timing: module load to {(this.cornerIcon is null ? "windows ready, no corner icon yet," : "corner icon visible")} took {this.loadStopwatch?.ElapsedMilliseconds ?? 0} ms");
 
             this.showCornerIcon.SettingChanged += this.ShowCornerIcon_SettingChanged;
 
@@ -914,6 +928,7 @@ namespace Wisp
             this.window?.ApplyCombatVisibility(this.targetListHideInCombat.Value, GameService.Gw2Mumble.PlayerCharacter.IsInCombat);
 
             this.LogGameplay();
+            this.UpdateCornerIcon();
 
             if (this.subtokenWaitStopwatch != null && this.subtokenWaitStopwatch.Elapsed >= SubtokenWaitTimeout)
             {
@@ -1020,8 +1035,7 @@ namespace Wisp
             this.toggleTrackWindowKeyBind.Value.Enabled = false;
             this.toggleTrackWindowKeyBind.Value.Activated -= this.ToggleTrackWindowKeyBind_Activated;
 
-            this.cornerIcon?.Dispose();
-            this.cornerMenu?.Dispose();
+            this.RemoveCornerIcon();
             this.window?.Dispose();
             this.overviewWindow?.Dispose();
             PackHintWindow.CloseCurrent();
