@@ -7,10 +7,6 @@ namespace Wisp.Interfaces
     {
         IReadOnlyList<int> ActiveAchievements { get; }
 
-        // Phase 32: how many further TrackAchievement calls will succeed -- int.MaxValue when the
-        // 15-cap setting is off.
-        int FreeSlots { get; }
-
         event Action<int> AchievementTracked;
 
         event Action<int> AchievementUntracked;
@@ -19,7 +15,8 @@ namespace Wisp.Interfaces
 
         bool IsBeingTracked(int achievement);
         
-        bool TrackAchievement(int achievement);
+        // Nothing happens when it's tracked already.
+        void TrackAchievement(int achievement);
 
         // 0.21.0: makes this the whole list, raising AchievementUntracked and AchievementTracked for what differs, right
         // away. Main thread only.

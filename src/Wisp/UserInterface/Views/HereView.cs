@@ -216,12 +216,9 @@ namespace Wisp.UserInterface.Views
         private void AchievementTracker_Changed(int achievementId) => this.UpdateTrackTheseButton();
 
         // How many of the current candidates a "Track these" click would actually add: everything not
-        // already tracked, capped by the free slots left under the 15-cap setting.
+        // already tracked.
         private int CountTrackable()
-        {
-            var untracked = this.lastCandidates.Count(c => !this.achievementTrackerService.IsBeingTracked(c.Achievement.Id));
-            return System.Math.Min(untracked, this.achievementTrackerService.FreeSlots);
-        }
+            => this.lastCandidates.Count(c => !this.achievementTrackerService.IsBeingTracked(c.Achievement.Id));
 
         private void UpdateTrackTheseButton()
         {
@@ -237,14 +234,11 @@ namespace Wisp.UserInterface.Views
             }
 
             var trackable = this.CountTrackable();
-            var full = this.achievementTrackerService.FreeSlots == 0;
 
             this.trackTheseButton.Visible = true;
             this.trackTheseButton.Enabled = trackable > 0;
-            this.trackTheseButton.Text = full ? "Target list full" : $"Target these ({trackable})";
-            this.trackTheseButton.BasicTooltipText = full
-                ? "Untrack something to make room."
-                : "Track everything listed here that isn't tracked yet. Nothing is ever untracked.";
+            this.trackTheseButton.Text = $"Target these ({trackable})";
+            this.trackTheseButton.BasicTooltipText = "Track everything listed here that isn't tracked yet. Nothing is ever untracked.";
         }
 
         // Counts every hidden and snoozed achievement account-wide, not just this map's -- otherwise
@@ -267,12 +261,11 @@ namespace Wisp.UserInterface.Views
             }
         }
 
-        // Fill the free slots, top-down, never untracking anything -- cross-map tracking set up on
+        // Tracks them top-down, never untracking anything -- cross-map tracking set up on
         // purpose survives. Hidden and snoozed achievements are already out of Candidates (Phase 31).
         private void TrackTheseButton_Click(object sender, Blish_HUD.Input.MouseEventArgs e)
         {
             var tracked = 0;
-            var hitCap = false;
 
             foreach (var candidate in this.lastCandidates)
             {
@@ -281,16 +274,11 @@ namespace Wisp.UserInterface.Views
                     continue;
                 }
 
-                if (!this.achievementTrackerService.TrackAchievement(candidate.Achievement.Id))
-                {
-                    hitCap = true;
-                    break;
-                }
-
+                this.achievementTrackerService.TrackAchievement(candidate.Achievement.Id);
                 tracked++;
             }
 
-            this.pendingTrackFeedback = hitCap ? $"Tracked {tracked} · list full" : $"Tracked {tracked}";
+            this.pendingTrackFeedback = $"Tracked {tracked}";
 
             // The card's track icon is set once at build from IsBeingTracked and AchievementCard only
             // listens for AchievementUntracked -- so a rebuild is what refreshes the icons. It's cheap:

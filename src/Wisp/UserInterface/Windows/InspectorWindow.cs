@@ -1558,9 +1558,9 @@ namespace Wisp.UserInterface.Windows
                     {
                         this.achievementTrackerService.RemoveAchievement(child.Id);
                     }
-                    else if (!this.achievementTrackerService.TrackAchievement(child.Id))
+                    else
                     {
-                        ScreenNotification.ShowNotification("You can have a maximum of 15 achievements tracked concurrently.\n Untrack one to add a new one.");
+                        this.achievementTrackerService.TrackAchievement(child.Id);
                     }
                 };
             }
@@ -1586,12 +1586,12 @@ namespace Wisp.UserInterface.Windows
                     return;
                 }
 
-                var result = StoryTracking.TrackUnfinished(
+                var tracked = StoryTracking.TrackUnfinished(
                     meta.Children.Select(c => c.Achievement.Id),
                     id => !this.achievementService.HasFinishedAchievement(id),
                     this.achievementTrackerService);
 
-                ScreenNotification.ShowNotification(StoryTracking.Describe(result));
+                ScreenNotification.ShowNotification(StoryTracking.Describe(tracked));
             };
         }
 

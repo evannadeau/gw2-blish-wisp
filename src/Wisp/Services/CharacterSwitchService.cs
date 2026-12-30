@@ -204,14 +204,15 @@ namespace Wisp.Services
                     if (trackedForAll != null && trackedForAll.Contains(id))
                     {
                         // Taken back to one character since the file was written: it stays there.
-                        if (theirs?.Tracked.Contains(id) != true && !this.achievementTrackerService.IsBeingTracked(id) && this.achievementTrackerService.TrackAchievement(id))
+                        if (theirs?.Tracked.Contains(id) != true && !this.achievementTrackerService.IsBeingTracked(id))
                         {
+                            this.achievementTrackerService.TrackAchievement(id);
                             added.Add(id);
                         }
                     }
                     else if (theirs is null)
                     {
-                        _ = this.achievementTrackerService.TrackAchievement(id);
+                        this.achievementTrackerService.TrackAchievement(id);
                     }
                     else if (!theirs.Tracked.Contains(id))
                     {

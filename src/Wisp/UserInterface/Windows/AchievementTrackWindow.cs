@@ -318,8 +318,7 @@ namespace Wisp.UserInterface.Windows
 
             // Phase 56 (review item 2): the restored rows are built right here, on the main thread -- the
             // window is only ever constructed from OnModuleLoaded or a click now -- instead of on a
-            // Task.Run that raced the draw loop and enumerated the live tracked list unguarded. At most
-            // 15 rows, so there is nothing to gain from deferring it.
+            // Task.Run that raced the draw loop and enumerated the live tracked list unguarded.
             foreach (var item in this.achievementTrackerService.ActiveAchievements.ToList())
             {
                 this.AchievementTrackerService_AchievementTracked(item);
@@ -1136,9 +1135,36 @@ namespace Wisp.UserInterface.Windows
             this.trackedAchievements.Add(achievementId, row);
             this.rowControlsById[achievementId] = (row, nameLabel, progressLabel, nextLabel, menu, dropEye);
             this.LayoutTrackRow(this.rowControlsById[achievementId]);
+        }
 
-            this.RefreshNearestForAchievement(achievementId);
+        private bool listChangeQueued;
+
+        // 0.24.1: a character switch, a Copy or Track unfinished adds and drops many items in one go. The whole list is laid out,
+        // sorted and refreshed once after the last of them, not once for each.
+        private void ListChanged()
+        {
+            if (this.listChangeQueued)
+            {
+                return;
+            }
+
+            this.listChangeQueued = true;
+            GameService.Overlay.QueueMainThreadUpdate(gameTime => this.ApplyListChange());
+        }
+
+        private void ApplyListChange()
+        {
+            // Done already by a rebuild, or the window is disposed (which cancels this).
+            if (!this.listChangeQueued || this.hereStripCts.IsCancellationRequested)
+            {
+                return;
+            }
+
+            this.listChangeQueued = false;
+            this.RelayoutChildren();
             this.SortTrackedPanels();
+            this.RefreshNearestObjectives();
+            this.RefreshHereStrip();
         }
 
         // Right-click (or the row's own Menu, same control) -- "the same menu the Here card has where it
@@ -1552,13 +1578,7 @@ namespace Wisp.UserInterface.Windows
 
             UiStyle.ApplyShadow(addLabel, UiStyle.NearDone);
 
-            addLabel.Click += (s, e) =>
-            {
-                if (!this.achievementTrackerService.TrackAchievement(achievementId))
-                {
-                    ScreenNotification.ShowNotification("Target list full");
-                }
-            };
+            addLabel.Click += (s, e) => this.achievementTrackerService.TrackAchievement(achievementId);
 
             var progressLabel = new Label()
             {
@@ -2060,10 +2080,7 @@ namespace Wisp.UserInterface.Windows
             // scrollbar) snapped back to a tight fit the moment anything changed. The window's size is
             // now the user's (or the persisted/default one) until they drag it again; a track/untrack
             // only re-lays out what's inside it, scrolling if there isn't room.
-            this.RelayoutChildren();
-            this.SortTrackedPanels();
-            this.RefreshNearestObjectives();
-            this.RefreshHereStrip();
+            this.ListChanged();
         }
 
         private void AchievementTrackerService_AchievementTracked(int achievementId)
@@ -2085,8 +2102,7 @@ namespace Wisp.UserInterface.Windows
             }
 
             this.CreateRow(achievementId);
-            this.RelayoutChildren();
-            this.RefreshHereStrip();
+            this.ListChanged();
         }
 
         private void BuildWindow()
@@ -2548,6 +2564,8 @@ namespace Wisp.UserInterface.Windows
                 this.AchievementTrackerService_AchievementTracked(id);
             }
 
+            // Now, not next frame: the rows were on screen a moment ago.
+            this.ApplyListChange();
             this.noAchievementsLabel.Visible = this.trackedAchievements.Count == 0;
         }
 

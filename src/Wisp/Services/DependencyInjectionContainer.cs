@@ -120,7 +120,7 @@ namespace Wisp.Services
             this.graphicsService = graphicsService;
         }
 
-        public async Task InitializeAsync(SettingEntry<bool> limitAchievement, SettingEntry<PackItemsMode> packItems, SettingEntry<HereGuidanceFilter> hereGuidanceFilter, SettingEntry<int> hereCap, CancellationToken cancellationToken = default)
+        public async Task InitializeAsync(SettingEntry<PackItemsMode> packItems, SettingEntry<HereGuidanceFilter> hereGuidanceFilter, SettingEntry<int> hereCap, CancellationToken cancellationToken = default)
         {
             this.ExternalImageService = new ExternalImageService(this.graphicsService, this.logger);
             this.TextureService = new TextureService(this.contentService, this.contentsManager);
@@ -156,7 +156,7 @@ namespace Wisp.Services
             this.PathingBridge = new PathingBridge(this.logger);
 
             this.FormattedLabelHtmlService = new FormattedLabelHtmlService(this.contentsManager, this.ExternalImageService);
-            var achievementTrackerService = new AchievementTrackerService(this.logger, limitAchievement);
+            var achievementTrackerService = new AchievementTrackerService(this.logger);
             this.AchievementTrackerService = achievementTrackerService;
 
             // SessionSummaryService needs AchievementTrackerService (Phase 16, to sweep a stale tracked-

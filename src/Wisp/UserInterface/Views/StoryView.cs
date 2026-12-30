@@ -1352,9 +1352,9 @@ namespace Wisp.UserInterface.Views
             {
                 this.achievementTrackerService.RemoveAchievement(row.AchievementId);
             }
-            else if (!this.achievementTrackerService.TrackAchievement(row.AchievementId))
+            else
             {
-                ScreenNotification.ShowNotification("You can have a maximum of 15 achievements tracked concurrently.\n Untrack one to add a new one.");
+                this.achievementTrackerService.TrackAchievement(row.AchievementId);
             }
         }
 
@@ -1434,13 +1434,13 @@ namespace Wisp.UserInterface.Views
             // Finish-only ones come with playing the instance: never tracked.
             var ids = owner.ShownIds.Where(id => !this.IsFinishOnly(id));
 
-            var result = StoryTracking.TrackUnfinished(
+            var tracked = StoryTracking.TrackUnfinished(
                 ids,
                 id => this.achievementService.AchievementsById.ContainsKey(id) && !this.context.IsDoneIn(id, owner.Items),
                 this.achievementTrackerService);
 
-            Logger.GetLogger<StoryView>().Info($"Story tab: track unfinished for {owner.Key}: {result.Tracked} tracked, {result.LeftOut} left out by the cap.");
-            ScreenNotification.ShowNotification(StoryTracking.Describe(result));
+            Logger.GetLogger<StoryView>().Info($"Story tab: track unfinished for {owner.Key}: {tracked} tracked.");
+            ScreenNotification.ShowNotification(StoryTracking.Describe(tracked));
         }
 
         private void SetAll(bool open)

@@ -23,7 +23,6 @@ namespace Wisp.Services
         public static readonly string[] General =
         {
             "ShowCornerIcon",
-            "LimitAchievements",
             "StorySort",
             "HereCap",
             "HereGuidanceFilter",

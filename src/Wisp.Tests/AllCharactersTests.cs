@@ -367,13 +367,16 @@ namespace Wisp.Tests
         }
 
         [Fact]
-        public void AnOutsideEditThatDoesntFitIsntForAll()
+        public void ALongListIsSwitchedAndMergedWhole()
         {
+            var many = Enumerable.Range(1000, 120).ToArray();
             this.TwoCharactersAndOneForAll();
-            this.tracker.Limit = 2;
-            this.service.Merge("Alt", new[] { B, Weekly, 7 }, new[] { Weekly, 7 });
-            this.AssertTracked(B, Weekly);
-            Assert.Equal(new[] { Weekly }, this.service.ForAll);
+            this.service.Merge("Alt", many.Concat(new[] { B, Weekly }).ToArray(), new[] { Weekly });
+            Assert.Equal(122, this.tracker.ActiveAchievements.Count);
+            this.Play("Main");
+            this.AssertTracked(A, Weekly);
+            this.Play("Alt");
+            Assert.Equal(122, this.tracker.ActiveAchievements.Count);
         }
 
         // Written by 0.20.2's own Storage class: no Characters, HandShown, ForAll or NotesSeen.

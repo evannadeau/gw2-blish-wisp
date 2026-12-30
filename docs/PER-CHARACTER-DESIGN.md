@@ -70,7 +70,7 @@ what you want is how a base gets made. Pack items and Tracked routes show stay o
 
 | Data | Kept by | Why |
 |---|---|---|
-| Tracked list, and its limit of 15 | character | The point of the feature. |
+| Tracked list | character | The point of the feature. |
 | Points/paths choice of each route | character | Belongs to the tracked route. |
 | Routes switched on by hand | character | Same. |
 | Pathing's category choices | profile, plus the character's layer | The point of the feature. |

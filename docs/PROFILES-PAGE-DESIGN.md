@@ -79,7 +79,10 @@ and then drop it if it holds up (2026-12-29). The cost that matters is the rows:
 second while you move, and that only runs in the game. So the test build logs how long a refresh takes and for how many items,
 and the operator tries 15, 50 and 100 with the limit turned off in the settings.
 
-Until then the limit counts both lists together, and Copy fills up to it and says what didn't fit.
+Measured in 0.24.0 on the operator's PC: 1.8 ms on average for 15 items, 5 ms for 50, and 19.7 ms for 100 with 51 of them
+folded, which is more than a frame at 60 FPS. 0.24.1 made the refresh lighter (most of it went to items with nothing on the
+current map) and dropped the limit: the setting, its warning, and the checks in Copy and the switch. The log line stays until
+0.24.1 has been measured in game too.
 
 ## How tall the Target List gets (0.24.1)
 
@@ -123,7 +126,7 @@ Also in 0.24.1: Wisp's own **Hide the Wisp window in cutscenes** goes. The opera
 - A switch keeps the "for all" items, their choices and their routes in place, with none turned off and on again.
 - A new character gets only the "for all" items. An item in both lists shows once, and leaving "for all" doesn't lose it on a
   character that had its own.
-- Copy: adds only, skips duplicates and finished ones, stops at the limit and reports the rest.
+- Copy: adds only, skips duplicates and finished ones.
 - A weekly stays after it's done; a normal achievement goes.
 - Folded: the guide and the heading still pick a folded item when it's the nearest; the count on this map is right.
 - Off and on again; a save and load in the middle; a file from 0.23.0.

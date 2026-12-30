@@ -546,17 +546,12 @@ namespace Wisp.UserInterface.Controls
             }
             else
             {
-                var trackSuccess = this.achievementTrackerService.TrackAchievement(this.achievement.Id);
+                this.achievementTrackerService.TrackAchievement(this.achievement.Id);
 
                 if (this.eye != null)
                 {
-                    this.eye.Checked = trackSuccess;
-                    this.eye.BasicTooltipText = trackSuccess ? "Drop this" : "Target this";
-                }
-
-                if (!trackSuccess)
-                {
-                    ScreenNotification.ShowNotification("You can have a maximum of 15 achievements tracked concurrently.\n Untrack one to add a new one.");
+                    this.eye.Checked = true;
+                    this.eye.BasicTooltipText = "Drop this";
                 }
             }
         }

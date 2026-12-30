@@ -36,7 +36,6 @@ namespace Wisp
         private ContextMenuStripItem inspectorMenuItem;
         private IEscapeForwardingService escapeForwardingService;
         private bool purposelyHidden;
-        private SettingEntry<bool> limitAchievements;
         private SettingEntry<bool> hereToast;
         private SettingEntry<int> hereToastDelay;
         private SettingEntry<bool> showCornerIcon;
@@ -173,8 +172,6 @@ namespace Wisp
             this.toggleTrackWindowKeyBind.Value.BlockSequenceFromGw2 = true;
             this.toggleTrackWindowKeyBind.Value.Enabled = true;
 
-            this.limitAchievements = settings.DefineSetting("LimitAchievements", true, () => "Limit Achievements to 15", () => "This will limit the maximum of achievements to 15. If it's disabled expect performance and usability issues.");
-
             this.targetListOverlay = settings.DefineSetting("TargetListOverlay", false, () => "Target List overlay mode", () => "Show the Target List as floating text with no window body. The ◐ button on the Target List flips this too.");
 
             this.targetListOverlayOpacity = settings.DefineSetting("TargetListOverlayOpacity", 0, () => "Overlay background opacity (%)", () => "How dark the backdrop behind the Target List is in overlay mode. 0 is fully transparent.");
@@ -290,7 +287,7 @@ namespace Wisp
                 this.dependencyInjectionContainer.RouteParts = this.routeParts;
                 this.dependencyInjectionContainer.TargetListPerCharacter = this.targetListPerCharacter;
                 this.dependencyInjectionContainer.RevertRoutesFromLastSession = this.huntRevertOnUnload.Value;
-                await this.dependencyInjectionContainer.InitializeAsync(this.limitAchievements, this.packItems, this.hereGuidanceFilter, this.hereCap, token);
+                await this.dependencyInjectionContainer.InitializeAsync(this.packItems, this.hereGuidanceFilter, this.hereCap, token);
 
                 // 0.12.10: rank the closest-to-done list in the background as soon as the account's progress is in, so the tab
                 // opens on a finished answer. Never awaited: it must not hold up the rest of the load.
