@@ -81,6 +81,25 @@ and the operator tries 15, 50 and 100 with the limit turned off in the settings.
 
 Until then the limit counts both lists together, and Copy fills up to it and says what didn't fit.
 
+## How tall the Target List gets (0.24.1)
+
+Fitting the window to its content stops being nice with a lot of items: today it grows to 85% of the screen. The operator
+picked this on 2026-12-29, over 15 rows fixed for everyone and over a "Maximum rows" setting:
+
+- In **Fit to content** the window still shrinks and grows with the list, up to 15 rows. After that it scrolls.
+- Dragging the bottom edge, which does nothing in this mode today, sets the player's own maximum. It's remembered.
+- Folding All characters still makes the window shorter.
+
+Calls made here, not yet seen by the operator:
+
+- The maximum is kept as a number of rows, so it still fits after a change of text size. The 85% of the screen stays as the
+  outer cap.
+- Dragging taller than the list needs sets the maximum, and the window goes back to fitting when the mouse is let go.
+- Blish's double-click on the resize corner puts the maximum back to 15.
+- **Fixed** height works as before and keeps its own saved height.
+
+Also in 0.24.1: Wisp's own **Hide the Wisp window in cutscenes** goes. The operator found that Blish's own option covers it.
+
 ## Approaches
 
 1. **The shown list stays one list, and Wisp remembers which items are for all (picked by wiz).** The tracker, routes, guide and
