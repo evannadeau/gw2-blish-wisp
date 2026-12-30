@@ -54,6 +54,25 @@ namespace Wisp.Services
             return Math.Max(minHeight, Math.Min(wanted, cap));
         }
 
+        // 0.24.1 (docs/PROFILES-PAGE-DESIGN.md, "How tall the Target List gets"): a fitted Target List stops growing at a number of
+        // rows and scrolls from there. 15 until the player drags the window to a maximum of their own.
+        public const int DefaultMaxRows = 15;
+        public const int MinRows = 3;
+
+        public static int ValidMaxRows(int saved) => Math.Max(saved, MinRows);
+
+        // The room for the list. shown: the rows that show and the All characters heading, each with the gap under it. heading: that
+        // heading's part of it, 0 without one; it comes on top of the rows. pitch: one row with its gap.
+        public static int RowsHeight(int shown, int heading, int pitch, int maxRows)
+            => Math.Max(Math.Min(shown, heading + (ValidMaxRows(maxRows) * pitch)), MinRows * pitch);
+
+        // The maximum a drag of the bottom edge sets: the rows that had room before it plus what was dragged, to the nearest row.
+        // Null for less than half a row, so changing the width doesn't set one by accident.
+        public static int? DraggedMaxRows(double rowsBefore, int dragged, int pitch)
+            => pitch <= 0 || Math.Abs(dragged) * 2 < pitch
+                ? (int?)null
+                : ValidMaxRows((int)Math.Round(rowsBefore + ((double)dragged / pitch), MidpointRounding.AwayFromZero));
+
         // Keep the top edge where it is unless the window would then run off the bottom (or the top).
         public static int ClampTop(int top, int height, int screenHeight)
             => Math.Max(0, Math.Min(top, screenHeight - height));

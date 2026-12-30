@@ -44,7 +44,7 @@ namespace Wisp.UserInterface.Windows
         private int SummaryRowHeight => this.S(18);
         private int SectionHeadingHeight => this.S(20);
         private const int RowGap = 4;
-        private const int CompactMinRows = 3;
+        private const int CompactMinRows = WindowFit.MinRows;
         // Phase 33c: the session line's tooltip lists what was completed; capped so a long session
         // doesn't produce a tooltip taller than the screen.
         private const int SessionSummaryTooltipLines = 15;
@@ -313,6 +313,7 @@ namespace Wisp.UserInterface.Windows
             this.characterSwitchService.ForAllChanged += this.sectionsChangedHandler;
             this.sections.Folded = this.persistenceService.Get().AllCharactersFolded;
             this.sections.Update(this.characterSwitchService.IsOn, this.characterSwitchService.ForAll);
+            this.maxRows = WindowFit.ValidMaxRows(this.persistenceService.Get().TargetListMaxRows);
 
             this.BuildWindow();
 
@@ -634,16 +635,69 @@ namespace Wisp.UserInterface.Windows
         private int ShownHeight(IReadOnlyCollection<int> achievementIds)
             => this.sections.Height(achievementIds, this.CurrentRowHeight, this.SectionHeadingHeight, RowGap);
 
-        // The rows' height with their gaps, at least the compact minimum of full-height rows (rows differ in height since
-        // 0.12.13: a row with only a name line is shorter).
-        private int RowsBlockHeight()
-            => Math.Max(this.ShownHeight(this.trackedAchievements.Keys), CompactMinRows * (this.CurrentRowHeight + RowGap));
+        // The All characters heading's part of ShownHeight; 0 when it doesn't show.
+        private int HeadingBlockHeight()
+            => this.sections.CountForAll(this.trackedAchievements.Keys) > 0 ? this.SectionHeadingHeight + RowGap : 0;
 
-        // Fit mode: the height follows the content (rows, Here strip, session line), at least a minimum and at most 85%
-        // of the screen, the top edge kept. True when the size changed (the resize re-lays everything out).
+        private int RowPitch => this.CurrentRowHeight + RowGap;
+
+        // The room a fitted window has for the rows and the heading: at least the compact minimum, at most the player's maximum.
+        private int RowsBlockHeight()
+            => WindowFit.RowsHeight(this.ShownHeight(this.trackedAchievements.Keys), this.HeadingBlockHeight(), this.RowPitch, this.maxRows);
+
+        // Fit mode: the most rows the window grows to before it scrolls. The player sets it by dragging the bottom corner.
+        private int maxRows = WindowFit.DefaultMaxRows;
+
+        // A drag of the resize corner in Fit mode: the height and the rows that had room when it began. Null without one. The window
+        // doesn't fit itself meanwhile.
+        private (int Height, double Rows)? fitDrag;
+
+        private int FitMinHeight(int frame)
+            => Math.Max(MinWindowHeight, frame + StripHeight + (CompactMinRows * this.RowPitch));
+
+        private void SetMaxRows(int rows)
+        {
+            if (rows == this.maxRows)
+            {
+                return;
+            }
+
+            this.maxRows = rows;
+            this.persistenceService.Get().TargetListMaxRows = rows;
+            this.PlacementSettled?.Invoke();
+        }
+
+        // The mouse was let go: what was dragged sets the maximum, and the window fits itself again.
+        private void EndFitDrag()
+        {
+            var (height, rows) = this.fitDrag.Value;
+            this.fitDrag = null;
+
+            if (this.IsFit && WindowFit.DraggedMaxRows(rows, this.Size.Y - height, this.RowPitch) is int dragged)
+            {
+                this.SetMaxRows(dragged);
+            }
+
+            this.RelayoutChildren();
+        }
+
+        // Blish's double-click on the resize corner sets its own default size; in Fit mode that also puts the maximum back.
+        protected override void OnClick(Blish_HUD.Input.MouseEventArgs e)
+        {
+            if (this.IsFit && this.MouseOverResizeHandle && e.IsDoubleClick)
+            {
+                this.fitDrag = null;
+                this.SetMaxRows(WindowFit.DefaultMaxRows);
+            }
+
+            base.OnClick(e);
+        }
+
+        // Fit mode: the height follows the content (rows up to the maximum, Here strip, session line), at least a minimum and at
+        // most 85% of the screen, the top edge kept. True when the size changed (the resize re-lays everything out).
         private bool TryFitHeight()
         {
-            if (!this.IsFit || this.applyingSizeClamp)
+            if (!this.IsFit || this.applyingSizeClamp || this.fitDrag != null)
             {
                 return false;
             }
@@ -656,7 +710,7 @@ namespace Wisp.UserInterface.Windows
             }
 
             var frame = this.Size.Y - this.ContentRegion.Height;
-            var target = WindowFit.FitHeight(this.FitContentHeight(), frame, Math.Max(MinWindowHeight, frame + StripHeight + (CompactMinRows * (this.CurrentRowHeight + RowGap))), screen.Y);
+            var target = WindowFit.FitHeight(this.FitContentHeight(), frame, this.FitMinHeight(frame), screen.Y);
             return this.SetOwnHeight(target);
         }
 
@@ -701,11 +755,26 @@ namespace Wisp.UserInterface.Windows
             }
         }
 
-        // Fit mode: only the width can be dragged; the height is the content's.
+        // Blish asks this every frame while the resize corner is dragged. Fit mode: the height follows the mouse up to the screen cap,
+        // not Blish's 1024 px, since a fitted window can be taller than that; EndFitDrag makes it the maximum.
         protected override Point HandleWindowResize(Point newSize)
         {
             var size = base.HandleWindowResize(newSize);
-            return this.IsFit ? new Point(size.X, this.Size.Y) : size;
+
+            if (!this.IsFit)
+            {
+                return size;
+            }
+
+            if (this.fitDrag is null)
+            {
+                var room = this.ContentRegion.Height - (this.FitContentHeight() - this.RowsBlockHeight()) - this.HeadingBlockHeight();
+                this.fitDrag = (this.Size.Y, (double)room / this.RowPitch);
+            }
+
+            var min = this.FitMinHeight(this.Size.Y - this.ContentRegion.Height);
+            var max = Math.Max(min, WindowFit.MaxHeight(GameService.Graphics.SpriteScreen.Size.Y));
+            return new Point(size.X, Math.Min(Math.Max(newSize.Y, min), max));
         }
 
         // What a save stores as "was open": a fight that has it hidden doesn't count as closed.
@@ -1642,6 +1711,11 @@ namespace Wisp.UserInterface.Windows
         public override void UpdateContainer(GameTime gameTime)
         {
             base.UpdateContainer(gameTime);
+
+            if (this.fitDrag != null && !this.Resizing)
+            {
+                this.EndFitDrag();
+            }
 
             this.placementClock += gameTime.ElapsedGameTime.TotalSeconds;
             if (this.placementDebouncer.Poll(this.placementClock))

@@ -83,12 +83,13 @@ namespace Wisp.Services
                 var inMemory = this.storage;
                 this.Reload();
 
-                // Window placements, a fold and a dismissed note not yet written must survive the reload.
+                // Window placements, a fold, a dragged maximum and a dismissed note not yet written must survive the reload.
                 if (inMemory != null && this.storage != null)
                 {
                     CopyWindowPlacements(inMemory, this.storage);
                     this.storage.NotesSeen = inMemory.NotesSeen;
                     this.storage.AllCharactersFolded = inMemory.AllCharactersFolded;
+                    this.storage.TargetListMaxRows = inMemory.TargetListMaxRows;
                 }
             }
 
@@ -157,6 +158,7 @@ namespace Wisp.Services
 
                 storage.NotesSeen = previous.NotesSeen;
                 storage.AllCharactersFolded = previous.AllCharactersFolded;
+                storage.TargetListMaxRows = previous.TargetListMaxRows;
 
                 // 0.12.4: the Inspector's and the Wisp window's placements are kept by SetWindowPlacement; carry them over.
                 storage.InspectorXFraction = previous.InspectorXFraction;

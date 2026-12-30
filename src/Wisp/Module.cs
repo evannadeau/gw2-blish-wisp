@@ -190,7 +190,7 @@ namespace Wisp
 
             this.inspectorBackground = settings.DefineSetting("InspectorBackground", Wisp.Services.WindowBackgroundStyle.Textured, () => "Inspector background", () => "Textured = the game's panel texture, like the main Wisp window. Black = the flat black body. Overlay mode hides both. Applies at once.");
 
-            this.targetListHeightMode = settings.DefineSetting("TargetListHeightMode", Wisp.Services.WindowHeightMode.FitToContent, () => "Target List height", () => "Fit to content = the window is as tall as its rows, up to 85% of the screen height, then scrolls; the width stays as you set it. Fixed = the height you drag it to. Your fixed height is kept while Fit to content is on.");
+            this.targetListHeightMode = settings.DefineSetting("TargetListHeightMode", Wisp.Services.WindowHeightMode.FitToContent, () => "Target List height", () => "Fit to content = the window is as tall as its rows, up to 15 rows, then it scrolls. Drag its bottom corner to set your own maximum; double-click the corner for 15 again. Fixed = the height you drag it to. Your fixed height is kept while Fit to content is on.");
 
             this.inspectorHeightMode = settings.DefineSetting("InspectorHeightMode", Wisp.Services.WindowHeightMode.FitToContent, () => "Inspector height", () => "Fit to content = the window is as tall as what it shows, up to 85% of the screen height, then scrolls. Fixed = the usual fixed height.");
 

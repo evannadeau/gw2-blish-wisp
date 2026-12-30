@@ -90,7 +90,7 @@ Fitting the window to its content stops being nice with a lot of items: today it
 picked this on 2026-12-29, over 15 rows fixed for everyone and over a "Maximum rows" setting:
 
 - In **Fit to content** the window still shrinks and grows with the list, up to 15 rows. After that it scrolls.
-- Dragging the bottom edge, which does nothing in this mode today, sets the player's own maximum. It's remembered.
+- Dragging the bottom corner, which did nothing in this mode before, sets the player's own maximum. It's remembered.
 - Folding All characters still makes the window shorter.
 
 Calls made here, not yet seen by the operator:
@@ -100,6 +100,8 @@ Calls made here, not yet seen by the operator:
 - Dragging taller than the list needs sets the maximum, and the window goes back to fitting when the mouse is let go.
 - Blish's double-click on the resize corner puts the maximum back to 15.
 - **Fixed** height works as before and keeps its own saved height.
+- A drag of less than half a row sets nothing, so changing the width doesn't set a maximum by accident. The All characters
+  heading comes on top of the rows, and the least is three rows.
 
 Also in 0.24.1: Wisp's own **Hide the Wisp window in cutscenes** went. The operator found that Blish's own option covers it.
 

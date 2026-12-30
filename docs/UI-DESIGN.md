@@ -243,7 +243,8 @@ The regions are the same either way, so nothing moves. "Target List height" and 
 (default) or Fixed. Fit sets the window height to the content (rows, Here strip and session line; the Inspector's
 stacked content) plus the frame read off the window (Size.Y minus ContentRegion.Height), at least a minimum and at most
 85% of the screen height, then the content scrolls; the width stays the user's, the top edge stays put unless the window
-would run off the screen bottom, and the vertical resize handle does nothing. Fit never writes the window's own height as
+would run off the screen bottom. The Target List stops growing at 15 rows (0.24.1), or at the maximum the player sets by
+dragging the resize corner; it's kept in rows, and a double-click on the corner puts it back to 15. Fit never writes the window's own height as
 the saved one: the placement keeps the last Fixed height for when Fixed is chosen again. The maths is `WindowFit`
 (unit-tested). Height-fit idea adapted from Quarry PR #8 (Matsadura, MIT).
 
