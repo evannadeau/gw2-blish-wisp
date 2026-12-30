@@ -22,8 +22,9 @@ namespace Wisp.Services
         private readonly Stopwatch sinceRead = new Stopwatch();
         private readonly object gate = new object();
 
-        // Guid -> expiry. Kept as a map so an entry that expires between reads stops counting.
-        private Dictionary<Guid, DateTime> gathered = new Dictionary<Guid, DateTime>();
+        // Guid -> expiry. Kept as a map so an entry that expires between reads stops counting. Keyed by the text an objective
+        // holds ("D" format), so asking about a pin doesn't parse its guid each time.
+        private Dictionary<string, DateTime> gathered = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
         private string lastError;
         private bool loggedFirstLoad;
 
@@ -35,7 +36,7 @@ namespace Wisp.Services
 
         public bool IsGathered(string guid)
         {
-            if (string.IsNullOrEmpty(guid) || !Guid.TryParse(guid, out var parsed))
+            if (string.IsNullOrEmpty(guid))
             {
                 return false;
             }
@@ -48,7 +49,7 @@ namespace Wisp.Services
                     this.sinceRead.Restart();
                 }
 
-                return this.gathered.TryGetValue(parsed, out var expiry) && expiry > DateTime.UtcNow;
+                return this.gathered.TryGetValue(guid, out var expiry) && expiry > DateTime.UtcNow;
             }
         }
 
@@ -87,7 +88,7 @@ namespace Wisp.Services
             {
                 path = Path.Combine(this.directoriesManager.GetFullDirectoryPath(ModuleConstants.MarkerPacksDirectoryName), "data", "states", "timers.txt");
 
-                var next = new Dictionary<Guid, DateTime>();
+                var next = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
 
                 if (File.Exists(path))
                 {
@@ -106,7 +107,7 @@ namespace Wisp.Services
                             if (Guid.TryParse(line.Substring(0, comma).Trim(), out var id) &&
                                 DateTime.TryParse(line.Substring(comma + 2).Trim(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var expiry))
                             {
-                                next[id] = expiry;
+                                next[id.ToString("D")] = expiry;
                             }
                         }
                     }

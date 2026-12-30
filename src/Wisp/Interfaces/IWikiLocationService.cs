@@ -7,6 +7,9 @@ namespace Wisp.Interfaces
     // Services/WikiLocationService.cs for why the coverage numbers make this worth having.
     public interface IWikiLocationService
     {
+        // Reads the wiki pages' places now, off the main thread, instead of in the first answer that needs them.
+        void Warm();
+
         // True when any row of this achievement links a subpage carrying a coordinate, regardless of map
         // or completion -- the map-independent "could this ever produce a Next line" question the Track
         // window asks once, when it builds a panel.

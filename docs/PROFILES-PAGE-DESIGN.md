@@ -57,7 +57,7 @@ Agreed with the operator, 2026-12-29:
   away on an answer or a character switch. It isn't shown when nothing is tracked.
 - **An achievement is in one place:** in All characters or on a character. Tracking for all takes it off this character; other
   characters that had it keep it, and it shows once. Copy skips what's already in either list, and what's finished.
-- **Tracking from a card** adds to the character you're on, as now. Untracking takes it off whichever list it's in; for All
+- **Tracking from a card** adds to the character you're on, as now (0.25.0 adds an icon for All characters, below). Untracking takes it off whichever list it's in; for All
   characters that's everyone's, and the menu says so.
 - **Untrack when completed and things that reset.** That setting is on by default, so a weekly in All characters would be gone
   after the first time. An achievement the game's API marks as daily or weekly stays in All characters when it's done.
@@ -79,15 +79,18 @@ and then drop it if it holds up (2026-12-29). The cost that matters is the rows:
 second while you move, and that only runs in the game. So the test build logs how long a refresh takes and for how many items,
 and the operator tries 15, 50 and 100 with the limit turned off in the settings.
 
-Until then the limit counts both lists together, and Copy fills up to it and says what didn't fit.
+Measured in 0.24.0 on the operator's PC: 1.8 ms on average for 15 items, 5 ms for 50, and 19.7 ms for 100 with 51 of them
+folded, which is more than a frame at 60 FPS. 0.25.0 made the refresh lighter (most of it went to items with nothing on the
+current map) and dropped the limit: the setting, its warning, and the checks in Copy and the switch. The log line stays until
+0.25.0 has been measured in game too.
 
-## How tall the Target List gets (0.24.1)
+## How tall the Target List gets (0.25.0)
 
 Fitting the window to its content stops being nice with a lot of items: today it grows to 85% of the screen. The operator
 picked this on 2026-12-29, over 15 rows fixed for everyone and over a "Maximum rows" setting:
 
 - In **Fit to content** the window still shrinks and grows with the list, up to 15 rows. After that it scrolls.
-- Dragging the bottom edge, which does nothing in this mode today, sets the player's own maximum. It's remembered.
+- Dragging the bottom corner, which did nothing in this mode before, sets the player's own maximum. It's remembered.
 - Folding All characters still makes the window shorter.
 
 Calls made here, not yet seen by the operator:
@@ -97,8 +100,23 @@ Calls made here, not yet seen by the operator:
 - Dragging taller than the list needs sets the maximum, and the window goes back to fitting when the mouse is let go.
 - Blish's double-click on the resize corner puts the maximum back to 15.
 - **Fixed** height works as before and keeps its own saved height.
+- A drag of less than half a row sets nothing, so changing the width doesn't set a maximum by accident. The All characters
+  heading comes on top of the rows, and the least is three rows.
 
-Also in 0.24.1: Wisp's own **Hide the Wisp window in cutscenes** goes. The operator found that Blish's own option covers it.
+Also in 0.25.0: Wisp's own **Hide the Wisp window in cutscenes** went. The operator found that Blish's own option covers it.
+
+## Tracking for all characters from a card (0.25.0)
+
+Approved by the operator on 2026-12-29. Until now it took tracking the item first and then its menu in the Target List.
+
+- With Target List per character on, a card has two icons: the eye (tracked on this character) and two overlapping eyes (in All
+  characters). At most one is lit. Clicking the unlit one tracks the item there, or moves it there. Clicking the lit one untracks
+  it; for All characters that's off every character, and the tooltip says so.
+- With the setting off there's one eye, as before. The second one comes and goes when the setting changes.
+- Story rows and the Inspector's child list keep their one eye. A right-click there offers **Track for all characters** and
+  **Track only on this character**, whichever apply.
+- Clicking the rest of a card does what it did: it tracks on this character, or untracks from wherever the item is.
+- The decisions are `CharacterSwitchService.Where`, `ClickEye` and `Track`, with tests; the controls only draw.
 
 ## Approaches
 
@@ -123,7 +141,7 @@ Also in 0.24.1: Wisp's own **Hide the Wisp window in cutscenes** goes. The opera
 - A switch keeps the "for all" items, their choices and their routes in place, with none turned off and on again.
 - A new character gets only the "for all" items. An item in both lists shows once, and leaving "for all" doesn't lose it on a
   character that had its own.
-- Copy: adds only, skips duplicates and finished ones, stops at the limit and reports the rest.
+- Copy: adds only, skips duplicates and finished ones.
 - A weekly stays after it's done; a normal achievement goes.
 - Folded: the guide and the heading still pick a folded item when it's the nearest; the count on this map is right.
 - Off and on again; a save and load in the middle; a file from 0.23.0.

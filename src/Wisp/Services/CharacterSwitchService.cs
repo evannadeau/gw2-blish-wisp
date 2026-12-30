@@ -6,6 +6,13 @@ using Wisp.Models.Persistence;
 
 namespace Wisp.Services
 {
+    public enum TrackedOn
+    {
+        Nothing,
+        ThisCharacter,
+        AllCharacters,
+    }
+
     // 0.21.0 (docs/PER-CHARACTER-DESIGN.md): with the setting on, each character keeps its own Target List, points/paths
     // choices and hand-shown routes. The live character's are in the services themselves, as they are with the setting off;
     // this holds the other characters'. Blish-free, so the test project links it. Update runs on the main thread.
@@ -62,6 +69,31 @@ namespace Wisp.Services
         public IReadOnlyList<int> ForAll => this.forAll;
 
         public bool IsForAll(int achievementId) => this.IsOn && this.forAll.Contains(achievementId);
+
+        // 0.25.0: which of a card's two eyes is lit. With the setting off it's the one list.
+        public TrackedOn Where(int achievementId)
+            => !this.achievementTrackerService.IsBeingTracked(achievementId) ? TrackedOn.Nothing
+                : this.IsForAll(achievementId) ? TrackedOn.AllCharacters
+                : TrackedOn.ThisCharacter;
+
+        // A click on one of the eyes: the lit one untracks (for all characters, that's off every one), the other tracks it there.
+        public void ClickEye(int achievementId, bool all)
+        {
+            if (this.Where(achievementId) == (all ? TrackedOn.AllCharacters : TrackedOn.ThisCharacter))
+            {
+                this.achievementTrackerService.RemoveAchievement(achievementId);
+                return;
+            }
+
+            this.Track(achievementId, all);
+        }
+
+        // Tracks it if it isn't, and puts it in that list.
+        public void Track(int achievementId, bool all)
+        {
+            this.achievementTrackerService.TrackAchievement(achievementId);
+            this.SetForAll(achievementId, all);
+        }
 
         // The setting was just turned on with something tracked: does that stay on this character, or go to All characters? No
         // answer means it stays, so nothing waits for one.
@@ -204,14 +236,15 @@ namespace Wisp.Services
                     if (trackedForAll != null && trackedForAll.Contains(id))
                     {
                         // Taken back to one character since the file was written: it stays there.
-                        if (theirs?.Tracked.Contains(id) != true && !this.achievementTrackerService.IsBeingTracked(id) && this.achievementTrackerService.TrackAchievement(id))
+                        if (theirs?.Tracked.Contains(id) != true && !this.achievementTrackerService.IsBeingTracked(id))
                         {
+                            this.achievementTrackerService.TrackAchievement(id);
                             added.Add(id);
                         }
                     }
                     else if (theirs is null)
                     {
-                        _ = this.achievementTrackerService.TrackAchievement(id);
+                        this.achievementTrackerService.TrackAchievement(id);
                     }
                     else if (!theirs.Tracked.Contains(id))
                     {

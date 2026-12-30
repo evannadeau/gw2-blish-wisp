@@ -63,6 +63,62 @@ namespace Wisp.Tests
             Assert.Equal(0.9, WindowFit.KeepHeight(current, PlacementFractions.Unknown).H);
         }
 
+        // 0.25.0: rows of 40 with a gap of 4; the All characters heading is 24 with its gap.
+        [Theory]
+        [InlineData(5, 0, 5)]
+        [InlineData(15, 0, 15)]
+        [InlineData(16, 0, 15)]
+        [InlineData(100, 0, 15)]
+        [InlineData(1, 0, 3)] // never shorter than three rows
+        public void RowsHeightStopsAtTheMaximum(int rows, int heading, int fits)
+            => Assert.Equal(fits * 44, WindowFit.RowsHeight((rows * 44) + heading, heading, 44, WindowFit.DefaultMaxRows));
+
+        [Fact]
+        public void TheHeadingDoesntCostARow()
+        {
+            Assert.Equal((15 * 44) + 24, WindowFit.RowsHeight((15 * 44) + 24, 24, 44, 15));
+            Assert.Equal((15 * 44) + 24, WindowFit.RowsHeight((40 * 44) + 24, 24, 44, 15));
+        }
+
+        // Folding takes rows away, so the window gets shorter under any maximum.
+        [Fact]
+        public void FoldingStillMakesItShorter()
+            => Assert.True(WindowFit.RowsHeight((4 * 44) + 24, 24, 44, 15) < WindowFit.RowsHeight((30 * 44) + 24, 24, 44, 15));
+
+        [Theory]
+        [InlineData(15, -220, 10)]
+        [InlineData(15, 88, 17)]
+        [InlineData(5, 100, 7)] // taller than the list needs is a maximum too
+        [InlineData(15, -30, 14)] // to the nearest row
+        [InlineData(15, -5000, 3)]
+        [InlineData(2.4, 88, 4)]
+        public void ADragSetsTheMaximumInRows(double before, int dragged, int expected)
+            => Assert.Equal(expected, WindowFit.DraggedMaxRows(before, dragged, 44));
+
+        // A drag for the width moves the height a little too.
+        [Theory]
+        [InlineData(0)]
+        [InlineData(21)]
+        [InlineData(-21)]
+        public void ADragOfLessThanHalfARowSetsNothing(int dragged)
+            => Assert.Null(WindowFit.DraggedMaxRows(5, dragged, 44));
+
+        [Theory]
+        [InlineData(15, 15)]
+        [InlineData(40, 40)]
+        [InlineData(0, 3)]
+        [InlineData(-1, 3)]
+        public void ASavedMaximumIsNeverBelowThreeRows(int saved, int expected)
+            => Assert.Equal(expected, WindowFit.ValidMaxRows(saved));
+
+        [Fact]
+        public void AnOlderSaveFileStartsWithTheDefaultMaximum()
+        {
+            Assert.Equal(15, WindowFit.DefaultMaxRows);
+            Assert.Equal(15, System.Text.Json.JsonSerializer.Deserialize<Wisp.Models.Persistence.Storage>("{\"TrackWindowHeightFraction\":0.4}").TargetListMaxRows);
+            Assert.Equal(22, System.Text.Json.JsonSerializer.Deserialize<Wisp.Models.Persistence.Storage>("{\"TargetListMaxRows\":22}").TargetListMaxRows);
+        }
+
         // The fitted rectangle, clamped, always stays on screen whatever the top was.
         [Theory]
         [InlineData(0, 100)]

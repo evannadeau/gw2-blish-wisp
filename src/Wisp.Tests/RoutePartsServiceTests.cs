@@ -152,7 +152,7 @@ namespace Wisp.Tests
         {
             this.mode = PackItemsMode.Tracked;
             this.tracked = RouteParts.PointsOnly;
-            _ = this.tracker.TrackAchievement(Mixed);
+            this.tracker.TrackAchievement(Mixed);
             this.service.Update();
             Assert.Equal(RouteParts.PointsOnly, this.service.Lit(Mixed));
             Assert.True(this.path.Hidden);
@@ -175,7 +175,7 @@ namespace Wisp.Tests
             this.service.Update();
             Assert.Empty(this.service.Choices);
             Assert.False(this.point.Hidden || this.path.Hidden);
-            _ = this.tracker.TrackAchievement(Mixed);
+            this.tracker.TrackAchievement(Mixed);
             Assert.Equal(RouteParts.PointsOnly, this.service.Lit(Mixed));
         }
 
@@ -183,7 +183,7 @@ namespace Wisp.Tests
         public void ATrackedRouteTurnedOffInPathing_ASwitchTurnsItBackOn()
         {
             this.mode = PackItemsMode.Tracked;
-            _ = this.tracker.TrackAchievement(Mixed);
+            this.tracker.TrackAchievement(Mixed);
             _ = this.pathing.TrySetInactive("r.mixed", true);
             Assert.Equal(Nothing, this.service.Lit(Mixed));
 

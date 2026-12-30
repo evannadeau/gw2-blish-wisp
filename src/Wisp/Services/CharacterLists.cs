@@ -12,6 +12,10 @@ namespace Wisp.Services
     {
         public const string AllCharacters = "All characters";
 
+        // The Target List's menu, and since 0.25.0 a card's second eye and the menu of a Story or Inspector row.
+        public const string TrackForAll = "Track for all characters";
+        public const string TrackOnlyHere = "Track only on this character";
+
         public enum Whose
         {
             Everyone,
@@ -55,32 +59,30 @@ namespace Wisp.Services
             return rows;
         }
 
-        // Tracks them as a click on each would, in their order. Adds only: skips what's tracked and what's done, and stops at the limit.
+        // Tracks them as a click on each would, in their order. Adds only: skips what's tracked and what's done.
         public static CopyResult Copy(IEnumerable<int> achievementIds, IAchievementTrackerService tracker, Func<int, bool> isFinished)
         {
             var ids = achievementIds.Distinct().ToList();
             var wanted = ids.Where(id => !tracker.IsBeingTracked(id)).ToList();
             var there = ids.Count - wanted.Count;
             var open = wanted.Where(id => !isFinished(id)).ToList();
-            var added = 0;
 
-            while (added < open.Count && tracker.FreeSlots > 0 && tracker.TrackAchievement(open[added]))
+            foreach (var id in open)
             {
-                added++;
+                tracker.TrackAchievement(id);
             }
 
-            return new CopyResult(added, there, wanted.Count - open.Count, open.Count - added);
+            return new CopyResult(open.Count, there, wanted.Count - open.Count);
         }
     }
 
     public readonly struct CopyResult
     {
-        public CopyResult(int added, int alreadyThere, int finished, int leftOut)
+        public CopyResult(int added, int alreadyThere, int finished)
         {
             this.Added = added;
             this.AlreadyThere = alreadyThere;
             this.Finished = finished;
-            this.LeftOut = leftOut;
         }
 
         public int Added { get; }
@@ -88,9 +90,6 @@ namespace Wisp.Services
         public int AlreadyThere { get; }
 
         public int Finished { get; }
-
-        // Didn't fit under the Target List's limit.
-        public int LeftOut { get; }
 
         public string Describe()
         {
@@ -104,11 +103,6 @@ namespace Wisp.Services
             if (this.Finished > 0)
             {
                 parts.Add($"{this.Finished} done.");
-            }
-
-            if (this.LeftOut > 0)
-            {
-                parts.Add($"{this.LeftOut} didn't fit: the Target List is full.");
             }
 
             return string.Join(" ", parts);

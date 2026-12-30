@@ -137,7 +137,7 @@ namespace Wisp.Tests
         {
             using var hunt = this.Create();
 
-            _ = this.tracker.TrackAchievement(A);
+            this.tracker.TrackAchievement(A);
 
             Assert.True(this.pathing.IsOn("a.b.c") && this.pathing.IsOn("a.b.d") && this.pathing.IsOn("a.b") && this.pathing.IsOn("a"));
             Assert.Equal(new[] { "a", "a.b", "a.b.c", "a.b.d" }, hunt.HuntEnabledNamespaces[A].OrderBy(x => x));
@@ -147,7 +147,7 @@ namespace Wisp.Tests
         public void Tracked_UntrackingRevertsExactlyWhatWasEnabled()
         {
             using var hunt = this.Create();
-            _ = this.tracker.TrackAchievement(A);
+            this.tracker.TrackAchievement(A);
 
             this.tracker.RemoveAchievement(A);
 
@@ -162,7 +162,7 @@ namespace Wisp.Tests
             hunt.Peek(A);
             var setsAfterPeek = this.pathing.Sets.Count;
 
-            _ = this.tracker.TrackAchievement(A);
+            this.tracker.TrackAchievement(A);
 
             Assert.Equal(setsAfterPeek, this.pathing.Sets.Count);
             Assert.Equal(4, hunt.HuntEnabledNamespaces[A].Count);
@@ -175,8 +175,8 @@ namespace Wisp.Tests
         public void SharedAncestorStaysOnWhileAnotherRecordNeedsIt()
         {
             using var hunt = this.Create();
-            _ = this.tracker.TrackAchievement(A);
-            _ = this.tracker.TrackAchievement(B);
+            this.tracker.TrackAchievement(A);
+            this.tracker.TrackAchievement(B);
 
             this.tracker.RemoveAchievement(A);
 
@@ -193,7 +193,7 @@ namespace Wisp.Tests
         {
             _ = this.pathing.Inactive.Remove("a");
             using var hunt = this.Create();
-            _ = this.tracker.TrackAchievement(A);
+            this.tracker.TrackAchievement(A);
 
             Assert.DoesNotContain("a", hunt.HuntEnabledNamespaces[A]);
             this.tracker.RemoveAchievement(A);
@@ -207,7 +207,7 @@ namespace Wisp.Tests
             _ = this.pathing.Inactive.Remove("a.b");
             using var hunt = this.Create();
 
-            _ = this.tracker.TrackAchievement(A);
+            this.tracker.TrackAchievement(A);
 
             var enables = this.pathing.Sets.Where(s => !s.Inactive).Select(s => s.Namespace).ToList();
             Assert.Contains("a", enables);
@@ -223,7 +223,7 @@ namespace Wisp.Tests
         {
             using var hunt = this.Create();
 
-            _ = this.tracker.TrackAchievement(A);
+            this.tracker.TrackAchievement(A);
 
             var enables = this.pathing.Sets.Where(s => !s.Inactive).Select(s => s.Namespace).ToList();
             Assert.Equal(new[] { "a", "a.b", "a.b.c", "a.b.d" }, enables);
@@ -233,7 +233,7 @@ namespace Wisp.Tests
         public void PathingUnavailable_UntrackRevertStaysPendingAndRetriesOnMapChange()
         {
             using var hunt = this.Create();
-            _ = this.tracker.TrackAchievement(A);
+            this.tracker.TrackAchievement(A);
             this.pathing.Available = false;
 
             this.tracker.RemoveAchievement(A);
@@ -253,7 +253,7 @@ namespace Wisp.Tests
             this.mode = PackItemsMode.Off;
             using var hunt = this.Create();
 
-            _ = this.tracker.TrackAchievement(A);
+            this.tracker.TrackAchievement(A);
 
             Assert.Empty(this.pathing.Sets);
             Assert.Empty(hunt.HuntEnabledNamespaces);
@@ -331,7 +331,7 @@ namespace Wisp.Tests
             hunt.Peek(A);
             hunt.Peek(B);
 
-            _ = this.tracker.TrackAchievement(A);
+            this.tracker.TrackAchievement(A);
             Assert.True(hunt.IsRevealed(A));
             Assert.True(this.pathing.IsOn("a.b.c"));
 
@@ -363,7 +363,7 @@ namespace Wisp.Tests
             this.pathing.Inactive.UnionWith(new[] { "r", "r.x", "r.x.y" });
             using var hunt = this.Create();
             hunt.Peek(1);
-            _ = this.tracker.TrackAchievement(1);
+            this.tracker.TrackAchievement(1);
             hunt.Peek(2);
 
             this.tracker.RemoveAchievement(1);
@@ -382,8 +382,8 @@ namespace Wisp.Tests
             this.index.Add(2, "r.x");
             this.pathing.Inactive.UnionWith(new[] { "r", "r.x" });
             using var hunt = this.Create();
-            _ = this.tracker.TrackAchievement(1);
-            _ = this.tracker.TrackAchievement(2);
+            this.tracker.TrackAchievement(1);
+            this.tracker.TrackAchievement(2);
 
             this.tracker.RemoveAchievement(1);
             Assert.True(this.pathing.IsOn("r.x"));
@@ -399,8 +399,8 @@ namespace Wisp.Tests
             this.index.Add(2, "r.x");
             this.pathing.Inactive.UnionWith(new[] { "r", "r.x" });
             using var hunt = this.Create();
-            _ = this.tracker.TrackAchievement(1);
-            _ = this.tracker.TrackAchievement(2);
+            this.tracker.TrackAchievement(1);
+            this.tracker.TrackAchievement(2);
 
             hunt.RevertAllForUnload();
 
@@ -445,7 +445,7 @@ namespace Wisp.Tests
 
             using var hunt = this.Create();
             hunt.Peek(A);
-            _ = this.tracker.TrackAchievement(A);
+            this.tracker.TrackAchievement(A);
             this.tracker.RemoveAchievement(A);
 
             Assert.False(hunt.IsRevealed(A));
@@ -517,8 +517,8 @@ namespace Wisp.Tests
             using var hunt = this.Create();
             Assert.False(hunt.IsShownByTracking(A));
 
-            _ = this.tracker.TrackAchievement(A);
-            _ = this.tracker.TrackAchievement(noRoute);
+            this.tracker.TrackAchievement(A);
+            this.tracker.TrackAchievement(noRoute);
 
             Assert.True(hunt.IsShownByTracking(A));
             Assert.False(hunt.IsShownByTracking(B));
@@ -535,7 +535,7 @@ namespace Wisp.Tests
         {
             this.mode = other;
             using var hunt = this.Create();
-            _ = this.tracker.TrackAchievement(A);
+            this.tracker.TrackAchievement(A);
 
             Assert.False(hunt.IsShownByTracking(A));
         }
@@ -544,7 +544,7 @@ namespace Wisp.Tests
         public void IsShownByTracking_FalseWhilePathingIsUnavailable()
         {
             using var hunt = this.Create();
-            _ = this.tracker.TrackAchievement(A);
+            this.tracker.TrackAchievement(A);
 
             this.pathing.Available = false;
 
@@ -557,7 +557,7 @@ namespace Wisp.Tests
             using var hunt = this.Create();
             this.map.Change();
             this.pathing.Available = false;
-            _ = this.tracker.TrackAchievement(A);
+            this.tracker.TrackAchievement(A);
             this.pathing.Available = true;
 
             Assert.False(this.pathing.IsOn("a.b.c"));
@@ -568,7 +568,7 @@ namespace Wisp.Tests
         public void IsShownByTracking_FalseAfterCompletionTurnedTheRouteOff()
         {
             using var hunt = this.Create();
-            _ = this.tracker.TrackAchievement(A);
+            this.tracker.TrackAchievement(A);
 
             hunt.RevertForCompletion(A);
 
@@ -580,7 +580,7 @@ namespace Wisp.Tests
         public void DoneAndStillTracked_ItsRouteStaysOffUntilItStartsAgain()
         {
             using var hunt = this.Create();
-            _ = this.tracker.TrackAchievement(A);
+            this.tracker.TrackAchievement(A);
             hunt.RevertForCompletion(A);
             Assert.False(this.pathing.IsOn("a.b.c"));
 
@@ -602,7 +602,7 @@ namespace Wisp.Tests
         public void StartAgainWaitsForPathing_AndIsNothingForTheRest()
         {
             using var hunt = this.Create();
-            _ = this.tracker.TrackAchievement(A);
+            this.tracker.TrackAchievement(A);
             hunt.RevertForCompletion(A);
             this.pathing.IsLoading = true;
             hunt.StartAgain(A);
@@ -621,7 +621,7 @@ namespace Wisp.Tests
         public void DoneWhilePathingLoads_ItsRouteGoesOffAfter()
         {
             using var hunt = this.Create();
-            _ = this.tracker.TrackAchievement(A);
+            this.tracker.TrackAchievement(A);
             this.pathing.IsLoading = true;
             hunt.RevertForCompletion(A);
             this.pathing.IsLoading = false;
@@ -633,7 +633,7 @@ namespace Wisp.Tests
         public void AClickShowsADoneRouteAgain()
         {
             using var hunt = this.Create();
-            _ = this.tracker.TrackAchievement(A);
+            this.tracker.TrackAchievement(A);
             hunt.RevertForCompletion(A);
             hunt.Peek(A);
             Assert.True(hunt.IsShownByTracking(A));
@@ -643,7 +643,7 @@ namespace Wisp.Tests
         public void IsShownByTracking_NeedsOneLeafOnWithEveryParentOn()
         {
             using var hunt = this.Create();
-            _ = this.tracker.TrackAchievement(A);
+            this.tracker.TrackAchievement(A);
 
             // The player turns one leaf off: the other still shows.
             _ = this.pathing.Inactive.Add("a.b.c");
@@ -665,7 +665,7 @@ namespace Wisp.Tests
             hunt.Peek(A);
             Assert.True(hunt.IsRevealed(A));
 
-            _ = this.tracker.TrackAchievement(A);
+            this.tracker.TrackAchievement(A);
 
             Assert.True(hunt.IsShownByTracking(A));
             Assert.False(hunt.IsRevealed(A));
@@ -675,7 +675,7 @@ namespace Wisp.Tests
         public void RevealsChangedFiresOnAModeChange()
         {
             using var hunt = this.Create();
-            _ = this.tracker.TrackAchievement(A);
+            this.tracker.TrackAchievement(A);
             var count = 0;
             hunt.RevealsChanged += () => count++;
 
@@ -695,7 +695,7 @@ namespace Wisp.Tests
 
             Assert.False(hunt.CanPeek);
             Assert.False(hunt.CanReveal(A));
-            _ = this.tracker.TrackAchievement(A);
+            this.tracker.TrackAchievement(A);
             hunt.Peek(B);
             this.map.Change();
 
@@ -707,7 +707,7 @@ namespace Wisp.Tests
         public void SwitchingToLeaveAloneRevertsEverythingWispHolds()
         {
             using var hunt = this.Create();
-            _ = this.tracker.TrackAchievement(A);
+            this.tracker.TrackAchievement(A);
             hunt.Peek(B);
 
             this.mode = PackItemsMode.LeaveAlone;
@@ -724,7 +724,7 @@ namespace Wisp.Tests
         public void SwitchingTrackedToOffHidesTrackedRoutesAndKeepsReveals()
         {
             using var hunt = this.Create();
-            _ = this.tracker.TrackAchievement(A);
+            this.tracker.TrackAchievement(A);
             hunt.Peek(B);
 
             this.mode = PackItemsMode.Off;
@@ -741,7 +741,7 @@ namespace Wisp.Tests
         {
             this.mode = PackItemsMode.Off;
             using var hunt = this.Create();
-            _ = this.tracker.TrackAchievement(A);
+            this.tracker.TrackAchievement(A);
 
             this.mode = PackItemsMode.Tracked;
             hunt.ModeChanged(PackItemsMode.Off, PackItemsMode.Tracked);
@@ -755,7 +755,7 @@ namespace Wisp.Tests
         {
             this.mode = PackItemsMode.Off;
             using var hunt = this.Create();
-            _ = this.tracker.TrackAchievement(A);
+            this.tracker.TrackAchievement(A);
             hunt.Peek(A);
 
             this.mode = PackItemsMode.Tracked;
@@ -794,7 +794,7 @@ namespace Wisp.Tests
         {
             this.pathing.Available = false;
             using var hunt = this.Create();
-            _ = this.tracker.TrackAchievement(A);
+            this.tracker.TrackAchievement(A);
             Assert.Empty(this.pathing.Sets);
 
             this.pathing.Available = true;

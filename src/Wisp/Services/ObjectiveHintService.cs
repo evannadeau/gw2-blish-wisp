@@ -23,7 +23,8 @@ namespace Wisp.Services
         private readonly IStoryService storyService;
 
         // Which achievements are parents doesn't change while the achievement list and categories don't,
-        // so it is worked out once each. Main thread only.
+        // so it is worked out once each. Under the lock: Warm runs off the main thread.
+        private readonly object childIdsLock = new object();
         private readonly Dictionary<int, int[]> childIdsByParent = new Dictionary<int, int[]>();
         private object indexedAchievements;
         private object indexedCategories;
@@ -44,7 +45,20 @@ namespace Wisp.Services
 
             // How many a parent needs comes from the API when the account has no record of it: fetched once
             // for all parents, so cards built later have the number.
-            this.achievementService.ApiAchievementsLoaded += () => GameService.Overlay.QueueMainThreadUpdate(_ => this.PrefetchParents());
+            // The event comes off the main thread, so the children are matched again here, not in the first refresh after it.
+            this.achievementService.ApiAchievementsLoaded += () =>
+            {
+                this.Warm();
+                GameService.Overlay.QueueMainThreadUpdate(_ => this.PrefetchParents());
+            };
+        }
+
+        public void Warm()
+        {
+            foreach (var achievement in this.achievementService.Achievements ?? Array.Empty<AchievementTableEntry>())
+            {
+                _ = this.ChildIds(achievement);
+            }
         }
 
         public event Action ParentsLoaded;
@@ -97,6 +111,7 @@ namespace Wisp.Services
             _ = this.bitAlignmentService.PrefetchAsync(achievement.Id, achievement);
 
             var children = new List<(AchievementTableEntry Achievement, bool Done)>();
+            var listed = new HashSet<int>();
             var doneRows = 0;
 
             for (var row = 0; row < childIds.Length; row++)
@@ -108,7 +123,7 @@ namespace Wisp.Services
                     done = done || this.achievementService.HasFinishedAchievement(child.Id);
 
                     // Two rows can name the same child; list it once.
-                    if (children.All(c => c.Achievement.Id != child.Id))
+                    if (listed.Add(child.Id))
                     {
                         children.Add((child, done));
                     }
@@ -249,6 +264,14 @@ namespace Wisp.Services
 
         private int[] ChildIds(AchievementTableEntry achievement)
         {
+            lock (this.childIdsLock)
+            {
+                return this.ChildIdsLocked(achievement);
+            }
+        }
+
+        private int[] ChildIdsLocked(AchievementTableEntry achievement)
+        {
             var achievements = this.achievementService.Achievements;
             var categories = this.achievementService.AchievementCategories;
 
@@ -259,10 +282,15 @@ namespace Wisp.Services
 
             if (!ReferenceEquals(achievements, this.indexedAchievements) || !ReferenceEquals(categories, this.indexedCategories))
             {
+                // The names take the longest, and the categories arrive later than they do.
+                if (!ReferenceEquals(achievements, this.indexedAchievements))
+                {
+                    this.idsByName = MetaAchievements.IndexNames(achievements.Select(a => (a.Id, a.Name)));
+                }
+
                 this.indexedAchievements = achievements;
                 this.indexedCategories = categories;
                 this.childIdsByParent.Clear();
-                this.idsByName = MetaAchievements.IndexNames(achievements.Select(a => (a.Id, a.Name)));
                 this.categoryByAchievementId = new Dictionary<int, int>();
 
                 foreach (var category in categories ?? Enumerable.Empty<Gw2Sharp.WebApi.V2.Models.AchievementCategory>())

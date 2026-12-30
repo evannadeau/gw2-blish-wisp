@@ -2,6 +2,22 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.25.0: longer lists, and one click for all characters (2026-12-29)
+
+- **Added:** with **Target List per character** on, cards have a second icon next to the eye: two overlapping eyes for **All
+  characters**. Click it to track the item for all of them or to move it there, and click it again to drop it for all.
+- **Added:** right-click an achievement on the Story tab, or in the Inspector's list of achievements, to **Track for all
+  characters** or **Track only on this character**.
+- **Changed:** there's no limit of 15 tracked achievements any more. The setting for it is gone.
+- **Changed:** with **Target List height** on Fit to content, the list grows to 15 rows and then scrolls. Drag its bottom corner to
+  set your own maximum. Double-click the corner to go back to 15.
+- **Changed:** the Target List takes less work to refresh, most of all with many items that have nothing on your map.
+- **Removed:** the setting **Hide the Wisp window in cutscenes**. Blish has its own: **Cut Scene / Loading Screen** in its settings.
+- **Fixed:** the Target List no longer shows on a loading screen or at character select right after Blish starts.
+- **Fixed:** the Target List comes back when the world map is opened and closed very quickly, and is remembered as open when Blish
+  closes while the map or a loading screen hides it.
+- **Fixed:** Wisp's corner icon no longer shows up during loading when Blish is set to hide its icons then.
+
 ## Wisp 0.24.0: a list for all characters (2026-12-29)
 
 - **Added:** **All characters**, a list that shows with each character's own Target List. It's for what any of them can work on,

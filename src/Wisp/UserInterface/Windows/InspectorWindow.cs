@@ -67,6 +67,8 @@ namespace Wisp.UserInterface.Windows
         private Action syncRouteParts;
         // The child list's eyes, set from the tracker's events only.
         private readonly Dictionary<int, Image> childEyes = new Dictionary<int, Image>();
+        private readonly CharacterSwitchService characterSwitchService;
+        private readonly TrackMenu trackMenu;
 
         private readonly AsyncTexture2D background;
         private readonly PlacementTracker placement;
@@ -142,8 +144,11 @@ namespace Wisp.UserInterface.Windows
             Blish_HUD.Settings.SettingEntry<int> overlayOpacity = null,
             Blish_HUD.Settings.SettingEntry<WindowBackgroundStyle> backgroundStyle = null,
             Blish_HUD.Settings.SettingEntry<WindowHeightMode> heightMode = null,
-            IRoutePartsService routeParts = null)
+            IRoutePartsService routeParts = null,
+            CharacterSwitchService characterSwitchService = null)
         {
+            this.characterSwitchService = characterSwitchService;
+            this.trackMenu = new TrackMenu(characterSwitchService);
             this.routeParts = routeParts;
             this.createdAsDefault = isDefault;
             this.backgroundStyle = backgroundStyle;
@@ -673,9 +678,9 @@ namespace Wisp.UserInterface.Windows
                 return;
             }
 
-            var tracked = this.achievementTrackerService.IsBeingTracked(achievementId);
-            eye.Texture = this.textureService.GetRefTexture(tracked ? "track_enabled.png" : "track_disabled.png");
-            eye.BasicTooltipText = tracked ? "Drop this" : "Target this";
+            var where = this.characterSwitchService.Where(achievementId);
+            eye.Texture = this.textureService.GetRefTexture(where == TrackedOn.Nothing ? "track_disabled.png" : "track_enabled.png");
+            eye.BasicTooltipText = where == TrackedOn.AllCharacters ? "Drop this for all characters" : where == TrackedOn.ThisCharacter ? "Drop this" : "Target this";
         }
 
         // Everything a progress poll can change in the built content.
@@ -744,6 +749,7 @@ namespace Wisp.UserInterface.Windows
             this.achievementService.ApiStatusChanged -= this.AchievementService_DataOrStatusChanged;
             this.achievementTrackerService.AchievementTracked -= this.Tracker_Changed;
             this.achievementTrackerService.AchievementUntracked -= this.Tracker_Changed;
+            this.trackMenu.Dispose();
             base.DisposeControl();
         }
 
@@ -1552,15 +1558,19 @@ namespace Wisp.UserInterface.Windows
                 this.childEyes[child.Id] = eye;
                 this.SyncChildEye(child.Id);
 
+                // It can have moved between the lists since.
+                eye.MouseEntered += (s, e) => this.SyncChildEye(child.Id);
+                row.RightMouseButtonPressed += (s, e) => this.trackMenu.Show(child.Id);
+
                 eye.Click += (s, e) =>
                 {
                     if (this.achievementTrackerService.IsBeingTracked(child.Id))
                     {
                         this.achievementTrackerService.RemoveAchievement(child.Id);
                     }
-                    else if (!this.achievementTrackerService.TrackAchievement(child.Id))
+                    else
                     {
-                        ScreenNotification.ShowNotification("You can have a maximum of 15 achievements tracked concurrently.\n Untrack one to add a new one.");
+                        this.achievementTrackerService.TrackAchievement(child.Id);
                     }
                 };
             }
@@ -1586,12 +1596,12 @@ namespace Wisp.UserInterface.Windows
                     return;
                 }
 
-                var result = StoryTracking.TrackUnfinished(
+                var tracked = StoryTracking.TrackUnfinished(
                     meta.Children.Select(c => c.Achievement.Id),
                     id => !this.achievementService.HasFinishedAchievement(id),
                     this.achievementTrackerService);
 
-                ScreenNotification.ShowNotification(StoryTracking.Describe(result));
+                ScreenNotification.ShowNotification(StoryTracking.Describe(tracked));
             };
         }
 

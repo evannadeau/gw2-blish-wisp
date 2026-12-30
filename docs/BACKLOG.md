@@ -236,9 +236,9 @@ action per keypress, never a loop. Fold into the Pathing integration discussion.
 - **The wisp's swing can lurch in one rare case** (found in the PR 121 review, by simulation): the new target is only a few metres
   away and the player runs almost exactly over it during the swing. Several metres in one frame at worst (3.7 m in the largest sweep).
 - **Mipmaps for the flame's picture** if the wisp shimmers at small sizes: it has none, and a 20% wisp shrinks it a lot.
-- **Target List can stay closed after a very quick map open and close** (found in the PR 120 review, from the source, not seen in
-  game). `Module.Update`'s `purposelyHidden` calls `Show()` while the window may still be fading out, which Blish ignores.
-  `OutOfGameHide` handles this for the main window; use the same idea here.
+- **The Inspector can close for good after a very quick map open and close** (from the source, not seen in game).
+  `InspectorWindowManager.Update` calls `Show()` while the window may still be fading out, which Blish ignores. `WindowHold` handles
+  this for the Target List since 0.25.0; use the same idea here.
 - **Try Raidcore RTAPI per-frame camera and character data** to feed the existing 3D wisp. Done in 0.17.5:
   it removes the jitter, and Wisp gets the data through BhudLens (see `NEXUS-ADDON-DESIGN.md`).
 - **Optional "Anchor" setting for the Target List** (top-left, top-centre, top-right and so on, with an edge
@@ -332,9 +332,8 @@ build and CHANGELOG shipped with 2.0.0. The four NuGet warnings are tracked priv
   - A profile file that's locked while a lost `index.json` is put together again is left out of the list.
   - Blish closing during a Hide all pass: a tracked route that was on before you tracked it isn't turned on at the next start.
   - A route you turned off in Pathing does come back at a start where Wisp turns off its last routes before the packs are indexed.
-- **Many tracked items make a character switch slower (2026-12-29, from the code).** The Target List is laid out and sorted again for
-  each item that's added or removed, so the work grows with the square of the count. Look at it if the limit of 15 goes.
-- **The refresh timer (0.24.0) is temporary.** `RefreshTimer` goes, or drops to Debug, once the limit of 15 is decided.
+- **The refresh timer (0.24.0) is temporary.** `RefreshTimer` goes, or drops to Debug, once 0.25.0's refresh has been measured in
+  game with a long list.
 - **Steps of a daily or weekly ticked by hand can outlive the reset (2026-12-29, from the code).** A hand tick goes away when the API
   reports the step or the achievement as done. One the API never reports stays ticked the next day or week, until it's unticked.
 - **Hand ticks are shared between two GW2 accounts on one PC (2026-12-24, from the code).** `ManualCompletedAchievements`
@@ -442,7 +441,7 @@ known issues that aren't filed.*
 
 ## Explicitly out of scope
 
-Raising the 15-tracked cap (it's already a setting), Pathing-style markers of our own, anything WvW/PvP,
+Pathing-style markers of our own, anything WvW/PvP,
 and regenerating wiki data as a user-facing feature. Keeping our own hosted files fresh is a different
 thing, and is in scope: see the scrape-cadence entry under Performance / robustness and the Risks section.
 "Hosting our own data files" left this list on 2026-09-20. It was done, and cost far less than this line

@@ -243,7 +243,8 @@ The regions are the same either way, so nothing moves. "Target List height" and 
 (default) or Fixed. Fit sets the window height to the content (rows, Here strip and session line; the Inspector's
 stacked content) plus the frame read off the window (Size.Y minus ContentRegion.Height), at least a minimum and at most
 85% of the screen height, then the content scrolls; the width stays the user's, the top edge stays put unless the window
-would run off the screen bottom, and the vertical resize handle does nothing. Fit never writes the window's own height as
+would run off the screen bottom. The Target List stops growing at 15 rows (0.25.0), or at the maximum the player sets by
+dragging the resize corner; it's kept in rows, and a double-click on the corner puts it back to 15. Fit never writes the window's own height as
 the saved one: the placement keeps the last Fixed height for when Fixed is chosen again. The maths is `WindowFit`
 (unit-tested). Height-fit idea adapted from Quarry PR #8 (Matsadura, MIT).
 
@@ -330,9 +331,9 @@ the two places.
   Closest to Done tab's ring and `docs/images/logo.png`. The corner icon is the same drawing in light grey.
   **3D wisp size** (20 to 200, default 50) scales the 3D wisp, **2D wisp size** the 2D one.
 - **Outside gameplay (0.18.4):** when Blish's `IsInGame` goes false (no position from the game for half a second: a cutscene,
-  a loading screen, character select) the wisp, the Target List and the Inspector hide, and so does the main window while
-  **Hide the Wisp window in cutscenes** is on (`OutOfGameHide`). It can still be opened meanwhile, and one the player closed
-  stays closed. The log has a line for each change.
+  a loading screen, character select) the wisp, the Target List and the Inspector hide, also before the game has
+  sent its first position (0.25.0; `GameplayRule`, `WindowHold`). The main window doesn't since 0.25.0:
+  Blish has its own option for that. The log has a line for each change.
 - **Nearest strip: removed in 0.10.0.** It used to show the closest objective across all targets. The
   waypoint-copy icon survives in the title bar and still copies the waypoint nearest that objective
   (`NearestObjectiveService.NearestWaypoint`), refreshed on the same accumulator as the Next lines.
@@ -419,7 +420,8 @@ control factories). The Inspector is one control with two shapes over those, wit
 - **Windows:** the overview window is titled Wisp, the tracked window is Target List, and the detail
   pane is Inspector.
 - **Tabs:** *Here* (kept; it's the product's own word) and *All* for the category tree.
-- **Verbs:** the header button is *Target these (N)* / *Target list full*. The eye's tooltips are *Target
+- **Verbs:** the header button is *Target these (N)*. The eye's (0.25.0: and the all-characters eyes', see
+  `PROFILES-PAGE-DESIGN.md`) tooltips are *Target
   this* / *Drop this*. The Here card's menu keeps *Not today* / *Not interested* / *Unhide*.
 
 ---

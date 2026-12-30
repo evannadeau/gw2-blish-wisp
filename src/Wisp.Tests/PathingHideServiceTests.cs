@@ -103,7 +103,7 @@ namespace Wisp.Tests
         {
             this.mode = PackItemsMode.Tracked;
             var hide = this.Create();
-            _ = this.tracker.TrackAchievement(A);
+            this.tracker.TrackAchievement(A);
 
             // Pathing's evaluated view still says everything is on for the next 100 ms.
             this.pathing.StaleEvaluated = new HashSet<string>();

@@ -30,23 +30,20 @@ namespace Wisp.Tests
         [Fact]
         public void CopyAddsOnly()
         {
-            _ = this.tracker.TrackAchievement(1);
-            _ = this.tracker.TrackAchievement(9);
+            this.tracker.TrackAchievement(1);
+            this.tracker.TrackAchievement(9);
             var result = CharacterLists.Copy(new[] { 1, 2, 3, 4 }, this.tracker, id => id == 3);
             Assert.Equal(new[] { 1, 9, 2, 4 }, this.tracker.ActiveAchievements);
-            Assert.Equal((2, 1, 1, 0), (result.Added, result.AlreadyThere, result.Finished, result.LeftOut));
+            Assert.Equal((2, 1, 1), (result.Added, result.AlreadyThere, result.Finished));
             Assert.Equal("Copied 2. 1 already tracked. 1 done.", result.Describe());
         }
 
         [Fact]
-        public void CopyStopsAtTheLimit_AndSaysWhatDidntFit()
+        public void CopyTakesALongListWhole()
         {
-            _ = this.tracker.TrackAchievement(1);
-            this.tracker.Limit = 3;
-            var result = CharacterLists.Copy(new[] { 2, 3, 4, 5 }, this.tracker, _ => false);
-            Assert.Equal(new[] { 1, 2, 3 }, this.tracker.ActiveAchievements);
-            Assert.Equal("Copied 2. 2 didn't fit: the Target List is full.", result.Describe());
-            Assert.Equal(4, CharacterLists.Copy(new[] { 2, 3, 4, 5, 6, 7 }, this.tracker, _ => false).LeftOut);
+            var result = CharacterLists.Copy(Enumerable.Range(1, 120), this.tracker, _ => false);
+            Assert.Equal(Enumerable.Range(1, 120), this.tracker.ActiveAchievements);
+            Assert.Equal("Copied 120.", result.Describe());
         }
     }
 }

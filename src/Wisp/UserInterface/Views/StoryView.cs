@@ -52,6 +52,7 @@ namespace Wisp.UserInterface.Views
         private Label headerLabel;
         private Label selectionLabel;
         private StandardButton refreshButton;
+        private readonly TrackMenu trackMenu;
         private StandardButton unpinButton;
         private TextBox filterBox;
         private Dropdown sortDropdown;
@@ -100,8 +101,10 @@ namespace Wisp.UserInterface.Views
         private bool settingScroll;
         private int scrollGeneration;
 
-        public StoryView(IStoryService storyService, IAchievementService achievementService, IInspectorWindowManager inspectorWindowManager, IAchievementTrackerService achievementTrackerService, ITextureService textureService, IBitAlignmentService bitAlignmentService, IObjectiveHintService objectiveHintService, SettingEntry<StorySortOrder> sortOrder)
+        public StoryView(IStoryService storyService, IAchievementService achievementService, IInspectorWindowManager inspectorWindowManager, IAchievementTrackerService achievementTrackerService, ITextureService textureService, IBitAlignmentService bitAlignmentService, IObjectiveHintService objectiveHintService, SettingEntry<StorySortOrder> sortOrder, CharacterSwitchService characterSwitchService)
         {
+            this.trackMenu = new TrackMenu(characterSwitchService);
+            this.context.OpenTrackMenu = this.trackMenu.Show;
             this.objectiveHintService = objectiveHintService;
             this.bitAlignmentService = bitAlignmentService;
             this.sortOrder = sortOrder;
@@ -286,6 +289,7 @@ namespace Wisp.UserInterface.Views
                 this.listPanel.Resized -= this.ListPanel_Resized;
             }
 
+            this.trackMenu.Dispose();
             this.storyService.Changed -= this.Changed;
             this.achievementTrackerService.AchievementTracked -= this.Tracker_Changed;
             this.achievementTrackerService.AchievementUntracked -= this.Tracker_Changed;
@@ -1352,9 +1356,9 @@ namespace Wisp.UserInterface.Views
             {
                 this.achievementTrackerService.RemoveAchievement(row.AchievementId);
             }
-            else if (!this.achievementTrackerService.TrackAchievement(row.AchievementId))
+            else
             {
-                ScreenNotification.ShowNotification("You can have a maximum of 15 achievements tracked concurrently.\n Untrack one to add a new one.");
+                this.achievementTrackerService.TrackAchievement(row.AchievementId);
             }
         }
 
@@ -1434,13 +1438,13 @@ namespace Wisp.UserInterface.Views
             // Finish-only ones come with playing the instance: never tracked.
             var ids = owner.ShownIds.Where(id => !this.IsFinishOnly(id));
 
-            var result = StoryTracking.TrackUnfinished(
+            var tracked = StoryTracking.TrackUnfinished(
                 ids,
                 id => this.achievementService.AchievementsById.ContainsKey(id) && !this.context.IsDoneIn(id, owner.Items),
                 this.achievementTrackerService);
 
-            Logger.GetLogger<StoryView>().Info($"Story tab: track unfinished for {owner.Key}: {result.Tracked} tracked, {result.LeftOut} left out by the cap.");
-            ScreenNotification.ShowNotification(StoryTracking.Describe(result));
+            Logger.GetLogger<StoryView>().Info($"Story tab: track unfinished for {owner.Key}: {tracked} tracked.");
+            ScreenNotification.ShowNotification(StoryTracking.Describe(tracked));
         }
 
         private void SetAll(bool open)

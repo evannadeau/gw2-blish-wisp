@@ -27,7 +27,8 @@
     <Compile Include="..\Wisp\Services\WindowSettingKeys.cs" Link="WindowSettingKeys.cs" />
     <Compile Include="..\Wisp\Services\SettingGroups.cs" Link="SettingGroups.cs" />
     <Compile Include="..\Wisp\Services\WindowFit.cs" Link="WindowFit.cs" />
-    <Compile Include="..\Wisp\Services\OutOfGameHide.cs" Link="OutOfGameHide.cs" />
+    <Compile Include="..\Wisp\Services\WindowHold.cs" Link="WindowHold.cs" />
+    <Compile Include="..\Wisp\Services\CornerIconRule.cs" Link="CornerIconRule.cs" />
     <Compile Include="..\Wisp\Services\RowLayout.cs" Link="RowLayout.cs" />
     <Compile Include="..\Wisp\Services\PanelRegions.cs" Link="PanelRegions.cs" />
     <Compile Include="..\Wisp\Services\GuideLineText.cs" Link="GuideLineText.cs" />
@@ -41,6 +42,10 @@
     <Compile Include="..\Wisp\Services\ModuleSettingsLayout.cs" Link="ModuleSettingsLayout.cs" />
     <Compile Include="..\Wisp\Services\StoryPinRule.cs" Link="StoryPinRule.cs" />
     <Compile Include="..\Wisp\Services\RouteTally.cs" Link="RouteTally.cs" />
+    <Compile Include="..\Wisp\Services\RouteShape.cs" Link="RouteShape.cs" />
+    <Compile Include="..\Wisp\Services\MapPoints.cs" Link="MapPoints.cs" />
+    <Compile Include="..\Wisp\Services\MapLookup.cs" Link="MapLookup.cs" />
+    <Compile Include="..\Wisp\Services\TextTrimmer.cs" Link="TextTrimmer.cs" />
     <Compile Include="..\Wisp\Services\HuntService.cs" Link="HuntService.cs" />
     <Compile Include="..\Wisp\Interfaces\IHuntService.cs" Link="IHuntService.cs" />
     <Compile Include="..\Wisp\Interfaces\IPathingBridge.cs" Link="IPathingBridge.cs" />

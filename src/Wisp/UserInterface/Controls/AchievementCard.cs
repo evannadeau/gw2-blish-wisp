@@ -14,8 +14,8 @@ using System.Linq;
 namespace Wisp.UserInterface.Controls
 {
     // Phase 40. Replaces AchievementListItem/AchievementButton (a View over a DetailsButton) with one
-    // Control that paints itself -- UI-DESIGN.md §3, direction B. Owns at most five children (the hide
-    // glyph, the guidance badge, the route's two switches, the eye); everything else (icon, title, place row, numerals, pips) is
+    // Control that paints itself -- UI-DESIGN.md §3, direction B. Owns at most six children (the hide
+    // glyph, the guidance badge, the route's two switches, the two eyes); everything else (icon, title, place row, numerals, pips) is
     // drawn directly so the card can choose its own height instead of working around DetailsButton's
     // fixed 35px bottom band.
     public class AchievementCard : Container
@@ -25,12 +25,14 @@ namespace Wisp.UserInterface.Controls
         private const int TierEdgeHeight = 2;
         private const int HideGlyphSize = 16;
         private const int EyeSize = 22;
+        private const int EyeGap = 4;
         private const int RoutePartGap = 4;
         private const int PipHeight = 4;
         private const int PipGap = 2;
         private const int MaxDiscretePips = 40;
 
         private readonly IAchievementTrackerService achievementTrackerService;
+        private readonly CharacterSwitchService characterSwitchService;
         private readonly IAchievementService achievementService;
         private readonly ITextureService textureService;
         private readonly IHuntService huntService;
@@ -52,6 +54,9 @@ namespace Wisp.UserInterface.Controls
         private readonly string title;
 
         private GlowButton eye;
+
+        // 0.25.0: tracked for all characters. Shows with Target List per character on.
+        private GlowButton allEye;
         private bool disposedCard;
         private Label hideLabel;
         private Label badgeLabel;
@@ -69,6 +74,7 @@ namespace Wisp.UserInterface.Controls
         public AchievementCard(
             AchievementTableEntry achievement,
             IAchievementTrackerService achievementTrackerService,
+            CharacterSwitchService characterSwitchService,
             IAchievementService achievementService,
             ITextureService textureService,
             IHuntService huntService,
@@ -84,6 +90,7 @@ namespace Wisp.UserInterface.Controls
         {
             this.achievement = achievement;
             this.achievementTrackerService = achievementTrackerService;
+            this.characterSwitchService = characterSwitchService;
             this.achievementService = achievementService;
             this.textureService = textureService;
             this.huntService = huntService;
@@ -162,6 +169,8 @@ namespace Wisp.UserInterface.Controls
 
             this.achievementTrackerService.AchievementTracked += this.Tracker_AchievementTracked;
             this.achievementTrackerService.AchievementUntracked += this.Tracker_AchievementUntracked;
+            this.characterSwitchService.Changed += this.CharacterLists_Changed;
+            this.characterSwitchService.ForAllChanged += this.CharacterLists_Changed;
             this.huntService.RevealsChanged += this.QueueBadgeSync;
             this.routeParts.Changed += this.QueueBadgeSync;
 
@@ -322,22 +331,28 @@ namespace Wisp.UserInterface.Controls
 
             if (!this.isComplete)
             {
-                this.eye = new GlowButton
-                {
-                    Parent = this,
-                    Width = EyeSize,
-                    Height = EyeSize,
-                    ActiveIcon = this.textureService.GetRefTexture("track_enabled.png"),
-                    Icon = this.textureService.GetRefTexture("track_disabled.png"),
-                    ToggleGlow = true,
-                    Checked = this.achievementTrackerService.IsBeingTracked(this.achievement.Id),
-                    BasicTooltipText = this.achievementTrackerService.IsBeingTracked(this.achievement.Id) ? "Drop this" : "Target this",
-                };
-
-                // The card's own click does the tracking; the button also flips itself on a click, which
-                // could leave it out of step. Re-read the real state once both have run.
-                this.eye.Click += (s, e) => this.QueueEyeSync();
+                this.eye = this.BuildEye("track_enabled.png", "track_disabled.png");
+                this.allEye = this.BuildEye("track_all_enabled.png", "track_all_disabled.png");
+                this.SyncEye();
             }
+        }
+
+        private GlowButton BuildEye(string activeIcon, string icon)
+        {
+            var button = new GlowButton
+            {
+                Parent = this,
+                Width = EyeSize,
+                Height = EyeSize,
+                ActiveIcon = this.textureService.GetRefTexture(activeIcon),
+                Icon = this.textureService.GetRefTexture(icon),
+                ToggleGlow = true,
+            };
+
+            // The card's own click does the tracking; the button also flips itself on a click, which
+            // could leave it out of step. Re-read the real state once both have run.
+            button.Click += (s, e) => this.QueueEyeSync();
+            return button;
         }
 
         private RoutePartButton BuildRoutePartButton(string iconFile, RouteParts part, Action refresh)
@@ -439,12 +454,21 @@ namespace Wisp.UserInterface.Controls
                 this.eye.Location = new Point(width - Pad - EyeSize, this.Height - Pad - EyeSize);
             }
 
+            if (this.allEye != null)
+            {
+                this.allEye.Location = new Point(width - Pad - (2 * EyeSize) - EyeGap, this.Height - Pad - EyeSize);
+            }
+
             this.PlaceBadge();
         }
 
+        // The eyes that show, each with the gap to its left.
+        private int EyesWidth()
+            => (this.eye != null ? EyeSize + EyeGap : 0) + (this.allEye?.Visible == true ? EyeSize + EyeGap : 0);
+
         private void PlaceBadge()
         {
-            var right = this.Width - Pad - (this.eye != null ? EyeSize + 4 : 0);
+            var right = this.Width - Pad - this.EyesWidth();
 
             if (this.badgeLabel != null)
             {
@@ -485,6 +509,15 @@ namespace Wisp.UserInterface.Controls
             }
         }
 
+        // A switch, the setting going on or off, or an item that moved between the lists. Can come from a background thread.
+        private void CharacterLists_Changed()
+        {
+            if (this.eye != null)
+            {
+                GameService.Overlay.QueueMainThreadUpdate(_ => this.SyncEye());
+            }
+        }
+
         private void QueueEyeSync()
         {
             GameService.Overlay.QueueMainThreadUpdate(_ =>
@@ -521,9 +554,22 @@ namespace Wisp.UserInterface.Controls
                 return;
             }
 
-            var tracked = this.achievementTrackerService.IsBeingTracked(this.achievement.Id);
-            this.eye.Checked = tracked;
-            this.eye.BasicTooltipText = tracked ? "Drop this" : "Target this";
+            var where = this.characterSwitchService.Where(this.achievement.Id);
+            this.eye.Checked = where == TrackedOn.ThisCharacter;
+            this.eye.BasicTooltipText = where == TrackedOn.ThisCharacter ? "Drop this"
+                : where == TrackedOn.AllCharacters ? CharacterLists.TrackOnlyHere
+                : "Target this";
+
+            this.allEye.Checked = where == TrackedOn.AllCharacters;
+            this.allEye.BasicTooltipText = where == TrackedOn.AllCharacters
+                ? "Drop this for all characters. It comes off every character."
+                : CharacterLists.TrackForAll;
+
+            if (this.allEye.Visible != this.characterSwitchService.IsOn)
+            {
+                this.allEye.Visible = this.characterSwitchService.IsOn;
+                this.PlaceBadge();
+            }
         }
 
         private void AchievementCard_Click(object sender, Blish_HUD.Input.MouseEventArgs e)
@@ -534,31 +580,25 @@ namespace Wisp.UserInterface.Controls
                 return;
             }
 
-            if (this.achievementTrackerService.IsBeingTracked(this.achievement.Id))
+            // An eye is one list or the other; the rest of the card tracks on this character, or untracks from wherever it is.
+            if (this.allEye?.Visible == true && this.allEye.MouseOver)
+            {
+                this.characterSwitchService.ClickEye(this.achievement.Id, all: true);
+            }
+            else if (this.eye?.MouseOver == true)
+            {
+                this.characterSwitchService.ClickEye(this.achievement.Id, all: false);
+            }
+            else if (this.achievementTrackerService.IsBeingTracked(this.achievement.Id))
             {
                 this.achievementTrackerService.RemoveAchievement(this.achievement.Id);
-
-                if (this.eye != null)
-                {
-                    this.eye.Checked = false;
-                    this.eye.BasicTooltipText = "Target this";
-                }
             }
             else
             {
-                var trackSuccess = this.achievementTrackerService.TrackAchievement(this.achievement.Id);
-
-                if (this.eye != null)
-                {
-                    this.eye.Checked = trackSuccess;
-                    this.eye.BasicTooltipText = trackSuccess ? "Drop this" : "Target this";
-                }
-
-                if (!trackSuccess)
-                {
-                    ScreenNotification.ShowNotification("You can have a maximum of 15 achievements tracked concurrently.\n Untrack one to add a new one.");
-                }
+                this.achievementTrackerService.TrackAchievement(this.achievement.Id);
             }
+
+            this.SyncEye();
         }
 
         public override void PaintBeforeChildren(SpriteBatch spriteBatch, Rectangle bounds)
@@ -627,7 +667,7 @@ namespace Wisp.UserInterface.Controls
                 {
                     var numeralWidth = (int)UiStyle.NumeralFont.MeasureString(numeralText).Width + 10;
                     var badgeReserve = this.badgeLabel != null ? this.BadgeWidth() + 6 : 0;
-                    var eyeReserve = this.eye != null ? EyeSize + 6 : 0;
+                    var eyeReserve = this.eye != null ? this.EyesWidth() + 2 : 0;
                     var pipsX = textX + numeralWidth;
                     var pipsWidth = bounds.Width - pipsX - badgeReserve - eyeReserve - Pad;
 
@@ -705,6 +745,8 @@ namespace Wisp.UserInterface.Controls
             this.achievementService.TargetCountsLoaded -= this.AchievementService_TargetCountsLoaded;
             this.achievementTrackerService.AchievementTracked -= this.Tracker_AchievementTracked;
             this.achievementTrackerService.AchievementUntracked -= this.Tracker_AchievementUntracked;
+            this.characterSwitchService.Changed -= this.CharacterLists_Changed;
+            this.characterSwitchService.ForAllChanged -= this.CharacterLists_Changed;
             this.huntService.RevealsChanged -= this.QueueBadgeSync;
             this.routeParts.Changed -= this.QueueBadgeSync;
 

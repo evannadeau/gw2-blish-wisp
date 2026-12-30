@@ -13,7 +13,7 @@ namespace Wisp.Interfaces
         IReadOnlyList<RemainingObjective> GetRemaining(int achievementId, int mapId, Vector3 player);
 
         // Every remaining point on any map, for "go to <map>". Wiki rows are placed on a map using maps.
-        IReadOnlyList<(int MapId, int Bit, bool Strong)> RemainingEverywhere(int achievementId, IReadOnlyList<MapArea> maps);
+        IReadOnlyList<(int MapId, int Bit, bool Strong, int Count)> RemainingEverywhere(int achievementId, IReadOnlyList<MapArea> maps);
 
         // How well this achievement's remaining work on this map is guided -- what the Here card's badge
         // shows and what the guided threshold filters on. Same data and same tagged/untagged rule as

@@ -527,7 +527,15 @@ namespace Wisp.Tests
         {
             _ = await this.service.CopyAsync();
             this.TurnOff("s");
-            _ = reveal ? this.Peek(Route) : this.tracker.TrackAchievement(Route);
+            if (reveal)
+            {
+                _ = this.Peek(Route);
+            }
+            else
+            {
+                this.tracker.TrackAchievement(Route);
+            }
+
             this.pathing.HoldPasses = true;
             var load = this.service.LoadProfileAsync(this.Id("Main"));
             await this.WaitForPass();

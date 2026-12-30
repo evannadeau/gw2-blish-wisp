@@ -23,7 +23,7 @@ namespace Wisp.Tests
         [Fact]
         public void EverythingElseStaysOnSettings()
         {
-            var other = new[] { "ShowCornerIcon", "EscClosesOverview", "HuntMode", "LimitAchievements", "HereCap", "StorySort", "HereToast" };
+            var other = new[] { "ShowCornerIcon", "EscClosesOverview", "HuntMode", "HereCap", "StorySort", "HereToast" };
             Assert.All(other, k => Assert.False(WindowSettingKeys.IsWindow(k)));
             Assert.True(WindowSettingKeys.IsWindow("InspectorTextSize"));
             // 0.14.0: the old master arrows switch is gone; the heading's two switches sit directly under the heading switch.

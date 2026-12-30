@@ -44,7 +44,7 @@ namespace Wisp.UserInterface.Windows
         private int SummaryRowHeight => this.S(18);
         private int SectionHeadingHeight => this.S(20);
         private const int RowGap = 4;
-        private const int CompactMinRows = 3;
+        private const int CompactMinRows = WindowFit.MinRows;
         // Phase 33c: the session line's tooltip lists what was completed; capped so a long session
         // doesn't produce a tooltip taller than the screen.
         private const int SessionSummaryTooltipLines = 15;
@@ -100,6 +100,9 @@ namespace Wisp.UserInterface.Windows
         private Label sectionLabel;
         private int forAllOnThisMap;
         private readonly RefreshTimer refreshTimer = new RefreshTimer();
+
+        // Every row's texts as cut to its width, so a refresh that changes nothing measures nothing.
+        private readonly TextTrimmer trimmer = new TextTrimmer();
 
         // The menus say different things for a row that's for all; what each row's says now.
         private readonly Dictionary<int, (bool IsOn, bool ForAll)> menuStates = new Dictionary<int, (bool, bool)>();
@@ -310,13 +313,13 @@ namespace Wisp.UserInterface.Windows
             this.characterSwitchService.ForAllChanged += this.sectionsChangedHandler;
             this.sections.Folded = this.persistenceService.Get().AllCharactersFolded;
             this.sections.Update(this.characterSwitchService.IsOn, this.characterSwitchService.ForAll);
+            this.maxRows = WindowFit.ValidMaxRows(this.persistenceService.Get().TargetListMaxRows);
 
             this.BuildWindow();
 
             // Phase 56 (review item 2): the restored rows are built right here, on the main thread -- the
             // window is only ever constructed from OnModuleLoaded or a click now -- instead of on a
-            // Task.Run that raced the draw loop and enumerated the live tracked list unguarded. At most
-            // 15 rows, so there is nothing to gain from deferring it.
+            // Task.Run that raced the draw loop and enumerated the live tracked list unguarded.
             foreach (var item in this.achievementTrackerService.ActiveAchievements.ToList())
             {
                 this.AchievementTrackerService_AchievementTracked(item);
@@ -509,7 +512,7 @@ namespace Wisp.UserInterface.Windows
 
             if (this.fullNames.TryGetValue(c.NameLabel, out var full))
             {
-                c.NameLabel.Text = StringUtils.TrimNameToWidth(full, RowLayout.TrimWidth(cols.NameWidth, 2), this.BodyFont);
+                c.NameLabel.Text = this.Trim(full, RowLayout.TrimWidth(cols.NameWidth, 2), this.BodyFont);
             }
 
             var arrowVisible = arrow != null && arrow.Visible;
@@ -557,7 +560,7 @@ namespace Wisp.UserInterface.Windows
             if (info?.HintText != null)
             {
                 c.NextLabel.Visible = true;
-                c.NextLabel.Text = StringUtils.TrimNameToWidth(info.HintText, Math.Max(cols.DistanceWidth - 10, 20), this.BodyFont);
+                c.NextLabel.Text = this.Trim(info.HintText, Math.Max(cols.DistanceWidth - 10, 20), this.BodyFont);
             }
             else if (info?.ObjectiveName != null)
             {
@@ -567,7 +570,7 @@ namespace Wisp.UserInterface.Windows
                 c.NextLabel.Visible = true;
                 c.NextLabel.Text = objective is null
                     ? (info.Distance ?? string.Empty)
-                    : StringUtils.TrimNameToWidth(objective, Math.Max(cols.DistanceWidth - (int)this.BodyFont.MeasureString(suffix).Width - 10, 20), this.BodyFont) + suffix;
+                    : this.Trim(objective, Math.Max(cols.DistanceWidth - (int)this.BodyFont.MeasureString(suffix).Width - 10, 20), this.BodyFont) + suffix;
             }
             else
             {
@@ -602,6 +605,9 @@ namespace Wisp.UserInterface.Windows
             this.distanceColumnWidth = reset ? widest : Math.Max(widest, this.distanceColumnWidth);
         }
 
+        private string Trim(string text, int maxWidth, BitmapFont font)
+            => this.trimmer.Trim(font, text, maxWidth, t => (int)Math.Ceiling(font.MeasureString(t).Width));
+
         // Sizes a name label to the room left of the column at rightEdge and trims its full text to it.
         private void TrimNameLabel(Label nameLabel, int rightEdge)
         {
@@ -610,7 +616,7 @@ namespace Wisp.UserInterface.Windows
 
             if (this.fullNames.TryGetValue(nameLabel, out var full))
             {
-                nameLabel.Text = StringUtils.TrimNameToWidth(full, RowLayout.TrimWidth(nameWidth, 2), this.BodyFont);
+                nameLabel.Text = this.Trim(full, RowLayout.TrimWidth(nameWidth, 2), this.BodyFont);
             }
         }
 
@@ -629,16 +635,69 @@ namespace Wisp.UserInterface.Windows
         private int ShownHeight(IReadOnlyCollection<int> achievementIds)
             => this.sections.Height(achievementIds, this.CurrentRowHeight, this.SectionHeadingHeight, RowGap);
 
-        // The rows' height with their gaps, at least the compact minimum of full-height rows (rows differ in height since
-        // 0.12.13: a row with only a name line is shorter).
-        private int RowsBlockHeight()
-            => Math.Max(this.ShownHeight(this.trackedAchievements.Keys), CompactMinRows * (this.CurrentRowHeight + RowGap));
+        // The All characters heading's part of ShownHeight; 0 when it doesn't show.
+        private int HeadingBlockHeight()
+            => this.sections.CountForAll(this.trackedAchievements.Keys) > 0 ? this.SectionHeadingHeight + RowGap : 0;
 
-        // Fit mode: the height follows the content (rows, Here strip, session line), at least a minimum and at most 85%
-        // of the screen, the top edge kept. True when the size changed (the resize re-lays everything out).
+        private int RowPitch => this.CurrentRowHeight + RowGap;
+
+        // The room a fitted window has for the rows and the heading: at least the compact minimum, at most the player's maximum.
+        private int RowsBlockHeight()
+            => WindowFit.RowsHeight(this.ShownHeight(this.trackedAchievements.Keys), this.HeadingBlockHeight(), this.RowPitch, this.maxRows);
+
+        // Fit mode: the most rows the window grows to before it scrolls. The player sets it by dragging the bottom corner.
+        private int maxRows = WindowFit.DefaultMaxRows;
+
+        // A drag of the resize corner in Fit mode: the height and the rows that had room when it began. Null without one. The window
+        // doesn't fit itself meanwhile.
+        private (int Height, double Rows)? fitDrag;
+
+        private int FitMinHeight(int frame)
+            => Math.Max(MinWindowHeight, frame + StripHeight + (CompactMinRows * this.RowPitch));
+
+        private void SetMaxRows(int rows)
+        {
+            if (rows == this.maxRows)
+            {
+                return;
+            }
+
+            this.maxRows = rows;
+            this.persistenceService.Get().TargetListMaxRows = rows;
+            this.PlacementSettled?.Invoke();
+        }
+
+        // The mouse was let go: what was dragged sets the maximum, and the window fits itself again.
+        private void EndFitDrag()
+        {
+            var (height, rows) = this.fitDrag.Value;
+            this.fitDrag = null;
+
+            if (this.IsFit && WindowFit.DraggedMaxRows(rows, this.Size.Y - height, this.RowPitch) is int dragged)
+            {
+                this.SetMaxRows(dragged);
+            }
+
+            this.RelayoutChildren();
+        }
+
+        // Blish's double-click on the resize corner sets its own default size; in Fit mode that also puts the maximum back.
+        protected override void OnClick(Blish_HUD.Input.MouseEventArgs e)
+        {
+            if (this.IsFit && this.MouseOverResizeHandle && e.IsDoubleClick)
+            {
+                this.fitDrag = null;
+                this.SetMaxRows(WindowFit.DefaultMaxRows);
+            }
+
+            base.OnClick(e);
+        }
+
+        // Fit mode: the height follows the content (rows up to the maximum, Here strip, session line), at least a minimum and at
+        // most 85% of the screen, the top edge kept. True when the size changed (the resize re-lays everything out).
         private bool TryFitHeight()
         {
-            if (!this.IsFit || this.applyingSizeClamp)
+            if (!this.IsFit || this.applyingSizeClamp || this.fitDrag != null)
             {
                 return false;
             }
@@ -651,7 +710,7 @@ namespace Wisp.UserInterface.Windows
             }
 
             var frame = this.Size.Y - this.ContentRegion.Height;
-            var target = WindowFit.FitHeight(this.FitContentHeight(), frame, Math.Max(MinWindowHeight, frame + StripHeight + (CompactMinRows * (this.CurrentRowHeight + RowGap))), screen.Y);
+            var target = WindowFit.FitHeight(this.FitContentHeight(), frame, this.FitMinHeight(frame), screen.Y);
             return this.SetOwnHeight(target);
         }
 
@@ -696,15 +755,33 @@ namespace Wisp.UserInterface.Windows
             }
         }
 
-        // Fit mode: only the width can be dragged; the height is the content's.
+        // Blish asks this every frame while the resize corner is dragged. Fit mode: the height follows the mouse up to the screen cap,
+        // not Blish's 1024 px, since a fitted window can be taller than that; EndFitDrag makes it the maximum.
         protected override Point HandleWindowResize(Point newSize)
         {
             var size = base.HandleWindowResize(newSize);
-            return this.IsFit ? new Point(size.X, this.Size.Y) : size;
+
+            if (!this.IsFit)
+            {
+                return size;
+            }
+
+            if (this.fitDrag is null)
+            {
+                var room = this.ContentRegion.Height - (this.FitContentHeight() - this.RowsBlockHeight()) - this.HeadingBlockHeight();
+                this.fitDrag = (this.Size.Y, (double)room / this.RowPitch);
+            }
+
+            var min = this.FitMinHeight(this.Size.Y - this.ContentRegion.Height);
+            var max = Math.Max(min, WindowFit.MaxHeight(GameService.Graphics.SpriteScreen.Size.Y));
+            return new Point(size.X, Math.Min(Math.Max(newSize.Y, min), max));
         }
 
-        // What a save stores as "was open": a fight that has it hidden doesn't count as closed.
-        public bool IsOpenOrHiddenByCombat => this.Visible || this.hiddenByCombat;
+        // What a save stores as "was open": a fight, a loading screen or the map that has it hidden doesn't count as closed.
+        public bool IsOpenOrHeldHidden => this.Visible || this.hiddenByCombat || this.Hold.IsHeld;
+
+        // Out of gameplay and over the map; the module asks it.
+        public WindowHold Hold { get; } = new WindowHold();
 
         // Hide while in combat (when the setting is on), and bring it back after, but only if combat hid it.
         public void ApplyCombatVisibility(bool hideInCombat, bool inCombat)
@@ -1130,9 +1207,36 @@ namespace Wisp.UserInterface.Windows
             this.trackedAchievements.Add(achievementId, row);
             this.rowControlsById[achievementId] = (row, nameLabel, progressLabel, nextLabel, menu, dropEye);
             this.LayoutTrackRow(this.rowControlsById[achievementId]);
+        }
 
-            this.RefreshNearestForAchievement(achievementId);
+        private bool listChangeQueued;
+
+        // 0.25.0: a character switch, a Copy or Track unfinished adds and drops many items in one go. The whole list is laid out,
+        // sorted and refreshed once after the last of them, not once for each.
+        private void ListChanged()
+        {
+            if (this.listChangeQueued)
+            {
+                return;
+            }
+
+            this.listChangeQueued = true;
+            GameService.Overlay.QueueMainThreadUpdate(gameTime => this.ApplyListChange());
+        }
+
+        private void ApplyListChange()
+        {
+            // Done already by a rebuild, or the window is disposed (which cancels this).
+            if (!this.listChangeQueued || this.hereStripCts.IsCancellationRequested)
+            {
+                return;
+            }
+
+            this.listChangeQueued = false;
+            this.RelayoutChildren();
             this.SortTrackedPanels();
+            this.RefreshNearestObjectives();
+            this.RefreshHereStrip();
         }
 
         // Right-click (or the row's own Menu, same control) -- "the same menu the Here card has where it
@@ -1147,7 +1251,7 @@ namespace Wisp.UserInterface.Windows
             if (this.sections.IsOn)
             {
                 var forAll = this.sections.IsForAll(achievementId);
-                var move = menu.AddMenuItem(forAll ? "Track only on this character" : "Track for all characters");
+                var move = menu.AddMenuItem(forAll ? CharacterLists.TrackOnlyHere : CharacterLists.TrackForAll);
                 move.BasicTooltipText = forAll
                     ? "Moves it to the list of the character you're on. The others don't have it any more, unless they had it before."
                     : "Moves it to All characters, the list that shows on every character.";
@@ -1267,7 +1371,7 @@ namespace Wisp.UserInterface.Windows
             this.sectionHeading.Height = this.SectionHeadingHeight;
             this.sectionLabel.Width = Math.Max(this.sectionHeading.Width - 8, 0);
             this.sectionLabel.Height = this.SectionHeadingHeight;
-            this.sectionLabel.Text = StringUtils.TrimNameToWidth(this.sections.Heading(count, this.forAllOnThisMap), RowLayout.TrimWidth(this.sectionLabel.Width, 2), this.BodyFont);
+            this.sectionLabel.Text = this.Trim(this.sections.Heading(count, this.forAllOnThisMap), RowLayout.TrimWidth(this.sectionLabel.Width, 2), this.BodyFont);
             this.sectionHeading.BasicTooltipText = this.sectionLabel.BasicTooltipText = this.sections.Folded
                 ? "Show the items every character works on. The wisp and the arrows lead to them either way."
                 : "Fold the items every character works on. The wisp and the arrows still lead to them.";
@@ -1546,13 +1650,7 @@ namespace Wisp.UserInterface.Windows
 
             UiStyle.ApplyShadow(addLabel, UiStyle.NearDone);
 
-            addLabel.Click += (s, e) =>
-            {
-                if (!this.achievementTrackerService.TrackAchievement(achievementId))
-                {
-                    ScreenNotification.ShowNotification("Target list full");
-                }
-            };
+            addLabel.Click += (s, e) => this.achievementTrackerService.TrackAchievement(achievementId);
 
             var progressLabel = new Label()
             {
@@ -1616,6 +1714,11 @@ namespace Wisp.UserInterface.Windows
         public override void UpdateContainer(GameTime gameTime)
         {
             base.UpdateContainer(gameTime);
+
+            if (this.fitDrag != null && !this.Resizing)
+            {
+                this.EndFitDrag();
+            }
 
             this.placementClock += gameTime.ElapsedGameTime.TotalSeconds;
             if (this.placementDebouncer.Poll(this.placementClock))
@@ -1762,9 +1865,21 @@ namespace Wisp.UserInterface.Windows
             var nearest = this.nearestObjectiveService.GetRemaining(achievementId, mapId, player);
             var top = nearest.Count > 0 ? nearest[0] : null;
             ObjectiveHint hint = null;
+            _ = this.achievementService.AchievementsById.TryGetValue(achievementId, out var entry);
 
-            if (this.achievementService.AchievementsById.TryGetValue(achievementId, out var entry)
-                && (top is null || this.objectiveHintService.Meta(entry) != null))
+            // 0.25.0: a folded row's texts can't be seen, and ShowSections refreshes when it opens. What the wisp, the heading and
+            // the count on this map need is worked out as for any other row.
+            if (!this.sections.IsShown(achievementId))
+            {
+                if (top != null && this.CanGuideTo(achievementId, top) && (entry is null || this.objectiveHintService.Meta(entry) is null))
+                {
+                    this.guideTops[achievementId] = top;
+                }
+
+                return top;
+            }
+
+            if (entry != null && (top is null || this.objectiveHintService.Meta(entry) != null))
             {
                 hint = this.objectiveHintService.Describe(entry, mapId);
             }
@@ -1777,7 +1892,7 @@ namespace Wisp.UserInterface.Windows
             }
             else
             {
-                var guidable = top.Precision != ObjectivePrecision.Area && !this.achievementService.IsLocked(achievementId, out _);
+                var guidable = this.CanGuideTo(achievementId, top);
                 this.SetRowArrow(achievementId, top);
                 this.SetRowGuide(achievementId, guidable);
 
@@ -1796,6 +1911,9 @@ namespace Wisp.UserInterface.Windows
 
             return top;
         }
+
+        private bool CanGuideTo(int achievementId, RemainingObjective objective)
+            => objective.Precision != ObjectivePrecision.Area && !this.achievementService.IsLocked(achievementId, out _);
 
         // A hint or status line (or nothing): shown on the second line in the two-line layout only.
         private void SetRowText(RowInfo info, (Panel Row, Label NameLabel, Label ProgressLabel, Label NextLabel, ContextMenuStrip Menu, Image DropEye) c, string text, string tooltip)
@@ -1899,7 +2017,7 @@ namespace Wisp.UserInterface.Windows
 
             var suffixWidth = (int)this.HeadingFont.MeasureString(this.headingFull.Suffix ?? string.Empty).Width;
             var nameWidth = Math.Max(RowLayout.TrimWidth(this.headingLabel.Width, 2) - suffixWidth, RowLayout.MinNameWidth);
-            this.headingLabel.Text = StringUtils.TrimNameToWidth(this.headingFull.Name ?? string.Empty, nameWidth, this.HeadingFont) + this.headingFull.Suffix;
+            this.headingLabel.Text = this.Trim(this.headingFull.Name ?? string.Empty, nameWidth, this.HeadingFont) + this.headingFull.Suffix;
         }
 
         private bool ArrowFor(RemainingObjective objective)
@@ -2039,10 +2157,7 @@ namespace Wisp.UserInterface.Windows
             // scrollbar) snapped back to a tight fit the moment anything changed. The window's size is
             // now the user's (or the persisted/default one) until they drag it again; a track/untrack
             // only re-lays out what's inside it, scrolling if there isn't room.
-            this.RelayoutChildren();
-            this.SortTrackedPanels();
-            this.RefreshNearestObjectives();
-            this.RefreshHereStrip();
+            this.ListChanged();
         }
 
         private void AchievementTrackerService_AchievementTracked(int achievementId)
@@ -2064,8 +2179,7 @@ namespace Wisp.UserInterface.Windows
             }
 
             this.CreateRow(achievementId);
-            this.RelayoutChildren();
-            this.RefreshHereStrip();
+            this.ListChanged();
         }
 
         private void BuildWindow()
@@ -2424,7 +2538,7 @@ namespace Wisp.UserInterface.Windows
                 // A status line is one line at any window width: trimmed to fit, the whole text in the tooltip.
                 if (this.hereStripStatusText != null)
                 {
-                    this.hereStripHeaderLabel.Text = StringUtils.TrimNameToWidth(this.hereStripStatusPrefix + this.hereStripStatusText, this.hereStripHeaderLabel.Width - 4, this.SectionFont);
+                    this.hereStripHeaderLabel.Text = this.Trim(this.hereStripStatusPrefix + this.hereStripStatusText, this.hereStripHeaderLabel.Width - 4, this.SectionFont);
                 }
                 y += HereHeaderHeight;
 
@@ -2527,6 +2641,8 @@ namespace Wisp.UserInterface.Windows
                 this.AchievementTrackerService_AchievementTracked(id);
             }
 
+            // Now, not next frame: the rows were on screen a moment ago.
+            this.ApplyListChange();
             this.noAchievementsLabel.Visible = this.trackedAchievements.Count == 0;
         }
 
@@ -2555,7 +2671,7 @@ namespace Wisp.UserInterface.Windows
         }
 
         private void PersistWindowState()
-            => this.persistenceService.Save(this.Location.X, this.Location.Y, this.IsOpenOrHiddenByCombat, this.windowSize.X, this.windowSize.Y, placement: this.PlacementIntent);
+            => this.persistenceService.Save(this.Location.X, this.Location.Y, this.IsOpenOrHeldHidden, this.windowSize.X, this.windowSize.Y, placement: this.PlacementIntent);
 
         private void UpdateSessionSummaryLabel()
         {

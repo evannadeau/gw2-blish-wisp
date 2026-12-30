@@ -120,7 +120,7 @@ namespace Wisp.Services
             this.graphicsService = graphicsService;
         }
 
-        public async Task InitializeAsync(SettingEntry<bool> limitAchievement, SettingEntry<PackItemsMode> packItems, SettingEntry<HereGuidanceFilter> hereGuidanceFilter, SettingEntry<int> hereCap, CancellationToken cancellationToken = default)
+        public async Task InitializeAsync(SettingEntry<PackItemsMode> packItems, SettingEntry<HereGuidanceFilter> hereGuidanceFilter, SettingEntry<int> hereCap, CancellationToken cancellationToken = default)
         {
             this.ExternalImageService = new ExternalImageService(this.graphicsService, this.logger);
             this.TextureService = new TextureService(this.contentService, this.contentsManager);
@@ -156,7 +156,7 @@ namespace Wisp.Services
             this.PathingBridge = new PathingBridge(this.logger);
 
             this.FormattedLabelHtmlService = new FormattedLabelHtmlService(this.contentsManager, this.ExternalImageService);
-            var achievementTrackerService = new AchievementTrackerService(this.logger, limitAchievement);
+            var achievementTrackerService = new AchievementTrackerService(this.logger);
             this.AchievementTrackerService = achievementTrackerService;
 
             // SessionSummaryService needs AchievementTrackerService (Phase 16, to sweep a stale tracked-
@@ -179,8 +179,8 @@ namespace Wisp.Services
             var profileStore = new PathingProfileStore(() => System.IO.Path.Combine(this.directoriesManager.GetFullDirectoryPath(ModuleConstants.DataDirectoryName), "profiles"), m => this.logger.Warn(m));
             this.PathingProfileService = new PathingProfileService(this.PathingBridge, huntService, this.PathingHideService, profileStore, () => packItems.Value, () => GameService.Gw2Mumble.PlayerCharacter.Name, ToMainThread, m => this.logger.Info(m));
 
-            this.AchievementCardFactory = new AchievementCardFactory(this.AchievementTrackerService, this.AchievementService, this.TextureService, this.HuntService, this.NearestObjectiveService, this.CurrentMapService, this.ObjectiveHintService, this.RoutePartsService);
-            this.InspectorWindowManager = new InspectorWindowManager(this.graphicsService, this.contentsManager, this.AchievementService, this.WikiSubpageDataService, this.BitAlignmentService, this.HuntService, this.NearestObjectiveService, this.DismissedPinService, this.CurrentMapService, this.FormattedLabelHtmlService, this.ExternalImageService, this.AchievementTrackerService, this.ObjectiveHintService, this.TextureService, () => this.PersistenceService, this.InspectorTextSize, this.InspectorOverlay, this.InspectorOverlayOpacity, this.InspectorBackground, this.InspectorHeightMode, this.InspectorHideInCombat, this.RoutePartsService);
+            this.AchievementCardFactory = new AchievementCardFactory(this.AchievementTrackerService, this.AchievementService, this.TextureService, this.HuntService, this.NearestObjectiveService, this.CurrentMapService, this.ObjectiveHintService, this.RoutePartsService, this.CharacterSwitchService);
+            this.InspectorWindowManager = new InspectorWindowManager(this.graphicsService, this.contentsManager, this.AchievementService, this.WikiSubpageDataService, this.BitAlignmentService, this.HuntService, this.NearestObjectiveService, this.DismissedPinService, this.CurrentMapService, this.FormattedLabelHtmlService, this.ExternalImageService, this.AchievementTrackerService, this.ObjectiveHintService, this.TextureService, () => this.PersistenceService, this.InspectorTextSize, this.InspectorOverlay, this.InspectorOverlayOpacity, this.InspectorBackground, this.InspectorHeightMode, this.InspectorHideInCombat, this.RoutePartsService, this.CharacterSwitchService);
             this.AchievementItemOverviewFactory = new AchievementItemOverviewFactory(this.AchievementCardFactory, this.AchievementService, this.BitAlignmentService);
             var persistenceService = new PersistenceService(this.directoriesManager, achievementTrackerService, this.logger, achievementService, this.HuntService, this.HereExclusionService, this.DismissedPinService, this.StoryService, this.RoutePartsService, this.CharacterSwitchService);
             this.PersistenceService = persistenceService;
@@ -188,6 +188,12 @@ namespace Wisp.Services
             await this.HereService.LoadAsync(cancellationToken);
             await achievementService.LoadAsync(cancellationToken);
             await this.WikiSubpageDataService.LoadAsync(cancellationToken);
+
+            // 0.25.0: here, on a pool thread, so the Target List's first refresh doesn't have to do it on the UI thread.
+            var warm = System.Diagnostics.Stopwatch.StartNew();
+            this.WikiLocationService.Warm();
+            this.ObjectiveHintService.Warm();
+            this.logger.Debug($"Startup timing: wiki places and parent achievements took {warm.ElapsedMilliseconds} ms");
 
             // Not awaited: Here works without the pack index and picks it up via Changed once this
             // finishes (Ready starts false). Started after the wiki data load rather than in parallel

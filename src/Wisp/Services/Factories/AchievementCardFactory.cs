@@ -17,6 +17,7 @@ namespace Wisp.Services.Factories
 
         private readonly IObjectiveHintService objectiveHintService;
         private readonly IRoutePartsService routeParts;
+        private readonly CharacterSwitchService characterSwitchService;
 
         public AchievementCardFactory(
             IAchievementTrackerService achievementTrackerService,
@@ -26,8 +27,10 @@ namespace Wisp.Services.Factories
             INearestObjectiveService nearestObjectiveService,
             ICurrentMapService currentMapService,
             IObjectiveHintService objectiveHintService,
-            IRoutePartsService routeParts)
+            IRoutePartsService routeParts,
+            CharacterSwitchService characterSwitchService)
         {
+            this.characterSwitchService = characterSwitchService;
             this.routeParts = routeParts;
             this.objectiveHintService = objectiveHintService;
             this.achievementTrackerService = achievementTrackerService;
@@ -42,6 +45,7 @@ namespace Wisp.Services.Factories
             => new AchievementCard(
                 achievement,
                 this.achievementTrackerService,
+                this.characterSwitchService,
                 this.achievementService,
                 this.textureService,
                 this.huntService,

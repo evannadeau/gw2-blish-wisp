@@ -14,6 +14,11 @@ namespace Wisp.Services
         // Newest first. Only for something the player has to know about to find or use it; the changelog has the rest.
         public static readonly IReadOnlyList<Note> Notes = new[]
         {
+            // One line, so the page itself still gets two when someone comes from before 0.24.0.
+            new Note(
+                "0.25.0",
+                SettingGroups.ProfilesGroup,
+                "Cards can track for all characters (if lists are per character). Drag the Target List taller."),
             new Note(
                 "0.24.0",
                 SettingGroups.ProfilesGroup,

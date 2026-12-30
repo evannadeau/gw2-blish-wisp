@@ -35,8 +35,6 @@ namespace Wisp
         private ContextMenuStrip cornerMenu;
         private ContextMenuStripItem inspectorMenuItem;
         private IEscapeForwardingService escapeForwardingService;
-        private bool purposelyHidden;
-        private SettingEntry<bool> limitAchievements;
         private SettingEntry<bool> hereToast;
         private SettingEntry<int> hereToastDelay;
         private SettingEntry<bool> showCornerIcon;
@@ -60,8 +58,6 @@ namespace Wisp
         private SettingEntry<bool> targetListHideInCombat;
         private SettingEntry<bool> inspectorHideInCombat;
         private SettingEntry<bool> guideHideInCombat;
-        private SettingEntry<bool> hideInCutscenes;
-        private readonly Wisp.Services.OutOfGameHide outOfGameHide = new Wisp.Services.OutOfGameHide();
         private bool? wasInGame;
         private SettingEntry<Wisp.Services.WindowBackgroundStyle> targetListBackground;
         private SettingEntry<Wisp.Services.WindowBackgroundStyle> inspectorBackground;
@@ -136,8 +132,6 @@ namespace Wisp
 
             this.bitAlignmentValidation = settings.DefineSetting("BitAlignmentValidation", false, () => "Validate bit alignment (debug)", () => "One-time startup check: aligns every collection/objective achievement and logs a summary, including a comparison against the old hand-written table. Leave off unless debugging \"what's left\" text.");
 
-            this.hideInCutscenes = settings.DefineSetting("HideInCutscenes", true, () => "Hide the Wisp window in cutscenes", () => "Hide this window during cutscenes and loading screens, and bring it back after. The wisp, the Target List and the Inspector always hide then.");
-
             this.escClosesOverview = settings.DefineSetting("EscClosesOverview", true, () => "Esc closes Achievements window", () => "Pressing Esc closes the main Achievements window. Turn off to keep it open; close it with its X instead.");
 
             this.escClosesTargetList = settings.DefineSetting("EscClosesTargetList", false, () => "Esc closes the Target List", () => "Pressing Esc closes the Target List. Turn off to keep it open; close it with its X or the keybind instead.");
@@ -173,8 +167,6 @@ namespace Wisp
             this.toggleTrackWindowKeyBind.Value.BlockSequenceFromGw2 = true;
             this.toggleTrackWindowKeyBind.Value.Enabled = true;
 
-            this.limitAchievements = settings.DefineSetting("LimitAchievements", true, () => "Limit Achievements to 15", () => "This will limit the maximum of achievements to 15. If it's disabled expect performance and usability issues.");
-
             this.targetListOverlay = settings.DefineSetting("TargetListOverlay", false, () => "Target List overlay mode", () => "Show the Target List as floating text with no window body. The ◐ button on the Target List flips this too.");
 
             this.targetListOverlayOpacity = settings.DefineSetting("TargetListOverlayOpacity", 0, () => "Overlay background opacity (%)", () => "How dark the backdrop behind the Target List is in overlay mode. 0 is fully transparent.");
@@ -197,7 +189,7 @@ namespace Wisp
 
             this.inspectorBackground = settings.DefineSetting("InspectorBackground", Wisp.Services.WindowBackgroundStyle.Textured, () => "Inspector background", () => "Textured = the game's panel texture, like the main Wisp window. Black = the flat black body. Overlay mode hides both. Applies at once.");
 
-            this.targetListHeightMode = settings.DefineSetting("TargetListHeightMode", Wisp.Services.WindowHeightMode.FitToContent, () => "Target List height", () => "Fit to content = the window is as tall as its rows, up to 85% of the screen height, then scrolls; the width stays as you set it. Fixed = the height you drag it to. Your fixed height is kept while Fit to content is on.");
+            this.targetListHeightMode = settings.DefineSetting("TargetListHeightMode", Wisp.Services.WindowHeightMode.FitToContent, () => "Target List height", () => "Fit to content = the window is as tall as its rows, up to 15 rows, then it scrolls. Drag its bottom corner to set your own maximum; double-click the corner for 15 again. Fixed = the height you drag it to. Your fixed height is kept while Fit to content is on.");
 
             this.inspectorHeightMode = settings.DefineSetting("InspectorHeightMode", Wisp.Services.WindowHeightMode.FitToContent, () => "Inspector height", () => "Fit to content = the window is as tall as what it shows, up to 85% of the screen height, then scrolls. Fixed = the usual fixed height.");
 
@@ -290,7 +282,7 @@ namespace Wisp
                 this.dependencyInjectionContainer.RouteParts = this.routeParts;
                 this.dependencyInjectionContainer.TargetListPerCharacter = this.targetListPerCharacter;
                 this.dependencyInjectionContainer.RevertRoutesFromLastSession = this.huntRevertOnUnload.Value;
-                await this.dependencyInjectionContainer.InitializeAsync(this.limitAchievements, this.packItems, this.hereGuidanceFilter, this.hereCap, token);
+                await this.dependencyInjectionContainer.InitializeAsync(this.packItems, this.hereGuidanceFilter, this.hereCap, token);
 
                 // 0.12.10: rank the closest-to-done list in the background as soon as the account's progress is in, so the tab
                 // opens on a finished answer. Never awaited: it must not hold up the rest of the load.
@@ -497,19 +489,36 @@ namespace Wisp
             this.dependencyInjectionContainer.InspectorWindowManager?.SetCanCloseWithEscape(this.escClosesInspector.Value);
         }
 
-        private void ShowCornerIcon_SettingChanged(object sender, ValueChangedEventArgs<bool> e)
+        private void ShowCornerIcon_SettingChanged(object sender, ValueChangedEventArgs<bool> e) => this.UpdateCornerIcon();
+
+        // From every frame too: the icon can be waiting for gameplay, or for Blish's own setting to change.
+        private void UpdateCornerIcon()
         {
-            if (e.NewValue)
+            // Not loaded, or on the way out.
+            if (this.overviewWindow is null || this.cts is null || this.cts.IsCancellationRequested)
             {
-                this.CreateCornerIcon();
+                return;
             }
-            else
+
+            var blishHides = GameService.Overlay.DynamicHUDLoading == Blish_HUD.Graphics.DynamicHUDMethod.NeverShow;
+
+            switch (CornerIconRule.Next(this.showCornerIcon.Value, this.cornerIcon != null, blishHides, GameService.GameIntegration.Gw2Instance.IsInGame))
             {
-                this.cornerIcon?.Dispose();
-                this.cornerIcon = null;
-                this.cornerMenu?.Dispose();
-                this.cornerMenu = null;
+                case CornerIconRule.Step.Create:
+                    this.CreateCornerIcon();
+                    break;
+                case CornerIconRule.Step.Remove:
+                    this.RemoveCornerIcon();
+                    break;
             }
+        }
+
+        private void RemoveCornerIcon()
+        {
+            this.cornerIcon?.Dispose();
+            this.cornerIcon = null;
+            this.cornerMenu?.Dispose();
+            this.cornerMenu = null;
         }
 
         private void ToggleTrackWindowKeyBind_Activated(object sender, EventArgs e) => this.ToggleTrackWindow();
@@ -517,8 +526,30 @@ namespace Wisp
         private void ToggleTrackWindow()
         {
             this.InitializeWindow();
-            this.window.ToggleWindow();
+
+            if (this.window.Visible)
+            {
+                this.window.Hide();
+            }
+            else
+            {
+                this.OpenTrackWindow();
+            }
         }
+
+        // Not on the screen before gameplay starts, or over the map: it comes up after.
+        private void OpenTrackWindow()
+        {
+            this.InitializeWindow();
+
+            if (this.window.Hold.Open(TargetListMustHide()) == WindowHold.Step.Show)
+            {
+                this.window.Show();
+            }
+        }
+
+        private static bool TargetListMustHide()
+            => GameplayRule.MustHide(GameService.GameIntegration.Gw2Instance.IsInGame, GameService.Gw2Mumble.IsAvailable, GameService.Gw2Mumble.UI.IsMapOpen);
 
         private void CurrentMapService_Changed()
         {
@@ -622,7 +653,7 @@ namespace Wisp
 
             if (!this.window.Visible)
             {
-                this.window.Show();
+                this.OpenTrackWindow();
             }
         }
 
@@ -857,15 +888,12 @@ namespace Wisp
             this.overviewWindow.ApplyStoredPlacement();
             this.overviewWindow.PlacementSettled = this.SavePersistentInformation;
 
-            if (this.showCornerIcon.Value)
-            {
-                this.CreateCornerIcon();
-            }
+            this.UpdateCornerIcon();
 
             // Measured from LoadAsync's start to here; since Phase 56 that includes the wait for Blish's
             // game loop to notice the load task finished, which is real time the user sees but can also be
             // inflated by the overlay idling while GW2 isn't the active window.
-            this.logger.Info($"Startup timing: module load to corner icon visible took {this.loadStopwatch?.ElapsedMilliseconds ?? 0} ms");
+            this.logger.Info($"Startup timing: module load to {(this.cornerIcon is null ? "windows ready, no corner icon yet," : "corner icon visible")} took {this.loadStopwatch?.ElapsedMilliseconds ?? 0} ms");
 
             this.showCornerIcon.SettingChanged += this.ShowCornerIcon_SettingChanged;
 
@@ -881,8 +909,7 @@ namespace Wisp
 
             if (this.dependencyInjectionContainer.PersistenceService.Get().ShowTrackWindow)
             {
-                this.InitializeWindow();
-                this.window.Show();
+                this.OpenTrackWindow();
             }
 
             base.OnModuleLoaded(e);
@@ -920,7 +947,8 @@ namespace Wisp
             this.guideService?.Update(gameTime);
             this.window?.ApplyCombatVisibility(this.targetListHideInCombat.Value, GameService.Gw2Mumble.PlayerCharacter.IsInCombat);
 
-            this.UpdateOutOfGame(gameTime);
+            this.LogGameplay();
+            this.UpdateCornerIcon();
 
             if (this.subtokenWaitStopwatch != null && this.subtokenWaitStopwatch.Elapsed >= SubtokenWaitTimeout)
             {
@@ -935,44 +963,26 @@ namespace Wisp
                 this.dependencyInjectionContainer?.AchievementService?.MarkSubtokenReceived();
             }
 
-            if (GameService.Gw2Mumble.IsAvailable && this.window != null)
+            switch (this.window?.Hold.Update(TargetListMustHide(), this.window.Visible))
             {
-                if (!GameService.GameIntegration.Gw2Instance.IsInGame || GameService.Gw2Mumble.UI.IsMapOpen)
-                {
-                    if (this.window.Visible)
-                    {
-                        this.purposelyHidden = true;
-                        this.window.Hide();
-                    }
-                }
-                else if (this.purposelyHidden)
-                {
+                case WindowHold.Step.Hide:
+                    this.window.Hide();
+                    break;
+                case WindowHold.Step.Show:
                     this.window.Show();
-                    this.purposelyHidden = false;
-                }
+                    break;
             }
         }
 
         // 0.18.1: Blish calls it "not in game" once the game has sent no position for half a second: a cutscene, a loading
         // screen or character select. Logged, so a cutscene that isn't noticed can be told from the log.
-        private void UpdateOutOfGame(GameTime gameTime)
+        private void LogGameplay()
         {
             var inGame = GameService.GameIntegration.Gw2Instance.IsInGame;
             if (this.wasInGame != inGame)
             {
                 this.wasInGame = inGame;
                 this.logger.Info(inGame ? "Gameplay on." : "Gameplay off (cutscene, loading screen or character select).");
-            }
-
-            if (this.overviewWindow == null)
-            {
-                return;
-            }
-
-            switch (this.outOfGameHide.Update(gameTime.ElapsedGameTime.TotalSeconds, this.hideInCutscenes.Value, inGame, this.overviewWindow.Visible))
-            {
-                case Wisp.Services.OutOfGameHide.Step.Hide: this.overviewWindow.Hide(); break;
-                case Wisp.Services.OutOfGameHide.Step.Show: this.overviewWindow.Show(); break;
             }
         }
 
@@ -1038,8 +1048,7 @@ namespace Wisp
             this.toggleTrackWindowKeyBind.Value.Enabled = false;
             this.toggleTrackWindowKeyBind.Value.Activated -= this.ToggleTrackWindowKeyBind_Activated;
 
-            this.cornerIcon?.Dispose();
-            this.cornerMenu?.Dispose();
+            this.RemoveCornerIcon();
             this.window?.Dispose();
             this.overviewWindow?.Dispose();
             PackHintWindow.CloseCurrent();
@@ -1090,7 +1099,7 @@ namespace Wisp
             this.dependencyInjectionContainer.PersistenceService?.Save(
                 location.X,
                 location.Y,
-                this.window?.IsOpenOrHiddenByCombat ?? false,
+                this.window?.IsOpenOrHeldHidden ?? this.dependencyInjectionContainer.PersistenceService.Get()?.ShowTrackWindow ?? false,
                 this.window?.CompactSize.X ?? -1,
                 this.window?.CompactSize.Y ?? -1,
                 this.overviewWindow?.Size.X ?? -1,
