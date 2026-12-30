@@ -41,6 +41,10 @@
     <Compile Include="..\Wisp\Services\ModuleSettingsLayout.cs" Link="ModuleSettingsLayout.cs" />
     <Compile Include="..\Wisp\Services\StoryPinRule.cs" Link="StoryPinRule.cs" />
     <Compile Include="..\Wisp\Services\RouteTally.cs" Link="RouteTally.cs" />
+    <Compile Include="..\Wisp\Services\RouteShape.cs" Link="RouteShape.cs" />
+    <Compile Include="..\Wisp\Services\MapPoints.cs" Link="MapPoints.cs" />
+    <Compile Include="..\Wisp\Services\MapLookup.cs" Link="MapLookup.cs" />
+    <Compile Include="..\Wisp\Services\TextTrimmer.cs" Link="TextTrimmer.cs" />
     <Compile Include="..\Wisp\Services\HuntService.cs" Link="HuntService.cs" />
     <Compile Include="..\Wisp\Interfaces\IHuntService.cs" Link="IHuntService.cs" />
     <Compile Include="..\Wisp\Interfaces\IPathingBridge.cs" Link="IPathingBridge.cs" />

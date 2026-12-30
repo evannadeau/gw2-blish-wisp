@@ -3,9 +3,9 @@ using System.Globalization;
 
 namespace Wisp.Services
 {
-    // 0.24.0 (docs/PROFILES-PAGE-DESIGN.md): how long a refresh of the Target List takes, for deciding on the limit of 15. One line
-    // at most once a minute, for one number of items; when that changes, what was measured before it is dropped. Goes, or drops to
-    // Debug, once the limit is decided. Blish-free, so the test project links it.
+    // 0.24.0 (docs/PROFILES-PAGE-DESIGN.md): how long a refresh of the Target List takes. One line at most once a minute, for one
+    // number of items; when that changes, what was measured before it is dropped. Every refresh does the whole list in one frame, so
+    // the time is both what that frame paid and what a full pass costs. Blish-free, so the test project links it.
     public class RefreshTimer
     {
         private const double PeriodSeconds = 60;

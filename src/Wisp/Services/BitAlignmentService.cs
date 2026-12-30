@@ -65,6 +65,9 @@ namespace Wisp.Services
         private readonly Dictionary<int, Dictionary<int, int>> bitToRowByAchievementId = new Dictionary<int, Dictionary<int, int>>();
         private readonly HashSet<int> alignmentInFlight = new HashSet<int>();
 
+        // The API has them, without a single bit: there will never be anything to align. The Target List asks on every refresh.
+        private readonly HashSet<int> nothingToAlign = new HashSet<int>();
+
         public event Action<int> AlignmentLoaded;
 
         public BitAlignmentService(IAchievementService achievementService, Gw2ApiManager gw2ApiManager, Logger logger)
@@ -107,7 +110,7 @@ namespace Wisp.Services
         {
             lock (this.alignmentLock)
             {
-                if (this.rowToBitByAchievementId.ContainsKey(achievementId) || !this.alignmentInFlight.Add(achievementId))
+                if (this.rowToBitByAchievementId.ContainsKey(achievementId) || this.nothingToAlign.Contains(achievementId) || !this.alignmentInFlight.Add(achievementId))
                 {
                     return;
                 }
@@ -157,8 +160,18 @@ namespace Wisp.Services
 
             var achievements = await this.GetAchievementsAsync(new[] { achievement.Id }, cancellationToken);
 
-            if (!achievements.TryGetValue(achievement.Id, out var apiAchievement) || apiAchievement.Bits is null || apiAchievement.Bits.Count == 0)
+            if (!achievements.TryGetValue(achievement.Id, out var apiAchievement))
             {
+                return null;
+            }
+
+            if (apiAchievement.Bits is null || apiAchievement.Bits.Count == 0)
+            {
+                lock (this.alignmentLock)
+                {
+                    _ = this.nothingToAlign.Add(achievement.Id);
+                }
+
                 return null;
             }
 

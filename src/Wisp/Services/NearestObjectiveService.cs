@@ -25,6 +25,9 @@ namespace Wisp.Services
         private readonly IGatheredPinService gatheredPinService;
         private readonly Logger logger;
 
+        // For the map list last asked about; that list is fetched once a session.
+        private volatile MapLookup mapLookup;
+
         public NearestObjectiveService(IMarkerPackIndexService markerPackIndexService, IAchievementService achievementService, IBitAlignmentService bitAlignmentService, IWikiLocationService wikiLocationService, ICurrentMapService currentMapService, IDismissedPinService dismissedPinService, IGatheredPinService gatheredPinService, Logger logger)
         {
             this.dismissedPinService = dismissedPinService;
@@ -43,8 +46,9 @@ namespace Wisp.Services
             // achievement no pack tags, which is the whole point of them.
             _ = this.markerPackIndexService.TryGet(achievementId, out var route);
 
-            var nearestByBit = new Dictionary<int, RemainingObjective>();
-            RemainingObjective nearestUntagged = null;
+            // The nearest of each step first, and only then the names: a trail is hundreds of points that all belong to one step.
+            var nearestByBit = new Dictionary<int, (AchievementObjective Objective, float Distance)>();
+            (AchievementObjective Objective, float Distance)? nearestUntagged = null;
 
             foreach (var objective in this.RemainingOnMap(route, achievementId, mapId))
             {
@@ -54,114 +58,102 @@ namespace Wisp.Services
                 // itself, rather than one per marker.
                 if (objective.Bit < 0)
                 {
-                    if (nearestUntagged is null || distance < nearestUntagged.DistanceMetres)
+                    if (nearestUntagged is null || distance < nearestUntagged.Value.Distance)
                     {
-                        nearestUntagged = new RemainingObjective
-                        {
-                            Bit = -1,
-                            Row = -1,
-                            Name = this.GetAchievementName(achievementId),
-                            DistanceMetres = distance,
-                            Namespace = objective.Namespace,
-                            IsTrail = objective.IsTrail,
-                            Waypoint = objective.Waypoint,
-                            GroundDistanceOnly = objective.HeightUnknown,
-                            AreaHint = objective.SectorName,
-                            Position = ObjectiveGeometry.ToWorld(objective),
-                            Precision = ObjectiveGeometry.PrecisionOf(objective),
-                        };
+                        nearestUntagged = (objective, distance);
                     }
 
                     continue;
                 }
 
-                if (nearestByBit.TryGetValue(objective.Bit, out var existing) && existing.DistanceMetres <= distance)
+                if (!nearestByBit.TryGetValue(objective.Bit, out var existing) || distance < existing.Distance)
                 {
-                    continue;
+                    nearestByBit[objective.Bit] = (objective, distance);
                 }
+            }
 
-                var row = this.bitAlignmentService.MapBitToRow(achievementId, objective.Bit);
+            var result = new List<RemainingObjective>();
+
+            foreach (var step in nearestByBit)
+            {
+                var row = this.bitAlignmentService.MapBitToRow(achievementId, step.Key);
                 var rowDisplayName = this.GetRowDisplayName(achievementId, row);
 
                 // The achievement panel lists these steps in the same row order -- prefixing the number
                 // (1-based, matching how the panel reads) is what actually lets you match "the step I
                 // just did" against the tooltip's list of similar-sounding remaining steps.
-                var name = rowDisplayName != null ? $"{row + 1}. {rowDisplayName}" : $"objective #{objective.Bit}";
-
-                nearestByBit[objective.Bit] = new RemainingObjective
-                {
-                    Bit = objective.Bit,
-                    Row = row,
-                    Name = name,
-                    DistanceMetres = distance,
-                    Namespace = objective.Namespace,
-                    IsTrail = objective.IsTrail,
-                    Waypoint = objective.Waypoint,
-                    GroundDistanceOnly = objective.HeightUnknown,
-                    AreaHint = objective.SectorName,
-                    Position = ObjectiveGeometry.ToWorld(objective),
-                    Precision = ObjectiveGeometry.PrecisionOf(objective),
-                };
+                var name = rowDisplayName != null ? $"{row + 1}. {rowDisplayName}" : $"objective #{step.Key}";
+                result.Add(ToRemaining(step.Value.Objective, step.Value.Distance, step.Key, row, name));
             }
 
-            var result = nearestByBit.Values.ToList();
             if (nearestUntagged != null)
             {
-                result.Add(nearestUntagged);
+                result.Add(ToRemaining(nearestUntagged.Value.Objective, nearestUntagged.Value.Distance, -1, -1, this.GetAchievementName(achievementId)));
             }
 
-            return result.OrderBy(r => r.DistanceMetres).ToList();
+            return result.Count < 2 ? result : result.OrderBy(r => r.DistanceMetres).ToList();
         }
 
-        public IReadOnlyList<(int MapId, int Bit, bool Strong)> RemainingEverywhere(int achievementId, IReadOnlyList<MapArea> maps)
+        private static RemainingObjective ToRemaining(AchievementObjective objective, float distance, int bit, int row, string name)
+            => new RemainingObjective
+            {
+                Bit = bit,
+                Row = row,
+                Name = name,
+                DistanceMetres = distance,
+                Namespace = objective.Namespace,
+                IsTrail = objective.IsTrail,
+                Waypoint = objective.Waypoint,
+                GroundDistanceOnly = objective.HeightUnknown,
+                AreaHint = objective.SectorName,
+                Position = ObjectiveGeometry.ToWorld(objective),
+                Precision = ObjectiveGeometry.PrecisionOf(objective),
+            };
+
+        public IReadOnlyList<(int MapId, int Bit, bool Strong, int Count)> RemainingEverywhere(int achievementId, IReadOnlyList<MapArea> maps)
         {
-            var result = new List<(int MapId, int Bit, bool Strong)>();
+            var result = new List<(int MapId, int Bit, bool Strong, int Count)>();
 
             if (this.achievementService.HasFinishedAchievement(achievementId))
             {
                 return result;
             }
 
+            var lookup = this.mapLookup;
+
+            if (lookup is null || !ReferenceEquals(lookup.Maps, maps))
+            {
+                this.mapLookup = lookup = new MapLookup(maps);
+            }
+
             if (this.markerPackIndexService.TryGet(achievementId, out var route))
             {
-                foreach (var objective in route.Objectives)
-                {
-                    if (objective.Bit >= 0)
-                    {
-                        if (!this.achievementService.HasFinishedBitIndex(achievementId, objective.Bit))
-                        {
-                            result.Add((objective.MapId, objective.Bit, true));
-                        }
-                    }
-                    else if (!this.dismissedPinService.IsDismissed(achievementId, objective) && !this.gatheredPinService.IsGathered(objective.Guid))
-                    {
-                        result.Add((objective.MapId, -1, false));
-                    }
-                }
+                result.AddRange(RouteShape.Of(route).Left(
+                    this.FinishedBits(achievementId),
+                    this.dismissedPinService.Count(achievementId) > 0,
+                    pin => this.IsPinDone(achievementId, pin)));
             }
 
             foreach (var row in this.wikiLocationService.GetRemainingEverywhere(achievementId))
             {
                 if (row.Continent.HasValue)
                 {
-                    var map = MapPoints.Resolve(maps, row.Continent.Value.X, row.Continent.Value.Y);
+                    var map = lookup.At(row.Continent.Value.X, row.Continent.Value.Y);
 
                     if (map != null)
                     {
-                        result.Add((map.Id, row.Bit, true));
+                        result.Add((map.Id, row.Bit, true, 1));
                     }
 
                     continue;
                 }
 
                 // A place name only says which map when it is a map's own name (not a sector's).
-                var named = maps.Where(m => m.IsPublic && row.PlaceNames != null && row.PlaceNames.Contains(m.Name, System.StringComparer.OrdinalIgnoreCase))
-                    .OrderBy(m => m.Id)
-                    .FirstOrDefault();
+                var named = lookup.Named(row.PlaceNames);
 
                 if (named != null)
                 {
-                    result.Add((named.Id, row.Bit, true));
+                    result.Add((named.Id, row.Bit, true, 1));
                 }
             }
 
@@ -181,10 +173,10 @@ namespace Wisp.Services
             if (this.markerPackIndexService.TryGet(achievementId, out var route))
             {
                 var tally = RouteTally.Count(
-                    route.Objectives,
+                    RouteShape.Of(route).On(mapId),
                     mapId,
-                    bit => this.achievementService.HasFinishedBitIndex(achievementId, bit),
-                    pin => this.dismissedPinService.IsDismissed(achievementId, pin) || this.gatheredPinService.IsGathered(pin.Guid));
+                    this.FinishedBits(achievementId),
+                    pin => this.IsPinDone(achievementId, pin));
                 remainingTagged = tally.RemainingTagged;
                 hasRoute = tally.HasRoute;
                 hasTrail = tally.HasTrail;
@@ -381,23 +373,18 @@ namespace Wisp.Services
 
             if (route != null)
             {
-                foreach (var objective in route.Objectives)
-                {
-                    if (objective.MapId != mapId)
-                    {
-                        continue;
-                    }
+                var finished = this.FinishedBits(achievementId);
 
+                foreach (var objective in RouteShape.Of(route).On(mapId))
+                {
                     if (objective.Bit < 0)
                     {
-                        // Pathing's own saved "gathered" state: a pin the player already took is not left,
-                        // and neither is one the player dismissed in the Inspector.
-                        if (!this.dismissedPinService.IsDismissed(achievementId, objective) && !this.gatheredPinService.IsGathered(objective.Guid))
+                        if (!this.IsPinDone(achievementId, objective))
                         {
                             untagged.Add(objective);
                         }
                     }
-                    else if (!this.achievementService.HasFinishedBitIndex(achievementId, objective.Bit))
+                    else if (!finished(objective.Bit))
                     {
                         tagged.Add(objective);
                     }
@@ -425,7 +412,16 @@ namespace Wisp.Services
             // Last resort only. Note this is per *remaining* work, not per map: once everything tagged
             // here is finished, an untagged route on the same map is worth showing again, because it may
             // well cover steps the pack never tagged.
-            if (remaining.Count == 0)
+            if (remaining.Count == 0 && untagged.Count == 0)
+            {
+                // Nothing on this map at all, the usual case for most of the list. The alignment is still asked for (as the call
+                // below would), so that it's there by the time the player gets to a map that has something.
+                if (this.achievementService.AchievementsById.TryGetValue(achievementId, out var achievement))
+                {
+                    _ = this.bitAlignmentService.PrefetchAsync(achievementId, achievement);
+                }
+            }
+            else if (remaining.Count == 0)
             {
                 // An untagged pin can't be ticked off itself, but if it lies inside the area of a step that
                 // is finished, it belonged to that step -- so it stops counting.
@@ -473,6 +469,29 @@ namespace Wisp.Services
             }
 
             this.logger.Info($"Wisp wiki-vs-pack: achievement {achievementId} bit {wikiObjective.Bit}: wiki coordinate is {nearestGap:F1} m (ground) from the nearest pack marker");
+        }
+
+        // An unlabelled pin the player already took (Pathing's own saved "gathered" state) or dismissed in the Inspector.
+        private bool IsPinDone(int achievementId, AchievementObjective pin)
+            => this.dismissedPinService.IsDismissed(achievementId, pin) || this.gatheredPinService.IsGathered(pin.Guid);
+
+        // HasFinishedBitIndex for one achievement, remembering the last answer: the points of a trail come in a row and all have the
+        // same bit. For one pass over a route, not to keep.
+        private System.Func<int, bool> FinishedBits(int achievementId)
+        {
+            var last = -1;
+            var lastFinished = false;
+
+            return bit =>
+            {
+                if (bit != last)
+                {
+                    lastFinished = this.achievementService.HasFinishedBitIndex(achievementId, bit);
+                    last = bit;
+                }
+
+                return lastFinished;
+            };
         }
 
         private Vector3? NearestRemainingPosition(AchievementRoute route, int achievementId, int mapId, Vector3 player)

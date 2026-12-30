@@ -8,6 +8,9 @@ namespace Wisp.Interfaces
     // 0.7.0: what to say about an achievement with nothing to point at on this map.
     public interface IObjectiveHintService
     {
+        // Works out which achievements are parents now, off the main thread, instead of in the first answer that needs it.
+        void Warm();
+
         // The child achievements when this is a parent achievement, unfinished first; otherwise null.
         MetaInfo Meta(AchievementTableEntry achievement);
 

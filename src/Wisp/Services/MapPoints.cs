@@ -72,22 +72,63 @@ namespace Wisp.Services
 
         // Most left first. A step (Bit >= 0) counts once per map; unlabelled pins count one each but rank
         // behind any map with a known unfinished step, since they never tick off.
-        public static IReadOnlyList<MapTally> Rank(IEnumerable<(int MapId, int Bit, bool Strong)> points, System.Func<int, MapArea> mapById, int currentMapId, string currentMapName)
-            => points
-                .Where(p => p.MapId != currentMapId)
-                .Select(p => (Point: p, Map: mapById(p.MapId)))
-                .Where(p => p.Map != null && p.Map.Name != currentMapName)
-                .GroupBy(p => p.Map.Name)
-                .Select(g =>
+        public static IReadOnlyList<MapTally> Rank(IEnumerable<(int MapId, int Bit, bool Strong, int Count)> points, System.Func<int, MapArea> mapById, int currentMapId, string currentMapName)
+        {
+            var byMapId = new Dictionary<int, Tally>();
+            var byName = new Dictionary<string, Tally>(System.StringComparer.Ordinal);
+
+            foreach (var (mapId, bit, strong, count) in points)
+            {
+                if (!byMapId.TryGetValue(mapId, out var tally))
                 {
-                    var strong = g.Where(p => p.Point.Strong).Select(p => p.Point.Bit).Distinct().Count();
-                    return new MapTally(g.Key, strong > 0 ? strong : g.Count(), g.Any(p => p.Map.IsPublic), strong > 0);
-                })
+                    var map = mapId == currentMapId ? null : mapById(mapId);
+
+                    // Several maps can have one name; they count as one.
+                    if (map != null && map.Name != currentMapName)
+                    {
+                        var name = map.Name ?? string.Empty;
+
+                        if (!byName.TryGetValue(name, out tally))
+                        {
+                            byName[name] = tally = new Tally();
+                        }
+
+                        tally.IsPublic |= map.IsPublic;
+                    }
+
+                    byMapId[mapId] = tally;
+                }
+
+                if (tally is null)
+                {
+                    continue;
+                }
+
+                tally.Points += count;
+
+                if (strong)
+                {
+                    _ = tally.StrongBits.Add(bit);
+                }
+            }
+
+            return byName
+                .Select(t => new MapTally(t.Key, t.Value.StrongBits.Count > 0 ? t.Value.StrongBits.Count : t.Value.Points, t.Value.IsPublic, t.Value.StrongBits.Count > 0))
                 .OrderByDescending(t => t.IsPublic)
                 .ThenByDescending(t => t.Strong)
                 .ThenByDescending(t => t.Count)
                 .ThenBy(t => t.Name, System.StringComparer.Ordinal)
                 .ToList();
+        }
+
+        private sealed class Tally
+        {
+            public int Points { get; set; }
+
+            public bool IsPublic { get; set; }
+
+            public HashSet<int> StrongBits { get; } = new HashSet<int>();
+        }
 
         public static string GoTo(IReadOnlyList<MapTally> ranked)
         {

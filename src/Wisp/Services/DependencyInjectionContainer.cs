@@ -189,6 +189,12 @@ namespace Wisp.Services
             await achievementService.LoadAsync(cancellationToken);
             await this.WikiSubpageDataService.LoadAsync(cancellationToken);
 
+            // 0.24.1: here, on a pool thread, so the Target List's first refresh doesn't have to do it on the UI thread.
+            var warm = System.Diagnostics.Stopwatch.StartNew();
+            this.WikiLocationService.Warm();
+            this.ObjectiveHintService.Warm();
+            this.logger.Debug($"Startup timing: wiki places and parent achievements took {warm.ElapsedMilliseconds} ms");
+
             // Not awaited: Here works without the pack index and picks it up via Changed once this
             // finishes (Ready starts false). Started after the wiki data load rather than in parallel
             // with it so a slow pack parse doesn't compete with achievement data for the module's

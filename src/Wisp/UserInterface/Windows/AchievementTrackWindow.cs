@@ -101,6 +101,9 @@ namespace Wisp.UserInterface.Windows
         private int forAllOnThisMap;
         private readonly RefreshTimer refreshTimer = new RefreshTimer();
 
+        // Every row's texts as cut to its width, so a refresh that changes nothing measures nothing.
+        private readonly TextTrimmer trimmer = new TextTrimmer();
+
         // The menus say different things for a row that's for all; what each row's says now.
         private readonly Dictionary<int, (bool IsOn, bool ForAll)> menuStates = new Dictionary<int, (bool, bool)>();
         private readonly Logger logger;
@@ -509,7 +512,7 @@ namespace Wisp.UserInterface.Windows
 
             if (this.fullNames.TryGetValue(c.NameLabel, out var full))
             {
-                c.NameLabel.Text = StringUtils.TrimNameToWidth(full, RowLayout.TrimWidth(cols.NameWidth, 2), this.BodyFont);
+                c.NameLabel.Text = this.Trim(full, RowLayout.TrimWidth(cols.NameWidth, 2), this.BodyFont);
             }
 
             var arrowVisible = arrow != null && arrow.Visible;
@@ -557,7 +560,7 @@ namespace Wisp.UserInterface.Windows
             if (info?.HintText != null)
             {
                 c.NextLabel.Visible = true;
-                c.NextLabel.Text = StringUtils.TrimNameToWidth(info.HintText, Math.Max(cols.DistanceWidth - 10, 20), this.BodyFont);
+                c.NextLabel.Text = this.Trim(info.HintText, Math.Max(cols.DistanceWidth - 10, 20), this.BodyFont);
             }
             else if (info?.ObjectiveName != null)
             {
@@ -567,7 +570,7 @@ namespace Wisp.UserInterface.Windows
                 c.NextLabel.Visible = true;
                 c.NextLabel.Text = objective is null
                     ? (info.Distance ?? string.Empty)
-                    : StringUtils.TrimNameToWidth(objective, Math.Max(cols.DistanceWidth - (int)this.BodyFont.MeasureString(suffix).Width - 10, 20), this.BodyFont) + suffix;
+                    : this.Trim(objective, Math.Max(cols.DistanceWidth - (int)this.BodyFont.MeasureString(suffix).Width - 10, 20), this.BodyFont) + suffix;
             }
             else
             {
@@ -602,6 +605,9 @@ namespace Wisp.UserInterface.Windows
             this.distanceColumnWidth = reset ? widest : Math.Max(widest, this.distanceColumnWidth);
         }
 
+        private string Trim(string text, int maxWidth, BitmapFont font)
+            => this.trimmer.Trim(font, text, maxWidth, t => (int)Math.Ceiling(font.MeasureString(t).Width));
+
         // Sizes a name label to the room left of the column at rightEdge and trims its full text to it.
         private void TrimNameLabel(Label nameLabel, int rightEdge)
         {
@@ -610,7 +616,7 @@ namespace Wisp.UserInterface.Windows
 
             if (this.fullNames.TryGetValue(nameLabel, out var full))
             {
-                nameLabel.Text = StringUtils.TrimNameToWidth(full, RowLayout.TrimWidth(nameWidth, 2), this.BodyFont);
+                nameLabel.Text = this.Trim(full, RowLayout.TrimWidth(nameWidth, 2), this.BodyFont);
             }
         }
 
@@ -1267,7 +1273,7 @@ namespace Wisp.UserInterface.Windows
             this.sectionHeading.Height = this.SectionHeadingHeight;
             this.sectionLabel.Width = Math.Max(this.sectionHeading.Width - 8, 0);
             this.sectionLabel.Height = this.SectionHeadingHeight;
-            this.sectionLabel.Text = StringUtils.TrimNameToWidth(this.sections.Heading(count, this.forAllOnThisMap), RowLayout.TrimWidth(this.sectionLabel.Width, 2), this.BodyFont);
+            this.sectionLabel.Text = this.Trim(this.sections.Heading(count, this.forAllOnThisMap), RowLayout.TrimWidth(this.sectionLabel.Width, 2), this.BodyFont);
             this.sectionHeading.BasicTooltipText = this.sectionLabel.BasicTooltipText = this.sections.Folded
                 ? "Show the items every character works on. The wisp and the arrows lead to them either way."
                 : "Fold the items every character works on. The wisp and the arrows still lead to them.";
@@ -1762,9 +1768,21 @@ namespace Wisp.UserInterface.Windows
             var nearest = this.nearestObjectiveService.GetRemaining(achievementId, mapId, player);
             var top = nearest.Count > 0 ? nearest[0] : null;
             ObjectiveHint hint = null;
+            _ = this.achievementService.AchievementsById.TryGetValue(achievementId, out var entry);
 
-            if (this.achievementService.AchievementsById.TryGetValue(achievementId, out var entry)
-                && (top is null || this.objectiveHintService.Meta(entry) != null))
+            // 0.24.1: a folded row's texts can't be seen, and ShowSections refreshes when it opens. What the wisp, the heading and
+            // the count on this map need is worked out as for any other row.
+            if (!this.sections.IsShown(achievementId))
+            {
+                if (top != null && this.CanGuideTo(achievementId, top) && (entry is null || this.objectiveHintService.Meta(entry) is null))
+                {
+                    this.guideTops[achievementId] = top;
+                }
+
+                return top;
+            }
+
+            if (entry != null && (top is null || this.objectiveHintService.Meta(entry) != null))
             {
                 hint = this.objectiveHintService.Describe(entry, mapId);
             }
@@ -1777,7 +1795,7 @@ namespace Wisp.UserInterface.Windows
             }
             else
             {
-                var guidable = top.Precision != ObjectivePrecision.Area && !this.achievementService.IsLocked(achievementId, out _);
+                var guidable = this.CanGuideTo(achievementId, top);
                 this.SetRowArrow(achievementId, top);
                 this.SetRowGuide(achievementId, guidable);
 
@@ -1796,6 +1814,9 @@ namespace Wisp.UserInterface.Windows
 
             return top;
         }
+
+        private bool CanGuideTo(int achievementId, RemainingObjective objective)
+            => objective.Precision != ObjectivePrecision.Area && !this.achievementService.IsLocked(achievementId, out _);
 
         // A hint or status line (or nothing): shown on the second line in the two-line layout only.
         private void SetRowText(RowInfo info, (Panel Row, Label NameLabel, Label ProgressLabel, Label NextLabel, ContextMenuStrip Menu, Image DropEye) c, string text, string tooltip)
@@ -1899,7 +1920,7 @@ namespace Wisp.UserInterface.Windows
 
             var suffixWidth = (int)this.HeadingFont.MeasureString(this.headingFull.Suffix ?? string.Empty).Width;
             var nameWidth = Math.Max(RowLayout.TrimWidth(this.headingLabel.Width, 2) - suffixWidth, RowLayout.MinNameWidth);
-            this.headingLabel.Text = StringUtils.TrimNameToWidth(this.headingFull.Name ?? string.Empty, nameWidth, this.HeadingFont) + this.headingFull.Suffix;
+            this.headingLabel.Text = this.Trim(this.headingFull.Name ?? string.Empty, nameWidth, this.HeadingFont) + this.headingFull.Suffix;
         }
 
         private bool ArrowFor(RemainingObjective objective)
@@ -2424,7 +2445,7 @@ namespace Wisp.UserInterface.Windows
                 // A status line is one line at any window width: trimmed to fit, the whole text in the tooltip.
                 if (this.hereStripStatusText != null)
                 {
-                    this.hereStripHeaderLabel.Text = StringUtils.TrimNameToWidth(this.hereStripStatusPrefix + this.hereStripStatusText, this.hereStripHeaderLabel.Width - 4, this.SectionFont);
+                    this.hereStripHeaderLabel.Text = this.Trim(this.hereStripStatusPrefix + this.hereStripStatusText, this.hereStripHeaderLabel.Width - 4, this.SectionFont);
                 }
                 y += HereHeaderHeight;
 

@@ -48,10 +48,21 @@ namespace Wisp.Services
         {
             lock (this.stateLock)
             {
-                return this.pinsByAchievement.TryGetValue(achievementId, out var pins)
-                    && pins.Any(p => p.MapId == pin.MapId
-                        && Math.Abs(p.X - pin.X) <= MatchTolerance
-                        && Math.Abs(p.Z - pin.Z) <= MatchTolerance);
+                // Asked about every unlabelled pin on every refresh, so no lambda: it would allocate even with nothing dismissed.
+                if (!this.pinsByAchievement.TryGetValue(achievementId, out var pins))
+                {
+                    return false;
+                }
+
+                foreach (var p in pins)
+                {
+                    if (p.MapId == pin.MapId && Math.Abs(p.X - pin.X) <= MatchTolerance && Math.Abs(p.Z - pin.Z) <= MatchTolerance)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
             }
         }
 
