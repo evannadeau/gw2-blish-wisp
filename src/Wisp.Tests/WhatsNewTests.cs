@@ -36,6 +36,17 @@ namespace Wisp.Tests
             => Assert.Contains(WhatsNew.Unseen(seen), n => n.Version == "0.24.0" && n.SettingsGroup == SettingGroups.ProfilesGroup);
 
         [Fact]
+        public void TheNoteFor0241LeavesRoomForTheProfilesPage()
+        {
+            Assert.Equal("0.24.1", Assert.Single(WhatsNew.Unseen("0.24.0")).Version);
+
+            var lines = WhatsNew.Lines(WhatsNew.Unseen(null));
+            Assert.Equal(WhatsNew.MaxLines, lines.Count);
+            Assert.Contains(lines, l => l.StartsWith("Each character can have its own Target List"));
+            Assert.Contains(lines, l => l.StartsWith("Pathing profiles"));
+        }
+
+        [Fact]
         public void DismissingShowsNothingMore() => Assert.Empty(WhatsNew.Unseen(WhatsNew.Latest));
 
         [Fact]

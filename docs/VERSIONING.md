@@ -22,3 +22,6 @@ in Blish's module catalogue; 0.x versions can go there as prereleases (from 0.20
 PATCH bumps, which is fine, but three later builds were features and should have been MINORs: 0.12.25 (Pack items),
 0.12.27 (Nexus camera feed) and 0.12.23 (new quest clears the story pin). We don't renumber released builds. The next
 feature build is **0.13.0**, and the scheme above applies from there.
+
+0.24.1 also has features and a changed default, so by these rules it should have been 0.25.0. It keeps the number its design
+was written under (`PROFILES-PAGE-DESIGN.md`).
