@@ -12,6 +12,10 @@ namespace Wisp.Services
     {
         public const string AllCharacters = "All characters";
 
+        // The Target List's menu, and since 0.24.1 a card's second eye and the menu of a Story or Inspector row.
+        public const string TrackForAll = "Track for all characters";
+        public const string TrackOnlyHere = "Track only on this character";
+
         public enum Whose
         {
             Everyone,

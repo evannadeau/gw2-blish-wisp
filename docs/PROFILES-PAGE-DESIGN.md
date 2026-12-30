@@ -57,7 +57,7 @@ Agreed with the operator, 2026-12-29:
   away on an answer or a character switch. It isn't shown when nothing is tracked.
 - **An achievement is in one place:** in All characters or on a character. Tracking for all takes it off this character; other
   characters that had it keep it, and it shows once. Copy skips what's already in either list, and what's finished.
-- **Tracking from a card** adds to the character you're on, as now. Untracking takes it off whichever list it's in; for All
+- **Tracking from a card** adds to the character you're on, as now (0.24.1 adds an icon for All characters, below). Untracking takes it off whichever list it's in; for All
   characters that's everyone's, and the menu says so.
 - **Untrack when completed and things that reset.** That setting is on by default, so a weekly in All characters would be gone
   after the first time. An achievement the game's API marks as daily or weekly stays in All characters when it's done.
@@ -104,6 +104,19 @@ Calls made here, not yet seen by the operator:
   heading comes on top of the rows, and the least is three rows.
 
 Also in 0.24.1: Wisp's own **Hide the Wisp window in cutscenes** went. The operator found that Blish's own option covers it.
+
+## Tracking for all characters from a card (0.24.1)
+
+Approved by the operator on 2026-12-29. Until now it took tracking the item first and then its menu in the Target List.
+
+- With Target List per character on, a card has two icons: the eye (tracked on this character) and two overlapping eyes (in All
+  characters). At most one is lit. Clicking the unlit one tracks the item there, or moves it there. Clicking the lit one untracks
+  it; for All characters that's off every character, and the tooltip says so.
+- With the setting off there's one eye, as before. The second one comes and goes when the setting changes.
+- Story rows and the Inspector's child list keep their one eye. A right-click there offers **Track for all characters** and
+  **Track only on this character**, whichever apply.
+- Clicking the rest of a card does what it did: it tracks on this character, or untracks from wherever the item is.
+- The decisions are `CharacterSwitchService.Where`, `ClickEye` and `Track`, with tests; the controls only draw.
 
 ## Approaches
 

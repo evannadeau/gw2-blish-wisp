@@ -366,6 +366,60 @@ namespace Wisp.Tests
             this.AssertTracked(B, 7);
         }
 
+        // 0.24.1: a card's two eyes. At most one is lit; the unlit one tracks it there or moves it, the lit one untracks.
+        [Fact]
+        public void TheTwoEyesTrackMoveAndUntrack()
+        {
+            this.service.Update();
+            Assert.Equal(TrackedOn.Nothing, this.service.Where(A));
+
+            this.service.ClickEye(A, all: true);
+            Assert.Equal(TrackedOn.AllCharacters, this.service.Where(A));
+            this.service.ClickEye(A, all: false);
+            Assert.Equal(TrackedOn.ThisCharacter, this.service.Where(A));
+            this.service.ClickEye(A, all: true);
+            Assert.Equal(TrackedOn.AllCharacters, this.service.Where(A));
+            this.Play("Alt");
+            Assert.Equal(TrackedOn.AllCharacters, this.service.Where(A));
+
+            // Off every character.
+            this.service.ClickEye(A, all: true);
+            Assert.Equal(TrackedOn.Nothing, this.service.Where(A));
+            this.Play("Main");
+            this.AssertTracked();
+
+            this.service.ClickEye(B, all: false);
+            Assert.Equal(TrackedOn.ThisCharacter, this.service.Where(B));
+            this.service.ClickEye(B, all: false);
+            Assert.Equal(TrackedOn.Nothing, this.service.Where(B));
+        }
+
+        [Fact]
+        public void TheMenuTracksWhatIsntTrackedAndNeverUntracks()
+        {
+            this.service.Update();
+            this.service.Track(A, all: true);
+            this.service.Track(A, all: true);
+            Assert.Equal(TrackedOn.AllCharacters, this.service.Where(A));
+            this.service.Track(A, all: false);
+            this.service.Track(B, all: false);
+            Assert.Equal(TrackedOn.ThisCharacter, this.service.Where(A));
+            Assert.Equal(TrackedOn.ThisCharacter, this.service.Where(B));
+        }
+
+        // The one eye that's left is the one list.
+        [Fact]
+        public void WithTheSettingOffThereIsOneListAndOneEye()
+        {
+            this.service.Update();
+            this.service.ClickEye(A, all: true);
+            this.enabled = false;
+            this.service.Update();
+            Assert.Equal(TrackedOn.ThisCharacter, this.service.Where(A));
+            this.service.ClickEye(A, all: false);
+            Assert.Equal(TrackedOn.Nothing, this.service.Where(A));
+        }
+
         [Fact]
         public void ALongListIsSwitchedAndMergedWhole()
         {

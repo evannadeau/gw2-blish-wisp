@@ -420,7 +420,8 @@ control factories). The Inspector is one control with two shapes over those, wit
 - **Windows:** the overview window is titled Wisp, the tracked window is Target List, and the detail
   pane is Inspector.
 - **Tabs:** *Here* (kept; it's the product's own word) and *All* for the category tree.
-- **Verbs:** the header button is *Target these (N)*. The eye's tooltips are *Target
+- **Verbs:** the header button is *Target these (N)*. The eye's (0.24.1: and the all-characters eyes', see
+  `PROFILES-PAGE-DESIGN.md`) tooltips are *Target
   this* / *Drop this*. The Here card's menu keeps *Not today* / *Not interested* / *Unhide*.
 
 ---

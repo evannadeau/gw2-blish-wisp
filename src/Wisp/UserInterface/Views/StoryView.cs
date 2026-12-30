@@ -52,6 +52,7 @@ namespace Wisp.UserInterface.Views
         private Label headerLabel;
         private Label selectionLabel;
         private StandardButton refreshButton;
+        private readonly TrackMenu trackMenu;
         private StandardButton unpinButton;
         private TextBox filterBox;
         private Dropdown sortDropdown;
@@ -100,8 +101,10 @@ namespace Wisp.UserInterface.Views
         private bool settingScroll;
         private int scrollGeneration;
 
-        public StoryView(IStoryService storyService, IAchievementService achievementService, IInspectorWindowManager inspectorWindowManager, IAchievementTrackerService achievementTrackerService, ITextureService textureService, IBitAlignmentService bitAlignmentService, IObjectiveHintService objectiveHintService, SettingEntry<StorySortOrder> sortOrder)
+        public StoryView(IStoryService storyService, IAchievementService achievementService, IInspectorWindowManager inspectorWindowManager, IAchievementTrackerService achievementTrackerService, ITextureService textureService, IBitAlignmentService bitAlignmentService, IObjectiveHintService objectiveHintService, SettingEntry<StorySortOrder> sortOrder, CharacterSwitchService characterSwitchService)
         {
+            this.trackMenu = new TrackMenu(characterSwitchService);
+            this.context.OpenTrackMenu = this.trackMenu.Show;
             this.objectiveHintService = objectiveHintService;
             this.bitAlignmentService = bitAlignmentService;
             this.sortOrder = sortOrder;
@@ -286,6 +289,7 @@ namespace Wisp.UserInterface.Views
                 this.listPanel.Resized -= this.ListPanel_Resized;
             }
 
+            this.trackMenu.Dispose();
             this.storyService.Changed -= this.Changed;
             this.achievementTrackerService.AchievementTracked -= this.Tracker_Changed;
             this.achievementTrackerService.AchievementUntracked -= this.Tracker_Changed;

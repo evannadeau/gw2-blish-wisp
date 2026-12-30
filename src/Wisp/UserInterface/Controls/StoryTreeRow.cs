@@ -171,6 +171,16 @@ namespace Wisp.UserInterface.Controls
         // for a finish-only one, which is never tracked from here, unless it already is and needs a way off.
         private bool HasEye => (this.Tracked || !this.JustPlayIt) && (this.context.AchievementService?.AchievementsById.ContainsKey(this.AchievementId) ?? false);
 
+        protected override void OnRightMouseButtonPressed(Blish_HUD.Input.MouseEventArgs e)
+        {
+            base.OnRightMouseButtonPressed(e);
+
+            if (this.Kind == StoryTreeRowKind.Achievement && this.HasEye)
+            {
+                this.context.OpenTrackMenu?.Invoke(this.AchievementId);
+            }
+        }
+
         protected override void OnClick(Blish_HUD.Input.MouseEventArgs e)
         {
             base.OnClick(e);
@@ -684,6 +694,9 @@ namespace Wisp.UserInterface.Controls
         public AsyncTexture2D TrackedIcon { get; set; }
 
         public AsyncTexture2D UntrackedIcon { get; set; }
+
+        // 0.24.1: a right-click on a row with an eye.
+        public Action<int> OpenTrackMenu { get; set; }
 
         // 0.8.0: from story_instances.json, and a meta's own count before the account has a record of it.
         public Func<int, bool> IsFinishOnly { get; set; }

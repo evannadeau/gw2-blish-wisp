@@ -228,7 +228,7 @@ namespace Wisp.UserInterface.Windows
             // suggestions). An open-book glyph.
             var storyTab = new Tab(
                 contentsManager.GetTexture("story_tab_icon.png"),
-                this.WithNote(() => new StoryView(storyService, achievementService, inspectorWindowManager, achievementTrackerService, textureService, bitAlignmentService, objectiveHintService, storySort)),
+                this.WithNote(() => new StoryView(storyService, achievementService, inspectorWindowManager, achievementTrackerService, textureService, bitAlignmentService, objectiveHintService, storySort, characterSwitchService)),
                 MainWindowTabs.Tooltip(MainWindowTabs.Story));
 
             // 0.12.15: ONE Settings tab. 0.12.16: laid out like Blish's own Settings window, a left menu of the groups

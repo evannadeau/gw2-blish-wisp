@@ -1251,7 +1251,7 @@ namespace Wisp.UserInterface.Windows
             if (this.sections.IsOn)
             {
                 var forAll = this.sections.IsForAll(achievementId);
-                var move = menu.AddMenuItem(forAll ? "Track only on this character" : "Track for all characters");
+                var move = menu.AddMenuItem(forAll ? CharacterLists.TrackOnlyHere : CharacterLists.TrackForAll);
                 move.BasicTooltipText = forAll
                     ? "Moves it to the list of the character you're on. The others don't have it any more, unless they had it before."
                     : "Moves it to All characters, the list that shows on every character.";
