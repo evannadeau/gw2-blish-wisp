@@ -301,10 +301,7 @@ namespace Wisp.Services
         // Called from Module.Update().
         public void Update()
         {
-            if (!GameService.Gw2Mumble.IsAvailable)
-            {
-                return;
-            }
+            var positionKnown = GameService.Gw2Mumble.IsAvailable;
 
             var liveWindows = (this.defaultWindow != null
                 ? this.pinnedWindows.Append(this.defaultWindow)
@@ -312,9 +309,9 @@ namespace Wisp.Services
 
             bool IsAlive(InspectorWindow w) => !w.Disposed && (w == this.defaultWindow || this.pinnedWindows.Contains(w));
 
-            var combatHides = CombatRule.ShouldHide(this.hideInCombat != null && this.hideInCombat.Value, GameService.Gw2Mumble.PlayerCharacter.IsInCombat);
+            var combatHides = positionKnown && CombatRule.ShouldHide(this.hideInCombat != null && this.hideInCombat.Value, GameService.Gw2Mumble.PlayerCharacter.IsInCombat);
 
-            var mapBlocks = !GameService.GameIntegration.Gw2Instance.IsInGame || GameService.Gw2Mumble.UI.IsMapOpen;
+            var mapBlocks = GameplayRule.MustHide(GameService.GameIntegration.Gw2Instance.IsInGame, positionKnown, GameService.Gw2Mumble.UI.IsMapOpen);
 
             if (mapBlocks)
             {

@@ -777,8 +777,11 @@ namespace Wisp.UserInterface.Windows
             return new Point(size.X, Math.Min(Math.Max(newSize.Y, min), max));
         }
 
-        // What a save stores as "was open": a fight that has it hidden doesn't count as closed.
-        public bool IsOpenOrHiddenByCombat => this.Visible || this.hiddenByCombat;
+        // What a save stores as "was open": a fight, a loading screen or the map that has it hidden doesn't count as closed.
+        public bool IsOpenOrHeldHidden => this.Visible || this.hiddenByCombat || this.Hold.IsHeld;
+
+        // Out of gameplay and over the map; the module asks it.
+        public WindowHold Hold { get; } = new WindowHold();
 
         // Hide while in combat (when the setting is on), and bring it back after, but only if combat hid it.
         public void ApplyCombatVisibility(bool hideInCombat, bool inCombat)
@@ -2668,7 +2671,7 @@ namespace Wisp.UserInterface.Windows
         }
 
         private void PersistWindowState()
-            => this.persistenceService.Save(this.Location.X, this.Location.Y, this.IsOpenOrHiddenByCombat, this.windowSize.X, this.windowSize.Y, placement: this.PlacementIntent);
+            => this.persistenceService.Save(this.Location.X, this.Location.Y, this.IsOpenOrHeldHidden, this.windowSize.X, this.windowSize.Y, placement: this.PlacementIntent);
 
         private void UpdateSessionSummaryLabel()
         {

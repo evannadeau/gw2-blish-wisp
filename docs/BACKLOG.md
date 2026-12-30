@@ -236,9 +236,9 @@ action per keypress, never a loop. Fold into the Pathing integration discussion.
 - **The wisp's swing can lurch in one rare case** (found in the PR 121 review, by simulation): the new target is only a few metres
   away and the player runs almost exactly over it during the swing. Several metres in one frame at worst (3.7 m in the largest sweep).
 - **Mipmaps for the flame's picture** if the wisp shimmers at small sizes: it has none, and a 20% wisp shrinks it a lot.
-- **Target List can stay closed after a very quick map open and close** (found in the PR 120 review, from the source, not seen in
-  game). `Module.Update`'s `purposelyHidden` calls `Show()` while the window may still be fading out, which Blish ignores.
-  `OutOfGameHide` handled this for the main window until 0.24.1 (it's in git); use the same idea here.
+- **The Inspector can close for good after a very quick map open and close** (from the source, not seen in game).
+  `InspectorWindowManager.Update` calls `Show()` while the window may still be fading out, which Blish ignores. `WindowHold` handles
+  this for the Target List since 0.24.1; use the same idea here.
 - **Try Raidcore RTAPI per-frame camera and character data** to feed the existing 3D wisp. Done in 0.17.5:
   it removes the jitter, and Wisp gets the data through BhudLens (see `NEXUS-ADDON-DESIGN.md`).
 - **Optional "Anchor" setting for the Target List** (top-left, top-centre, top-right and so on, with an edge

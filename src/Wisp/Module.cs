@@ -35,7 +35,6 @@ namespace Wisp
         private ContextMenuStrip cornerMenu;
         private ContextMenuStripItem inspectorMenuItem;
         private IEscapeForwardingService escapeForwardingService;
-        private bool purposelyHidden;
         private SettingEntry<bool> hereToast;
         private SettingEntry<int> hereToastDelay;
         private SettingEntry<bool> showCornerIcon;
@@ -527,8 +526,30 @@ namespace Wisp
         private void ToggleTrackWindow()
         {
             this.InitializeWindow();
-            this.window.ToggleWindow();
+
+            if (this.window.Visible)
+            {
+                this.window.Hide();
+            }
+            else
+            {
+                this.OpenTrackWindow();
+            }
         }
+
+        // Not on the screen before gameplay starts, or over the map: it comes up after.
+        private void OpenTrackWindow()
+        {
+            this.InitializeWindow();
+
+            if (this.window.Hold.Open(TargetListMustHide()) == WindowHold.Step.Show)
+            {
+                this.window.Show();
+            }
+        }
+
+        private static bool TargetListMustHide()
+            => GameplayRule.MustHide(GameService.GameIntegration.Gw2Instance.IsInGame, GameService.Gw2Mumble.IsAvailable, GameService.Gw2Mumble.UI.IsMapOpen);
 
         private void CurrentMapService_Changed()
         {
@@ -632,7 +653,7 @@ namespace Wisp
 
             if (!this.window.Visible)
             {
-                this.window.Show();
+                this.OpenTrackWindow();
             }
         }
 
@@ -888,8 +909,7 @@ namespace Wisp
 
             if (this.dependencyInjectionContainer.PersistenceService.Get().ShowTrackWindow)
             {
-                this.InitializeWindow();
-                this.window.Show();
+                this.OpenTrackWindow();
             }
 
             base.OnModuleLoaded(e);
@@ -943,21 +963,14 @@ namespace Wisp
                 this.dependencyInjectionContainer?.AchievementService?.MarkSubtokenReceived();
             }
 
-            if (GameService.Gw2Mumble.IsAvailable && this.window != null)
+            switch (this.window?.Hold.Update(TargetListMustHide(), this.window.Visible))
             {
-                if (!GameService.GameIntegration.Gw2Instance.IsInGame || GameService.Gw2Mumble.UI.IsMapOpen)
-                {
-                    if (this.window.Visible)
-                    {
-                        this.purposelyHidden = true;
-                        this.window.Hide();
-                    }
-                }
-                else if (this.purposelyHidden)
-                {
+                case WindowHold.Step.Hide:
+                    this.window.Hide();
+                    break;
+                case WindowHold.Step.Show:
                     this.window.Show();
-                    this.purposelyHidden = false;
-                }
+                    break;
             }
         }
 
@@ -1086,7 +1099,7 @@ namespace Wisp
             this.dependencyInjectionContainer.PersistenceService?.Save(
                 location.X,
                 location.Y,
-                this.window?.IsOpenOrHiddenByCombat ?? false,
+                this.window?.IsOpenOrHeldHidden ?? this.dependencyInjectionContainer.PersistenceService.Get()?.ShowTrackWindow ?? false,
                 this.window?.CompactSize.X ?? -1,
                 this.window?.CompactSize.Y ?? -1,
                 this.overviewWindow?.Size.X ?? -1,
