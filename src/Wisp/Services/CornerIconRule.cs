@@ -1,6 +1,6 @@
 namespace Wisp.Services
 {
-    // 0.24.1: when Wisp's corner icon is made and when it goes. Blish hides the icons outside gameplay if its own setting says so, but
+    // 0.25.0: when Wisp's corner icon is made and when it goes. Blish hides the icons outside gameplay if its own setting says so, but
     // it only looks at the moment gameplay stops or starts: an icon made during a loading screen shows until the next one (fixed in
     // Blish's main branch, not released as of 1.3.2). So making it waits until Blish would show it. Pure.
     public static class CornerIconRule

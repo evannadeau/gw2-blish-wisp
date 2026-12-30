@@ -5,7 +5,7 @@ using Wisp.Models.Markers;
 
 namespace Wisp.Services
 {
-    // 0.24.1: a route sorted by map, once. A route can be hundreds of points over several maps, and the Target List went through all of
+    // 0.25.0: a route sorted by map, once. A route can be hundreds of points over several maps, and the Target List went through all of
     // them three times per item on every refresh, most of the time to find that none is on this map. The pack index never changes a
     // route once it's loaded, so what's kept here stays right; which steps and pins are done is asked every time. Free of Blish types.
     public sealed class RouteShape

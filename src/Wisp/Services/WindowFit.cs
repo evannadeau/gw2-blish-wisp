@@ -54,7 +54,7 @@ namespace Wisp.Services
             return Math.Max(minHeight, Math.Min(wanted, cap));
         }
 
-        // 0.24.1 (docs/PROFILES-PAGE-DESIGN.md, "How tall the Target List gets"): a fitted Target List stops growing at a number of
+        // 0.25.0 (docs/PROFILES-PAGE-DESIGN.md, "How tall the Target List gets"): a fitted Target List stops growing at a number of
         // rows and scrolls from there. 15 until the player drags the window to a maximum of their own.
         public const int DefaultMaxRows = 15;
         public const int MinRows = 3;

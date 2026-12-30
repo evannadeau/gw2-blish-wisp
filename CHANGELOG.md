@@ -2,7 +2,7 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
-## Wisp 0.24.1: longer lists, and one click for all characters (2026-12-29)
+## Wisp 0.25.0: longer lists, and one click for all characters (2026-12-29)
 
 - **Added:** with **Target List per character** on, cards have a second icon next to the eye: two overlapping eyes for **All
   characters**. Click it to track the item for all of them or to move it there, and click it again to drop it for all.

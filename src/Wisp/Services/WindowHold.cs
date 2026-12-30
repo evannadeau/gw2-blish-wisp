@@ -3,7 +3,7 @@ namespace Wisp.Services
     // When the Target List and the Inspector are off the screen whatever the player has open. Pure.
     public static class GameplayRule
     {
-        // 0.24.1: out of gameplay (a cutscene, a loading screen, character select) hides them even before the game has sent any
+        // 0.25.0: out of gameplay (a cutscene, a loading screen, character select) hides them even before the game has sent any
         // position, which is how Blish starts at character select. Whether the map is open is only known once it has.
         public static bool MustHide(bool inGame, bool positionKnown, bool mapOpen) => !inGame || (positionKnown && mapOpen);
     }

@@ -695,7 +695,7 @@ namespace Wisp.UserInterface.Controls
 
         public AsyncTexture2D UntrackedIcon { get; set; }
 
-        // 0.24.1: a right-click on a row with an eye.
+        // 0.25.0: a right-click on a row with an eye.
         public Action<int> OpenTrackMenu { get; set; }
 
         // 0.8.0: from story_instances.json, and a meta's own count before the account has a record of it.

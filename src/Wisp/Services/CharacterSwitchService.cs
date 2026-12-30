@@ -70,7 +70,7 @@ namespace Wisp.Services
 
         public bool IsForAll(int achievementId) => this.IsOn && this.forAll.Contains(achievementId);
 
-        // 0.24.1: which of a card's two eyes is lit. With the setting off it's the one list.
+        // 0.25.0: which of a card's two eyes is lit. With the setting off it's the one list.
         public TrackedOn Where(int achievementId)
             => !this.achievementTrackerService.IsBeingTracked(achievementId) ? TrackedOn.Nothing
                 : this.IsForAll(achievementId) ? TrackedOn.AllCharacters

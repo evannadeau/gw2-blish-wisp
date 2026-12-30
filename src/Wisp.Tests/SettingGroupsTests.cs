@@ -159,7 +159,7 @@ namespace Wisp.Tests
             var explicitKeys = GuideSettingKeys.All.Concat(WindowSettingKeys.All).Concat(SettingGroups.General).Concat(SettingGroups.HuntEsc).Concat(SettingGroups.Profiles);
             Assert.All(explicitKeys, k => Assert.Contains(k, keys));
 
-            // 0.24.1: gone. Blish keeps what was saved for them, and the Settings tab shows only what this run defines, so a saved
+            // 0.25.0: gone. Blish keeps what was saved for them, and the Settings tab shows only what this run defines, so a saved
             // value does nothing; a new setting under one of these keys would pick it up.
             Assert.DoesNotContain("LimitAchievements", keys);
             Assert.DoesNotContain("HideInCutscenes", keys);

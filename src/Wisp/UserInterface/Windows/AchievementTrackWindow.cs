@@ -1211,7 +1211,7 @@ namespace Wisp.UserInterface.Windows
 
         private bool listChangeQueued;
 
-        // 0.24.1: a character switch, a Copy or Track unfinished adds and drops many items in one go. The whole list is laid out,
+        // 0.25.0: a character switch, a Copy or Track unfinished adds and drops many items in one go. The whole list is laid out,
         // sorted and refreshed once after the last of them, not once for each.
         private void ListChanged()
         {
@@ -1867,7 +1867,7 @@ namespace Wisp.UserInterface.Windows
             ObjectiveHint hint = null;
             _ = this.achievementService.AchievementsById.TryGetValue(achievementId, out var entry);
 
-            // 0.24.1: a folded row's texts can't be seen, and ShowSections refreshes when it opens. What the wisp, the heading and
+            // 0.25.0: a folded row's texts can't be seen, and ShowSections refreshes when it opens. What the wisp, the heading and
             // the count on this map need is worked out as for any other row.
             if (!this.sections.IsShown(achievementId))
             {

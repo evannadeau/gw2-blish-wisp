@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Wisp.Services
 {
-    // 0.24.1: "a long name…" cut to a width, and the cuts kept. Every row of the Target List has two, and measuring them again letter
+    // 0.25.0: "a long name…" cut to a width, and the cuts kept. Every row of the Target List has two, and measuring them again letter
     // by letter on each refresh was most of what a visible row cost. Blish-free: the caller gives the font and how to measure in it.
     // Main thread only.
     public sealed class TextTrimmer

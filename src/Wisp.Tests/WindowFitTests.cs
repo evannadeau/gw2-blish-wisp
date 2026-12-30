@@ -63,7 +63,7 @@ namespace Wisp.Tests
             Assert.Equal(0.9, WindowFit.KeepHeight(current, PlacementFractions.Unknown).H);
         }
 
-        // 0.24.1: rows of 40 with a gap of 4; the All characters heading is 24 with its gap.
+        // 0.25.0: rows of 40 with a gap of 4; the All characters heading is 24 with its gap.
         [Theory]
         [InlineData(5, 0, 5)]
         [InlineData(15, 0, 15)]

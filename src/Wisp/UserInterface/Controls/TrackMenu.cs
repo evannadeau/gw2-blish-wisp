@@ -5,7 +5,7 @@ using Wisp.Services;
 
 namespace Wisp.UserInterface.Controls
 {
-    // 0.24.1: the right-click menu of a row with one eye (Story, the Inspector's child list), with Target List per character on: track
+    // 0.25.0: the right-click menu of a row with one eye (Story, the Inspector's child list), with Target List per character on: track
     // for all characters, or only on this one. One menu for the whole list, built when it opens. Main thread only.
     public sealed class TrackMenu : IDisposable
     {

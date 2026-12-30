@@ -189,7 +189,7 @@ namespace Wisp.Services
             await achievementService.LoadAsync(cancellationToken);
             await this.WikiSubpageDataService.LoadAsync(cancellationToken);
 
-            // 0.24.1: here, on a pool thread, so the Target List's first refresh doesn't have to do it on the UI thread.
+            // 0.25.0: here, on a pool thread, so the Target List's first refresh doesn't have to do it on the UI thread.
             var warm = System.Diagnostics.Stopwatch.StartNew();
             this.WikiLocationService.Warm();
             this.ObjectiveHintService.Warm();

@@ -16,7 +16,7 @@ namespace Wisp.Services
         {
             // One line, so the page itself still gets two when someone comes from before 0.24.0.
             new Note(
-                "0.24.1",
+                "0.25.0",
                 SettingGroups.ProfilesGroup,
                 "Cards can track for all characters (if lists are per character). Drag the Target List taller."),
             new Note(

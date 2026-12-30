@@ -238,7 +238,7 @@ action per keypress, never a loop. Fold into the Pathing integration discussion.
 - **Mipmaps for the flame's picture** if the wisp shimmers at small sizes: it has none, and a 20% wisp shrinks it a lot.
 - **The Inspector can close for good after a very quick map open and close** (from the source, not seen in game).
   `InspectorWindowManager.Update` calls `Show()` while the window may still be fading out, which Blish ignores. `WindowHold` handles
-  this for the Target List since 0.24.1; use the same idea here.
+  this for the Target List since 0.25.0; use the same idea here.
 - **Try Raidcore RTAPI per-frame camera and character data** to feed the existing 3D wisp. Done in 0.17.5:
   it removes the jitter, and Wisp gets the data through BhudLens (see `NEXUS-ADDON-DESIGN.md`).
 - **Optional "Anchor" setting for the Target List** (top-left, top-centre, top-right and so on, with an edge
@@ -332,7 +332,7 @@ build and CHANGELOG shipped with 2.0.0. The four NuGet warnings are tracked priv
   - A profile file that's locked while a lost `index.json` is put together again is left out of the list.
   - Blish closing during a Hide all pass: a tracked route that was on before you tracked it isn't turned on at the next start.
   - A route you turned off in Pathing does come back at a start where Wisp turns off its last routes before the packs are indexed.
-- **The refresh timer (0.24.0) is temporary.** `RefreshTimer` goes, or drops to Debug, once 0.24.1's refresh has been measured in
+- **The refresh timer (0.24.0) is temporary.** `RefreshTimer` goes, or drops to Debug, once 0.25.0's refresh has been measured in
   game with a long list.
 - **Steps of a daily or weekly ticked by hand can outlive the reset (2026-12-29, from the code).** A hand tick goes away when the API
   reports the step or the achievement as done. One the API never reports stays ticked the next day or week, until it's unticked.

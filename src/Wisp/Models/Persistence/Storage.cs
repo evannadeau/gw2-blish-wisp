@@ -57,7 +57,7 @@ namespace Wisp.Models.Persistence
         // 0.24.0: the All characters section of the Target List is folded. For every character, like the window's place.
         public bool AllCharactersFolded { get; set; }
 
-        // 0.24.1: how many rows a fitted Target List shows before it scrolls. Older files start at the default (WindowFit.DefaultMaxRows).
+        // 0.25.0: how many rows a fitted Target List shows before it scrolls. Older files start at the default (WindowFit.DefaultMaxRows).
         public int TargetListMaxRows { get; set; } = 15;
 
         // 0.23.0: the version of the newest "What's new" note the player has dismissed. Null in older files.

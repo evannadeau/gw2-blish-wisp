@@ -366,7 +366,7 @@ namespace Wisp.Tests
             this.AssertTracked(B, 7);
         }
 
-        // 0.24.1: a card's two eyes. At most one is lit; the unlit one tracks it there or moves it, the lit one untracks.
+        // 0.25.0: a card's two eyes. At most one is lit; the unlit one tracks it there or moves it, the lit one untracks.
         [Fact]
         public void TheTwoEyesTrackMoveAndUntrack()
         {

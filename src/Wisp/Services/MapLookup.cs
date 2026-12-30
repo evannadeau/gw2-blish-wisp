@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Wisp.Services
 {
-    // 0.24.1: answers to "which map is this?" for one map list, kept once found. The Target List asks again for every item that has
+    // 0.25.0: answers to "which map is this?" for one map list, kept once found. The Target List asks again for every item that has
     // nothing on the current map, up to four times a second, and each question used to walk the whole list of about a thousand maps.
     // A map's name and place don't change, so neither does the answer. Free of Blish types.
     public sealed class MapLookup

@@ -38,7 +38,7 @@ namespace Wisp.Tests
         [Fact]
         public void TheNoteFor0241LeavesRoomForTheProfilesPage()
         {
-            Assert.Equal("0.24.1", Assert.Single(WhatsNew.Unseen("0.24.0")).Version);
+            Assert.Equal("0.25.0", Assert.Single(WhatsNew.Unseen("0.24.0")).Version);
 
             var lines = WhatsNew.Lines(WhatsNew.Unseen(null));
             Assert.Equal(WhatsNew.MaxLines, lines.Count);

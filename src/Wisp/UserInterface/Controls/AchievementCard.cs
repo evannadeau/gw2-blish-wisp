@@ -55,7 +55,7 @@ namespace Wisp.UserInterface.Controls
 
         private GlowButton eye;
 
-        // 0.24.1: tracked for all characters. Shows with Target List per character on.
+        // 0.25.0: tracked for all characters. Shows with Target List per character on.
         private GlowButton allEye;
         private bool disposedCard;
         private Label hideLabel;

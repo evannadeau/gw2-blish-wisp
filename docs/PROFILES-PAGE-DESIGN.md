@@ -57,7 +57,7 @@ Agreed with the operator, 2026-12-29:
   away on an answer or a character switch. It isn't shown when nothing is tracked.
 - **An achievement is in one place:** in All characters or on a character. Tracking for all takes it off this character; other
   characters that had it keep it, and it shows once. Copy skips what's already in either list, and what's finished.
-- **Tracking from a card** adds to the character you're on, as now (0.24.1 adds an icon for All characters, below). Untracking takes it off whichever list it's in; for All
+- **Tracking from a card** adds to the character you're on, as now (0.25.0 adds an icon for All characters, below). Untracking takes it off whichever list it's in; for All
   characters that's everyone's, and the menu says so.
 - **Untrack when completed and things that reset.** That setting is on by default, so a weekly in All characters would be gone
   after the first time. An achievement the game's API marks as daily or weekly stays in All characters when it's done.
@@ -80,11 +80,11 @@ second while you move, and that only runs in the game. So the test build logs ho
 and the operator tries 15, 50 and 100 with the limit turned off in the settings.
 
 Measured in 0.24.0 on the operator's PC: 1.8 ms on average for 15 items, 5 ms for 50, and 19.7 ms for 100 with 51 of them
-folded, which is more than a frame at 60 FPS. 0.24.1 made the refresh lighter (most of it went to items with nothing on the
+folded, which is more than a frame at 60 FPS. 0.25.0 made the refresh lighter (most of it went to items with nothing on the
 current map) and dropped the limit: the setting, its warning, and the checks in Copy and the switch. The log line stays until
-0.24.1 has been measured in game too.
+0.25.0 has been measured in game too.
 
-## How tall the Target List gets (0.24.1)
+## How tall the Target List gets (0.25.0)
 
 Fitting the window to its content stops being nice with a lot of items: today it grows to 85% of the screen. The operator
 picked this on 2026-12-29, over 15 rows fixed for everyone and over a "Maximum rows" setting:
@@ -103,9 +103,9 @@ Calls made here, not yet seen by the operator:
 - A drag of less than half a row sets nothing, so changing the width doesn't set a maximum by accident. The All characters
   heading comes on top of the rows, and the least is three rows.
 
-Also in 0.24.1: Wisp's own **Hide the Wisp window in cutscenes** went. The operator found that Blish's own option covers it.
+Also in 0.25.0: Wisp's own **Hide the Wisp window in cutscenes** went. The operator found that Blish's own option covers it.
 
-## Tracking for all characters from a card (0.24.1)
+## Tracking for all characters from a card (0.25.0)
 
 Approved by the operator on 2026-12-29. Until now it took tracking the item first and then its menu in the Target List.
 
