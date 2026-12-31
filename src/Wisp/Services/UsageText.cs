@@ -6,13 +6,13 @@ namespace Wisp.Services
 {
     public static class UsageText
     {
-        public const string Question = "Share usage stats?";
+        public const string Question = "Please help me make Wisp better";
 
         // A line each at the window's smallest width (WhatsNew.MaxLineLength).
         public static readonly IReadOnlyList<string> QuestionLines = new[]
         {
-            "Wisp can send me which features you use and how much you finish, once an hour while you play.",
-            "It uses a random ID, never your name or account.",
+            "Your stats show me which features you use and how much you finish, so I know what to improve.",
+            "They're sent once an hour while you play, under a random ID, never your name or account.",
             "You can stop, or delete it all, in Settings, under Support.",
         };
 
