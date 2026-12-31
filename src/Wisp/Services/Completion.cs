@@ -31,12 +31,51 @@ namespace Wisp.Services
         }
     }
 
+    public enum CompletionLook
+    {
+        // Not the account's own progress yet.
+        None,
+
+        // The session's baseline.
+        First,
+
+        Later,
+    }
+
     // Reports each tracked achievement as done once, and again after a reset. Not thread-safe.
     public class CompletionLatch
     {
         private readonly HashSet<int> reported = new HashSet<int>();
+        private bool started;
 
-        public void Reported(int achievementId) => this.reported.Add(achievementId);
+        // 0.27.0: one look at the progress. Saved progress (accountsOwn false) reports nothing and is no baseline. The first look at the
+        // account's own reports what's tracked and already done, so a stale list cleans itself up; later ones sweep.
+        // heard: someone acts on the reports. If not, the next look has to report the same ones again.
+        public (CompletionLook Look, IReadOnlyList<int> Done, IReadOnlyList<int> StartedAgain) Look(
+            bool accountsOwn, IEnumerable<int> alreadyDone, IReadOnlyCollection<int> tracked, Func<int, bool> isFinished, Func<int, bool> resets, bool heard)
+        {
+            if (!accountsOwn)
+            {
+                return (CompletionLook.None, Array.Empty<int>(), Array.Empty<int>());
+            }
+
+            if (this.started)
+            {
+                var (done, startedAgain) = this.Sweep(tracked, isFinished, resets);
+                return (CompletionLook.Later, done, startedAgain);
+            }
+
+            this.started = true;
+            var stale = alreadyDone.Where(tracked.Contains).ToList();
+
+            if (heard)
+            {
+                // A daily or weekly stays tracked, so without this the next look would report it again.
+                this.reported.UnionWith(stale);
+            }
+
+            return (CompletionLook.First, stale, Array.Empty<int>());
+        }
 
         // Done: finished and not reported yet. StartedAgain: reported before, and not finished any more. Only for what resets:
         // anything else that reads as unfinished again is a hiccup in the API's answer.

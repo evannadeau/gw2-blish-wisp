@@ -69,6 +69,10 @@
     <Compile Include="..\Wisp\Services\CharacterSwitchService.cs" Link="CharacterSwitchService.cs" />
     <Compile Include="..\Wisp\Services\TrackedList.cs" Link="TrackedList.cs" />
     <Compile Include="..\Wisp\Services\Completion.cs" Link="Completion.cs" />
+    <Compile Include="..\Wisp\Services\ProgressRule.cs" Link="ProgressRule.cs" />
+    <Compile Include="..\Wisp\Services\SavedProgress.cs" Link="SavedProgress.cs" />
+    <Compile Include="..\Wisp\Services\SavedProgressStore.cs" Link="SavedProgressStore.cs" />
+    <Compile Include="..\Wisp\Models\AchievementApiStatus.cs" Link="AchievementApiStatus.cs" />
     <Compile Include="..\Wisp\Services\CharacterLists.cs" Link="CharacterLists.cs" />
     <Compile Include="..\Wisp\Services\TargetListSections.cs" Link="TargetListSections.cs" />
     <Compile Include="..\Wisp\Services\RefreshTimer.cs" Link="RefreshTimer.cs" />

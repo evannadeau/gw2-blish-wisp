@@ -421,7 +421,7 @@ namespace Wisp.UserInterface.Views
         // ones behind "Done". Returns true when the layout changed.
         private bool Arrange(Node owner)
         {
-            var known = this.achievementService.ApiStatus == AchievementApiStatus.Ok;
+            var known = this.achievementService.HasProgress;
             var (open, done) = StoryOrdering.Arrange(
                 owner.AchievementIds,
                 id => known && this.context.IsDoneIn(id, owner.Items),
@@ -553,7 +553,7 @@ namespace Wisp.UserInterface.Views
                 return StoryOrdering.WikiShare(this.storyService.WikiRanks);
             }
 
-            return this.sortOrder.Value == StorySortOrder.ClosestToDone && this.achievementService.ApiStatus == AchievementApiStatus.Ok
+            return this.sortOrder.Value == StorySortOrder.ClosestToDone && this.achievementService.HasProgress
                 ? this.ProgressShare
                 : (Func<int, double>)null;
         }

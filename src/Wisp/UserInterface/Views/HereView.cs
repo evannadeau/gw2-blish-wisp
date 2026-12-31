@@ -466,6 +466,8 @@ namespace Wisp.UserInterface.Views
                 this.headerLabel.Text += $" · {result.HiddenCount} hidden here";
             }
 
+            this.SayProgressProblem();
+
             // Phase 32: one refresh's worth of feedback for the last "Track these" click. No toast --
             // the Track window opening/growing is the real feedback.
             if (this.pendingTrackFeedback != null)
@@ -577,6 +579,8 @@ namespace Wisp.UserInterface.Views
                 ? "Closest to done: nothing in progress right now."
                 : $"Closest to done: {startable.Count} achievement(s), anywhere" + (locked.Count > 0 ? $" · {locked.Count} locked" : string.Empty);
 
+            this.SayProgressProblem();
+
             this.lastCandidates = startable;
             this.UpdateTrackTheseButton();
 
@@ -593,6 +597,18 @@ namespace Wisp.UserInterface.Views
                 {
                     _ = this.CreateCard(candidate);
                 }
+            }
+        }
+
+        // 0.27.0: the cards come from saved progress and something is wrong with the key or the API. That goes before the count, which
+        // moves to the tooltip.
+        private void SayProgressProblem()
+        {
+            var problem = this.hereService.ProgressProblem;
+            if (problem != null)
+            {
+                this.headerLabel.BasicTooltipText = problem + "\n" + this.headerLabel.Text;
+                this.headerLabel.Text = StringUtils.TrimNameToWidth(problem, this.headerLabel.Width - 4, UiStyle.HeaderFont);
             }
         }
 

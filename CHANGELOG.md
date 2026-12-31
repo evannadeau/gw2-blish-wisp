@@ -2,6 +2,17 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.27.0: the guide works at once (2026-12-30)
+
+- **Added:** Wisp saves your achievement progress and starts from it next time, so the wisp, the Target List and the Here tab work as
+  soon as Wisp is ready. Blish can take half a minute to hand over the API key, and all of them waited for that.
+- The Target List says **Progress from your last session** at the bottom until your real progress is in, and why if the API key or the
+  API is the problem. So do the Inspector and, for a problem, the Here and Closest to done tabs.
+- Until then nothing is announced or untracked, there is no session line, and **Track unfinished** waits. The wisp can briefly lead to
+  something you finished while Blish was off.
+- Dailies and weeklies that have reset since the save count as not done.
+- The progress is in `wisp/account_progress.json`, without your account's name.
+
 ## Wisp 0.26.3: choose how far away the wisp floats (2026-12-30)
 
 - **Added:** two settings for the 3D wisp, under Guide wisp: **3D wisp distance in front** (3 to 20 m) and **3D wisp distance

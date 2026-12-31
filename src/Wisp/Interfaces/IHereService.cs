@@ -15,6 +15,10 @@ namespace Wisp.Interfaces
         // here: every view subscribes to those directly. Marshal before touching controls.
         event Action CandidatesInvalidated;
 
+        // 0.27.0: what the player has to know when the lists come from saved progress because of a missing permission or an API that
+        // can't be reached; else null. Without saved progress HereResult.Reason says it.
+        string ProgressProblem { get; }
+
         Task LoadAsync(CancellationToken cancellationToken = default);
 
         Task<HereResult> GetCandidatesAsync(int max, CancellationToken cancellationToken = default);

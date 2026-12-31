@@ -42,6 +42,11 @@ namespace Wisp.Services
         // Set when the last player-achievements fetch threw, cleared when one succeeds.
         private volatile bool playerAchievementsLoadFailed;
         private volatile bool subtokenReceived;
+
+        // 0.27.0: set after the progress itself, under progressSync. Whoever sees Account here sees the account's progress.
+        private volatile ProgressSource progressSource;
+        private readonly object progressSync = new object();
+        private readonly SavedProgressStore savedProgress;
         private CancellationTokenSource trackAchievementProgressCancellationTokenSource;
         private readonly CancellationTokenSource apiAchievementsCancellationTokenSource = new CancellationTokenSource();
 
@@ -56,13 +61,13 @@ namespace Wisp.Services
 
         public IReadOnlyDictionary<int, AccountAchievement> PlayerAchievementsById { get; private set; } = new Dictionary<int, AccountAchievement>();
 
-        // An earlier snapshot still counts as Ok after a failed refresh: the progress shown is just a poll old.
-        public AchievementApiStatus ApiStatus =>
-            this.PlayerAchievements != null ? AchievementApiStatus.Ok
-            : !this.subtokenReceived ? AchievementApiStatus.Loading
-            : !this.gw2ApiManager.HasPermissions(new[] { TokenPermission.Account, TokenPermission.Progression }) ? AchievementApiStatus.NoPermission
-            : this.playerAchievementsLoadFailed ? AchievementApiStatus.ApiUnreachable
-            : AchievementApiStatus.Loading;
+        public bool HasProgress => this.PlayerAchievements != null;
+
+        public AchievementApiStatus ApiStatus => ProgressRule.Status(
+            this.progressSource,
+            this.subtokenReceived,
+            () => this.gw2ApiManager.HasPermissions(new[] { TokenPermission.Account, TokenPermission.Progression }),
+            this.playerAchievementsLoadFailed);
 
         public event Action ApiStatusChanged;
 
@@ -127,6 +132,7 @@ namespace Wisp.Services
             this.getPersistenceService = getPersistenceService;
             this.textureService = textureService;
             this.getBitAlignmentService = getBitAlignmentService;
+            this.savedProgress = new SavedProgressStore(() => directoriesManager.GetFullDirectoryPath(ModuleConstants.DataDirectoryName), m => logger.Info(m), m => logger.Warn(m));
         }
 
         // The bit parameter is a wiki row index (matches the entries the Inspector iterates),
@@ -500,6 +506,9 @@ namespace Wisp.Services
 
             this.ManualCompletedAchievements = this.getPersistenceService().Get().ManualCompletedAchievements;
 
+            // 0.27.0: Blish can take half a minute to hand over the API key. Until then the guide works from the last session's progress.
+            this.UseSavedProgress(cancellationToken);
+
             var apiStopwatch = Stopwatch.StartNew();
             _ = Task.Run(async () =>
             {
@@ -508,7 +517,7 @@ namespace Wisp.Services
             });
 
             // Don't block module load (and the corner icon/tab appearing) on this account API round-trip;
-            // every consumer already handles PlayerAchievements being null and reacts to
+            // every consumer already handles PlayerAchievements being null (or saved) and reacts to
             // PlayerAchievementsLoaded once it completes.
             var accountStopwatch = Stopwatch.StartNew();
             _ = this.LoadPlayerAchievements(cancellationToken: cancellationToken).ContinueWith(_ =>
@@ -992,7 +1001,7 @@ namespace Wisp.Services
 
         public async Task LoadPlayerAchievements(bool forceRefresh = false, CancellationToken cancellationToken = default)
         {
-            if (forceRefresh || this.PlayerAchievements == null)
+            if (ProgressRule.MustFetch(this.progressSource, forceRefresh))
             {
                 if (this.gw2ApiManager.HasPermissions(new[] { TokenPermission.Account, TokenPermission.Progression }))
                 {
@@ -1004,14 +1013,26 @@ namespace Wisp.Services
                             await this.LoadOwnedProductsAsync(cancellationToken);
                         }
 
+                        var askedUtc = DateTime.UtcNow;
                         var response = await this.gw2ApiManager.Gw2ApiClient.V2.Account.Achievements.GetAsync(cancellationToken);
                         var byId = DeduplicateAccountAchievements(response);
 
                         // Both assigned together, and only once deduplication has succeeded, so a failed
                         // refresh leaves the previous snapshot in place rather than half of a new one.
-                        this.PlayerAchievements = byId.Values.ToList();
-                        this.PlayerAchievementsById = byId;
-                        this.playerAchievementsLoadFailed = false;
+                        bool replacesSaved;
+                        lock (this.progressSync)
+                        {
+                            replacesSaved = this.progressSource == ProgressSource.Saved;
+                            this.PlayerAchievements = byId.Values.ToList();
+                            this.PlayerAchievementsById = byId;
+                            this.playerAchievementsLoadFailed = false;
+                            this.progressSource = ProgressSource.Account;
+                        }
+
+                        if (replacesSaved)
+                        {
+                            this.logger.Info($"The account's own progress is in ({byId.Count} achievements) and replaces the saved progress.");
+                        }
 
                         lock (this.ManualCompletedSync)
                         {
@@ -1037,17 +1058,8 @@ namespace Wisp.Services
                             }
                         }
 
-                        _ = Task.Run(() =>
-                        {
-                            try
-                            {
-                                this.PlayerAchievementsLoaded?.Invoke();
-                            }
-                            catch (Exception ex)
-                            {
-                                this.logger.Error(ex, "Exception occured in a PlayerAchievementsLoaded subscriber.");
-                            }
-                        }, cancellationToken);
+                        this.RaisePlayerAchievementsLoaded(cancellationToken);
+                        _ = Task.Run(() => this.SaveProgress(byId, askedUtc));
                     }
                     catch (Exception ex)
                     {
@@ -1070,6 +1082,91 @@ namespace Wisp.Services
                     this.permissionsWarningLogged = true;
                     this.logger.Warn("API key permissions 'account' and 'progression' not granted (yet): achievement progress is unavailable until they are. Normal for a moment at startup, before the subtoken arrives; a problem if it persists.");
                 }
+            }
+        }
+
+        private void RaisePlayerAchievementsLoaded(CancellationToken cancellationToken)
+        {
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    this.PlayerAchievementsLoaded?.Invoke();
+                }
+                catch (Exception ex)
+                {
+                    this.logger.Error(ex, "Exception occured in a PlayerAchievementsLoaded subscriber.");
+                }
+            }, cancellationToken);
+        }
+
+        // On a pool thread, as all of LoadAsync. The account's own progress can be in already, and stays then.
+        private void UseSavedProgress(CancellationToken cancellationToken)
+        {
+            if (this.progressSource != ProgressSource.None)
+            {
+                return;
+            }
+
+            var saved = this.savedProgress.Load();
+            if (saved is null)
+            {
+                return;
+            }
+
+            var now = DateTime.UtcNow;
+            var byId = saved.At(now).ToDictionary(a => a.Id, a => new AccountAchievement
+            {
+                Id = a.Id,
+                Bits = a.Bits,
+                Current = a.Current,
+                Max = a.Max,
+                Done = a.Done,
+                Repeated = a.Repeated,
+                Unlocked = a.Unlocked,
+            });
+
+            lock (this.progressSync)
+            {
+                if (this.progressSource != ProgressSource.None)
+                {
+                    return;
+                }
+
+                this.PlayerAchievementsById = byId;
+                this.PlayerAchievements = byId.Values.ToList();
+                this.progressSource = ProgressSource.Saved;
+            }
+
+            this.logger.Info($"Using the progress saved {Math.Max(0, (now - saved.SavedUtc).TotalHours):F1} hours ago ({byId.Count} achievements) until the account's own is in.");
+            this.RaisePlayerAchievementsLoaded(cancellationToken);
+        }
+
+        private void SaveProgress(IReadOnlyDictionary<int, AccountAchievement> byId, DateTime askedUtc)
+        {
+            try
+            {
+                var bitAlignment = this.getBitAlignmentService();
+                var saved = this.savedProgress.Save(askedUtc, byId.Values.Select(a => new SavedAchievement
+                {
+                    Id = a.Id,
+                    Bits = a.Bits?.ToList(),
+                    Current = a.Current,
+                    Max = a.Max,
+                    Done = a.Done,
+                    Repeated = a.Repeated,
+                    Unlocked = a.Unlocked,
+                    Resets = bitAlignment.ResetName(a.Id),
+                }));
+
+                if (saved)
+                {
+                    this.logger.Debug($"Saved the account's progress ({byId.Count} achievements).");
+                }
+            }
+            catch (Exception ex)
+            {
+                this.logger.Warn(ex, "Couldn't save the account's progress.");
             }
         }
 

@@ -1326,11 +1326,11 @@ namespace Wisp.UserInterface.Windows
         }
 
         // Without the account's progress every chip looks not done and the NEXT line is left out, so
-        // say why rather than leave it looking like a fresh start. Nothing when progress is in. One
+        // say why rather than leave it looking like a fresh start. Saved progress says that it is. Nothing when progress is in. One
         // line: trimmed to fit, the whole text in the tooltip.
         private void BuildApiStatusLine(int contentWidth)
         {
-            var text = AchievementApiStatusText.For(this.builtApiStatus);
+            var text = AchievementApiStatusText.For(this.builtApiStatus, this.achievementService.HasProgress);
 
             if (text is null)
             {

@@ -169,6 +169,8 @@ namespace Wisp.UserInterface.Windows
         private FlowPanel flowPanel;
         private Label noAchievementsLabel;
         private Label sessionSummaryLabel;
+        // What that label says instead while the progress is last session's, else null.
+        private string savedProgressText;
         private Image nearestWaypointIcon;
         private Image openWispIcon;
         private Label menuGlyph;
@@ -299,6 +301,7 @@ namespace Wisp.UserInterface.Windows
             this.guideService.Changed += this.guideChangedHandler;
             this.achievementService.PlayerAchievementsLoaded += this.AchievementService_PlayerAchievementsLoaded;
             this.achievementService.TargetCountsLoaded += this.AchievementService_PlayerAchievementsLoaded;
+            this.achievementService.ApiStatusChanged += this.sessionSummaryChangedHandler;
             this.achievementService.ApiAchievementsLoaded += this.AchievementService_ApiAchievementsLoaded;
             this.currentMapService.Changed += this.CurrentMapService_Changed;
             this.markerPackIndexService.Changed += this.MarkerPackIndexService_Changed;
@@ -1429,6 +1432,14 @@ namespace Wisp.UserInterface.Windows
         {
             GameService.Overlay.QueueMainThreadUpdate(gameTime =>
             {
+                // The saved-progress line goes, or the session line takes its place.
+                var said = this.savedProgressText;
+                this.UpdateSessionSummaryLabel();
+                if (said != this.savedProgressText)
+                {
+                    this.RelayoutChildren();
+                }
+
                 this.RefreshProgress();
                 this.SortTrackedPanels();
                 this.RefreshNearestObjectives();
@@ -2470,7 +2481,7 @@ namespace Wisp.UserInterface.Windows
             // service call UpdateSessionSummaryLabel uses -- both read as "not showing yet" here, which is
             // correct: this height is only ever used once, before either has had a chance to appear.
             var hereStripHeight = this.HereStripContentHeight();
-            var summaryHeight = this.sessionSummaryService.GetSummaryLine() != null ? SummaryRowHeight : 0;
+            var summaryHeight = this.sessionSummaryLabel?.Visible == true ? SummaryRowHeight : 0;
 
             return StripHeight + rowsHeight + hereStripHeight + summaryHeight;
         }
@@ -2526,6 +2537,11 @@ namespace Wisp.UserInterface.Windows
             var bottomY = this.ContentRegion.Height;
 
             this.sessionSummaryLabel.Width = this.ContentRegion.Width;
+
+            if (this.savedProgressText != null)
+            {
+                this.sessionSummaryLabel.Text = this.Trim(this.savedProgressText, this.ContentRegion.Width - 8, this.BodyFont);
+            }
 
             if (this.sessionSummaryLabel.Visible)
             {
@@ -2693,10 +2709,18 @@ namespace Wisp.UserInterface.Windows
                 return;
             }
 
-            var line = this.sessionSummaryService.GetSummaryLine();
+            // 0.27.0: until the account's own progress is in there is no session line, and this says where the progress shown comes from.
+            this.savedProgressText = this.achievementService.HasProgress ? AchievementApiStatusText.For(this.achievementService.ApiStatus, hasProgress: true) : null;
+            var line = this.savedProgressText ?? this.sessionSummaryService.GetSummaryLine();
 
             this.sessionSummaryLabel.Text = line;
             this.sessionSummaryLabel.Visible = line != null;
+
+            if (this.savedProgressText != null)
+            {
+                this.sessionSummaryLabel.BasicTooltipText = this.savedProgressText + "\nWhat you did since then shows once the game's API has answered.";
+                return;
+            }
 
             // Phase 33c: the summary line says how many; the tooltip says which.
             var names = this.sessionSummaryService.Summary?.CompletedAchievementNames;
@@ -2738,6 +2762,7 @@ namespace Wisp.UserInterface.Windows
             this.characterSwitchService.ForAllChanged -= this.sectionsChangedHandler;
             this.achievementService.PlayerAchievementsLoaded -= this.AchievementService_PlayerAchievementsLoaded;
             this.achievementService.TargetCountsLoaded -= this.AchievementService_PlayerAchievementsLoaded;
+            this.achievementService.ApiStatusChanged -= this.sessionSummaryChangedHandler;
             this.achievementService.ApiAchievementsLoaded -= this.AchievementService_ApiAchievementsLoaded;
             this.currentMapService.Changed -= this.CurrentMapService_Changed;
             this.markerPackIndexService.Changed -= this.MarkerPackIndexService_Changed;

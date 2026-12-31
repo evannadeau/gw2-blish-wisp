@@ -61,6 +61,17 @@ namespace Wisp.Services
 
         public event Action CandidatesInvalidated;
 
+        public string ProgressProblem
+        {
+            get
+            {
+                var status = this.achievementService.ApiStatus;
+                return this.achievementService.HasProgress && (status == AchievementApiStatus.NoPermission || status == AchievementApiStatus.ApiUnreachable)
+                    ? AchievementApiStatusText.For(status, hasProgress: true)
+                    : null;
+            }
+        }
+
         public HereService(IAchievementService achievementService, ICurrentMapService currentMapService, Gw2ApiManager gw2ApiManager, IBitAlignmentService bitAlignmentService, IMarkerPackIndexService markerPackIndexService, INearestObjectiveService nearestObjectiveService, IHereExclusionService hereExclusionService, SettingEntry<HereGuidanceFilter> guidanceFilter, Logger logger, ContentsManager contentsManager)
         {
             this.achievementService = achievementService;
