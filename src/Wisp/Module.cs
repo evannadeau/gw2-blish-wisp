@@ -1155,8 +1155,6 @@ namespace Wisp
 
         private void SavePersistentInformation()
         {
-            this.usage?.Save();
-
             var location = this.window?.Location ?? new Point(-1, -1);
 
             // For GitHub issue #4 (see Unload). The "different window instance" hypothesis this used to

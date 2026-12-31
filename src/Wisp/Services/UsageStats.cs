@@ -1,6 +1,7 @@
 // 0.31.0 (docs/USAGE-STATS.md): the usage stats: the player's answer, counting, the waiting reports, sending and deleting. It lives as long
 // as the module. No Blish in it, so the tests compile it.
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -15,12 +16,26 @@ namespace Wisp.Services
         // So a queue doesn't look like a burst.
         public static readonly TimeSpan BetweenReports = TimeSpan.FromSeconds(5);
 
+        // Many players get the same answer, lose the server or start to play at the same moment (a game update, the daily reset). So every wait
+        // is longer by a random part of one of these, or they'd all send at once.
+        public static readonly TimeSpan SpreadAfterMidnight = TimeSpan.FromHours(2);
+        public static readonly TimeSpan SpreadAfterFailure = TimeSpan.FromHours(1);
+        public static readonly TimeSpan SpreadAfterBurst = TimeSpan.FromMinutes(5);
+        public static readonly TimeSpan SpreadOfNewReport = TimeSpan.FromMinutes(10);
+
+        // What a crash can lose.
+        private const double SaveSeconds = 300;
+
+        // For what couldn't be saved, and for the lock another Wisp has.
+        private const double RetrySeconds = 60;
+
         private const double LookSeconds = 1;
 
         // After a hitch: a second look isn't minutes of play.
         private const double MostLookSeconds = 5;
 
-        // Update, the buttons and the counts come from the main thread; progress, saves and the sending from any.
+        // The buttons come from the main thread; progress, saves and the sending from any. Files are written with it held, so what the drawing
+        // thread does every frame (Update, Now, Count) never waits for it.
         private readonly object sync = new object();
         private readonly SemaphoreSlim oneRequest = new SemaphoreSlim(1, 1);
         private readonly CancellationTokenSource stop = new CancellationTokenSource();
@@ -32,13 +47,22 @@ namespace Wisp.Services
         private readonly Action<string> logInfo;
         private readonly Func<DateTime> utcNow;
         private readonly Func<string> newId;
+        private readonly Func<double> chance;
+        private readonly Action<Action> away;
+        private readonly ConcurrentQueue<UsageAction> used = new ConcurrentQueue<UsageAction>();
 
-        // The answer can't be read, so there's no asking, counting or sending until Blish starts again.
-        private readonly bool unreadable;
-        private UsageChoice choice;
+        // Without the lock there's no asking, counting, sending or writing.
+        private UsageLock held = UsageLock.Failed;
+
+        // The answer can't be read, so the same until Blish starts again.
+        private bool unreadable;
+        private UsageChoice choice = new UsageChoice();
         private bool choiceUnsaved;
         private UsageCounts counts = new UsageCounts();
-        private DateTime nextCloseUtc;
+        private State last = new State { Message = string.Empty };
+        private double sinceWork;
+        private bool working;
+        private bool closeFailed;
         private double sinceLook;
         private bool lookFailed;
         private bool progressSeen;
@@ -50,8 +74,12 @@ namespace Wisp.Services
         // Read each frame without the lock.
         private volatile bool counting;
 
-        // look: how things are now; called on the main thread, once a second and only after a yes. newId, utcNow: for the tests.
-        public UsageStats(UsageFiles files, WispServer server, string version, Func<UsageSample> look, Action<string> logInfo, Func<DateTime> utcNow = null, Func<string> newId = null)
+        // There's something to do in Update: counting, saving again, or waiting for the lock.
+        private volatile bool ticking;
+
+        // look: how things are now; called on the main thread, once a second and only after a yes. The rest is for the tests: chance (0 to 1),
+        // and away, which runs what writes files off the main thread.
+        public UsageStats(UsageFiles files, WispServer server, string version, Func<UsageSample> look, Action<string> logInfo, Func<DateTime> utcNow = null, Func<string> newId = null, Func<double> chance = null, Action<Action> away = null)
         {
             this.files = files;
             this.version = UsageReport.VersionOf(version);
@@ -59,68 +87,95 @@ namespace Wisp.Services
             this.logInfo = logInfo;
             this.utcNow = utcNow ?? (() => DateTime.UtcNow);
             this.newId = newId ?? (() => Guid.NewGuid().ToString());
+
+            // Not from the clock, which is what players who start together share.
+            this.chance = chance ?? new Random(Guid.NewGuid().GetHashCode()).NextDouble;
+            this.away = away ?? (work => _ = Task.Run(work));
             this.sender = new UsageSender(server, this.MaySend, this.MayDelete);
             this.counter = new UsageCounter(this.version);
 
-            var loaded = files.LoadChoice();
+            lock (this.sync)
+            {
+                this.Open();
+            }
+        }
+
+        // At the start, and again each minute while another Wisp has the lock.
+        private void Open()
+        {
+            this.held = this.files.Take();
+            if (this.held != UsageLock.Held)
+            {
+                this.SetCounting();
+                return;
+            }
+
+            var loaded = this.files.LoadChoice();
             this.unreadable = loaded is null;
             this.choice = loaded ?? new UsageChoice();
             this.progressSeen = this.Sharing;
 
             if (this.Sharing)
             {
-                this.counts = files.LoadCounts();
+                this.counts = this.files.LoadCounts();
                 _ = this.counts.Waiting.RemoveAll(r => r?.Id != this.choice.Id);
                 this.counts.LastSent = this.counts.LastSent?.Id == this.choice.Id ? this.counts.LastSent : null;
                 this.counter.Continue(this.counts.Hour);
 
                 // The last part-hour of the session before.
-                _ = this.Close();
+                this.closeFailed = !this.Close();
+
+                // Not at once: after a game update everybody starts together.
+                this.WaitAtLeast(this.Part(SpreadOfNewReport));
             }
             else if (!this.unreadable)
             {
-                _ = files.DeleteCounts();
+                _ = this.files.DeleteCounts();
             }
 
             this.SetCounting();
         }
 
+        // Asked each frame while it's on the screen. The one of the frame before while a file is being written.
         public State Now
         {
             get
             {
-                lock (this.sync)
+                if (Monitor.TryEnter(this.sync))
                 {
-                    return new State
+                    try
                     {
-                        Asking = this.Asking,
-                        Sharing = this.Sharing,
-                        CanAnswer = !this.unreadable && !this.deleting,
-                        CanDelete = this.choice.Id != null && !this.deleting,
-                        Message = this.message.Length > 0 ? this.message
-                            : this.unreadable ? UsageText.Unreadable
-                            : this.Sharing && this.IsGone ? UsageText.Gone
-                            : !this.Sharing && this.choice.Id != null ? UsageText.StillStored
-                            : string.Empty,
-                    };
+                        this.last = new State
+                        {
+                            Asking = this.Asking,
+                            Sharing = this.Sharing,
+                            CanAnswer = this.IsOpen && !this.deleting,
+                            CanDelete = this.IsOpen && this.choice.Id != null && !this.deleting,
+                            Message = this.message.Length > 0 ? this.message
+                                : this.held == UsageLock.Busy ? UsageText.OtherCopy
+                                : !this.IsOpen ? UsageText.Unreadable
+                                : this.Sharing && this.IsGone ? UsageText.Gone
+                                : this.Sharing ? string.Empty
+                                : this.choice.Id != null ? UsageText.StillStored
+                                : UsageText.Off,
+                        };
+                    }
+                    finally
+                    {
+                        Monitor.Exit(this.sync);
+                    }
                 }
+
+                return this.last;
             }
         }
 
-        // Asked each frame by the question.
-        public bool IsAsking
-        {
-            get
-            {
-                lock (this.sync)
-                {
-                    return this.Asking;
-                }
-            }
-        }
+        public bool IsAsking => this.Now.Asking;
+
+        private bool IsOpen => this.held == UsageLock.Held && !this.unreadable;
 
         // A no holds for a longer list too; a yes doesn't.
-        private bool Asking => !this.unreadable && !this.deleting && this.choice.Answer != UsageChoice.No && !this.Sharing;
+        private bool Asking => this.IsOpen && !this.deleting && this.choice.Answer != UsageChoice.No && !this.Sharing;
 
         private bool Sharing => this.choice.Answer == UsageChoice.Yes && this.choice.Format == UsageReport.CurrentFormat;
 
@@ -131,6 +186,7 @@ namespace Wisp.Services
         {
             lock (this.sync)
             {
+                this.CountUsed();
                 var hour = this.Sharing && this.counter.Hour.Seconds > 0 ? this.counter.Hour.ToReport(this.choice.Id, this.choice.LastReport + 1) : null;
                 return UsageText.WhatsSent(this.Sharing, this.counts.LastSent, this.counts.Waiting.Count, hour);
             }
@@ -141,7 +197,7 @@ namespace Wisp.Services
         {
             lock (this.sync)
             {
-                if (this.unreadable || this.deleting || this.stopped || (share ? this.Sharing : this.choice.Answer == UsageChoice.No))
+                if (!this.IsOpen || this.deleting || this.stopped || (share ? this.Sharing : this.choice.Answer == UsageChoice.No))
                 {
                     return;
                 }
@@ -157,12 +213,14 @@ namespace Wisp.Services
                 }
 
                 var saved = this.files.Save(next);
-                this.message = saved ? string.Empty : share ? UsageText.YesNotSaved : UsageText.NoNotSaved;
 
                 if (share && !saved)
                 {
+                    this.message = UsageText.YesNotSaved;
                     return;
                 }
+
+                this.message = saved || this.files.MarkOff() ? string.Empty : UsageText.NoNotSaved;
 
                 // A no holds from here on, saved or not.
                 this.choice = next;
@@ -175,7 +233,7 @@ namespace Wisp.Services
         // Every frame, on the main thread. Next to nothing except once a second.
         public void Update(double seconds)
         {
-            if (!this.counting)
+            if (!this.ticking)
             {
                 return;
             }
@@ -186,37 +244,49 @@ namespace Wisp.Services
                 return;
             }
 
-            var elapsed = Math.Min(this.sinceLook, MostLookSeconds);
-            this.sinceLook = 0;
-
             try
             {
-                var sample = this.look();
-                var now = this.utcNow();
+                // Without the lock: it asks other services, which have their own.
+                var sample = this.counting ? this.look() : null;
 
-                lock (this.sync)
+                // A file is being written. The next frame is soon enough, and the time isn't lost.
+                if (!Monitor.TryEnter(this.sync))
                 {
-                    if (!this.counting)
+                    return;
+                }
+
+                try
+                {
+                    var elapsed = Math.Min(this.sinceLook, MostLookSeconds);
+                    this.sinceLook = 0;
+                    this.sinceWork += elapsed;
+
+                    if (this.counting && sample != null)
                     {
-                        return;
+                        this.CountUsed();
+
+                        // Full, and it isn't closed yet.
+                        if (!this.counter.IsFull)
+                        {
+                            this.counter.Look(sample, elapsed, this.utcNow());
+                        }
                     }
 
-                    // Full, and its number couldn't be saved yet.
-                    if (!this.counter.IsFull)
-                    {
-                        this.counter.Look(sample, elapsed, now);
-                    }
+                    this.WorkWhenDue();
 
-                    if (this.counter.IsFull && now >= this.nextCloseUtc && !this.Close())
+                    if (this.counting)
                     {
-                        this.nextCloseUtc = now.AddMinutes(1);
+                        this.SendNext(this.utcNow());
                     }
-
-                    this.SendNext(now);
+                }
+                finally
+                {
+                    Monitor.Exit(this.sync);
                 }
             }
             catch (Exception ex)
             {
+                this.sinceLook = 0;
                 if (!this.lookFailed)
                 {
                     this.lookFailed = true;
@@ -225,19 +295,68 @@ namespace Wisp.Services
             }
         }
 
-        public void Count(UsageAction action)
+        private void WorkWhenDue()
         {
-            if (!this.counting)
-            {
-                return;
-            }
+            var again = this.held != UsageLock.Held || this.choiceUnsaved || this.closeFailed;
+            var isFull = this.counting && this.counter.IsFull && !this.closeFailed;
 
+            if (!this.working && (isFull || this.sinceWork >= (again ? RetrySeconds : SaveSeconds)))
+            {
+                this.working = true;
+                this.sinceWork = 0;
+                this.away(this.Work);
+            }
+        }
+
+        // Everything that writes files while playing. Not on the main thread.
+        private void Work()
+        {
             lock (this.sync)
             {
-                if (this.counting)
+                try
                 {
-                    this.counter.Count(action);
+                    if (this.stopped)
+                    {
+                    }
+                    else if (this.held != UsageLock.Held)
+                    {
+                        this.Open();
+                    }
+                    else if (this.counting && this.counter.IsFull)
+                    {
+                        this.closeFailed = !this.Close();
+                    }
+                    else
+                    {
+                        this.Save();
+                    }
                 }
+                catch (Exception ex)
+                {
+                    this.logInfo($"Usage stats: saving failed ({ex.GetType().Name}).");
+                }
+                finally
+                {
+                    this.working = false;
+                    this.SetCounting();
+                }
+            }
+        }
+
+        // On the main thread, so it doesn't wait for the lock.
+        public void Count(UsageAction action)
+        {
+            if (this.counting)
+            {
+                this.used.Enqueue(action);
+            }
+        }
+
+        private void CountUsed()
+        {
+            while (this.used.TryDequeue(out var action))
+            {
+                this.counter.Count(action);
             }
         }
 
@@ -264,43 +383,99 @@ namespace Wisp.Services
             }
         }
 
-        // With Wisp's other saves. Writes nothing without a yes.
+        // Every few minutes, and at the end. Writes nothing without an answer.
         public void Save()
         {
             lock (this.sync)
             {
-                if (this.choiceUnsaved)
+                if (!this.IsOpen || this.stopped)
                 {
-                    this.choiceUnsaved = !this.files.Save(this.choice);
+                    return;
+                }
+
+                if (this.choiceUnsaved && this.SaveChoice())
+                {
+                    // It said that it couldn't.
+                    this.message = this.message == UsageText.IdNotForgotten ? UsageText.DeleteResult(UsageOutcome.Deleted)
+                        : this.message == UsageText.NoNotSaved || this.message == UsageText.DeleteNotSaved ? string.Empty
+                        : this.message;
                 }
 
                 if (this.Sharing)
                 {
+                    this.CountUsed();
                     this.SaveCounts();
                 }
             }
         }
 
-        // Stops the sharing, drops what's counted and waiting, has the server delete everything under the id, then forgets the id. When that
-        // doesn't work the id stays, to try again. Doesn't throw.
+        // For everything but an answer the player just gave: a yes only goes over the same yes.
+        private bool SaveChoice()
+        {
+            if (this.choice.Answer == UsageChoice.Yes && !this.IsStillYes())
+            {
+                return false;
+            }
+
+            this.choiceUnsaved = !this.files.Save(this.choice);
+            return !this.choiceUnsaved;
+        }
+
+        // What's saved has the last word: if it isn't this yes any more, whatever changed it, that's taken over and what was counted is dropped.
+        private bool IsStillYes()
+        {
+            var saved = this.files.LoadChoice();
+            if (saved is null)
+            {
+                return false;
+            }
+
+            if (saved.Answer == UsageChoice.Yes && saved.Id == this.choice.Id && saved.Format == this.choice.Format)
+            {
+                return true;
+            }
+
+            // Gone or damaged isn't an answer. The id stays, so what's on the server can still be deleted.
+            if (saved.Answer is null && saved.Id is null)
+            {
+                saved.Id = this.choice.Id;
+                saved.LastReport = this.choice.LastReport;
+            }
+
+            this.choice = saved;
+            this.choiceUnsaved = false;
+            this.message = string.Empty;
+            this.Forget();
+            return false;
+        }
+
+        // Stops the sharing and drops what's counted and waiting, saves that it's off, has the server delete everything under the id, then forgets
+        // the id. When one of these fails it stops there and says so; the id stays, to try again. Doesn't throw.
         public async Task DeleteAsync()
         {
             string id;
 
             lock (this.sync)
             {
-                if (this.choice.Id is null || this.deleting || this.stopped)
+                if (!this.IsOpen || this.choice.Id is null || this.deleting || this.stopped)
                 {
                     return;
                 }
 
                 id = this.choice.Id;
-                this.deleting = true;
-                this.message = UsageText.Deleting;
                 this.choice.Answer = UsageChoice.No;
                 this.choice.Format = UsageReport.CurrentFormat;
-                this.choiceUnsaved = !this.files.Save(this.choice);
                 this.Forget();
+
+                // Off for good before anything is deleted, or a restart could share again under an id the server has let go.
+                if (!this.SaveChoice() && !this.files.MarkOff())
+                {
+                    this.message = UsageText.DeleteNotSaved;
+                    return;
+                }
+
+                this.deleting = true;
+                this.message = UsageText.Deleting;
             }
 
             var outcome = UsageOutcome.Stopped;
@@ -330,11 +505,17 @@ namespace Wisp.Services
                 this.deleting = false;
                 this.message = UsageText.DeleteResult(outcome);
 
-                if (outcome == UsageOutcome.Deleted)
+                // Not after the end: the files may be another Wisp's by now. The id is still there, so it can be deleted again.
+                if (outcome == UsageOutcome.Deleted && !this.stopped)
                 {
                     this.choice.Id = null;
                     this.choice.LastReport = 0;
-                    this.choiceUnsaved = !this.files.Save(this.choice);
+
+                    if (!this.SaveChoice())
+                    {
+                        this.message = UsageText.IdNotForgotten;
+                        this.SetCounting();
+                    }
                 }
             }
         }
@@ -343,23 +524,41 @@ namespace Wisp.Services
         public void Stop()
         {
             this.stop.Cancel();
-            this.Save();
 
             lock (this.sync)
             {
+                this.Save();
                 this.stopped = true;
                 this.SetCounting();
+                this.files.Release();
             }
         }
 
         // All of the rest: with the lock held.
-        private void SetCounting() => this.counting = this.Sharing && !this.IsGone && !this.stopped;
+        private void SetCounting()
+        {
+            this.counting = this.IsOpen && this.Sharing && !this.IsGone && !this.stopped;
+            this.ticking = !this.stopped && (this.counting || this.choiceUnsaved || this.held != UsageLock.Held);
+        }
+
+        private TimeSpan Part(TimeSpan spread) => TimeSpan.FromTicks((long)(spread.Ticks * this.chance()));
+
+        private void WaitAtLeast(TimeSpan wait)
+        {
+            var until = this.utcNow() + wait;
+            this.counts.NextSendUtc = this.counts.NextSendUtc > until ? this.counts.NextSendUtc : until;
+        }
 
         private void Forget()
         {
             this.counts = new UsageCounts();
             this.counter.Restart();
+            while (this.used.TryDequeue(out _))
+            {
+            }
+
             this.sinceLook = 0;
+            this.closeFailed = false;
             _ = this.files.DeleteCounts();
             this.SetCounting();
         }
@@ -380,11 +579,21 @@ namespace Wisp.Services
                 return true;
             }
 
-            this.choice.LastReport++;
-            if (!this.files.Save(this.choice))
+            var next = this.choice.Clone();
+            next.LastReport++;
+
+            if (!this.IsStillYes() || !this.files.Save(next))
             {
-                this.choice.LastReport--;
                 return false;
+            }
+
+            this.choice = next;
+            this.choiceUnsaved = false;
+
+            // Players who started together have a full hour together. Reports that wait already have their time.
+            if (this.counts.Waiting.Count == 0)
+            {
+                this.WaitAtLeast(this.Part(SpreadOfNewReport));
             }
 
             this.counts.Waiting.Add(this.counter.Hour.ToReport(this.choice.Id, this.choice.LastReport));
@@ -397,7 +606,7 @@ namespace Wisp.Services
         private void SendNext(DateTime now)
         {
             // The longest wait is until tomorrow. More than that is a clock that was wrong.
-            if (this.counts.NextSendUtc > now.AddHours(25))
+            if (this.counts.NextSendUtc > now.AddHours(27))
             {
                 this.counts.NextSendUtc = now;
             }
@@ -453,12 +662,19 @@ namespace Wisp.Services
             lock (this.sync)
             {
                 // Not when the player said no meanwhile, or Wisp is on its way out.
-                if (outcome == UsageOutcome.Stopped || outcome == UsageOutcome.NotAllowed || !this.counts.Waiting.Contains(report))
+                if (this.stopped || outcome == UsageOutcome.Stopped || !this.counts.Waiting.Contains(report))
                 {
                     return;
                 }
 
                 var now = this.utcNow();
+
+                // The saved answer can't be read just now.
+                if (outcome == UsageOutcome.NotAllowed)
+                {
+                    this.counts.NextSendUtc = now.AddMinutes(1);
+                    return;
+                }
 
                 // The log goes along with a problem report. Without the report's number, so nobody can look up whose stats go with it.
                 if (outcome != UsageOutcome.Stored)
@@ -472,34 +688,38 @@ namespace Wisp.Services
                     case UsageOutcome.Refused:
                         _ = this.counts.Waiting.Remove(report);
                         this.counts.LastSent = report;
-                        this.counts.NextSendUtc = now + BetweenReports;
+                        this.counts.NextSendUtc = now + BetweenReports + this.Part(BetweenReports);
                         break;
                     case UsageOutcome.Gone:
                         this.choice.GoneFor = this.version;
-                        this.choiceUnsaved = !this.files.Save(this.choice);
+                        this.choiceUnsaved = true;
+                        _ = this.SaveChoice();
                         this.SetCounting();
                         break;
                     case UsageOutcome.TooManyToday:
-                        this.counts.NextSendUtc = now.Date.AddDays(1).AddMinutes(1);
+                        this.counts.NextSendUtc = now.Date.AddDays(1).AddMinutes(1) + this.Part(SpreadAfterMidnight);
                         break;
                     case UsageOutcome.TooFast:
-                        this.counts.NextSendUtc = now.AddMinutes(1);
+                        this.counts.NextSendUtc = now.AddMinutes(1) + this.Part(SpreadAfterBurst);
                         break;
                     default:
-                        this.counts.NextSendUtc = now.AddHours(1);
+                        this.counts.NextSendUtc = now.AddHours(1) + this.Part(SpreadAfterFailure);
                         break;
                 }
 
-                this.SaveCounts();
+                if (this.Sharing)
+                {
+                    this.SaveCounts();
+                }
             }
         }
 
-        // Called by the sender, right before a request.
+        // Called by the sender, right before a request, so not on the main thread: it reads the file.
         private bool MaySend(string id)
         {
             lock (this.sync)
             {
-                return this.counting && !this.deleting && this.choice.Id == id;
+                return this.counting && !this.deleting && this.choice.Id == id && this.IsStillYes();
             }
         }
 

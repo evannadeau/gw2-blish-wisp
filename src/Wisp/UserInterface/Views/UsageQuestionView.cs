@@ -22,6 +22,7 @@ namespace Wisp.UserInterface.Views
         private readonly Action seeWhatsSent;
         private Container buildPanel;
         private Note note;
+        private Label problem;
         private WhatsNewView.Host host;
 
         public UsageQuestionView(IView inner, UsageStats usage, Action seeWhatsSent)
@@ -36,7 +37,7 @@ namespace Wisp.UserInterface.Views
         protected override void Build(Container buildPanel)
         {
             this.buildPanel = buildPanel;
-            this.note = new Note { Parent = buildPanel, BackgroundColor = UiStyle.CardBackground, Look = this.CloseWhenAnswered };
+            this.note = new Note { Parent = buildPanel, BackgroundColor = UiStyle.CardBackground, Look = this.Follow };
             var top = UiStyle.CardPadding;
 
             var title = new Label
@@ -74,6 +75,18 @@ namespace Wisp.UserInterface.Views
             this.Button(UsageText.See, 2, top, this.seeWhatsSent);
             this.note.Height = top + ButtonHeight + UiStyle.CardPadding;
 
+            // A yes that couldn't be saved. The note grows for it.
+            this.problem = new Label
+            {
+                Parent = this.note,
+                Location = new Point(UiStyle.CardPadding, top + ButtonHeight + UiStyle.Gutter),
+                Height = LineHeight,
+                AutoSizeWidth = true,
+                Font = UiStyle.BodyFont,
+                TextColor = UiStyle.Accent,
+                Visible = false,
+            };
+
             this.host = new WhatsNewView.Host { Parent = buildPanel };
             this.Layout();
             buildPanel.Resized += this.BuildPanel_Resized;
@@ -93,11 +106,24 @@ namespace Wisp.UserInterface.Views
             button.Click += (s, e) => click();
         }
 
-        private void CloseWhenAnswered()
+        private void Follow()
         {
-            if (this.note.Visible && !this.usage.IsAsking)
+            if (!this.note.Visible)
+            {
+                return;
+            }
+
+            var now = this.usage.Now;
+            if (!now.Asking)
             {
                 this.note.Visible = false;
+                this.Layout();
+            }
+            else if (now.Message == UsageText.YesNotSaved != this.problem.Visible)
+            {
+                this.problem.Visible = !this.problem.Visible;
+                this.problem.Text = this.problem.Visible ? now.Message : string.Empty;
+                this.note.Height += (this.problem.Visible ? 1 : -1) * (LineHeight + UiStyle.Gutter);
                 this.Layout();
             }
         }

@@ -63,8 +63,8 @@ namespace Wisp.UserInterface.Controls
             };
             top += ButtonHeight + Gap;
 
-            this.message = this.Text(string.Empty, top, 2 * LineHeight, UiStyle.TextPrimary);
-            this.Height = top + (2 * LineHeight) + Below;
+            this.message = this.Text(string.Empty, top, 4 * LineHeight, UiStyle.TextPrimary);
+            this.Height = top + (4 * LineHeight) + Below;
             this.Width = width;
             this.Refresh();
         }

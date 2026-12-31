@@ -45,21 +45,31 @@ names or folders, your language, or anything about your PC. There's no free text
 
 ## If deleting doesn't work
 
-Wisp needs to reach the server for **Delete my data**. If it can't, it says so and keeps the ID, so you can try again. Sharing is off either
-way. Without the ID, nobody can tell which reports are yours, me included. So click it before you remove Wisp or its files.
+**Delete my data** first saves that sharing is off, then has the server delete everything, then forgets the ID. If one of these fails, Wisp
+stops there, says which, and keeps the ID so you can try again. Nothing is counted or sent meanwhile. Only when Wisp can't write to its data
+folder at all, your old choice is back at the next start; it says that too, for a delete and for unticking. Without the ID, nobody can
+tell which reports are yours, me included. So click it before you remove Wisp or its files.
 
 ## How it's built
 
 - **Two files** in Wisp's data folder, neither of them in the settings. `usage_stats.json` has the answer, the ID and the number of the last
   report; it's there from the first answer on. `usage_counts.json` has the hour so far, the reports that wait and the last one sent; it's
-  only there while sharing. A damaged `usage_stats.json` counts as no answer, never as a yes. One that can't be opened stops it for the session.
+  only there while sharing. It's saved every 5 minutes, so that's what a crash can lose. A damaged `usage_stats.json` counts as no answer,
+  never as a yes. One that can't be opened stops it for the session.
+- **A no that can't be written** to `usage_stats.json` leaves an empty `usage_stats.off` next to it. While that's there, a yes doesn't count.
+- **One Wisp at a time.** Blish can run twice, for two games, on one data folder. Wisp holds `usage_stats.lock` open while it runs; it's empty,
+  and also there before there's an answer. A second copy doesn't ask, count, send or write, and Support says why. It tries again each minute,
+  so it takes over when the first closes. Windows lets go of the file when a program ends, so a crash blocks nobody.
+- **The file has the last word.** It's read again right before each report goes and before a new number is saved. If it no longer has the same
+  yes, Wisp takes over what it says and drops what it counted. Only a click writes a new yes.
 - **The number** goes up with each report and is saved before the report can go. It goes on after unticking, a restart and an update, and
   starts again only with a new ID: the server takes a number it has seen for a copy.
-- **Counting** (`UsageCounter`): `Module.Update` adds up time and `UsageReader` looks once a second, so a frame costs an addition. Only time
+- **Counting** (`UsageCounter`): `Module.Update` adds up time and `UsageReader` looks once a second, so a frame costs an addition. Files are
+  written on another thread while you play, and a frame never waits for them. Only time
   in the game world counts. A report closes after 60 minutes of it; the last part is saved when Blish closes and sent at the next start.
 - **Progress** comes from `SessionSummaryService`, when the game's API answers. The first answer after a yes is skipped, since it can have
   what was done before it.
-- **Sending** (`UsageStats`, `UsageSender`): one at a time on a pool thread, 5 seconds apart, at most 48 waiting, then the oldest goes. The
+- **Sending** (`UsageStats`, `UsageSender`): one at a time on a pool thread, 5 to 10 seconds apart, at most 48 waiting, then the oldest goes. The
   sender asks for the yes itself, right before each request.
 - **Everything is brought inside the server's limits** in `UsageHour.ToReport`, since it refuses a whole report for one number over its maximum.
 - **A changed list** needs a higher `UsageReport.CurrentFormat`. A yes to the old list then no longer counts, and Wisp asks again.
@@ -70,8 +80,9 @@ way. Without the ID, nobody can tell which reports are yours, me included. So cl
 | 200, stored or duplicate | the report is done |
 | 400, 413, 415 | drops it, it would never be accepted |
 | 410 | stops counting and sending until another version of Wisp; deleting still works |
-| 429 with `idLimit` or `dailyLimit` | tries again after 00:00 UTC |
-| any other 429 | tries again in a minute |
-| 503, no connection, anything else | tries again in an hour |
+| 429 with `idLimit` or `dailyLimit` | tries again at a random moment in the 2 hours after 00:01 UTC |
+| any other 429 | tries again in 1 to 6 minutes |
+| 503, no connection, anything else | tries again in 1 to 2 hours |
 
-These waits last through a restart.
+These waits last through a restart. They're random because many players can get the same answer at once. For the same reason a report goes
+0 to 10 minutes after its hour is full, or after Wisp starts: after a game update everybody starts to play together.

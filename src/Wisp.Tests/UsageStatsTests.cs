@@ -15,6 +15,7 @@ using Xunit;
 namespace Wisp.Tests
 {
     // Nothing here goes to the real address: the handler answers itself.
+    [Collection("usage")]
     public sealed class UsageStatsTests : IDisposable
     {
         private const string Stored = "{\"result\":\"stored\"}";
@@ -52,6 +53,9 @@ namespace Wisp.Tests
 
         private string CountsFile => Path.Combine(this.folder, UsageFiles.CountsName);
 
+        // The lock is there while Wisp runs, and empty.
+        private IEnumerable<string> Files => Directory.GetFiles(this.folder).Where(f => !f.EndsWith(UsageFiles.LockName));
+
         private void Log(string line)
         {
             lock (this.log)
@@ -66,7 +70,7 @@ namespace Wisp.Tests
             {
                 this.ids.Add(Guid.NewGuid().ToString());
                 return this.ids.Last();
-            });
+            }, () => 0, work => work()); // no spreading, and in step with the test; UsageSharedFolderTests has it as it runs
             this.all.Add(stats);
             return stats;
         }
@@ -143,7 +147,7 @@ namespace Wisp.Tests
             Assert.True(this.Start().Now.Asking); // and it's asked again
             Assert.Equal(0, this.looks);
             Assert.Empty(this.ids);
-            Assert.Empty(Directory.GetFiles(this.folder));
+            Assert.Empty(this.Files);
             Assert.Equal(0, this.handler.Count);
         }
 
@@ -163,7 +167,7 @@ namespace Wisp.Tests
             Assert.False(stats.Now.CanDelete);
             Assert.Equal(0, this.looks);
             Assert.Empty(this.ids);
-            Assert.Equal(new[] { this.ChoiceFile }, Directory.GetFiles(this.folder));
+            Assert.Equal(new[] { this.ChoiceFile }, this.Files);
             Assert.Equal(0, this.handler.Count);
         }
 
@@ -290,7 +294,7 @@ namespace Wisp.Tests
             Assert.Equal(0, this.handler.Count);
 
             way.Delete();
-            this.now = this.now.AddMinutes(2);
+            Play(stats, 61);
             await this.Send(stats, 1);
             Assert.Equal(new[] { 1 }, this.Numbers);
             Assert.Equal(60, Json(this.handler.Bodies.Single().Body).GetProperty("minutes").GetInt32());
@@ -400,7 +404,10 @@ namespace Wisp.Tests
         {
             this.handler.Answer = (0, "");
             var stats = this.Shared();
-            for (var i = 0; i < 50; i++)
+            Play(stats, 3600);
+            await Until(() => this.handler.Count == 1);
+            await Task.Delay(100); // no connection; after it there's no other thread that Update could skip a second for
+            for (var i = 1; i < 50; i++)
             {
                 Play(stats, 3600);
             }
@@ -617,11 +624,14 @@ namespace Wisp.Tests
         public void ANoThatCantBeSavedStillHolds_AndIsSavedLater()
         {
             var stats = this.Shared();
+            var off = Path.Combine(this.folder, UsageFiles.OffName);
             _ = Directory.CreateDirectory(this.ChoiceFile + ".tmp");
+            _ = Directory.CreateDirectory(off);
             stats.Answer(false);
             Assert.False(stats.Now.Sharing);
             Assert.Equal(UsageText.NoNotSaved, stats.Now.Message);
             Directory.Delete(this.ChoiceFile + ".tmp");
+            Directory.Delete(off);
             stats.Stop();
             Assert.False(this.Start().Now.Sharing);
         }
