@@ -207,6 +207,20 @@ in COMPLETED.md.*
 summarises the first three. The older "Core Tyria, second attempt" and "personal marker pack" entries that
 sat here duplicated the Core Tyria entry above and the marker-pack idea, and were removed 2026-09-21.*
 
+### After 1.0.0: the wisp follows a path (added 2026-12-30, operator)
+
+An option to have the wisp lead along a trail from a marker pack in Pathing, not only straight to the point. Straight lines fail
+where walls, height or a maze lie between. To design: which trail belongs to the objective, where to join it, which way it runs, and
+what happens when the player leaves it or the pack has no trail.
+
+### After 1.0.0: guiding to story objectives (added 2026-12-30, operator)
+
+To discuss first: how Wisp could lead to the next story step, not only to achievements and what's in marker packs. It came from a
+low-vision player who can't always see the game's own markers. Known so far: Wisp has the quests, their order and which
+achievements belong to which instance, but no positions. The three quests looked up in the official API have none either, and the
+marker packs cover only a few story instances. The game marks the instance on its map; whether Blish can read that marker is
+unchecked.
+
 ### Show that a Target List row has a right-click menu (added 2026-12-23, operator)
 
 Nothing on screen says it's there, and a left click opens the Inspector. Either a line in the row's hover text ("Click for details,
