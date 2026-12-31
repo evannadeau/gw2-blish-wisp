@@ -27,6 +27,10 @@ Optional, but highly recommended. Wisp's routes come from your installed marker 
 
 Questions, or no GitHub account? Visit the [#help](https://discord.gg/qJdUhdG) channel in the Blish HUD Discord and mention Wisp. Bugs and ideas can also go in [Issues](https://github.com/evannadeau/gw2-blish-wisp/issues/new/choose).
 
+## Usage stats
+
+Wisp asks once if you want to share usage stats. Nothing is counted or sent unless you say yes. It uses a random ID, never your name or account, and you can stop or delete it all in Settings, under Support. [What's sent, how long it's kept and how to delete it](docs/USAGE-STATS.md).
+
 ## Credits
 
 Wisp is built on [Quarry](https://github.com/ArranPell/Quarry) by ArranPell, which grew out of [Achievement Tracker](https://github.com/Denrage/AchievementTrackerModule) by Denrage and Atzie. The direction arrow is adapted from Matsadura's [Quarry PR #8](https://github.com/ArranPell/Quarry/pull/8). Thanks also to the marker pack authors and the Guild Wars 2 Wiki.

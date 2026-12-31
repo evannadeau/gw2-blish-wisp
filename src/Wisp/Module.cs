@@ -32,6 +32,8 @@ namespace Wisp
         private AchievementOverviewWindow overviewWindow;
         private SupportForm supportForm;
         private SupportSender supportSender;
+        private WispServer usageServer;
+        private UsageStats usage;
         private AchievementTrackWindow window;
         private CornerIcon cornerIcon;
         private ContextMenuStrip cornerMenu;
@@ -882,6 +884,8 @@ namespace Wisp
             this.supportSender = new SupportSender();
             this.supportForm = new SupportForm(new DiagnosticsService(this.DirectoriesManager, this.Gw2ApiManager, this.dependencyInjectionContainer, this.SettingsManager.ModuleSettings, this.settingDefaults, () => this.subtokenReceived, this.supportSender, this.logger).SubmitAsync);
 
+            this.StartUsageStats();
+
             this.overviewWindow = new AchievementOverviewWindow(
                 this.ContentsManager,
                 this.dependencyInjectionContainer.AchievementItemOverviewFactory,
@@ -905,7 +909,8 @@ namespace Wisp
                 this.dependencyInjectionContainer.PathingProfileService,
                 this.dependencyInjectionContainer.CharacterSwitchService,
                 this.ReadLiveWispStatus,
-                this.supportForm)
+                this.supportForm,
+                this.usage)
             {
                 Parent = GameService.Graphics.SpriteScreen,
                 Location = new Point(100, 100),
@@ -942,8 +947,36 @@ namespace Wisp
             base.OnModuleLoaded(e);
         }
 
+        // 0.31.0 (docs/USAGE-STATS.md): counts and sends nothing until the player says yes.
+        private void StartUsageStats()
+        {
+            var container = this.dependencyInjectionContainer;
+            var reader = new UsageReader(container, this.SettingsManager.ModuleSettings, this.packItems, this.guideService, () => this.overviewWindow, () => this.window);
+            var files = new UsageFiles(() => this.DirectoriesManager.GetFullDirectoryPath(ModuleConstants.DataDirectoryName), m => this.logger.Warn(m));
+
+            this.usageServer = new WispServer();
+            this.usage = new UsageStats(files, this.usageServer, DiagnosticsService.WispVersion(), reader.Read, m => this.logger.Info(m));
+
+            container.SessionSummaryService.ProgressCame += this.usage.ProgressCame;
+            container.PathingHideService.Used += this.usage.Count;
+            container.RoutePartsService.Used += this.usage.Count;
+            container.CharacterSwitchService.Used += this.usage.Count;
+
+            // After HuntService's own handler, which turns the route on. A character switch isn't tracking.
+            container.AchievementTrackerService.AchievementTracked += id =>
+            {
+                if (!container.AchievementTrackerService.IsReplacing
+                    && container.HuntService.IsTrackedRoute(id)
+                    && (container.RoutePartsService.Lit(id) & Wisp.Models.RouteParts.PointsOnly) != 0)
+                {
+                    this.usage.Count(UsageAction.PointsShown);
+                }
+            };
+        }
+
         protected override void Update(GameTime gameTime)
         {
+            this.usage?.Update(gameTime.ElapsedGameTime.TotalSeconds);
             this.dependencyInjectionContainer?.InspectorWindowManager?.Update();
 
             // 0.13.0: one chunk of a hide or restore pass per frame, and a restore owed once Pathing is ready.
@@ -1039,6 +1072,7 @@ namespace Wisp
             // in flight stops touching state we're about to tear down below.
             this.cts?.Cancel();
             this.supportForm?.Stop();
+            this.usage?.Stop();
             this.dependencyInjectionContainer.PathingProfileService?.Dispose();
 
             this.Gw2ApiManager.SubtokenUpdated -= this.Gw2ApiManager_SubtokenUpdated;
@@ -1080,6 +1114,8 @@ namespace Wisp
             this.window?.Dispose();
             this.overviewWindow?.Dispose();
             this.supportSender?.Dispose();
+            this.usageServer?.Dispose();
+            UsageReportWindow.CloseCurrent();
             PackHintWindow.CloseCurrent();
 
             this.dependencyInjectionContainer.HuntService?.Dispose();

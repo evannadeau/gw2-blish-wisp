@@ -94,6 +94,9 @@ namespace Wisp.Guide
 
         public event Action Changed;
 
+        // 0.31.0: the achievement the wisp leads to right now, and whether it's the 3D one. Null while there's no wisp to follow.
+        public (int AchievementId, bool World)? Guiding { get; private set; }
+
         public int? ActiveAchievementId => this.activeAchievementId;
 
         public bool IsActive(int achievementId) => this.activeAchievementId == achievementId;
@@ -133,6 +136,7 @@ namespace Wisp.Guide
             var wanted = this.activeAchievementId != null || (this.followNearest != null && this.followNearest.Value);
             if (!wanted)
             {
+                this.Guiding = null;
                 this.RemoveEntity();
                 this.RemoveScreenWisp();
                 return;
@@ -142,6 +146,7 @@ namespace Wisp.Guide
             // follow-nearest setting are left alone, so it comes straight back to the same target afterwards.
             if (this.hideInCombat != null && GameService.Gw2Mumble.IsAvailable && Wisp.Services.CombatRule.ShouldHide(this.hideInCombat.Value, GameService.Gw2Mumble.PlayerCharacter.IsInCombat))
             {
+                this.Guiding = null;
                 this.RemoveEntity();
                 this.RemoveScreenWisp();
                 this.sinceRefresh = RefreshSeconds; // resolve on the first frame after combat
@@ -179,7 +184,8 @@ namespace Wisp.Guide
                 return;
             }
 
-            var target = this.ResolveTarget(GameService.Gw2Mumble.PlayerCharacter.Position);
+            var target = this.ResolveTarget(GameService.Gw2Mumble.PlayerCharacter.Position, out var targetId);
+            this.Guiding = target is null ? ((int, bool)?)null : (targetId, !screenStyle);
 
             if (target is null)
             {
@@ -233,12 +239,14 @@ namespace Wisp.Guide
         }
 
         // The row icon wins while active; otherwise the nearest across every tracked, unlocked item.
-        private RemainingObjective ResolveTarget(Vector3 player)
+        private RemainingObjective ResolveTarget(Vector3 player, out int achievementId)
         {
+            achievementId = 0;
             var mapId = this.currentMapService.MapId;
 
             if (this.activeAchievementId is int active)
             {
+                achievementId = active;
                 return this.TopFor(active, mapId, player);
             }
 
@@ -249,6 +257,7 @@ namespace Wisp.Guide
                 if (top != null && (best is null || top.DistanceMetres < best.DistanceMetres))
                 {
                     best = top;
+                    achievementId = id;
                 }
             }
 

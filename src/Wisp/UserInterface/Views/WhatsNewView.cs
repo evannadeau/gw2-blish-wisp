@@ -138,7 +138,7 @@ namespace Wisp.UserInterface.Views
         // Not a Panel: that updates its ContentRegion only after Resized is raised, and the tabs lay themselves out from it in that
         // event. Not a ViewContainer either: when the window is disposed it would take the tab's controls off without disposing
         // them.
-        private sealed class Host : Container
+        internal sealed class Host : Container
         {
         }
     }

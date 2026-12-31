@@ -129,6 +129,19 @@ namespace Wisp.UserInterface.Windows
         private readonly Tab achievementsTabRef;
         private readonly Tab hereTabRef;
         private readonly Tab storyTabRef;
+        private readonly Tab closestTabRef;
+        private readonly UsageStats usage;
+        private readonly Action seeWhatsSent;
+
+        // 0.31.0: the name of the tab on the screen (MainWindowTabs), or null while the window is closed.
+        public string ShownTab
+            => !this.Visible ? null
+                : this.SelectedTab == this.storyTabRef ? MainWindowTabs.Story
+                : this.SelectedTab == this.hereTabRef ? MainWindowTabs.Here
+                : this.SelectedTab == this.closestTabRef ? MainWindowTabs.ClosestToDone
+                : this.SelectedTab == this.achievementsTabRef ? MainWindowTabs.AllAchievements
+                : this.SelectedTab == this.settingsTab ? MainWindowTabs.Settings
+                : null;
 
         // ShowSettingsTab, ShowStoryTab and ShowHereTab back Blish's Module Settings panel (ModuleSettingsButtons).
         public void ShowAchievementsTab() { this.SelectedTab = this.achievementsTabRef; this.Show(); this.BringWindowToFront(); }
@@ -167,7 +180,8 @@ namespace Wisp.UserInterface.Windows
             PathingProfileService pathingProfileService = null,
             CharacterSwitchService characterSwitchService = null,
             Func<(IReadOnlyList<Wisp.Guide.StatusItem> Items, string Note)> liveWispStatus = null,
-            SupportForm supportForm = null)
+            SupportForm supportForm = null,
+            UsageStats usage = null)
             : base(
                 // Asset 155985: the panel the Target List and the Inspector use too. Pathing ships its own
                 // trimmed copy of 156006, with a clean left edge; PaintBeforeChildren trims this one's rough left edge.
@@ -181,6 +195,10 @@ namespace Wisp.UserInterface.Windows
             // 0.12.18: to its own top, 13 px under the title bar like its side inset (the other two windows keep 20).
             var flushed = WindowTopLayout.Flush(blishRegion.Y, blishRegion.Height, WindowTopLayout.WispContentTop);
             this.ContentRegion = new Rectangle(blishRegion.X, flushed.Y, blishRegion.Width, flushed.Height);
+
+            // Before the tabs: the first one is shown right away.
+            this.usage = usage;
+            this.seeWhatsSent = () => UsageReportWindow.Open(textureService, usage);
 
             this.openTargetList = openTrackedWindow;
             this.inspectorManager = inspectorWindowManager;
@@ -256,7 +274,8 @@ namespace Wisp.UserInterface.Windows
                     (key, width) => key == "GuideStyle" && liveWispStatus != null ? new StatusDotsRow(textureService.GetRefTexture("status_dot.png"), liveWispStatus, width)
                         : key == "TargetListPerCharacter" ? ProfilesRows(characterSwitchService, achievementTrackerService, achievementService, pathingHideService, pathingProfileService, width)
                         : (Control)null,
-                    supportForm)),
+                    supportForm,
+                    width => usage is null ? null : new UsagePanel(usage, this.seeWhatsSent, width))),
                 MainWindowTabs.Tooltip(MainWindowTabs.Settings));
 
             this.Tabs.Add(storyTab);
@@ -270,6 +289,7 @@ namespace Wisp.UserInterface.Windows
             this.settingsTab = settingsTab;
             this.achievementsTabRef = achievementsTab;
             this.hereTabRef = hereTab;
+            this.closestTabRef = closestTab;
 
             var storage = persistenceService.Get();
             var screen = Blish_HUD.GameService.Graphics.SpriteScreen;
@@ -342,8 +362,14 @@ namespace Wisp.UserInterface.Windows
         }
 
         // 0.23.0 (docs/WHATS-NEW-DESIGN.md): after an update the tabs open with a note above them, until it's dismissed.
+        // 0.31.0: the usage stats question comes first, until there's an answer; the note waits for the next tab that's opened.
         private Func<IView> WithNote(Func<IView> view) => () =>
         {
+            if (this.usage?.IsAsking == true)
+            {
+                return new UsageQuestionView(view(), this.usage, this.seeWhatsSent);
+            }
+
             var unseen = WhatsNew.Unseen(this.persistenceService.Get().NotesSeen);
 
             if (unseen.Count == 0)

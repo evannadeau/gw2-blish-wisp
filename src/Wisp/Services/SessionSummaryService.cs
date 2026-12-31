@@ -37,6 +37,8 @@ namespace Wisp.Services
 
         public event Action<int> AchievementStartedAgain;
 
+        public event Action<IReadOnlyCollection<(int AchievementId, int Steps, bool Finished)>> ProgressCame;
+
         // Separate from everSeenDoneIds: that one governs session stats (so AP isn't double counted),
         // this one only stops the "Done:" toast repeating for something already dealt with.
         private readonly CompletionLatch completionFired = new CompletionLatch();
@@ -166,23 +168,34 @@ namespace Wisp.Services
             {
                 var newlyDoneIds = new List<int>();
                 var bitsTicked = 0;
+                var news = new List<(int, int, bool)>();
 
                 foreach (var entry in current)
                 {
                     var previousMaxBitCount = this.maxBitCountById.TryGetValue(entry.Key, out var p) ? p : 0;
 
-                    if (!this.everSeenDoneIds.Contains(entry.Key) && entry.Value.Done)
+                    var newlyDone = entry.Value.Done && !this.everSeenDoneIds.Contains(entry.Key);
+                    var newSteps = Math.Max(0, entry.Value.BitCount - previousMaxBitCount);
+
+                    if (newlyDone || newSteps > 0)
+                    {
+                        news.Add((entry.Key, newSteps, newlyDone));
+                    }
+
+                    if (newlyDone)
                     {
                         newlyDoneIds.Add(entry.Key);
                         _ = this.everSeenDoneIds.Add(entry.Key);
                     }
 
-                    if (entry.Value.BitCount > previousMaxBitCount)
+                    if (newSteps > 0)
                     {
-                        bitsTicked += entry.Value.BitCount - previousMaxBitCount;
+                        bitsTicked += newSteps;
                         this.maxBitCountById[entry.Key] = entry.Value.BitCount;
                     }
                 }
+
+                this.ProgressCame?.Invoke(news);
 
                 if (newlyDoneIds.Count == 0 && bitsTicked == 0)
                 {

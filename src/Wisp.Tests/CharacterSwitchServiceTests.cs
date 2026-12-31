@@ -446,5 +446,17 @@ namespace Wisp.Tests
             Assert.Empty(this.pathing.Sets);
             Assert.Equal(new[] { B, Shared }, this.tracker.ActiveAchievements);
         }
+
+        // 0.31.0: for the usage stats.
+        [Fact]
+        public void AClickOnEitherEyeSaysSo()
+        {
+            var used = new List<UsageAction>();
+            this.service.Used += used.Add;
+            this.service.ClickEye(A, all: false);
+            this.service.ClickEye(A, all: true);
+            this.service.Track(B, all: false);
+            Assert.Equal(new[] { UsageAction.CardEye, UsageAction.CardEye }, used);
+        }
     }
 }

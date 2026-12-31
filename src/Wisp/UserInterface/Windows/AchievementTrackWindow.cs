@@ -2007,6 +2007,7 @@ namespace Wisp.UserInterface.Windows
             }
 
             this.headingArrow.Visible = arrowShown;
+            this.headingTargetId = targetId;
 
             var achievementName = this.rowControlsById.TryGetValue(targetId, out var controls) && this.fullNames.TryGetValue(controls.NameLabel, out var full) ? full : string.Empty;
             var name = GuideLineText.HeadingName(target.Name, achievementName);
@@ -2017,6 +2018,35 @@ namespace Wisp.UserInterface.Windows
             this.LayoutGuideHeading();
             return changed;
         }
+
+        // 0.31.0: adds the achievements an arrow on the screen points to. True when there's one.
+        public bool AddArrowTargets(ICollection<int> targets)
+        {
+            if (!this.Visible || this.headingPanel is null)
+            {
+                return false;
+            }
+
+            var any = this.headingPanel.Visible && this.headingArrow.Visible;
+            if (any)
+            {
+                targets.Add(this.headingTargetId);
+            }
+
+            foreach (var row in this.rowArrows)
+            {
+                // A folded row keeps the arrow it had.
+                if (row.Value.Visible && this.sections.IsShown(row.Key))
+                {
+                    targets.Add(row.Key);
+                    any = true;
+                }
+            }
+
+            return any;
+        }
+
+        private int headingTargetId;
 
         private (string Name, string Suffix) headingFull;
 

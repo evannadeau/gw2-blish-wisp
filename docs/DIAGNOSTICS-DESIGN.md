@@ -24,7 +24,7 @@ Sent. Your report number is 123.
 - Once it's sent, the form is empty and the report number shows.
 - What's written stays when the window closes or another page or tab opens, until Blish closes or Wisp is turned off. A report on its way is
   given up then.
-- The usage stats get their place above the form later (`docs/ROADMAP.md`).
+- The usage stats are above the form since 0.31.0 (`docs/USAGE-STATS.md`). Their ID is never in a report, the file or the log.
 
 ## What's sent
 
@@ -133,7 +133,7 @@ neither the game's API nor the logs of the last two sessions gave it (no API key
 ## How it's built
 
 - `DiagnosticsRedactor`, `DiagnosticsLog`, `DiagnosticsText`, `DiagnosticsFiles`, `SupportPackage` (the limits and the request),
-  `SupportSender`, `SupportForm` (the state of the form) and `SupportText` (the words) have no Blish in them and are tested.
+  `SupportSender` (on `WispServer`, which the usage stats use too), `SupportForm` (the state of the form) and `SupportText` (the words) have no Blish in them and are tested.
   `DiagnosticsService` reads what's in memory on the main thread and does everything with files and the network on a pool thread.
 - `SupportForm` lives as long as the module, so a report goes on when the window closes. `ReportForm` is the controls; it reads the form
   each frame, and nothing calls into controls from another thread. `Module.Unload` stops a report that's on its way.

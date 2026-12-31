@@ -45,6 +45,9 @@ namespace Wisp.Services
 
         public event Action Changed;
 
+        // 0.31.0: a click showed a route, or turned its points on (UsageStats).
+        public event Action<UsageAction> Used;
+
         public IReadOnlyDictionary<int, RouteParts> Choices
         {
             get
@@ -113,7 +116,8 @@ namespace Wisp.Services
                 return;
             }
 
-            var wanted = this.Lit(achievementId) ^ part;
+            var lit = this.Lit(achievementId);
+            var wanted = lit ^ part;
 
             if (wanted == Nothing && this.huntService.IsRevealed(achievementId))
             {
@@ -128,6 +132,16 @@ namespace Wisp.Services
                 if ((wanted & part) != Nothing)
                 {
                     this.huntService.Peek(achievementId);
+
+                    if (lit == Nothing)
+                    {
+                        this.Used?.Invoke(UsageAction.RouteByHand);
+                    }
+
+                    if ((wanted & part & RouteParts.PointsOnly) != Nothing)
+                    {
+                        this.Used?.Invoke(UsageAction.PointsShown);
+                    }
                 }
             }
 

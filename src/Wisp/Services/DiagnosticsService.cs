@@ -102,7 +102,7 @@ namespace Wisp.Services
             var info = new DiagnosticsInfo { NowUtc = DateTime.UtcNow };
             var graphics = GameService.Graphics;
 
-            version = Version(GameService.Module.Modules.FirstOrDefault(m => m.Manifest?.Namespace == "schmevn.wisp")?.Manifest);
+            version = WispVersion();
             info.Versions.Add(("Wisp", version));
             info.Versions.Add(("Blish HUD", typeof(Program).GetProperty("OverlayVersion")?.GetValue(null)?.ToString() ?? "unknown"));
             info.Versions.Add(("Windows", WindowsVersion()));
@@ -231,6 +231,8 @@ namespace Wisp.Services
                 ? binding.PrimaryKey == Microsoft.Xna.Framework.Input.Keys.None && binding.ModifierKeys == 0 ? "no key" : binding.GetBindingDisplayText()
                 : Convert.ToString(value, CultureInfo.InvariantCulture);
         }
+
+        public static string WispVersion() => Version(GameService.Module.Modules.FirstOrDefault(m => m.Manifest?.Namespace == "schmevn.wisp")?.Manifest);
 
         // By name: the version's type is in a package Wisp doesn't use.
         private static string Version(object manifest) => manifest?.GetType().GetProperty("Version")?.GetValue(manifest)?.ToString() ?? "unknown";
