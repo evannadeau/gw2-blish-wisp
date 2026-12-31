@@ -15,7 +15,7 @@ namespace Wisp.Models.Persistence
         // The id of the profile that's on in Pathing.
         public string Live { get; set; }
 
-        // "Each character keeps its own changes on top".
+        // "Pathing per character".
         public bool PerCharacter { get; set; }
 
         // Whose layer is on in Pathing. Null with PerCharacter off, or until a character is seen after it's turned on.

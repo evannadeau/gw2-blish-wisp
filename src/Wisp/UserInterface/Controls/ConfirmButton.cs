@@ -9,8 +9,8 @@ namespace Wisp.UserInterface.Controls
     {
         private const double AskSeconds = 5;
 
-        private readonly string text;
         private readonly string question;
+        private string text;
         private double askLeft;
 
         public ConfirmButton(string text, string question, Action confirmed)
@@ -36,6 +36,13 @@ namespace Wisp.UserInterface.Controls
                 this.Reset();
                 confirmed();
             };
+        }
+
+        // 0.28.0: another text for the first click. A question that's being asked stays.
+        public void SetText(string text)
+        {
+            this.text = text;
+            this.Text = this.askLeft > 0 ? this.question : text;
         }
 
         public void Reset()

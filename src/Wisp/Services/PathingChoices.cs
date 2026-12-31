@@ -130,7 +130,7 @@ namespace Wisp.Services
 
         public const int MaxName = 30;
 
-        // An entry in the "New characters use" dropdown, so no profile can be called that.
+        // An entry in the "New characters start with" dropdown, so no profile can be called that.
         public const string LoadedOne = "The loaded one";
     }
 }

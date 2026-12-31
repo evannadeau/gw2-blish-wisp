@@ -88,6 +88,12 @@ namespace Wisp.Services
         // The id, or null for "the loaded one".
         public string NewCharacters => this.index.NewCharacters;
 
+        // 0.28.0: by character, the name of the profile it used last; null when that isn't known.
+        public IEnumerable<KeyValuePair<string, string>> Characters => this.index.Characters.Select(c => new KeyValuePair<string, string>(c.Key, this.index.Find(c.Value.Profile)?.Name));
+
+        // Who's in the game now; empty at character select. Not LiveCharacter while a switch waits, or on Leave alone.
+        public string Playing => this.characterName();
+
         // How many categories this character has different from the profile; null when that isn't known (yet).
         public int? LayerCount { get; private set; }
 
@@ -202,7 +208,7 @@ namespace Wisp.Services
             return await this.SwitchAsync(next, true) ?? $"Loaded {this.Loaded.Name}";
         });
 
-        // A new profile from what's on now, layer included, and on to it.
+        // New profile: from what's on now, layer included, and on to it.
         public Task<string> CopyAsync() => this.RunAsync(async () =>
         {
             if (!await this.CaptureAsync())
@@ -221,11 +227,11 @@ namespace Wisp.Services
 
             if (!await this.SaveAsync(copy.Id, null, choices) || !await this.CommitAsync(next))
             {
-                return "Couldn't save the copy, so nothing was changed";
+                return "Couldn't save the new profile, so nothing was changed";
             }
 
             this.SetLiveChoices(choices, this.liveLayer is null ? null : new PathingChoices());
-            return $"Copied {from}. You're on {copy.Name} now";
+            return $"{copy.Name} has what's on now, and you're on it";
         });
 
         public Task<string> RenameAsync(string id, string name) => this.RunAsync(async () =>
