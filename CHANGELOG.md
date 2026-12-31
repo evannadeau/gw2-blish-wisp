@@ -2,6 +2,20 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.28.0: the Pathing half of the Profiles page (2026-12-30)
+
+- **Changed:** the Pathing half of the Profiles page shows only what's of use. At first that's the checkbox, the Hide and Restore
+  buttons and **New profile**. The dropdown, **Rename** and **Delete** come with a second profile.
+- **Changed:** the checkbox is called **Pathing per character** (it was "Each character keeps its own changes on top"). Under it are
+  your characters and the profile each one uses, and how many changes you have on the character you're on.
+- **Changed:** **Copy** is now **New profile**, and asks for a name right away. **Add to the profile** and **Drop** are now named after
+  the profile: **Add to Main** and **Back to Main**.
+- **Changed:** the question when you turn Pathing per character off waits for an answer. It went away after 8 seconds.
+- **Changed:** when Pathing isn't there, is loading, or is left alone, the page says so once.
+- **Fixed:** turning **Target List per character** or **Pathing per character** off on one character and on again on another lost what
+  the second one had. It gets its own list and changes back now, on top of what's there.
+- **Fixed:** a route you showed by hand could stay on in Pathing when you changed character while a profile was loading.
+
 ## Wisp 0.27.0: the guide works at once (2026-12-30)
 
 - **Added:** Wisp saves your achievement progress and starts from it next time, so the wisp, the Target List and the Here tab work as
