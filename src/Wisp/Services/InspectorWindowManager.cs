@@ -104,6 +104,8 @@ namespace Wisp.Services
         private AchievementTableEntry recentAchievement;
         private readonly InspectorSelection selection = new InspectorSelection();
 
+        public bool IsShown => (this.defaultWindow != null && !this.defaultWindow.Disposed && this.defaultWindow.Visible) || this.pinnedWindows.Any(w => w.Visible);
+
         public bool HasRecent => this.recentAchievement != null;
 
         // 0.12.10: what the default Inspector shows leaves the Target List (dropped, or finished and auto-untracked):

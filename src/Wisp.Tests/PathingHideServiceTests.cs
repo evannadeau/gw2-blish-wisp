@@ -315,5 +315,20 @@ namespace Wisp.Tests
 
             Assert.All(All, ns => Assert.True(this.On(ns)));
         }
+
+        // 0.31.0: for the usage stats.
+        [Fact]
+        public async Task EachButtonSaysItWasUsed_UnlessItCantRun()
+        {
+            var service = this.Create();
+            var used = new List<UsageAction>();
+            service.Used += used.Add;
+            _ = await service.HideAllAsync();
+            _ = await service.HideStoryAsync();
+            _ = await service.RestoreAsync();
+            this.mode = PackItemsMode.LeaveAlone;
+            _ = await service.HideAllAsync();
+            Assert.Equal(new[] { UsageAction.HideAll, UsageAction.HideStory, UsageAction.Restore }, used);
+        }
     }
 }

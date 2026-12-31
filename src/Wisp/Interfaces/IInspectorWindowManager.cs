@@ -16,6 +16,9 @@ namespace Wisp.Interfaces
         // 0.12.9: true while an achievement is selected (shown last and not cleared or untracked since).
         bool HasRecent { get; }
 
+        // 0.31.0: an Inspector is on the screen, pinned or not.
+        bool IsShown { get; }
+
         // The "open the Inspector" action of the corner-icon menu and the Wisp title bar. Closes the default Inspector
         // if it is showing; otherwise opens it on the selected achievement, or (0.12.10) on the empty placeholder when
         // nothing is selected. Always true: the Inspector can always be opened.

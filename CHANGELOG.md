@@ -2,6 +2,13 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.31.0: share usage stats, if you want to (2026-12-31)
+
+- **Added:** Wisp can send me which features you use and how much you finish, once an hour while you play. It asks once, when you open its
+  window. Nothing is counted or sent unless you say yes, and it uses a random ID, never your name or account.
+- **Added:** in Settings, under **Support**: turn it on or off, **See what's sent**, and **Delete my data**. What's in a report and how long
+  it's kept is in `docs/USAGE-STATS.md`.
+
 ## Wisp 0.30.2: Support is on the Settings tab (2026-12-31)
 
 - **Changed:** the problem report form is now on the Settings tab: pick **Support**, last in the list on the left. The separate Support

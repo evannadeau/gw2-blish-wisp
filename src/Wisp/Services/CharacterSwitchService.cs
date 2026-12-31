@@ -54,6 +54,9 @@ namespace Wisp.Services
         // Raised when an item went into or out of All characters. Can come from a background thread (an outside edit of the file).
         public event Action ForAllChanged;
 
+        // 0.31.0: one of a card's eyes was clicked (UsageStats).
+        public event Action<UsageAction> Used;
+
         // Held for a whole switch. A save takes it too, so it can't write one character's list under another's name.
         public object SyncRoot { get; } = new object();
 
@@ -100,6 +103,8 @@ namespace Wisp.Services
         // A click on one of the eyes: the lit one untracks (for all characters, that's off every one), the other tracks it there.
         public void ClickEye(int achievementId, bool all)
         {
+            this.Used?.Invoke(UsageAction.CardEye);
+
             if (this.Where(achievementId) == (all ? TrackedOn.AllCharacters : TrackedOn.ThisCharacter))
             {
                 this.achievementTrackerService.RemoveAchievement(achievementId);

@@ -50,6 +50,9 @@ namespace Wisp.Services
 
         public event Action StateChanged;
 
+        // 0.31.0: one of the buttons was used (UsageStats).
+        public event Action<UsageAction> Used;
+
         public bool Busy
         {
             get
@@ -90,11 +93,21 @@ namespace Wisp.Services
             : this.Busy ? "Working..."
             : null;
 
-        public Task<string> HideAllAsync() => this.Run(() => this.HideAsync(storyOnly: false), force: false);
+        public Task<string> HideAllAsync() => this.Press(UsageAction.HideAll, () => this.HideAsync(storyOnly: false));
 
-        public Task<string> HideStoryAsync() => this.Run(() => this.HideAsync(storyOnly: true), force: false);
+        public Task<string> HideStoryAsync() => this.Press(UsageAction.HideStory, () => this.HideAsync(storyOnly: true));
 
-        public Task<string> RestoreAsync() => this.Run(this.RestoreCoreAsync, force: false);
+        public Task<string> RestoreAsync() => this.Press(UsageAction.Restore, this.RestoreCoreAsync);
+
+        private Task<string> Press(UsageAction button, Func<Task<string>> body)
+        {
+            if (this.Unavailable is null)
+            {
+                this.Used?.Invoke(button);
+            }
+
+            return this.Run(body, force: false);
+        }
 
         public Task<string> RunExclusiveAsync(Func<Task<string>> body, bool evenLeaveAlone = false) => this.Run(body, evenLeaveAlone, keepResult: false);
 

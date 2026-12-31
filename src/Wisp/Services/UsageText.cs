@@ -1,0 +1,124 @@
+// 0.31.0 (docs/USAGE-STATS.md): the words of the usage stats. Pure, so the tests compile it.
+using System.Collections.Generic;
+using System.Text;
+
+namespace Wisp.Services
+{
+    public static class UsageText
+    {
+        public const string Question = "Share usage stats?";
+
+        // A line each at the window's smallest width (WhatsNew.MaxLineLength).
+        public static readonly IReadOnlyList<string> QuestionLines = new[]
+        {
+            "Wisp can send me which features you use and how much you finish, once an hour while you play.",
+            "It uses a random ID, never your name or account.",
+            "You can stop, or delete it all, in Settings, under Support.",
+        };
+
+        public const string Yes = "Share usage stats";
+        public const string No = "No thanks";
+        public const string See = "See what's sent";
+
+        public const string Heading = "USAGE STATS";
+        public const string About = "Wisp sends me which features you use and how much you finish, once an hour while you play. It uses a random ID, never your name or account.";
+        public const string Keeping = "A report is deleted after 12 months.";
+        public const string Delete = "Delete my data";
+        public const string DeleteAgain = "Click again to delete";
+        public const string DeleteTooltip = "Stops sharing, deletes everything you've shared from the server, and forgets the random ID.";
+
+        public const string StillStored = "Nothing is counted or sent. What you shared before is still on the server until you delete it.";
+        public const string Unreadable = "Wisp can't open its usage stats file, so nothing is counted or sent. Restart Blish to try again.";
+        public const string Gone = "This version of Wisp can't share usage stats any more. Update Wisp to go on.";
+        public const string YesNotSaved = "Wisp couldn't save your choice, so nothing is counted or sent. You can try again.";
+        public const string NoNotSaved = "Nothing is counted or sent now, but Wisp couldn't save your choice. It tries again when Blish closes.";
+        public const string Deleting = "Deleting...";
+
+        private const string StillThere = " What you shared is still there. ";
+
+        public static string DeleteResult(UsageOutcome outcome)
+        {
+            switch (outcome)
+            {
+                case UsageOutcome.Deleted: return "Deleted. Wisp has forgotten the random ID and doesn't count anything.";
+                case UsageOutcome.NoConnection: return "Wisp couldn't reach the server." + StillThere + "You can try again later.";
+                case UsageOutcome.TooFast: return "The server is busy." + StillThere + "You can try again in a minute.";
+                case UsageOutcome.TooManyToday: return "The server is at its limit for today." + StillThere + "You can try again after 00:00 UTC.";
+                case UsageOutcome.Stopped: return string.Empty;
+                default: return "The server couldn't delete it." + StillThere + "You can try again in an hour.";
+            }
+        }
+
+        // The "See what's sent" window.
+        public static string WhatsSent(bool sharing, UsageReport last, int waiting, UsageReport hour)
+        {
+            var text = new StringBuilder();
+
+            void Part(string heading, string body) => text.Append(heading).Append("\n\n").Append(body.Replace("\r\n", "\n")).Append("\n\n\n");
+
+            if (sharing)
+            {
+                Part("THE LAST REPORT, EXACTLY AS SENT", last?.ToJson() ?? "None yet.");
+
+                if (waiting > 0)
+                {
+                    Part("WAITING", waiting == 1 ? "1 report waits to be sent." : $"{waiting} reports wait to be sent.");
+                }
+
+                Part("THIS HOUR SO FAR", hour?.ToJson() ?? "Nothing yet.");
+            }
+            else
+            {
+                Part("NOTHING IS COUNTED OR SENT", "This is what a report looks like, with made-up numbers.");
+                Part("AN EXAMPLE", Example.ToJson());
+            }
+
+            Part("WHAT'S IN IT", Fields);
+            return text.ToString().TrimEnd();
+        }
+
+        public const string Fields =
+            "The random ID, Wisp's version, the report's number and the minutes you played.\n"
+            + "How many achievements you track, and if the Target List was open.\n"
+            + "How long the wisp or an arrow led you.\n"
+            + "How often you showed a route or its points, and used the Hide and Restore buttons and the eyes on the cards.\n"
+            + "How many steps and achievements you finished, with and without Wisp leading you there.\n"
+            + "How long you looked at each tab and the Inspector.\n"
+            + "How many characters you played, and if they have their own Target List and Pathing changes.\n"
+            + "If BhudLens and Pathing were on, and how many Pathing profiles you have.\n"
+            + "Which features you turned off.\n"
+            + "How much of all achievements and of the story you've done, in steps of 5%.\n\n"
+            + "Never: account, character or profile names, which achievements, your map, marker packs, your API key, files, or anything about your PC.";
+
+        public static readonly UsageReport Example = new UsageHour
+        {
+            Wisp = "1.0.0",
+            Seconds = 3600,
+            TrackedStory = 2,
+            TrackedOther = 3,
+            TrackedPackItems = 3,
+            TargetList = true,
+            WorldSeconds = 41 * 60,
+            ArrowSeconds = 12 * 60,
+            BhudLens = true,
+            PointsShown = 4,
+            RoutesByHand = 1,
+            Pathing = true,
+            PackItems = Wisp.Models.PackItemsMode.Tracked,
+            HideStory = 1,
+            Restore = 1,
+            CardEyes = 2,
+            StepsGuided = 5,
+            StepsUnguided = 1,
+            AchievementsGuided = 1,
+            StorySeconds = 6 * 60,
+            HereSeconds = 3 * 60,
+            AllSeconds = 60,
+            InspectorSeconds = 4 * 60,
+            Characters = 2,
+            PathingProfiles = 1,
+            TurnedOff = UsageFeatures.Bit("listArrows"),
+            AchievementsDone = 35,
+        }.ToReport("00000000-0000-4000-8000-000000000000", 12);
+    }
+}

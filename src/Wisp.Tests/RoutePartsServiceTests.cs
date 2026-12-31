@@ -268,5 +268,23 @@ namespace Wisp.Tests
                 this.Changes++;
             }
         }
+
+        // 0.31.0: for the usage stats.
+        [Fact]
+        public void AClickThatShowsARouteOrItsPointsSaysSo()
+        {
+            var used = new List<UsageAction>();
+            this.service.Used += used.Add;
+
+            this.service.Toggle(Mixed, RouteParts.PathsOnly);
+            Assert.Equal(new[] { UsageAction.RouteByHand }, used);
+            this.service.Toggle(Mixed, RouteParts.PointsOnly);
+            Assert.Equal(new[] { UsageAction.RouteByHand, UsageAction.PointsShown }, used);
+            this.service.Toggle(Mixed, RouteParts.PathsOnly);
+            this.service.Toggle(Mixed, RouteParts.PointsOnly);
+            Assert.Equal(2, used.Count);
+            this.service.Toggle(PointsRoute, RouteParts.PointsOnly);
+            Assert.Equal(new[] { UsageAction.RouteByHand, UsageAction.PointsShown }, used.Skip(2));
+        }
     }
 }
