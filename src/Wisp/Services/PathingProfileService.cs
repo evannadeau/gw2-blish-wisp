@@ -88,6 +88,12 @@ namespace Wisp.Services
         // The id, or null for "the loaded one".
         public string NewCharacters => this.index.NewCharacters;
 
+        // 0.28.0: by character, the name of the profile it used last; null when that isn't known.
+        public IEnumerable<KeyValuePair<string, string>> Characters => this.index.Characters.Select(c => new KeyValuePair<string, string>(c.Key, this.index.Find(c.Value.Profile)?.Name));
+
+        // Who's in the game now; empty at character select. Not LiveCharacter while a switch waits, or on Leave alone.
+        public string Playing => this.characterName();
+
         // How many categories this character has different from the profile; null when that isn't known (yet).
         public int? LayerCount { get; private set; }
 
@@ -202,7 +208,7 @@ namespace Wisp.Services
             return await this.SwitchAsync(next, true) ?? $"Loaded {this.Loaded.Name}";
         });
 
-        // A new profile from what's on now, layer included, and on to it.
+        // New profile: from what's on now, layer included, and on to it.
         public Task<string> CopyAsync() => this.RunAsync(async () =>
         {
             if (!await this.CaptureAsync())
@@ -221,11 +227,11 @@ namespace Wisp.Services
 
             if (!await this.SaveAsync(copy.Id, null, choices) || !await this.CommitAsync(next))
             {
-                return "Couldn't save the copy, so nothing was changed";
+                return "Couldn't save the new profile, so nothing was changed";
             }
 
             this.SetLiveChoices(choices, this.liveLayer is null ? null : new PathingChoices());
-            return $"Copied {from}. You're on {copy.Name} now";
+            return $"{copy.Name} has what's on now, and you're on it";
         });
 
         public Task<string> RenameAsync(string id, string name) => this.RunAsync(async () =>
@@ -282,7 +288,9 @@ namespace Wisp.Services
             next.PerCharacter = on;
             next.LiveCharacter = null;
 
-            if (!await this.CommitAsync(next))
+            // Changes that are part of the profile now mustn't be there when it's turned on again.
+            var live = this.index.LiveCharacter;
+            if ((live != null && !await this.DeleteAsync(this.index.Live, this.index.CharacterOf(live).Id)) || !await this.CommitAsync(next))
             {
                 return on ? CouldntSave : $"Couldn't turn it off. This character's changes are part of {this.Loaded.Name} already";
             }
@@ -355,7 +363,7 @@ namespace Wisp.Services
             }
 
             var own = PathingChoices.OwnStates(categories, this.huntService.HeldNamespaces);
-            this.LayerCount = PathingChoices.LayerOf(this.liveLayer, this.liveProfile, own, out _).States.Count;
+            this.LayerCount = PathingChoices.LayerOf(this.liveLayer, this.liveProfile, own, this.hideService.CurrentSnapshot(), out _).States.Count;
             this.countedVersion = version;
             this.sinceCount = Stopwatch.StartNew();
         }
@@ -422,18 +430,10 @@ namespace Wisp.Services
             var character = next.CharacterOf(name);
             next.LiveCharacter = name;
 
-            // PerCharacter was just turned on: what's on now stays, as the loaded profile without changes.
             if (this.index.LiveCharacter is null)
             {
                 character.Profile = next.Live;
-
-                if (!await this.EnsureLiveAsync() || !await this.DeleteAsync(next.Live, character.Id) || !await this.CommitAsync(next))
-                {
-                    return (false, null);
-                }
-
-                this.liveLayer = new PathingChoices();
-                return (true, null);
+                return await this.StartLayersAsync(next, character.Id);
             }
 
             SetLive(next, (next.Find(character.Profile) ?? next.Find(next.NewCharacters) ?? next.Find(next.Live)).Id);
@@ -446,6 +446,69 @@ namespace Wisp.Services
 
             this.logInfo($"Pathing profiles: {(seen ? "switched to this character's profile" : "new character")}, {this.liveLayer?.States.Count ?? 0} changes of its own.");
             return (true, $"Loaded {this.Loaded.Name} for this character");
+        }
+
+        // PerCharacter was just turned on: what's on now stays, as the loaded profile. 0.28.0: the changes this character has on that
+        // profile from before it was turned off come back on top. The one it was turned off on has none: they went into the profile.
+        private async Task<(bool Worked, string Line)> StartLayersAsync(PathingProfileIndex next, string character)
+        {
+            if (!await this.EnsureLiveAsync())
+            {
+                return (false, null);
+            }
+
+            var read = await this.LoadAsync(next.Live, character);
+            if (read.Status == StoreRead.Failed)
+            {
+                return (false, null);
+            }
+
+            if (read.Choices is null)
+            {
+                if (!await this.CommitAsync(next))
+                {
+                    return (false, null);
+                }
+
+                this.note = read.Status == StoreRead.Unreadable ? "This character's changes couldn't be read, so it has the profile's" : this.note;
+                this.liveLayer = new PathingChoices();
+                return (true, null);
+            }
+
+            if (!this.pathingBridge.TryGetCategories(out var categories))
+            {
+                return (false, null);
+            }
+
+            // Turned on at character select, there can be changes since. They're this character's too, and the newer ones.
+            var own = PathingChoices.OwnStates(categories, this.huntService.HeldNamespaces);
+            var hidden = this.hideService.CurrentSnapshot();
+            var since = PathingChoices.LayerOf(null, this.liveProfile, own, hidden, out _);
+            var hiddenSince = !PathingChoices.SameHidden(hidden, this.liveProfile.Hidden);
+
+            if (since.States.Count > 0 || hiddenSince)
+            {
+                var layer = read.Choices.With(since.States);
+
+                if (hiddenSince)
+                {
+                    layer.Hidden = PathingChoices.Combine(read.Choices, hidden, ns => own.TryGetValue(ns, out var on) && on);
+                }
+
+                if (!await this.SaveAsync(next.Live, character, layer))
+                {
+                    return (false, null);
+                }
+            }
+
+            var failed = await this.SwitchAsync(next, false);
+            if (failed != null)
+            {
+                return (false, failed);
+            }
+
+            this.logInfo($"Pathing profiles: on again, with this character's {this.liveLayer.States.Count} changes back.");
+            return (true, null);
         }
 
         // Puts next's live profile and layer on. Null when it worked, else why not; nothing has changed then, unless redo is set.
@@ -512,6 +575,12 @@ namespace Wisp.Services
                 layer = read.Choices ?? new PathingChoices();
             }
 
+            // Saved before anything changes, so a pass that's cut off still ends right.
+            if (PathingChoices.AddHidden(ref profile, layer, this.hideService.CurrentSnapshot()) && !await this.SaveAsync(next.Live, null, profile))
+            {
+                return CouldntSave;
+            }
+
             var before = this.index;
             next.Applying = true;
 
@@ -520,7 +589,7 @@ namespace Wisp.Services
                 return CouldntSave;
             }
 
-            if (!await this.hideService.ReplaceSnapshotAsync(layer?.Hidden ?? profile.Hidden))
+            if (!await this.hideService.ReplaceSnapshotAsync(PathingChoices.HiddenOf(profile, layer)))
             {
                 // Nothing in Pathing has changed yet.
                 _ = await this.CommitAsync(before);
@@ -543,8 +612,18 @@ namespace Wisp.Services
         {
             this.redo = true;
 
-            if (!await this.EnsureLiveAsync()
-                || !(snapshotReplaced || await this.hideService.ReplaceSnapshotAsync(this.liveLayer?.Hidden ?? this.liveProfile.Hidden))
+            if (!await this.EnsureLiveAsync())
+            {
+                return false;
+            }
+
+            var profile = this.liveProfile;
+            if (PathingChoices.AddHidden(ref profile, this.liveLayer, this.hideService.CurrentSnapshot()) && !await this.SaveLiveProfileAsync(profile, profile.Hidden))
+            {
+                return false;
+            }
+
+            if (!(snapshotReplaced || await this.hideService.ReplaceSnapshotAsync(PathingChoices.HiddenOf(this.liveProfile, this.liveLayer)))
                 || this.disposed || !this.pathingBridge.TryGetCategories(out var categories))
             {
                 return false;
@@ -613,7 +692,7 @@ namespace Wisp.Services
                 return await this.SaveLiveProfileAsync(this.liveProfile.With(own), hidden);
             }
 
-            var layer = PathingChoices.LayerOf(this.liveLayer, this.liveProfile, own, out var unknown);
+            var layer = PathingChoices.LayerOf(this.liveLayer, this.liveProfile, own, hidden, out var unknown);
 
             if ((unknown.Count > 0 || !this.liveProfileSaved) && !await this.SaveLiveProfileAsync(this.liveProfile.With(unknown), this.liveProfile.Hidden))
             {

@@ -64,6 +64,8 @@ namespace Wisp.Tests.Fakes
 
         public bool FailSave { get; set; }
 
+        public bool FailDelete { get; set; }
+
         public bool FailLoad { get; set; }
 
         public bool FailIndexLoad { get; set; }
@@ -132,6 +134,11 @@ namespace Wisp.Tests.Fakes
 
         public bool Delete(string profile, string character)
         {
+            if (this.FailDelete)
+            {
+                return false;
+            }
+
             _ = this.Files.Remove(Key(profile, character));
             return true;
         }

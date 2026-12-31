@@ -85,6 +85,7 @@
     <Compile Include="..\Wisp\Interfaces\IPathingProfileStore.cs" Link="IPathingProfileStore.cs" />
     <Compile Include="..\Wisp\Services\PathingProfileStore.cs" Link="PathingProfileStore.cs" />
     <Compile Include="..\Wisp\Services\PathingProfileService.cs" Link="PathingProfileService.cs" />
+    <Compile Include="..\Wisp\Services\PathingProfilePage.cs" Link="PathingProfilePage.cs" />
     <Compile Include="..\Wisp\Services\PathingChoices.cs" Link="PathingChoices.cs" />
   </ItemGroup>
   <ItemGroup>

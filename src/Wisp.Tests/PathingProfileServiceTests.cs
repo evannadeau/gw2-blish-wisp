@@ -90,6 +90,16 @@ namespace Wisp.Tests
             Assert.Equal(1, this.pathing.PassesWaiting);
         }
 
+        private async Task WaitUntil(Func<bool> done)
+        {
+            for (var i = 0; i < 500 && !done(); i++)
+            {
+                await Task.Delay(10);
+            }
+
+            Assert.True(done());
+        }
+
         // ---- One profile for everyone ----
 
         [Fact]
@@ -253,27 +263,6 @@ namespace Wisp.Tests
         }
 
         [Fact]
-        public async Task TurningItOffMakesTheChangesTheProfiles_AndKeepsTheOthers()
-        {
-            _ = await this.service.SetPerCharacterAsync(true);
-            await this.Play("Bo");
-            this.TurnOff("a.b");
-            await this.Play("Ann");
-            this.TurnOff("s");
-
-            _ = await this.service.SetPerCharacterAsync(false);
-            this.AssertOff("r", "r.x", "r.y", "s");
-            await this.Play("Bo");
-            this.AssertOff("r", "r.x", "r.y", "s");
-
-            // On again on Bo: what's on now stays. Ann follows the profile.
-            _ = await this.service.SetPerCharacterAsync(true);
-            this.AssertOff("r", "r.x", "r.y", "s");
-            this.service.PollLayerCount();
-            Assert.Equal(0, this.service.LayerCount);
-        }
-
-        [Fact]
         public async Task AnotherProfileStartsAnEmptyLayer_AndTheOldOneIsKept()
         {
             _ = await this.service.SetPerCharacterAsync(true);
@@ -384,6 +373,457 @@ namespace Wisp.Tests
             this.pathing.IsLoading = false;
             await this.Tick();
             this.AssertOff("r", "r.x", "r.y");
+        }
+
+        // ---- 0.28.0: off on one character and on again, the table in docs/PROFILES-PAGE-DESIGN.md ----
+
+        private const string Main = "Main";
+
+        private int Count()
+        {
+            this.service.PollLayerCount();
+            return this.service.LayerCount ?? -1;
+        }
+
+        // Bo has a.b off, and Ann s. Ann is on.
+        private async Task TwoLayersOnAnn()
+        {
+            _ = await this.service.SetPerCharacterAsync(true);
+            await this.Play("Bo");
+            this.TurnOff("a.b");
+            await this.Play("Ann");
+            this.TurnOff("s");
+            await this.Tick(11);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task OffOnOneAndOnAgainOnAnother_ItsChangesComeBack(bool restart)
+        {
+            await this.TwoLayersOnAnn();
+            _ = await this.service.SetPerCharacterAsync(false);
+            this.AssertOff("r", "r.x", "r.y", "s");
+            await this.Play("Bo");
+            this.AssertOff("r", "r.x", "r.y", "s");
+
+            if (restart)
+            {
+                this.Start();
+                await this.Tick();
+            }
+
+            _ = await this.service.SetPerCharacterAsync(true);
+            this.AssertOff("a.b", "r", "r.x", "r.y", "s");
+            Assert.Equal(1, this.Count());
+
+            // Ann's change is the profile's, and not hers any more.
+            await this.Play("Ann");
+            this.AssertOff("r", "r.x", "r.y", "s");
+            Assert.Equal(0, this.Count());
+            await this.Play("Bo");
+            this.AssertOff("a.b", "r", "r.x", "r.y", "s");
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task OffAndOnAgainOnTheSameOne_WhatsOnNowStays(bool restart)
+        {
+            await this.TwoLayersOnAnn();
+            _ = await this.service.SetPerCharacterAsync(false);
+            this.TurnOn("s");
+            this.TurnOff("a.c");
+
+            if (restart)
+            {
+                this.Start();
+                await this.Tick();
+            }
+
+            _ = await this.service.SetPerCharacterAsync(true);
+            this.AssertOff("a.c", "r", "r.x", "r.y");
+            Assert.Equal(0, this.Count());
+            await this.Play("Bo");
+            this.AssertOff("a.b", "a.c", "r", "r.x", "r.y");
+        }
+
+        // The changes on a profile that wasn't loaded when it was turned off were never part of anything.
+        [Fact]
+        public async Task OffAndOnAgainWithAnotherProfileLoaded_TheChangesOnThatOneComeBack()
+        {
+            await this.TwoLayersOnAnn();
+            _ = await this.service.CopyAsync();
+            _ = await this.service.SetPerCharacterAsync(false);
+            _ = await this.service.LoadProfileAsync(this.Id(Main));
+            this.AssertOff("r", "r.x", "r.y");
+            _ = await this.service.SetPerCharacterAsync(true);
+            Assert.Equal(Main, this.service.Loaded.Name);
+            this.AssertOff("r", "r.x", "r.y", "s");
+            Assert.Equal(1, this.Count());
+        }
+
+        // Turned on at character select, so what's changed before the character is there is that character's, along with its own.
+        [Fact]
+        public async Task OnAgainAtCharacterSelect_WhatChangedSinceStaysToo()
+        {
+            await this.TwoLayersOnAnn();
+            _ = await this.service.SetPerCharacterAsync(false);
+            this.name = null;
+            _ = await this.service.SetPerCharacterAsync(true);
+            this.AssertOff("r", "r.x", "r.y", "s");
+            this.TurnOff("a.c");
+            this.TurnOn("s");
+            await this.Play("Bo");
+            this.AssertOff("a.b", "a.c", "r", "r.x", "r.y");
+            Assert.Equal(3, this.Count());
+            await this.Play("Ann");
+            this.AssertOff("r", "r.x", "r.y", "s");
+        }
+
+        [Fact]
+        public async Task OnAgain_WhatRestoreGoesByComesBack()
+        {
+            _ = await this.service.SetPerCharacterAsync(true);
+            await this.Play("Bo");
+            _ = await this.hide.HideAllAsync();
+            await this.Play("Ann");
+            _ = await this.service.SetPerCharacterAsync(false);
+            Assert.False(this.hide.HasSnapshot);
+            this.name = null;
+            _ = await this.service.SetPerCharacterAsync(true);
+            this.pathing.AddTree("n");
+            _ = await this.hide.HideAllAsync();
+
+            await this.Play("Bo");
+            this.AssertOff(All.Append("n").ToArray());
+            _ = await this.hide.RestoreAsync();
+            this.AssertOff("r", "r.x", "r.y");
+        }
+
+        // Bo hid everything before the box was turned off, and "n" is new and was hidden while it was off. Restore on Bo brings all of it
+        // back, whichever way he gets there.
+        [Theory]
+        [InlineData("on Bo")]
+        [InlineData("after a restart")]
+        [InlineData("at character select")]
+        [InlineData("on Ann, then to Bo")]
+        [InlineData("cut off halfway")]
+        public async Task HiddenWhileOff_RestoreBringsItBackToo(string onAgain)
+        {
+            _ = await this.service.SetPerCharacterAsync(true);
+            await this.Play("Bo");
+            _ = await this.hide.HideAllAsync();
+            await this.Play("Ann");
+            _ = await this.service.SetPerCharacterAsync(false);
+            this.pathing.AddTree("n");
+            _ = await this.hide.HideAllAsync();
+            this.name = onAgain.StartsWith("on Ann") ? "Ann" : onAgain == "at character select" ? null : "Bo";
+
+            if (onAgain == "after a restart")
+            {
+                await this.Tick(11);
+                this.Start();
+                await this.Tick();
+            }
+
+            if (onAgain == "cut off halfway")
+            {
+                // Something for the pass to turn off.
+                this.TurnOn("s");
+                this.pathing.HoldPasses = true;
+                _ = this.service.SetPerCharacterAsync(true);
+                await this.WaitForPass();
+                this.pathing.HoldPasses = false;
+                this.Start();
+                await this.Tick();
+            }
+            else
+            {
+                _ = await this.service.SetPerCharacterAsync(true);
+            }
+
+            await this.Play("Bo");
+            this.AssertOff(this.pathing.Tree.Select(t => t.Namespace).ToArray());
+            _ = await this.hide.RestoreAsync();
+            this.AssertOff("r", "r.x", "r.y");
+
+            // And Ann can still restore hers.
+            await this.Play("Ann");
+            _ = await this.hide.RestoreAsync();
+            Assert.False(this.pathing.Inactive.Contains("n"));
+            Assert.False(this.pathing.Inactive.Contains("a"));
+        }
+
+        // A profile that wasn't loaded when the box was turned off, with a Hide of the character's own on it.
+        [Fact]
+        public async Task HiddenWhileOffOnAnotherProfile_RestoreBringsItBackToo()
+        {
+            _ = await this.service.SetPerCharacterAsync(true);
+            _ = await this.hide.HideAllAsync();
+            _ = await this.service.CopyAsync();
+            _ = await this.service.SetPerCharacterAsync(false);
+            _ = await this.service.LoadProfileAsync(this.Id(Main));
+            this.AssertOff("r", "r.x", "r.y");
+            this.pathing.AddTree("n");
+            _ = await this.hide.HideAllAsync();
+            _ = await this.service.SetPerCharacterAsync(true);
+            _ = await this.hide.RestoreAsync();
+            this.AssertOff("r", "r.x", "r.y");
+        }
+
+        // Bo restored the profile's Hide for himself, so what he keeps is an empty record. It says nothing about a later Hide.
+        [Fact]
+        public async Task HiddenWhileOff_AfterARestoreOfHisOwn_RestoreBringsItBack()
+        {
+            _ = await this.hide.HideAllAsync();
+            _ = await this.service.SetPerCharacterAsync(true);
+            await this.Play("Bo");
+            _ = await this.hide.RestoreAsync();
+            this.TurnOff("a.b");
+            await this.Play("Ann");
+            _ = await this.service.SetPerCharacterAsync(false);
+            this.pathing.AddTree("n");
+            _ = await this.hide.HideAllAsync();
+            await this.Play("Bo");
+            _ = await this.service.SetPerCharacterAsync(true);
+            Assert.True(this.pathing.Inactive.Contains("n"));
+            Assert.True(this.hide.HasSnapshot);
+            _ = await this.hide.RestoreAsync();
+            Assert.False(this.pathing.Inactive.Contains("n"));
+        }
+
+        // What Bo turned off himself, before anything was hidden, isn't something a Hide turned off for him.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task HiddenWhileOff_RestoreLeavesWhatHeTurnedOffHimself(bool hidBefore)
+        {
+            _ = await this.service.SetPerCharacterAsync(true);
+            await this.Play("Bo");
+            this.TurnOff("a.b");
+            _ = hidBefore ? await this.hide.HideAllAsync() : null;
+            await this.Play("Ann");
+            _ = await this.service.SetPerCharacterAsync(false);
+            _ = await this.hide.HideAllAsync();
+            await this.Play("Bo");
+            _ = await this.service.SetPerCharacterAsync(true);
+            _ = await this.hide.RestoreAsync();
+            this.AssertOff("a.b", "r", "r.x", "r.y");
+        }
+
+        // Known gap (docs/BACKLOG.md), not what's wanted: once Bo's changes are saved again, his own a.b and the Hide's look the same, so
+        // Restore turns a.b on. When this fails because a.b stays off, the gap is closed: change the test and the docs.
+        [Fact]
+        public async Task KnownGap_AfterASecondSave_RestoreTurnsOnWhatHeTurnedOffHimself()
+        {
+            _ = await this.service.SetPerCharacterAsync(true);
+            await this.Play("Bo");
+            this.TurnOff("a.b");
+            _ = await this.hide.HideAllAsync();
+            await this.Play("Ann");
+            _ = await this.service.SetPerCharacterAsync(false);
+            _ = await this.hide.HideAllAsync();
+            await this.Play("Bo");
+            _ = await this.service.SetPerCharacterAsync(true);
+
+            // Away and back before Restore.
+            await this.Play("Ann");
+            await this.Play("Bo");
+            _ = await this.hide.RestoreAsync();
+            this.AssertOff("r", "r.x", "r.y");
+        }
+
+        // The steps the operator tries in game: M1 is a.c, which went into the profile from Ann, and M2 is a.b, Bo's own.
+        [Fact]
+        public async Task HiddenOnBothCharacters_TheInGameSteps()
+        {
+            _ = await this.service.CopyAsync();
+            _ = await this.service.SetPerCharacterAsync(true);
+            this.TurnOff("a.c");
+            await this.Play("Bo");
+            this.TurnOff("a.b");
+            await this.Play("Ann");
+            _ = await this.service.SetPerCharacterAsync(false);
+            await this.Play("Bo");
+            _ = await this.service.SetPerCharacterAsync(true);
+            await this.Play("Ann");
+
+            await this.Play("Bo");
+            _ = await this.hide.HideAllAsync();
+            await this.Play("Ann");
+            Assert.Equal(0, this.Count());
+            _ = await this.service.SetPerCharacterAsync(false);
+            _ = await this.hide.HideAllAsync();
+            await this.Play("Bo");
+            _ = await this.service.SetPerCharacterAsync(true);
+            _ = await this.hide.RestoreAsync();
+            this.AssertOff("a.b", "a.c", "r", "r.x", "r.y");
+        }
+
+        // A new category that's hidden before the other profile has seen it: the Hide belongs to the one it was made on.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task ANewCategoryHiddenOnOneProfile_IsOnInTheOther(bool restart)
+        {
+            _ = await this.service.CopyAsync();
+            this.pathing.AddTree("n");
+            _ = await this.hide.HideAllAsync();
+
+            if (restart)
+            {
+                await this.Tick(11);
+                this.Start();
+                await this.Tick();
+            }
+
+            _ = await this.service.LoadProfileAsync(this.Id(Main));
+            this.AssertOff("r", "r.x", "r.y");
+            _ = await this.service.LoadProfileAsync(this.Id("Main copy"));
+            this.AssertOff(All.Append("n").ToArray());
+            _ = await this.hide.RestoreAsync();
+            this.AssertOff("r", "r.x", "r.y");
+        }
+
+        [Fact]
+        public async Task ANewCategoryHiddenOnOneProfile_IsOnInTheOther_AlsoWhenTheSwitchIsCutOff()
+        {
+            _ = await this.service.CopyAsync();
+            this.pathing.AddTree("n");
+            _ = await this.hide.HideAllAsync();
+            this.pathing.HoldPasses = true;
+            _ = this.service.LoadProfileAsync(this.Id(Main));
+            await this.WaitForPass();
+            this.pathing.HoldPasses = false;
+            this.Start();
+            await this.Tick();
+            this.AssertOff("r", "r.x", "r.y");
+        }
+
+        // Closed right after a switch, the profile is put on again at the next start. What was hidden in between comes back with it.
+        [Fact]
+        public async Task HiddenJustBeforeARestart_NothingStaysOffForGood()
+        {
+            _ = await this.service.CopyAsync();
+            _ = await this.service.LoadProfileAsync(this.Id(Main));
+            this.pathing.AddTree("n");
+            _ = await this.hide.HideAllAsync();
+            this.Start();
+            await this.Tick();
+            this.AssertOff("r", "r.x", "r.y");
+        }
+
+        // A new category that Bo hides before Wisp has seen it on: it's hidden for Bo, and on for Ann.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task ANewCategoryHiddenOnOneCharacter_IsOnlyHiddenThere(bool atCharacterSelect)
+        {
+            _ = await this.service.SetPerCharacterAsync(true);
+            await this.Play("Bo");
+            this.TurnOff("s");
+
+            if (atCharacterSelect)
+            {
+                await this.Play("Ann");
+                _ = await this.service.SetPerCharacterAsync(false);
+                this.name = null;
+                _ = await this.service.SetPerCharacterAsync(true);
+            }
+
+            this.pathing.AddTree("n");
+            _ = await this.hide.HideAllAsync();
+            await this.Play("Bo");
+            await this.Play("Ann");
+            this.AssertOff("r", "r.x", "r.y");
+            await this.Play("Bo");
+            Assert.True(this.pathing.Inactive.Contains("n"));
+            _ = await this.hide.RestoreAsync();
+            this.AssertOff("r", "r.x", "r.y", "s");
+        }
+
+        // The pass that brings Bo's changes back is cut off after its first half, and Blish starts again.
+        [Fact]
+        public async Task OnAgain_CutOffHalfway_IsFinishedAtTheNextStart()
+        {
+            await this.TwoLayersOnAnn();
+            await this.Play("Bo");
+            this.TurnOn("r");
+            await this.Play("Ann");
+            _ = await this.service.SetPerCharacterAsync(false);
+            this.name = "Bo";
+            this.pathing.HoldPasses = true;
+            _ = this.service.SetPerCharacterAsync(true);
+            await this.WaitForPass();
+            this.pathing.RunPass();
+            this.pathing.HoldPasses = false;
+            this.Start();
+            await this.Tick();
+            this.AssertOff("a.b", "r.x", "r.y", "s");
+            Assert.Equal("Bo", this.service.LiveCharacter);
+            Assert.Equal(2, this.Count());
+            await this.Play("Ann");
+            this.AssertOff("r", "r.x", "r.y", "s");
+        }
+
+        [Fact]
+        public async Task OnAgain_TheCharacterChangesDuringIt()
+        {
+            await this.TwoLayersOnAnn();
+            _ = await this.service.SetPerCharacterAsync(false);
+            this.name = "Bo";
+            this.pathing.HoldPasses = true;
+            var on = this.service.SetPerCharacterAsync(true);
+            await this.WaitForPass();
+            this.name = "Ann";
+            this.service.Update(0.1);
+            this.pathing.HoldPasses = false;
+            this.pathing.RunPass();
+            await this.WaitUntil(() => on.IsCompleted);
+            await this.Tick();
+            this.AssertOff("r", "r.x", "r.y", "s");
+            Assert.Equal(0, this.Count());
+            await this.Play("Bo");
+            this.AssertOff("a.b", "r", "r.x", "r.y", "s");
+        }
+
+        // Another program has the file open: nothing is decided from that, and it's tried again.
+        [Fact]
+        public async Task OnAgain_ChangesThatCantBeReadNow_ArentLost()
+        {
+            await this.TwoLayersOnAnn();
+            _ = await this.service.SetPerCharacterAsync(false);
+            this.name = "Bo";
+            this.store.FailLoad = true;
+            _ = await this.service.SetPerCharacterAsync(true);
+            this.AssertOff("r", "r.x", "r.y", "s");
+            Assert.Null(this.service.LiveCharacter);
+
+            this.store.FailLoad = false;
+            await this.Tick(31);
+            this.AssertOff("a.b", "r", "r.x", "r.y", "s");
+        }
+
+        // Turning it off stops at each of its steps: it's still on then, and nobody's changes are gone.
+        [Theory]
+        [InlineData(true, false, false)]
+        [InlineData(false, true, false)]
+        [InlineData(false, false, true)]
+        public async Task Off_StoppedHalfway_IsStillOn(bool save, bool delete, bool indexSave)
+        {
+            await this.TwoLayersOnAnn();
+            (this.store.FailSave, this.store.FailDelete, this.store.FailIndexSave) = (save, delete, indexSave);
+            Assert.StartsWith("Couldn't", await this.service.SetPerCharacterAsync(false));
+            (this.store.FailSave, this.store.FailDelete, this.store.FailIndexSave) = (false, false, false);
+            this.Start();
+            await this.Tick();
+            Assert.True(this.service.PerCharacter);
+            this.AssertOff("r", "r.x", "r.y", "s");
+            await this.Play("Bo");
+            Assert.True(this.pathing.Inactive.Contains("a.b"));
+            await this.Play("Ann");
+            this.AssertOff("r", "r.x", "r.y", "s");
         }
 
         // ---- Packs ----
@@ -630,6 +1070,61 @@ namespace Wisp.Tests
 
             this.tracker.Replace(Array.Empty<int>());
             this.AssertOff("r", "r.x", "r.y", "s");
+        }
+
+        // 0.28.0: the character changes while a profile is swapped. What ForgetRoutes left on for a hand-shown route is among the
+        // tracked ones then, and has to go off with the route.
+        [Theory]
+        [InlineData(PackItemsMode.Tracked, false)]
+        [InlineData(PackItemsMode.Off, false)]
+        [InlineData(PackItemsMode.Tracked, true)]
+        public async Task AHandShownRouteGoesOffWhenTheCharacterChangesDuringTheSwap(PackItemsMode packItems, bool forAll)
+        {
+            this.mode = packItems;
+            var parts = new RoutePartsService(this.pathing, this.hunt, this.packs, this.tracker, () => RouteParts.PointsOnly);
+            var lists = new CharacterSwitchService(this.tracker, this.hunt, parts, () => true, () => this.name, null);
+            lists.Update();
+            _ = await this.service.CopyAsync();
+            this.TurnOff("s");
+
+            if (forAll)
+            {
+                // Then it's shown on every character, and stays.
+                this.mode = PackItemsMode.Off;
+                this.tracker.TrackAchievement(Route);
+                lists.SetForAll(Route, true);
+            }
+
+            this.hunt.Peek(Route);
+            this.AssertOff("r.y", "s");
+
+            this.pathing.HoldPasses = true;
+            var load = this.service.LoadProfileAsync(this.Id("Main"));
+            await this.WaitForPass();
+            this.name = "Bo";
+            lists.Update();
+            this.pathing.RunPass();
+            await this.WaitForPass();
+            this.pathing.RunPass();
+            _ = await load;
+            this.hunt.SettleLastSession();
+
+            if (forAll)
+            {
+                Assert.True(this.hunt.IsRevealed(Route));
+                this.AssertOff("r.y");
+                return;
+            }
+
+            this.AssertOff("r", "r.x", "r.y");
+            Assert.Empty(this.hunt.HeldNamespaces);
+
+            // Ann still has it.
+            this.pathing.HoldPasses = false;
+            this.name = "Ann";
+            lists.Update();
+            Assert.True(this.hunt.IsRevealed(Route));
+            this.AssertOff("r.y");
         }
 
         // ---- Interrupted ----

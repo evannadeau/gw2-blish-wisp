@@ -163,7 +163,7 @@ namespace Wisp
 
             this.huntRevertOnUnload = settings.DefineSetting("HuntRevertOnUnload", false, () => "Turn off Wisp's routes on disable", () => "When you disable Wisp or restart Blish, turn off every route Wisp turned on, tracked or shown with a click. Leave it off to find your routes still on when you come back.");
 
-            this.targetListPerCharacter = settings.DefineSetting("TargetListPerCharacter", false, () => "Target List per character", () => "Each character keeps its own Target List and routes, and Wisp switches when you do. The character you're on keeps the current list, and one Wisp hasn't seen yet starts with an empty one. What's in All characters shows on every character.\nTurn off to use the current list for every character. The other lists are kept for when you turn it back on.");
+            this.targetListPerCharacter = settings.DefineSetting("TargetListPerCharacter", false, () => "Target List per character", () => "Each character keeps its own Target List and routes, and Wisp switches when you do. The character you're on keeps the current list, and one Wisp hasn't seen yet starts with an empty one. What's in All characters shows on every character.\nTurn off to use the current list for every character. The other lists are kept, and come back when you turn it on again.");
 
             this.toggleTrackWindowKeyBind = settings.DefineSetting("ToggleTrackWindow", new KeyBinding(), () => "Toggle Target List", () => "Shows or hides the Target List.");
             this.toggleTrackWindowKeyBind.Value.BlockSequenceFromGw2 = true;

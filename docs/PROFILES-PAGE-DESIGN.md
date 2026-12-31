@@ -1,7 +1,7 @@
 # The Profiles page, reworked: design
 
 Status: approved by the operator for a first run on 2026-12-29, to be evaluated in game. Built as 0.24.0. Covers the Target List half of the page. The Pathing half
-comes after it, as its own change. Builds on `PER-CHARACTER-DESIGN.md`, and replaces what that says about a character Wisp
+is 0.28.0 and has its own section at the end. Builds on `PER-CHARACTER-DESIGN.md`, and replaces what that says about a character Wisp
 hasn't seen yet and about the page's order.
 
 ## Why
@@ -151,7 +151,7 @@ Approved by the operator on 2026-12-29. Until now it took tracking the item firs
 ## Not in this
 
 Copy to all or to another character, Wizard's Vault (its objectives aren't achievements), removing a deleted character's row,
-and the Pathing half.
+and the Pathing half (0.28.0, below).
 
 ## Build order
 
@@ -169,3 +169,108 @@ One PR, 0.24.0, a commit per step, each with its tests first:
    0.24.0 that covers the page as it is now. Coming from 0.20.2 must show it.
 
 **Upgrade path to prove:** a `persistanceStorage.json` written by 0.20.2 loads with nothing lost and nothing turned on.
+
+# The Pathing half (0.28.0)
+
+Status: the four choices below are the operator's (2026-12-30). Not run in game yet.
+
+## Why
+
+The logic of 0.22.0 stays. The page was crowded on a first visit, its checkbox didn't mention Pathing, and Copy and Drop meant something
+else than in the Target List half. It didn't show who shares the profile you're about to change.
+
+## What the player sees
+
+First visit:
+
+```
+[ ] Target List per character
+[ ] Pathing per character
+[Hide all] [Hide story items] [Restore]
+[New profile]
+```
+
+In use, with two profiles:
+
+```
+[x] Target List per character
+    (as above)
+[x] Pathing per character
+    Ann (you)    Main, 12 changes  [Add to Main] [Back to Main]
+    Bo           Story run
+    New characters start with [The loaded one v]
+[Hide all] [Hide story items] [Restore]
+Pathing profile [Main v]
+[New profile] [Rename] [Delete]
+(one line, when there's something to say)
+```
+
+Chosen by the operator:
+
+- **New profile** shows from the first visit on, or nobody would find that there are profiles.
+- The checkbox is called **Pathing per character**, like the first one.
+- **Off on one character and on again on another:** that one gets its own things back, on top of what's there.
+- The rows of other characters have the name and the profile. A count would take reading a file for each.
+
+How it works:
+
+- The character rows show with the checkbox on. The dropdown, Rename and Delete show with two or more profiles, also with the checkbox
+  off. **New characters start with** needs both.
+- **New profile** is what Copy was, and then opens the box for the name. Cancel keeps "Main copy".
+- **Add to Main** and **Back to Main** ask "Sure?" and are grey without changes.
+- Turning it on asks nothing. Turning it off with changes asks `Your 12 changes become part of Main, for everyone:` with **Turn off**
+  and **Keep it on**. The question stays until it's answered, the character or the profile changes, or the page closes. No answer means
+  it stays on.
+- On Leave alone Wisp doesn't switch, so "(you)" can be another character than the one whose changes are on. The count then isn't shown.
+- Without Pathing, while it loads, and on Leave alone everything is grey, with the reason in the one line at the bottom.
+- Long names are trimmed, with the whole name in the tooltip. `PathingProfilePage.Columns` fits a row in the smallest window
+  (`PathingProfilePageTests.ARowFitsAtEveryWindowWidth`).
+
+## Turning a box off and on again
+
+Ann and Bo each have their own things. The box is turned off while playing Ann. What's on then is everyone's. Bo's stays in the file.
+For Pathing, Ann's changes become part of the profile, which is what the question says.
+
+Tests are in `AllCharactersTests` (Target List) and `PathingProfileServiceTests` (Pathing).
+
+| Case | Target List | Pathing |
+|---|---|---|
+| Off on Ann, on again on Bo | What's tracked now, plus Bo's own list. A points/paths choice made since wins. Ann goes back to the list she had. `OffOnOneAndOnAgainOnAnother_ItsListIsAdded` | The loaded profile stays, with Bo's changes on it back on top. Ann has the profile, which has hers. `OffOnOneAndOnAgainOnAnother_ItsChangesComeBack` |
+| Off on Ann, on again on Ann | What's tracked now is Ann's list. `OffAndOnAgainOnTheSameOne_WhatsTrackedNowIsItsList` | What's on now stays, without changes of her own. `OffAndOnAgainOnTheSameOne_WhatsOnNowStays` |
+| Something untracked, or turned back, meanwhile | On again on Ann it stays gone (same test). On again on Bo, what Bo had on his own list comes back: only Ann's copy was untracked. `UntrackedWhileOff_ACharacterThatHadItToo_StillHasIt` | The same: it stays as it is for Ann, and Bo has his own changes. `OffAndOnAgainOnTheSameOne_WhatsOnNowStays` |
+| A restart in between | The same; the tests above run with and without one | The same; the tests above run with and without one |
+| The field is missing (a file from before 0.28.0) | The lists are added together on either character, so something untracked meanwhile can come back, and nothing is lost. `OffAndOnAgainOnTheSameOne_WithAnOlderFileTheListsAreAdded` | Needs no field: Ann's changes aren't in a file of their own any more |
+| On again on a character Wisp hasn't seen | It takes what's there. `OnAgainOnACharacterWispHasntSeen_ItTakesWhatsThere` | The same |
+| On again at character select | The character played next is the one it's turned on on. `OnAgainAtCharacterSelect_WaitsForTheCharacter` | The same, and what's changed before that is its own too. `OnAgainAtCharacterSelect_WhatChangedSinceStaysToo` |
+| Another profile loaded meanwhile | - | The changes the character has on that profile come back, Ann's too. `OffAndOnAgainWithAnotherProfileLoaded_TheChangesOnThatOneComeBack` |
+| Bo has a Hide of his own, and something else is hidden while it's off | - | Restore on Bo brings both back: on again on Bo, at character select, after a restart, or on Ann and then to Bo. `HiddenWhileOff_RestoreBringsItBackToo`, and `HiddenWhileOffOnAnotherProfile_RestoreBringsItBackToo` with another profile loaded |
+| Bo used Restore for himself, and something is hidden while it's off | - | Restore brings that back too. `HiddenWhileOff_AfterARestoreOfHisOwn_RestoreBringsItBack` |
+| Bo turned something off himself, and it's hidden for everyone while it's off | - | Restore leaves it off for him, but only until his changes are saved again. After a switch away and back, Restore turns it on: a known gap, see below. `HiddenWhileOff_RestoreLeavesWhatHeTurnedOffHimself`, `KnownGap_AfterASecondSave_RestoreTurnsOnWhatHeTurnedOffHimself` |
+| Blish stops halfway | The setting and the list are in two files; either can be the older one. `ACrashBetweenTheTwoFilesLosesNothing` | Finished at the next start. `OnAgain_CutOffHalfway_IsFinishedAtTheNextStart`, `Off_StoppedHalfway_IsStillOn` |
+| The character changes during it | The list switches in one go, so it can't | The first is finished, then the switch follows. `OnAgain_TheCharacterChangesDuringIt` |
+| A file is locked | - | It's tried again; nothing is taken for empty. `OnAgain_ChangesThatCantBeReadNow_ArentLost` |
+
+**Stored:** `persistanceStorage.json` gets `TurnedOffOn`, the character Target List per character was turned off on. It's null while
+it's on. An older Wisp ignores it, and its next save drops it, which is the missing-field case. The profile files don't change.
+
+## What Restore goes by
+
+A character's own record goes on top of the profile's, also on an ordinary switch (`PathingChoices.HiddenOf`). Before 0.28.0 it
+replaced it, so what was hidden in the profile since stayed off and Restore didn't know it. What the character has a choice of its own
+about isn't added.
+
+**Known gap:** that last rule holds only until the character's changes are saved again. A save keeps only what differs from the
+profile. Something the character turned off itself, and that a Hide turned off in the profile since, no longer differs, so its own choice
+isn't in the file any more. After a switch away and back, Restore turns it on. The other way round, something could stay off that
+Restore can't bring back, which is worse. Closing the gap needs a change to the profile files.
+`KnownGap_AfterASecondSave_RestoreTurnsOnWhatHeTurnedOffHimself` shows it.
+
+A category from a new pack can be hidden before a profile has seen it. The Hide belongs to the character or profile it was made on, so
+in the others the category is on. `ANewCategoryHiddenOnOneCharacter_IsOnlyHiddenThere`, `ANewCategoryHiddenOnOneProfile_IsOnInTheOther`,
+`HiddenJustBeforeARestart_NothingStaysOffForGood`.
+
+## A hand-shown route left on
+
+A swap of profiles keeps a route that's still shown on, and files it under the tracked routes until it's done. A character change in that
+moment forgot the hand-shown route without turning it off. `HuntService.ReplaceReveals` now turns it off, as `Hide` does.
+`AHandShownRouteGoesOffWhenTheCharacterChangesDuringTheSwap`.

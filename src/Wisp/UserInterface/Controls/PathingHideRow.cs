@@ -7,7 +7,7 @@ using Wisp.Interfaces;
 namespace Wisp.UserInterface.Controls
 {
     // 0.13.0 (docs/NO-SPOILERS-DESIGN.md): the No Spoilers buttons, since 0.22.0 on the Profiles settings page.
-    // Three one-shot buttons and a result line. Greyed out while Pathing isn't ready, while Pack items is Leave alone,
+    // Three one-shot buttons; since 0.28.0 the page has the one result line. Greyed out while Pathing isn't ready, while Pack items is Leave alone,
     // and while a pass runs; the state is re-read twice a second, since Pathing can finish loading at any time.
     public class PathingHideRow : Panel
     {
@@ -15,9 +15,11 @@ namespace Wisp.UserInterface.Controls
         public const string RestoreText = "Restore";
         public const string HideStoryText = "Hide story items";
 
-        public const string HideAllTooltip = "Turn off every Pathing category. Wisp remembers what was on, for Restore.";
-        public const string RestoreTooltip = "Turn back on what Wisp's Hide buttons turned off. Never turns anything off.";
-        public const string HideStoryTooltip = "Turn off story categories only: story folders and Story Journal achievements.";
+        public const string HideAllTooltip = "Turn off every Pathing category. Wisp remembers what was on, for Restore." + OnlyYou;
+        public const string RestoreTooltip = "Turn back on what Wisp's Hide buttons turned off. Never turns anything off." + OnlyYou;
+        public const string HideStoryTooltip = "Turn off story categories only: story folders and Story Journal achievements." + OnlyYou;
+
+        private const string OnlyYou = "\nWith Pathing per character on, that's only for the character you're on.";
 
         private const int ButtonHeight = 26;
         private const double RefreshSeconds = 0.5;
@@ -26,28 +28,20 @@ namespace Wisp.UserInterface.Controls
         private readonly StandardButton hideAll;
         private readonly StandardButton restore;
         private readonly StandardButton hideStory;
-        private readonly Label result;
+        private readonly Action<string> say;
         private double sinceRefresh = RefreshSeconds;
 
-        public PathingHideRow(IPathingHideService hideService, int width)
+        // say: takes a click's result. It can come from a background thread.
+        public PathingHideRow(IPathingHideService hideService, int width, Action<string> say)
         {
             this.hideService = hideService;
+            this.say = say;
             this.Width = width;
-            this.Height = ButtonHeight + 26;
+            this.Height = ButtonHeight;
 
             this.hideAll = this.Button(HideAllText, HideAllTooltip, 0, 100, () => this.hideService.HideAllAsync());
             this.hideStory = this.Button(HideStoryText, HideStoryTooltip, 106, 140, () => this.hideService.HideStoryAsync());
             this.restore = this.Button(RestoreText, RestoreTooltip, 252, 100, () => this.hideService.RestoreAsync());
-
-            this.result = new Label
-            {
-                Parent = this,
-                Location = new Point(4, ButtonHeight + 4),
-                Width = Math.Max(width - 8, 0),
-                Height = 20,
-                Font = UiStyle.BodyFont,
-                TextColor = UiStyle.TextSecondary,
-            };
 
             this.Refresh();
         }
@@ -71,10 +65,11 @@ namespace Wisp.UserInterface.Controls
                     return;
                 }
 
-                this.result.Text = "Working...";
                 this.SetEnabled(false, null);
-                _ = await run();
-                this.Refresh();
+                this.say(await run());
+
+                // Not drawn from here: a failed one can end up on a background thread.
+                this.sinceRefresh = RefreshSeconds;
             };
 
             return button;
@@ -102,8 +97,6 @@ namespace Wisp.UserInterface.Controls
                 this.restore.Enabled = false;
                 this.restore.BasicTooltipText = RestoreTooltip + "\nNothing to restore yet.";
             }
-
-            this.result.Text = this.hideService.Busy ? "Working..." : this.hideService.LastResult ?? why ?? string.Empty;
         }
 
         private void SetEnabled(bool enabled, string why)
