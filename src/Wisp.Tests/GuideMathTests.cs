@@ -7,13 +7,15 @@ namespace Wisp.Tests
     // World: X east, Y north, Z up.
     public class GuideMathTests
     {
+        private const float Lead = 5f;
+
         private static GuidePoint P(float x, float y, float z = 0f) => new GuidePoint(x, y, z);
 
         private static GuidePoint Place(GuidePoint player, GuidePoint target, bool heightKnown = false, bool mounted = false, float bobPhase = 0f)
         {
             var d = new LeadDirection();
             d.Update(player, target, out var dx, out var dy);
-            return GuideMath.Position(player, target, heightKnown, mounted, dx, dy, bobPhase);
+            return GuideMath.Position(player, target, heightKnown, mounted, dx, dy, bobPhase, Lead);
         }
 
         // ---- lead point ----
@@ -25,14 +27,14 @@ namespace Wisp.Tests
         [InlineData(-1f, 0f)]
         [InlineData(0.6f, 0.8f)]
         [InlineData(-0.8f, -0.6f)]
-        public void FarTarget_WispIsAheadMetresAlongTheBearing_AndHeightMetresUp(float ux, float uy)
+        public void FarTarget_WispIsTheLeadAlongTheBearing_AndHeightMetresUp(float ux, float uy)
         {
             var player = P(100, -50, 20);
             var target = P(100 + (ux * 300), -50 + (uy * 300), 20);
             var p = Place(player, target);
 
-            Assert.Equal(player.X + (ux * GuideMath.AheadMetres), p.X, 3);
-            Assert.Equal(player.Y + (uy * GuideMath.AheadMetres), p.Y, 3);
+            Assert.Equal(player.X + (ux * Lead), p.X, 3);
+            Assert.Equal(player.Y + (uy * Lead), p.Y, 3);
             Assert.Equal(player.Z + GuideMath.HeightMetres, p.Z, 3);
         }
 
@@ -52,8 +54,8 @@ namespace Wisp.Tests
             var target = P(0, 500, 0);
             var d = new LeadDirection();
             d.Update(P(0, 0, 0), target, out var dx, out var dy);
-            var a = GuideMath.Position(P(0, 0, 0), target, false, false, dx, dy, 0f);
-            var b = GuideMath.Position(P(0, 7.5f, 2f), target, false, false, dx, dy, 0f);
+            var a = GuideMath.Position(P(0, 0, 0), target, false, false, dx, dy, 0f, Lead);
+            var b = GuideMath.Position(P(0, 7.5f, 2f), target, false, false, dx, dy, 0f, Lead);
 
             Assert.Equal(0f, b.X - a.X, 4);
             Assert.Equal(7.5f, b.Y - a.Y, 4);
@@ -68,12 +70,145 @@ namespace Wisp.Tests
             var player = P(0, 0, 0);
             var p = Place(player, P(0, 300, 0), false, true);
 
-            Assert.Equal(GuideMath.MountedAheadMetres, p.Y, 3);
             Assert.Equal(GuideMath.MountedHeightMetres, p.Z, 3);
-            Assert.True(GuideMath.MountedAheadMetres > GuideMath.AheadMetres);
             Assert.True(GuideMath.MountedHeightMetres > GuideMath.HeightMetres);
-            Assert.Equal(GuideMath.AheadMetres, GuideMath.Ahead(false), 3);
             Assert.Equal(GuideMath.HeightMetres, GuideMath.Height(false), 3);
+        }
+
+        // ---- 0.26.0: how far ahead ----
+
+        private static float Ahead(double degreesOff, float front = 8f, float back = 3f, bool mounted = false, float lookDown = 0f)
+        {
+            // The camera looks north; the target is this many degrees off that.
+            var a = degreesOff * Math.PI / 180;
+            return GuideMath.Ahead(front, back, mounted, (float)Math.Sin(a), (float)Math.Cos(a), P(0, (float)Math.Cos(lookDown), -(float)Math.Sin(lookDown)));
+        }
+
+        [Fact]
+        public void Ahead_IsFrontWhereTheCameraLooks_BackRightBehind_AndInBetweenAtTheSides()
+        {
+            Assert.Equal(8f, Ahead(0), 3);
+            Assert.Equal(3f, Ahead(180), 3);
+            Assert.Equal(3.618f, Ahead(90), 3);
+            Assert.Equal(Ahead(45), Ahead(-45), 3);
+
+            // The other way round works too.
+            Assert.Equal(3f, Ahead(0, 3f, 10f), 3);
+            Assert.Equal(10f, Ahead(180, 3f, 10f), 3);
+        }
+
+        // Seen in game: a straight stretch (0.26.1) and a flat crossing behind the player (0.26.2). An ellipse has no straight
+        // stretch, and this one bends around the player's back like a circle with the player in the middle.
+        [Theory]
+        [InlineData(8f, 3f)]
+        [InlineData(20f, 1f)]
+        [InlineData(5f, 5f)]
+        [InlineData(3f, 10f)]
+        public void Ahead_TakesTheWispAroundOnAnEllipse(float front, float back)
+        {
+            double half = (front + back) / 2, middle = (front - back) / 2;
+            for (var d = 0; d < 360; d += 5)
+            {
+                var r = Ahead(d, front, back);
+                var a = d * Math.PI / 180;
+                double x = r * Math.Sin(a), y = (r * Math.Cos(a)) - middle;
+                Assert.Equal(1.0, (x * x / (half * back)) + (y * y / (half * half)), 3);
+            }
+
+            foreach (var d in new[] { 170, 175, 185, 190 })
+            {
+                Assert.InRange(Ahead(d, front, back), back * 0.97f, back * 1.03f);
+            }
+        }
+
+        [Fact]
+        public void Ahead_ChangesSmoothlyAllTheWayRound()
+        {
+            for (var d = 0.0; d < 360; d += 0.5)
+            {
+                Assert.True(Math.Abs(Ahead(d + 0.5) - Ahead(d)) < 0.05f, "at " + d);
+
+                // As far apart as the settings go, the oval is a needle: steep, still no jump.
+                Assert.True(Math.Abs(Ahead(d + 0.5, 20f, 1f) - Ahead(d, 20f, 1f)) < 0.5f, "20 and 1, at " + d);
+            }
+        }
+
+        [Fact]
+        public void Ahead_TheCamerasTiltDoesNotCount_UntilItLooksNearlyStraightDown()
+        {
+            Assert.Equal(8f, Ahead(0, lookDown: 1.2f), 3);
+            Assert.Equal(Ahead(90), Ahead(0, lookDown: (float)(Math.PI / 2)), 1);
+            var before = Ahead(0, lookDown: 1.3f);
+            for (var t = 1.3f; t < 1.57f; t += 0.002f)
+            {
+                var now = Ahead(0, lookDown: t);
+                Assert.True(Math.Abs(now - before) < 0.2f, "at " + t);
+                before = now;
+            }
+        }
+
+        [Fact]
+        public void Ahead_KeepsToTheRanges_AndIsLongerOnAMount()
+        {
+            Assert.Equal(GuideMath.MaxFrontMetres, Ahead(0, 500f), 3);
+            Assert.Equal(GuideMath.MinBackMetres, Ahead(180, 10f, -4f), 3);
+            Assert.Equal(8f * GuideMath.MountedAheadFactor, Ahead(0, mounted: true), 3);
+            Assert.Equal(3f * GuideMath.MountedAheadFactor, Ahead(180, mounted: true), 3);
+        }
+
+        [Fact]
+        public void TrailShare_NeverLetsTheWispFallBehindThePlayer()
+        {
+            Assert.Equal(1f, GuideMath.TrailShare(5f), 3);
+            Assert.Equal(1f, GuideMath.TrailShare(20f), 3);
+            for (var ahead = 1f; ahead < 5f; ahead += 0.5f)
+            {
+                Assert.True(TrailSpring.MaxGroundMetres * GuideMath.TrailShare(ahead) <= ahead + 1e-4f);
+            }
+        }
+
+        [Fact]
+        public void WithinTheHoverDistance_TurningTheCameraLeavesTheWispOnItsSpot()
+        {
+            foreach (var degrees in new[] { 0, 45, 90, 180 })
+            {
+                var p = GuideMath.Position(P(0, 0), P(0, 4.5f, 6), true, false, 0f, 1f, 0f, Ahead(degrees, 20f, 1f));
+                Assert.Equal(4.5f, p.Y, 3);
+                Assert.Equal(6f + GuideMath.HoverHeightAboveTarget, p.Z, 3);
+
+                p = GuideMath.Position(P(0, 0), P(0, 6.5f, 6), true, true, 0f, 1f, 0f, Ahead(degrees, 20f, 1f, true));
+                Assert.Equal(6.5f, p.Y, 3);
+                Assert.Equal(6f + GuideMath.HoverHeightAboveTarget, p.Z, 3);
+            }
+        }
+
+        [Fact]
+        public void TheLeadNeverGoesPastTheTarget()
+        {
+            var p = GuideMath.Position(P(0, 0), P(0, 9), false, false, 0f, 1f, 0f, 20f);
+            Assert.Equal(9f, p.Y, 3);
+            Assert.Equal(GuideMath.HeightMetres, p.Z, 3);
+        }
+
+        // The objective stays put and so does the player: only the camera turns, at every distance the hover blend can see.
+        [Fact]
+        public void TurningTheCamera_NearATarget_NeverMakesTheWispJump()
+        {
+            for (var away = 1f; away < 26f; away += 1f)
+            {
+                GuidePoint? prev = null;
+                for (var d = 0.0; d <= 360; d += 0.5)
+                {
+                    var cur = GuideMath.Position(P(0, 0), P(0, away, 30), true, false, 0f, 1f, 0f, Ahead(d, 20f, 1f));
+                    if (prev is GuidePoint pv)
+                    {
+                        var jump = Math.Sqrt(Math.Pow(cur.X - pv.X, 2) + Math.Pow(cur.Y - pv.Y, 2) + Math.Pow(cur.Z - pv.Z, 2));
+                        Assert.True(jump < 0.6, $"{away} m away, at {d}: {jump}");
+                    }
+
+                    prev = cur;
+                }
+            }
         }
 
         // ---- hover blend ----
@@ -100,9 +235,9 @@ namespace Wisp.Tests
         [Fact]
         public void BeyondTheBlendBand_NoHoverInfluence()
         {
-            Assert.Equal(0f, GuideMath.HoverWeight(GuideMath.AheadMetres + GuideMath.HoverBlendMetres + 0.01f, GuideMath.AheadMetres), 5);
-            Assert.Equal(1f, GuideMath.HoverWeight(GuideMath.AheadMetres, GuideMath.AheadMetres), 5);
-            Assert.Equal(1f, GuideMath.HoverWeight(0f, GuideMath.AheadMetres), 5);
+            Assert.Equal(0f, GuideMath.HoverWeight(GuideMath.HoverWithinMetres + GuideMath.HoverBlendMetres + 0.01f, false), 5);
+            Assert.Equal(1f, GuideMath.HoverWeight(GuideMath.HoverWithinMetres, false), 5);
+            Assert.Equal(1f, GuideMath.HoverWeight(0f, false), 5);
         }
 
         [Theory]
@@ -120,7 +255,7 @@ namespace Wisp.Tests
             {
                 var player = P(0, y, 0);
                 d.Update(player, target, out var dx, out var dy);
-                var cur = GuideMath.Position(player, target, heightKnown, mounted, dx, dy, 0f);
+                var cur = GuideMath.Position(player, target, heightKnown, mounted, dx, dy, 0f, Lead);
                 var jump = (float)Math.Sqrt(Math.Pow(cur.X - prev.X, 2) + Math.Pow(cur.Y - prev.Y, 2) + Math.Pow(cur.Z - prev.Z, 2));
                 worst = Math.Max(worst, jump);
                 prev = cur;
@@ -135,14 +270,14 @@ namespace Wisp.Tests
         public void CirclingAtTheEdgeOfTheBand_WispPathIsContinuous()
         {
             var target = P(0, 0, 0);
-            var radius = GuideMath.AheadMetres + 1.5f;
+            var radius = Lead + 1.5f;
             var d = new LeadDirection();
             GuidePoint? prev = null;
             for (var a = 0f; a < 6.4f; a += 0.002f)
             {
                 var player = P(radius * (float)Math.Sin(a), radius * (float)Math.Cos(a), 0);
                 d.Update(player, target, out var dx, out var dy);
-                var cur = GuideMath.Position(player, target, true, false, dx, dy, 0f);
+                var cur = GuideMath.Position(player, target, true, false, dx, dy, 0f, Lead);
                 if (prev is GuidePoint pv)
                 {
                     var jump = (float)Math.Sqrt(Math.Pow(cur.X - pv.X, 2) + Math.Pow(cur.Y - pv.Y, 2) + Math.Pow(cur.Z - pv.Z, 2));

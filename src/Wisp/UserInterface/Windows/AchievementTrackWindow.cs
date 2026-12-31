@@ -865,6 +865,10 @@ namespace Wisp.UserInterface.Windows
                     tip = this.overlayGlyph.BasicTooltipText;
                 }
             }
+            else if (this.MouseOverResizeHandle && !this.Resizing)
+            {
+                tip = this.IsFit ? WindowFit.FitCornerTooltip : null;
+            }
 
             this.BasicTooltipText = tip;
         }

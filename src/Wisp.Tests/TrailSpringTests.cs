@@ -177,7 +177,7 @@ namespace Wisp.Tests
         {
             Run(WispTrailing.Off, 2, Dash, (t, o) => Assert.Equal(0, Length(o)));
             Run(WispTrailing.Strong, 2, t => new GuidePoint(0, t < 1 ? 0 : 5000, 0), (t, o) => Assert.Equal(0, Length(o), 3));
-            Run(WispTrailing.Strong, 3, t => new GuidePoint(0, (float)(t < 1 ? 0 : 200 * (t - 1)), 0), (t, o) => Assert.InRange(Length(o), 0, GuideMath.AheadMetres));
+            Run(WispTrailing.Strong, 3, t => new GuidePoint(0, (float)(t < 1 ? 0 : 200 * (t - 1)), 0), (t, o) => Assert.InRange(Length(o), 0, TrailSpring.MaxGroundMetres));
             Run(WispTrailing.Strong, 3, t => new GuidePoint(0, 0, (float)(t < 1 ? 0 : 60 * (t - 1))), (t, o) => Assert.InRange(-o.Z, 0, TrailSpring.MaxHeightMetres));
         }
     }

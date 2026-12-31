@@ -308,14 +308,14 @@ the two places.
 - **In-world wisp (0.10.0, rigid offset 0.11.1):** camera-facing quads in Blish's world (`WispGuideEntity`,
   drawn with `AlphaTestEffect` through `GameService.Graphics.World.AddEntity`). Since 0.17.5 it shows only with live
   positions (`LiveCamera`: BhudLens passes RTAPI's into Blish); after 2 s without them the 2D wisp takes over, and a note
-  under the style setting's status dots says why. Each frame it is the live character position plus an offset: 5 m along the ground bearing toward the target and 3 m up (7 m and
-  4 m while `CurrentMount` is not `None`), plus the 0.10.0 bob, unchanged, plus the trailing
+  under the style setting's status dots says why. Each frame it is the live character position plus an offset: along the ground bearing toward the target (how far: next point) and 3 m up (4 m while
+  `CurrentMount` is not `None`), plus the 0.10.0 bob, unchanged, plus the trailing
   (0.18.4, `TrailSpring`, setting **3D wisp trailing**): speeding up or turning leaves the wisp behind, up to 5 m along the ground and
   2.5 m in height, and it eases back; running steadily straight ahead and slowing down add nothing. It fades out over
   the target. Another target (0.19.4, `TargetGlide`) swings the wisp around the player to its new spot in 0.9 to 1.9 s, gathering speed
   and then settling. No follower, prediction or anchor
   (0.10.0 followed, 0.10.1 extrapolated, 0.11.0 hopped between anchors; all were rejected in game), so it moves
-  as smoothly as the player. Within 8 m of the target (lead distance + 3 m) it blends by distance (smoothstep)
+  as smoothly as the player. Within 8 m of the target (10 m on a mount; the lead distance doesn't count since 0.26.0, and never goes past the target) it blends by distance (smoothstep)
   into the hover point, 1.2 m over a known-height target or 4 m above the player otherwise; the blend is
   continuous. Within 0.5 m of the target the last bearing is held. The quad is 0.5 m wide up close and grows
   with distance (1x within 3.5 m, at most 3x), about 0.7 m at 5 m. The bearing is plain ground geometry,
@@ -324,6 +324,13 @@ the two places.
   which. The setting "Wisp guides to nearest tracked
   objective" (on by default) does the same for the nearest remaining objective across every tracked,
   unlocked item; a row icon wins while active. The entity exists only while guiding.
+- **How far ahead (0.26.0; 5 m all round before):** two settings, `GuideMath.Ahead`. **3D wisp distance in front** (3 to 20 m, default
+  8) counts with the target where the camera looks, **3D wisp distance behind** (1 to 10 m, default 3) with it right behind. Turning the
+  camera takes the wisp round on an ellipse that bends around the player's back like a circle, so the sides are in between (3.6 m at the
+  defaults); 1.4 times that on a mount. Tried in game before it: moving in within 90 degrees (0.26.1, a slide along a straight line) and
+  a wider ellipse with the player in a focus (0.26.2, flat across the back, too far out at the sides). With the camera nearly straight down it eases to the distance at the sides. Under 5 m the trailing
+  is scaled down along with it, so the wisp can't fall through the player. Mounting and dismounting glide (`TargetGlide`). Chosen by the operator over pulling the wisp in
+  automatically to keep it on screen.
 - **The wisp's look (0.19.4):** `WispArt` stacks three pictures, back to front: the halo, the flame and the light on top. The
   flame is a 128-frame loop at 44 frames a second without a seam (`ref/wisp_flame.png`, 16 x 8 frames of 192 px). The halo and the light follow `WispAnimation`'s random swell, so the whole
   never looks like a loop. The colours are in the pictures, not tinted. Both wisps draw the same stack.
