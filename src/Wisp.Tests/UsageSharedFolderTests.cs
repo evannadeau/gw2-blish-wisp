@@ -275,6 +275,72 @@ namespace Wisp.Tests
             Assert.True(SpinWait.SpinUntil(() => !stats.Now.Message.Contains("couldn't save"), 5000));
         }
 
+        [Fact]
+        public async Task ADeleteWhoseOffIsntSavedKeepsTrying()
+        {
+            var stats = this.Start();
+            stats.Answer(true);
+            this.Block();
+            await stats.DeleteAsync();
+            this.Unblock();
+            this.IsSavedWhilePlaying(stats);
+            Assert.DoesNotContain("couldn't save", stats.Now.Message);
+        }
+
+        // Off is only in the file next to it, whatever the server said to the delete.
+        [Theory]
+        [InlineData(200)]
+        [InlineData(503)]
+        public async Task ANoThatIsOnlyMarkedIsSavedLater(int status)
+        {
+            var stats = this.Start();
+            stats.Answer(true);
+            this.handler.Status = status;
+            _ = Directory.CreateDirectory(this.ChoiceFile + ".tmp");
+            await stats.DeleteAsync();
+            Directory.Delete(this.ChoiceFile + ".tmp");
+            this.IsSavedWhilePlaying(stats);
+            Assert.True(SpinWait.SpinUntil(() => !File.Exists(Path.Combine(this.folder, "usage_stats.off")), 5000));
+        }
+
+        private void IsSavedWhilePlaying(UsageStats stats)
+            => Assert.True(SpinWait.SpinUntil(() => { Play(stats, 61); Thread.Sleep(5); return this.Choice.GetProperty("Answer").GetString() == "no"; }, 3000));
+
+        // The data folder can be synced between two PCs: the other one has sent reports 2 to 8 meanwhile.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ANumberUsedOnAnotherPcIsntUsedAgain(bool untick)
+        {
+            var stats = this.Start();
+            stats.Answer(true);
+            File.WriteAllText(this.ChoiceFile, File.ReadAllText(this.ChoiceFile).Replace("\"LastReport\":0", "\"LastReport\":8"));
+
+            if (untick)
+            {
+                stats.Answer(false);
+                stats.Answer(true);
+            }
+
+            this.PlayAndWait(stats);
+            Assert.Equal(9, this.Numbers.First());
+        }
+
+        [Fact]
+        public void AFolderThatCantBeWrittenIsLoggedOnce()
+        {
+            var file = Path.Combine(this.folder, "file");
+            File.WriteAllText(file, string.Empty);
+            var stats = this.Start(Path.Combine(file, "wisp"));
+            for (var i = 0; i < 5; i++)
+            {
+                Play(stats, 61);
+                Thread.Sleep(20);
+            }
+
+            Assert.Contains(".lock", Assert.Single(this.log).Line);
+        }
+
         // Twenty players with the same clock and the same answer.
         [Theory]
         [InlineData(429, "{\"error\":\"dailyLimit\"}", 24 * 60, 60)]

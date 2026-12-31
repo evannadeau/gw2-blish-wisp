@@ -62,6 +62,9 @@ tell which reports are yours, me included. So click it before you remove Wisp or
   so it takes over when the first closes. Windows lets go of the file when a program ends, so a crash blocks nobody.
 - **The file has the last word.** It's read again right before each report goes and before a new number is saved. If it no longer has the same
   yes, Wisp takes over what it says and drops what it counted. Only a click writes a new yes.
+- **A synced folder:** Documents can be in OneDrive, so two PCs can use the same files in turn. The lock doesn't reach the other PC. The higher
+  report number, saved or known, is used, so a number isn't used twice. Two PCs that play at the very same time can still use the same number,
+  or bring back an older file, before the sync catches up. The server then drops a report as a copy, or an untick has to be done again.
 - **The number** goes up with each report and is saved before the report can go. It goes on after unticking, a restart and an update, and
   starts again only with a new ID: the server takes a number it has seen for a copy.
 - **Counting** (`UsageCounter`): `Module.Update` adds up time and `UsageReader` looks once a second, so a frame costs an addition. Files are

@@ -52,12 +52,12 @@ namespace Wisp.Services
         private readonly ConcurrentQueue<UsageAction> used = new ConcurrentQueue<UsageAction>();
 
         // Without the lock there's no asking, counting, sending or writing.
-        private UsageLock held = UsageLock.Failed;
+        private volatile UsageLock held = UsageLock.Failed;
 
         // The answer can't be read, so the same until Blish starts again.
         private bool unreadable;
         private UsageChoice choice = new UsageChoice();
-        private bool choiceUnsaved;
+        private volatile bool choiceUnsaved;
         private UsageCounts counts = new UsageCounts();
         private State last = new State { Message = string.Empty };
         private double sinceWork;
@@ -68,14 +68,15 @@ namespace Wisp.Services
         private bool progressSeen;
         private bool sending;
         private bool deleting;
-        private bool stopped;
+        private volatile bool stopped;
         private string message = string.Empty;
 
         // Read each frame without the lock.
         private volatile bool counting;
 
-        // There's something to do in Update: counting, saving again, or waiting for the lock.
-        private volatile bool ticking;
+        // There's something to do in Update: counting, saving again, or waiting for the lock. Worked out from the fields themselves, so nothing
+        // that sets one of them can forget it.
+        private bool IsTicking => !this.stopped && (this.counting || this.choiceUnsaved || this.held != UsageLock.Held);
 
         // look: how things are now; called on the main thread, once a second and only after a yes. The rest is for the tests: chance (0 to 1),
         // and away, which runs what writes files off the main thread.
@@ -202,6 +203,7 @@ namespace Wisp.Services
                     return;
                 }
 
+                this.KeepNumber(this.files.LoadChoice());
                 var next = this.choice.Clone();
                 next.Answer = share ? UsageChoice.Yes : UsageChoice.No;
                 next.Format = UsageReport.CurrentFormat;
@@ -233,7 +235,7 @@ namespace Wisp.Services
         // Every frame, on the main thread. Next to nothing except once a second.
         public void Update(double seconds)
         {
-            if (!this.ticking)
+            if (!this.IsTicking)
             {
                 return;
             }
@@ -417,8 +419,22 @@ namespace Wisp.Services
                 return false;
             }
 
+            if (this.choice.Answer != UsageChoice.Yes)
+            {
+                this.KeepNumber(this.files.LoadChoice());
+            }
+
             this.choiceUnsaved = !this.files.Save(this.choice);
             return !this.choiceUnsaved;
+        }
+
+        // The data folder can be synced, and another PC may have sent reports under this id meanwhile.
+        private void KeepNumber(UsageChoice saved)
+        {
+            if (saved?.Id != null && saved.Id == this.choice.Id)
+            {
+                this.choice.LastReport = Math.Max(this.choice.LastReport, saved.LastReport);
+            }
         }
 
         // What's saved has the last word: if it isn't this yes any more, whatever changed it, that's taken over and what was counted is dropped.
@@ -432,6 +448,7 @@ namespace Wisp.Services
 
             if (saved.Answer == UsageChoice.Yes && saved.Id == this.choice.Id && saved.Format == this.choice.Format)
             {
+                this.KeepNumber(saved);
                 return true;
             }
 
@@ -514,7 +531,6 @@ namespace Wisp.Services
                     if (!this.SaveChoice())
                     {
                         this.message = UsageText.IdNotForgotten;
-                        this.SetCounting();
                     }
                 }
             }
@@ -535,11 +551,7 @@ namespace Wisp.Services
         }
 
         // All of the rest: with the lock held.
-        private void SetCounting()
-        {
-            this.counting = this.IsOpen && this.Sharing && !this.IsGone && !this.stopped;
-            this.ticking = !this.stopped && (this.counting || this.choiceUnsaved || this.held != UsageLock.Held);
-        }
+        private void SetCounting() => this.counting = this.IsOpen && this.Sharing && !this.IsGone && !this.stopped;
 
         private TimeSpan Part(TimeSpan spread) => TimeSpan.FromTicks((long)(spread.Ticks * this.chance()));
 
@@ -579,10 +591,16 @@ namespace Wisp.Services
                 return true;
             }
 
+            if (!this.IsStillYes())
+            {
+                return false;
+            }
+
+            // After it: it can have found a higher number.
             var next = this.choice.Clone();
             next.LastReport++;
 
-            if (!this.IsStillYes() || !this.files.Save(next))
+            if (!this.files.Save(next))
             {
                 return false;
             }

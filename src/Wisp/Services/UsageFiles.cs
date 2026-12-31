@@ -66,12 +66,23 @@ namespace Wisp.Services
 
         private readonly Func<string> directory;
         private readonly Action<string> logWarn;
+
+        // Much is tried again every minute. Each line is logged once a session.
+        private readonly HashSet<string> logged = new HashSet<string>();
         private FileStream held;
 
         public UsageFiles(Func<string> directory, Action<string> logWarn)
         {
             this.directory = directory;
             this.logWarn = logWarn;
+        }
+
+        private void Warn(string line)
+        {
+            if (this.logged.Add(line))
+            {
+                this.logWarn(line);
+            }
         }
 
         // One copy of Wisp at a time: Blish can run twice, for two games. The system lets go of the file when its program ends, also after a
@@ -95,7 +106,7 @@ namespace Wisp.Services
             }
             catch (Exception ex)
             {
-                this.logWarn($"Usage stats: {LockName} can't be opened ({ex.GetType().Name}). Nothing is counted or sent.");
+                this.Warn($"Usage stats: {LockName} can't be opened ({ex.GetType().Name}). Nothing is counted or sent.");
                 return UsageLock.Failed;
             }
         }
@@ -108,7 +119,7 @@ namespace Wisp.Services
             }
             catch (Exception ex)
             {
-                this.logWarn($"Usage stats: couldn't close {LockName} ({ex.GetType().Name}).");
+                this.Warn($"Usage stats: couldn't close {LockName} ({ex.GetType().Name}).");
             }
 
             this.held = null;
@@ -136,14 +147,14 @@ namespace Wisp.Services
             }
             catch (Exception ex)
             {
-                this.logWarn($"Usage stats: {ChoiceName} can't be opened ({ex.GetType().Name}). Nothing is counted or sent.");
+                this.Warn($"Usage stats: {ChoiceName} can't be opened ({ex.GetType().Name}). Nothing is counted or sent.");
                 return null;
             }
         }
 
         private UsageChoice Damaged()
         {
-            this.logWarn($"Usage stats: {ChoiceName} is damaged, which counts as no answer.");
+            this.Warn($"Usage stats: {ChoiceName} is damaged, which counts as no answer.");
             return new UsageChoice();
         }
 
@@ -167,7 +178,7 @@ namespace Wisp.Services
             }
             catch (Exception ex)
             {
-                this.logWarn($"Usage stats: {CountsName} can't be read ({ex.GetType().Name}); counting starts again.");
+                this.Warn($"Usage stats: {CountsName} can't be read ({ex.GetType().Name}); counting starts again.");
                 return new UsageCounts();
             }
         }
@@ -189,7 +200,7 @@ namespace Wisp.Services
             }
             catch (Exception ex)
             {
-                this.logWarn($"Usage stats: couldn't write {OffName} ({ex.GetType().Name}).");
+                this.Warn($"Usage stats: couldn't write {OffName} ({ex.GetType().Name}).");
                 return false;
             }
         }
@@ -211,7 +222,7 @@ namespace Wisp.Services
             }
             catch (Exception ex)
             {
-                this.logWarn($"Usage stats: couldn't delete {name} ({ex.GetType().Name}).");
+                this.Warn($"Usage stats: couldn't delete {name} ({ex.GetType().Name}).");
                 return false;
             }
         }
@@ -254,7 +265,7 @@ namespace Wisp.Services
             }
             catch (Exception ex)
             {
-                this.logWarn($"Usage stats: couldn't write {name} ({ex.GetType().Name}).");
+                this.Warn($"Usage stats: couldn't write {name} ({ex.GetType().Name}).");
                 return false;
             }
         }
