@@ -13,7 +13,7 @@ namespace Wisp.Services
         {
             "Your stats show me which features you use and how much you finish, so I know what to improve.",
             "They're sent once an hour while you play, under a random ID, never your name or account.",
-            "You can stop, or delete it all, in Settings, under Support.",
+            "You can stop, or delete your reports, in Settings, under Support.",
         };
 
         public const string Yes = "Share usage stats";
@@ -25,7 +25,7 @@ namespace Wisp.Services
         public const string Keeping = "A report is deleted after 12 months.";
         public const string Delete = "Delete my data";
         public const string DeleteAgain = "Click again to delete";
-        public const string DeleteTooltip = "Stops sharing, deletes everything you've shared from the server, and forgets the random ID.";
+        public const string DeleteTooltip = "Stops sharing, deletes your reports from the server, and forgets the random ID. Daily totals, which have no ID, stay.";
 
         public const string Off = "This is off. Nothing is counted or sent.";
         public const string StillStored = "This is off. Nothing is counted or sent. What you shared before stays on the server until you delete it.";
@@ -35,7 +35,7 @@ namespace Wisp.Services
         public const string YesNotSaved = "Wisp couldn't save your choice, so nothing is counted or sent. You can try again.";
         public const string NoNotSaved = "Nothing is counted or sent now, but Wisp couldn't save that and keeps trying. If it still can't when Blish closes, your old choice is back at the next start.";
         public const string DeleteNotSaved = "Nothing was deleted yet: Wisp couldn't save that sharing is off, and keeps trying. Nothing is counted or sent now. If it still can't save when Blish closes, your old choice is back at the next start.";
-        public const string IdNotForgotten = "Everything you shared is deleted from the server, and sharing stays off. But Wisp couldn't save that, so the random ID is still in its file. It keeps trying.";
+        public const string IdNotForgotten = "Your reports are deleted from the server, and sharing stays off. But Wisp couldn't save that, so the random ID is still in its file. It keeps trying.";
         public const string Deleting = "Deleting...";
 
         private const string StillThere = " What you shared is still there. ";
