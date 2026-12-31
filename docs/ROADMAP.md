@@ -49,7 +49,7 @@ Decided by the operator on 2026-12-29: the Profiles page (0.24, then its Pathing
 is added before 1.0.0**. Bug fixes still go in. New ideas go to BACKLOG.md. Each item ships as a 0.x build and is tested before
 1.0.0. The two below come after the profile work, each with its own design first.
 
-- **Diagnostics package.** A button saves one file for a bug report: the log, settings, versions and which features are on. The
+- **Diagnostics package** (0.29.0, `docs/DIAGNOSTICS-DESIGN.md`). A button saves one file for a bug report: the log, settings, versions and which features are on. The
   player can look at it before sharing. Nothing is sent by itself, and names of characters are replaced.
 - **Usage stats, anonymous, with a dashboard.** Which features are used, what players do with Pathing, how many characters they
   play, whether they use profiles. Proposed, not decided: only for players who turn it on, with a privacy notice that says what's

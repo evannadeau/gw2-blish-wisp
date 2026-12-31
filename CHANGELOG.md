@@ -2,6 +2,15 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.29.0: one file for a bug report (2026-12-30)
+
+- **Added:** **Save diagnostics file**, on the Settings tab under General. It saves one text file for a bug report and opens its folder:
+  versions, your settings, how much Wisp has saved, and the log of this session and the one before. Nothing is sent. Look through it,
+  then add it to your report yourself.
+- Character and account names, your home folder, and API keys are replaced. Warnings and errors of modules Wisp doesn't work with are
+  listed without their text, since that can have anyone's name in it.
+- The files are in `wisp/diagnostics`. Wisp keeps the newest five.
+
 ## Wisp 0.28.0: the Pathing half of the Profiles page (2026-12-30)
 
 - **Changed:** the Pathing half of the Profiles page shows only what's of use. At first that's the checkbox, the Hide and Restore
