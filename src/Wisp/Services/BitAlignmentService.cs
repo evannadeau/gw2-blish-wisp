@@ -70,6 +70,8 @@ namespace Wisp.Services
 
         public event Action<int> AlignmentLoaded;
 
+        public event Action RecordsFetched;
+
         public BitAlignmentService(IAchievementService achievementService, Gw2ApiManager gw2ApiManager, Logger logger)
         {
             this.achievementService = achievementService;
@@ -246,6 +248,8 @@ namespace Wisp.Services
                 missing = idList.Where(id => !this.achievementCacheById.ContainsKey(id) && !this.fetchBackoff.Blocked(id, DateTime.UtcNow)).ToList();
             }
 
+            var anyFetched = false;
+
             for (var i = 0; i < missing.Count; i += ApiBatchSize)
             {
                 var chunk = missing.Skip(i).Take(ApiBatchSize).ToList();
@@ -263,6 +267,7 @@ namespace Wisp.Services
                     }
 
                     this.fetchBackoff.Succeeded(chunk);
+                    anyFetched = true;
                 }
                 catch (Exception ex)
                 {
@@ -273,6 +278,11 @@ namespace Wisp.Services
 
                     this.logger.Warn(ex, $"BitAlignmentService: failed to fetch {chunk.Count} achievement(s); they'll be missing from this pass' results.");
                 }
+            }
+
+            if (anyFetched)
+            {
+                this.RecordsFetched?.Invoke();
             }
 
             lock (this.achievementCacheLock)

@@ -1,6 +1,6 @@
 namespace Wisp.Models
 {
-    // Whether the account's achievement progress is available, and if not, why. Derived by
+    // Whether the account's own achievement progress is in, and if not, why. Derived by
     // IAchievementService.ApiStatus from state it already has; the Target List's Here strip, the
     // Inspector and the Here tab all show the same one-line text for it.
     public enum AchievementApiStatus
@@ -13,9 +13,18 @@ namespace Wisp.Models
 
     public static class AchievementApiStatusText
     {
-        // Null for Ok: there is nothing to say.
-        public static string For(AchievementApiStatus status)
+        public const string Saved = "Progress from your last session";
+
+        // Null for Ok: there is nothing to say. hasProgress (0.27.0): the player sees saved progress meanwhile.
+        public static string For(AchievementApiStatus status, bool hasProgress = false)
         {
+            if (hasProgress && status != AchievementApiStatus.Ok)
+            {
+                return status == AchievementApiStatus.NoPermission ? Saved + ". Check API key."
+                    : status == AchievementApiStatus.ApiUnreachable ? Saved + ". Can't reach the API."
+                    : Saved;
+            }
+
             switch (status)
             {
                 case AchievementApiStatus.Loading:

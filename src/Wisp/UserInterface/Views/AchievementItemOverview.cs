@@ -2,6 +2,7 @@
 using Blish_HUD.Graphics.UI;
 using Wisp.UserInterface.Controls;
 using Wisp.Interfaces;
+using Wisp.Models;
 using Wisp.WikiData.Achievement;
 using Gw2Sharp.WebApi.V2.Models;
 using Microsoft.Xna.Framework;
@@ -28,7 +29,9 @@ namespace Wisp.UserInterface.Views
         private CardGrid panel;
         private bool apiDataRequested;
         // Blish's Control exposes Disposed as an event, not a flag -- this is the flag.
-        private bool panelDisposed;
+        private volatile bool panelDisposed;
+        // 0.27.0: the progress the cards were built from while the account's own isn't in; null once they're built from that.
+        private string builtFrom;
 
         public AchievementItemOverview(
             IEnumerable<(AchievementCategory, AchievementTableEntry)> achievements,
@@ -72,6 +75,8 @@ namespace Wisp.UserInterface.Views
 
             this.panel.Disposed += (s, e) => this.panelDisposed = true;
 
+            // Noted before the cards are built: what lands meanwhile shows as a difference in the check at the end of this method.
+            this.builtFrom = this.achievementService.ApiStatus == AchievementApiStatus.Ok ? null : this.ProgressSignature();
             this.Populate();
             this.EnsureApiDataForSort();
 
@@ -81,7 +86,57 @@ namespace Wisp.UserInterface.Views
                 this.Populate();
                 this.EnsureApiDataForSort();
             };
+
+            // Blish runs Build on a pool thread and the rebuild runs on the main thread. Listening only now, so the two are never in the
+            // grid at once; the check catches up on an answer that came in before.
+            if (this.builtFrom != null)
+            {
+                this.achievementService.PlayerAchievementsLoaded += this.AchievementService_PlayerAchievementsLoaded;
+                this.AchievementService_PlayerAchievementsLoaded();
+            }
         }
+
+        protected override void Unload()
+        {
+            this.achievementService.PlayerAchievementsLoaded -= this.AchievementService_PlayerAchievementsLoaded;
+            this.panelDisposed = true;
+            base.Unload();
+        }
+
+        // A card keeps the progress it was built with. That's fine for a poll, but not for saved progress: something done then can be
+        // open now. Built again when the account's own is in, if that differs for what's listed here. Raised on a background thread.
+        private void AchievementService_PlayerAchievementsLoaded()
+            => Blish_HUD.GameService.Overlay.QueueMainThreadUpdate(gameTime =>
+            {
+                if (this.panelDisposed || this.builtFrom is null)
+                {
+                    // Closed while Build was still running: Unload came before Build started listening.
+                    this.achievementService.PlayerAchievementsLoaded -= this.AchievementService_PlayerAchievementsLoaded;
+                    return;
+                }
+
+                var accountsOwn = this.achievementService.ApiStatus == AchievementApiStatus.Ok;
+                var now = this.ProgressSignature();
+                var changed = now != this.builtFrom;
+                this.builtFrom = accountsOwn ? null : now;
+
+                if (accountsOwn)
+                {
+                    this.achievementService.PlayerAchievementsLoaded -= this.AchievementService_PlayerAchievementsLoaded;
+                }
+
+                if (changed)
+                {
+                    this.Populate();
+                }
+            });
+
+        private string ProgressSignature()
+            => string.Join(",", this.achievements.Select(x =>
+            {
+                _ = this.achievementService.PlayerAchievementsById.TryGetValue(x.Achievement.Id, out var record);
+                return $"{this.achievementService.HasFinishedAchievement(x.Achievement.Id)}{record?.Current}/{record?.Unlocked}/{string.Join(" ", record?.Bits ?? System.Array.Empty<int>())}";
+            }));
 
         private void Populate()
         {

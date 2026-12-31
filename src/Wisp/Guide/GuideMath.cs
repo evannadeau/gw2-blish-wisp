@@ -3,8 +3,9 @@
 // geometry (the same bearing DirectionMath gives the Target List arrow).
 //
 // 0.11.1: the wisp is pinned rigidly to the player, like the world entities of other Blish modules
-// (PlayerMarker, DistanceRings): each frame its position is the player's position plus a fixed offset
-// toward the target, with no follower, no prediction and no anchor. Following (0.10.0), extrapolating
+// (PlayerMarker, DistanceRings): each frame its position is the player's position plus an offset toward the
+// target, with no follower, no prediction and no anchor. How long that offset is goes by where the camera
+// looks (Ahead, 0.26.0) and by the mount; close to the target it blends into the hover point. Following (0.10.0), extrapolating
 // (0.10.1) and a hopping anchor (0.11.0) were all tried and rejected: the player's position only moves with
 // the game's ticks, so anything that chases it or ignores it shows that stepping. An offset from a position
 // sampled together with the camera moves exactly as smoothly as the player does. Since 0.17.5 that is the live one

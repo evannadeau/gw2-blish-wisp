@@ -288,7 +288,8 @@ beside the 3D entity; revisit only if none of the three is steady).
 - **Disk-persisted API cache, a follow-up from the Phase 23 session cache** (done; see
   `docs/COMPLETED.md`). Its AP tie-break half shipped in Phase 25: "Nearest to done" breaks ties on points
   from `BitAlignmentService`'s cache. Still open: persisting processed API results to disk, as the Blish
-  API guide advises (responses are header-cached in memory, but that's lost on restart), and the 300
+  API guide advises (responses are header-cached in memory, but that's lost on restart; the account's
+  own progress is saved since 0.27.0, `SavedProgressStore`, the achievement records aren't), and the 300
   req/min limit Blish shares across modules.
 
 *Contingency hooks and the log-level audit, and retry/backoff on API batch failures, have been tracked

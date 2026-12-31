@@ -141,7 +141,7 @@ namespace Wisp.UserInterface.Controls
         private int OpenAchievementCount()
         {
             var service = this.context.AchievementService;
-            var known = service != null && service.ApiStatus == AchievementApiStatus.Ok;
+            var known = service != null && service.HasProgress;
             var count = 0;
             foreach (var id in this.RelatedAchievementIds ?? Array.Empty<int>())
             {
@@ -155,7 +155,7 @@ namespace Wisp.UserInterface.Controls
         private int TrackableCount()
         {
             var service = this.context.AchievementService;
-            var known = service != null && service.ApiStatus == AchievementApiStatus.Ok;
+            var known = service != null && service.HasProgress;
             var count = 0;
             foreach (var id in this.RelatedAchievementIds ?? Array.Empty<int>())
             {
@@ -362,7 +362,7 @@ namespace Wisp.UserInterface.Controls
 
             var ids = this.RelatedAchievementIds ?? Array.Empty<int>();
             var service = this.context.AchievementService;
-            var progressKnown = service != null && service.ApiStatus == AchievementApiStatus.Ok;
+            var progressKnown = service != null && service.HasProgress;
             var label = $"{this.Label} · {ids.Count}";
             if (progressKnown)
             {
@@ -379,7 +379,7 @@ namespace Wisp.UserInterface.Controls
             var nameWidth = Math.Max(40, bounds.Width - textX - TrackButtonWidth - 8);
             this.DrawShadowed(spriteBatch, this.Trim(label, nameWidth, UiStyle.BodyFont), UiStyle.BodyFont, new Rectangle(textX, 0, nameWidth, bounds.Height), color);
 
-            this.PaintTrackButton(spriteBatch, new Rectangle(bounds.Width - TrackButtonWidth, 3, TrackButtonWidth - 6, bounds.Height - 6), "Track unfinished", progressKnown);
+            this.PaintTrackButton(spriteBatch, new Rectangle(bounds.Width - TrackButtonWidth, 3, TrackButtonWidth - 6, bounds.Height - 6), "Track unfinished", service != null && service.ApiStatus == AchievementApiStatus.Ok);
         }
 
         // 0.8.7: a locked achievement says so in its tooltip, with the game's "To unlock" text. Read on
@@ -411,7 +411,7 @@ namespace Wisp.UserInterface.Controls
                 name = entry.Name?.Trim();
             }
 
-            var progressKnown = service != null && service.ApiStatus == AchievementApiStatus.Ok;
+            var progressKnown = service != null && service.HasProgress;
             var done = progressKnown && service.HasFinishedAchievement(this.AchievementId);
             Gw2Sharp.WebApi.V2.Models.AccountAchievement record = null;
             var partial = progressKnown && !done && service.PlayerAchievementsById.TryGetValue(this.AchievementId, out record) && record.Current > 0;
@@ -481,7 +481,7 @@ namespace Wisp.UserInterface.Controls
         private void PaintItem(SpriteBatch spriteBatch, Rectangle bounds, int x)
         {
             var service = this.context.AchievementService;
-            var progressKnown = service != null && service.ApiStatus == AchievementApiStatus.Ok;
+            var progressKnown = service != null && service.HasProgress;
             var done = progressKnown && this.context.IsItemDone(this.AchievementId, this.Item);
 
             const int size = 7;
@@ -562,7 +562,7 @@ namespace Wisp.UserInterface.Controls
 
             var open = this.OpenAchievementCount();
             var service = this.context.AchievementService;
-            var known = service != null && service.ApiStatus == AchievementApiStatus.Ok;
+            var known = service != null && service.HasProgress;
             var total = this.RelatedAchievementIds.Count;
             var label = !known ? (total == 1 ? "1 achievement" : $"{total} achievements")
                 : open == 0 ? "achievements done"
@@ -571,11 +571,11 @@ namespace Wisp.UserInterface.Controls
 
             if (this.TrackableCount() > 0)
             {
-                this.PaintTrackButton(spriteBatch, new Rectangle(bounds.Width - TrackButtonWidth, QuestButtonTop + 1, TrackButtonWidth - 6, bounds.Height - QuestButtonTop - 2), "Track these", known);
+                this.PaintTrackButton(spriteBatch, new Rectangle(bounds.Width - TrackButtonWidth, QuestButtonTop + 1, TrackButtonWidth - 6, bounds.Height - QuestButtonTop - 2), "Track these", service != null && service.ApiStatus == AchievementApiStatus.Ok);
             }
         }
 
-        // Muted until progress is in: without it, finished ones can't be told from unfinished.
+        // Muted until the account's own progress is in: without it, finished ones can't be told from unfinished.
         private void PaintTrackButton(SpriteBatch spriteBatch, Rectangle button, string text, bool progressKnown)
         {
             var over = progressKnown && this.hovering && this.MouseInTrackArea;

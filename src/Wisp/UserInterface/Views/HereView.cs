@@ -157,16 +157,8 @@ namespace Wisp.UserInterface.Views
             // tab or window goes away -- unlike a service, which outlives nothing and would be pinned.
             this.hereCap.SettingChanged += this.HereCap_SettingChanged;
 
-            // 0.12.10: the closest-to-done ranking is computed ahead (HereService.StartPrecompute); when it is ready the tab
-            // draws it straight away instead of showing "Loading" first.
-            if (this.closestToDone && !this.showHidden && this.hereService.TryGetCachedNearlyDoneAnywhere(this.hereCap.Value, out var cached))
-            {
-                this.UpdateShowHiddenCheckbox();
-                this.flowPanel.ClearItems();
-                this.RenderClosestToDone(cached);
-                return;
-            }
-
+            // Blish runs Build on a pool thread, and the cards are only ever touched on the main thread: 0.12.10 drew a ready closest-to-done
+            // list right here, where a refresh could cross it (0.27.0). A list that's ready still shows within a frame or two.
             this.StartLoadCandidates();
         }
 
@@ -236,9 +228,11 @@ namespace Wisp.UserInterface.Views
             var trackable = this.CountTrackable();
 
             this.trackTheseButton.Visible = true;
-            this.trackTheseButton.Enabled = trackable > 0;
+            this.trackTheseButton.Enabled = trackable > 0 && this.hereService.ProgressIsOwn;
             this.trackTheseButton.Text = $"Target these ({trackable})";
-            this.trackTheseButton.BasicTooltipText = "Track everything listed here that isn't tracked yet. Nothing is ever untracked.";
+            this.trackTheseButton.BasicTooltipText = !this.hereService.ProgressIsOwn
+                ? "This list is from your last session. You can target all of it once your real progress is in."
+                : "Track everything listed here that isn't tracked yet. Nothing is ever untracked.";
         }
 
         // Counts every hidden and snoozed achievement account-wide, not just this map's -- otherwise
@@ -265,6 +259,13 @@ namespace Wisp.UserInterface.Views
         // purpose survives. Hidden and snoozed achievements are already out of Candidates (Phase 31).
         private void TrackTheseButton_Click(object sender, Blish_HUD.Input.MouseEventArgs e)
         {
+            // As "Track unfinished" on the Story tab: from saved progress it could track what was finished since.
+            if (!this.hereService.ProgressIsOwn)
+            {
+                ScreenNotification.ShowNotification("Achievement progress hasn't loaded yet, so nothing was tracked");
+                return;
+            }
+
             var tracked = 0;
 
             foreach (var candidate in this.lastCandidates)
@@ -292,6 +293,12 @@ namespace Wisp.UserInterface.Views
 
         private void StartLoadCandidates()
         {
+            // Closed: Unload has disposed of cts, and its token can't be asked for any more.
+            if (this.cts.IsCancellationRequested)
+            {
+                return;
+            }
+
             var requestId = Interlocked.Increment(ref this.requestSequence);
             var token = this.cts.Token;
             _ = Task.Run(() => this.LoadCandidatesAsync(requestId, token), token);
@@ -466,6 +473,8 @@ namespace Wisp.UserInterface.Views
                 this.headerLabel.Text += $" · {result.HiddenCount} hidden here";
             }
 
+            this.SayProgressProblem();
+
             // Phase 32: one refresh's worth of feedback for the last "Track these" click. No toast --
             // the Track window opening/growing is the real feedback.
             if (this.pendingTrackFeedback != null)
@@ -577,6 +586,8 @@ namespace Wisp.UserInterface.Views
                 ? "Closest to done: nothing in progress right now."
                 : $"Closest to done: {startable.Count} achievement(s), anywhere" + (locked.Count > 0 ? $" · {locked.Count} locked" : string.Empty);
 
+            this.SayProgressProblem();
+
             this.lastCandidates = startable;
             this.UpdateTrackTheseButton();
 
@@ -593,6 +604,18 @@ namespace Wisp.UserInterface.Views
                 {
                     _ = this.CreateCard(candidate);
                 }
+            }
+        }
+
+        // 0.27.0: the cards come from saved progress and something is wrong with the key or the API. That goes before the count, which
+        // moves to the tooltip.
+        private void SayProgressProblem()
+        {
+            var problem = this.hereService.ProgressProblem;
+            if (problem != null)
+            {
+                this.headerLabel.BasicTooltipText = problem + "\n" + this.headerLabel.Text;
+                this.headerLabel.Text = StringUtils.TrimNameToWidth(problem, this.headerLabel.Width - 4, UiStyle.HeaderFont);
             }
         }
 

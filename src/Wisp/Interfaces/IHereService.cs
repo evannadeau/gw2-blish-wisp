@@ -15,6 +15,13 @@ namespace Wisp.Interfaces
         // here: every view subscribes to those directly. Marshal before touching controls.
         event Action CandidatesInvalidated;
 
+        // 0.27.0: the lists come from the account's own progress, not from what was saved last session. Tracking all of a list waits for it.
+        bool ProgressIsOwn { get; }
+
+        // 0.27.0: what the player has to know when the lists come from saved progress because of a missing permission or an API that
+        // can't be reached; else null. Without saved progress HereResult.Reason says it.
+        string ProgressProblem { get; }
+
         Task LoadAsync(CancellationToken cancellationToken = default);
 
         Task<HereResult> GetCandidatesAsync(int max, CancellationToken cancellationToken = default);
@@ -27,9 +34,6 @@ namespace Wisp.Interfaces
         // progress is in, and again, debounced, whenever progress, hide/snooze or the API data change) so the tab opens
         // on a finished answer. maxProvider supplies the cap the views ask with.
         void StartPrecompute(Func<int> maxProvider);
-
-        // 0.12.10: the finished ranking if it is ready for this cap, else false (the tab then computes it as before).
-        bool TryGetCachedNearlyDoneAnywhere(int max, out IReadOnlyList<HereCandidate> candidates);
 
         // Everything currently hidden or snoozed, account-wide and unfiltered -- what the Here
         // header's "Show hidden" mode lists so anything hidden can always be reached again.

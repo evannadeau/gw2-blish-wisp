@@ -21,7 +21,6 @@ namespace Wisp.Services
         // next poll see that id as "new" again and re-count it.
         private readonly HashSet<int> everSeenDoneIds = new HashSet<int>();
         private readonly Dictionary<int, int> maxBitCountById = new Dictionary<int, int>();
-        private bool hasBaseline;
 
         // Phase 56 (review item 22): OnPlayerAchievementsLoaded runs on the main thread from a manual
         // tick and on the pool from the poll, and each one launches a diff task -- so the baseline and
@@ -76,68 +75,52 @@ namespace Wisp.Services
 
         private void OnPlayerAchievementsLoaded()
         {
+            // 0.27.0: not for saved progress, which is neither a baseline nor news. A manual tick raises this event too, also before the
+            // account's own progress is in. Asked before the snapshot, or one of saved progress could pass for the account's.
+            var accountsOwn = this.achievementService.ApiStatus == AchievementApiStatus.Ok;
             var current = this.BuildSnapshot();
-            var fireCompleted = new List<int>();
-            IReadOnlyList<int> startedAgain = Array.Empty<int>();
+            IReadOnlyList<int> fireCompleted;
+            IReadOnlyList<int> startedAgain;
             var runDiff = false;
 
             lock (this.baselineLock)
             {
-                if (!this.hasBaseline)
-                {
-                    if (this.achievementService.PlayerAchievements is null)
-                    {
-                        // ToggleManualCompleteStatus fires this event too, and can do so before the first
-                        // real API load ever completes; there's nothing real to baseline against yet.
-                        return;
-                    }
+                // Independently of the stats diff below: anything still tracked that is now finished should leave the Track window.
+                // This can't ride on everSeenDoneIds, which is a one-way latch for session stats -- if an achievement is first seen
+                // done at a moment when it isn't tracked (or while completion data is briefly incomplete), that latch is spent and
+                // auto-untrack could never fire for it again. Its own latch, keyed on having actually acted, and only ever consulted
+                // for achievements tracked right now.
+                CompletionLook look;
+                (look, fireCompleted, startedAgain) = this.completionFired.Look(
+                    accountsOwn,
+                    current.Where(kv => kv.Value.Done).Select(kv => kv.Key),
+                    this.achievementTrackerService.ActiveAchievements.ToList(),
+                    this.achievementService.HasFinishedAchievement,
+                    id => this.bitAlignmentService.Resets(id) == true,
+                    heard: this.AchievementCompleted != null);
 
+                if (look == CompletionLook.None)
+                {
+                    return;
+                }
+
+                if (look == CompletionLook.First)
+                {
                     // First real load is the session baseline, not a diff. Seed the ever-seen state from it
                     // so later polls diff against "have we ever seen this done / this many bits" rather than
-                    // just the immediately-previous poll.
+                    // just the immediately-previous poll. What fires now isn't counted toward this session's stats.
                     foreach (var entry in current)
                     {
                         if (entry.Value.Done)
                         {
                             _ = this.everSeenDoneIds.Add(entry.Key);
-
-                            // Already Done at load time but still tracked from a previous session -- fire the
-                            // completion event now (not counted toward this session's AP/completed stats) so
-                            // a stale tracked set cleans itself instead of sitting there forever.
-                            if (this.achievementTrackerService.IsBeingTracked(entry.Key))
-                            {
-                                fireCompleted.Add(entry.Key);
-
-                                // A daily or weekly stays tracked, so without this the next poll would report it again. Before the
-                                // module listens nobody hears this one, and the next poll has to.
-                                if (this.AchievementCompleted != null)
-                                {
-                                    this.completionFired.Reported(entry.Key);
-                                }
-                            }
                         }
 
                         this.maxBitCountById[entry.Key] = entry.Value.BitCount;
                     }
+                }
 
-                    this.hasBaseline = true;
-                }
-                else
-                {
-                    // Independently of the stats diff below: anything still tracked that is now finished
-                    // should leave the Track window. This can't ride on everSeenDoneIds, which is a
-                    // one-way latch for session stats -- if an achievement is first seen done at a moment
-                    // when it isn't tracked (or while completion data is briefly incomplete), that latch
-                    // is spent and auto-untrack could never fire for it again. Its own latch, keyed on
-                    // having actually acted, and only ever consulted for achievements tracked right now.
-                    var swept = this.completionFired.Sweep(
-                        this.achievementTrackerService.ActiveAchievements.ToList(),
-                        this.achievementService.HasFinishedAchievement,
-                        id => this.bitAlignmentService.Resets(id) == true);
-                    fireCompleted.AddRange(swept.Done);
-                    startedAgain = swept.StartedAgain;
-                    runDiff = true;
-                }
+                runDiff = look == CompletionLook.Later;
             }
 
             // Subscribers (Module marshals to the main thread) are invoked outside the lock.

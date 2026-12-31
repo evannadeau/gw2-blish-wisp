@@ -30,8 +30,12 @@ namespace Wisp.Interfaces
 
         IReadOnlyDictionary<int, AchievementTableEntry> AchievementsById { get; }
 
-        // Ok once the account's achievements are in; otherwise why not (yet). Read it, don't cache it:
-        // the permission part is checked live.
+        // 0.27.0: there is progress to show, the account's own or what Wisp saved last session.
+        bool HasProgress { get; }
+
+        // Ok once the account's own achievements are in; otherwise why not (yet), also while saved progress is shown. To act on
+        // progress (announce, untrack, track what's unfinished) ask for Ok; to show it, HasProgress is enough. Read it, don't
+        // cache it: the permission part is checked live.
         AchievementApiStatus ApiStatus { get; }
 
         // Raised when a player-achievements fetch fails (ApiUnreachable) or the first subtoken arrives
@@ -43,6 +47,7 @@ namespace Wisp.Interfaces
         // yet, and a healthy key shouldn't flash a warning.
         void MarkSubtokenReceived();
 
+        // The progress changed: an answer from the API, a manual tick, or saved progress at the start.
         event Action PlayerAchievementsLoaded;
 
         event Action ApiAchievementsLoaded;

@@ -9,7 +9,9 @@ namespace Wisp.Guide
     // The shift caused by the camera's own movement shrinks with depth. So the wisp is drawn further along the same line of
     // sight, and bigger to match: on screen it looks the same, and it is shifted less. This works out how much further, from
     // how the camera and the wisp are moving: running straight (both move alike) puts it as far as it goes, so it isn't
-    // shifted; turning the camera around a standing player leaves it at its true depth, where the shift is exactly right.
+    // shifted; turning the camera around a wisp that stays put (hovering over its target) leaves it at its true depth, where
+    // the shift is exactly right. Further from the target, turning the camera moves the wisp too (GuideMath.Ahead, 0.26.0), and
+    // it goes as much further out as that movement asks for.
     // It needs no guess at how late the frame lands. Pure.
     public sealed class ShiftDepth
     {

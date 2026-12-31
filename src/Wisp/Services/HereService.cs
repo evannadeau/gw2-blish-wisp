@@ -61,6 +61,19 @@ namespace Wisp.Services
 
         public event Action CandidatesInvalidated;
 
+        public bool ProgressIsOwn => this.achievementService.ApiStatus == AchievementApiStatus.Ok;
+
+        public string ProgressProblem
+        {
+            get
+            {
+                var status = this.achievementService.ApiStatus;
+                return this.achievementService.HasProgress && (status == AchievementApiStatus.NoPermission || status == AchievementApiStatus.ApiUnreachable)
+                    ? AchievementApiStatusText.For(status, hasProgress: true)
+                    : null;
+            }
+        }
+
         public HereService(IAchievementService achievementService, ICurrentMapService currentMapService, Gw2ApiManager gw2ApiManager, IBitAlignmentService bitAlignmentService, IMarkerPackIndexService markerPackIndexService, INearestObjectiveService nearestObjectiveService, IHereExclusionService hereExclusionService, SettingEntry<HereGuidanceFilter> guidanceFilter, Logger logger, ContentsManager contentsManager)
         {
             this.achievementService = achievementService;
@@ -139,21 +152,6 @@ namespace Wisp.Services
                     this.logger.Warn(ex, "HereService: precomputing the closest-to-done list failed; the tab will compute it when opened.");
                 }
             });
-        }
-
-        public bool TryGetCachedNearlyDoneAnywhere(int max, out IReadOnlyList<HereCandidate> candidates)
-        {
-            lock (this.anywhereCacheLock)
-            {
-                if (this.anywhereCachedTask != null && this.anywhereCachedMax == max && this.anywhereCachedTask.Status == TaskStatus.RanToCompletion)
-                {
-                    candidates = this.anywhereCachedTask.Result;
-                    return true;
-                }
-            }
-
-            candidates = null;
-            return false;
         }
 
         private void InvalidateCache()

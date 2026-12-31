@@ -353,6 +353,13 @@ the two places.
   `GetDefaultCompactHeight` shape with the new constants. Phase 36's toggle-derived height function
   replaces it later, and nothing here gets ahead of that. Width stays `Storage.TrackWindowCompactWidth`.
 - **Storage:** `TrackWindowCompact` goes dead. Leave the field and stop reading it; Phase 44 deletes it.
+- **Saved progress (0.27.0):** Wisp starts from last session's progress (`wisp/account_progress.json`) and swaps in the account's own
+  when the API answers. Until then the session line's place says "Progress from your last session", with "Check API key." or "Can't
+  reach the API." after it when that is why. `IAchievementService.HasProgress` is enough to show something; announcing, untracking and
+  tracking what's unfinished need `ApiStatus` Ok, which only the account's own progress gives. A daily or weekly that has reset since
+  the save (00:00 UTC; Monday 07:30 UTC) counts as not done. Whether one resets is saved with it, since the API's records aren't in yet
+  at the start; one Wisp has never seen the record of counts as saved until that record comes in. The All tab builds its cards again when the
+  account's own progress differs from what they were built from.
 - **Session summary and empty-state label:** `BodyFont`, `TextMuted`. The empty state reads "No targets
   yet — open Wisp and target something."
 

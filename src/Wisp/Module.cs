@@ -221,7 +221,7 @@ namespace Wisp
             this.guideWorldSizePct.SetRange(Wisp.Guide.GuideMath.MinSizePct, Wisp.Guide.GuideMath.MaxSizePct);
             this.guideWorldFrontMetres = settings.DefineSetting("GuideWorldFrontMetres", Wisp.Guide.GuideMath.DefaultFrontMetres, () => "3D wisp distance in front (m)", () => "How far ahead of you the 3D wisp floats when the objective is where the camera looks, from 3 to 20. The default is 8. It changes to the distance below as you turn away. Further out on a mount. Changes apply instantly.");
             this.guideWorldFrontMetres.SetRange(Wisp.Guide.GuideMath.MinFrontMetres, Wisp.Guide.GuideMath.MaxFrontMetres);
-            this.guideWorldBackMetres = settings.DefineSetting("GuideWorldBackMetres", Wisp.Guide.GuideMath.DefaultBackMetres, () => "3D wisp distance behind (m)", () => "How far from you the 3D wisp floats when the objective is right behind you, from 1 to 10. The default is 3. At the sides it is in between. Lower it if the wisp leaves the screen there. Changes apply instantly.");
+            this.guideWorldBackMetres = settings.DefineSetting("GuideWorldBackMetres", Wisp.Guide.GuideMath.DefaultBackMetres, () => "3D wisp distance behind (m)", () => "How far from you the 3D wisp floats when the objective is right behind you, from 1 to 10. The default is 3. At the sides it is in between. Further out on a mount. Lower it if the wisp leaves the screen there. Changes apply instantly.");
             this.guideWorldBackMetres.SetRange(Wisp.Guide.GuideMath.MinBackMetres, Wisp.Guide.GuideMath.MaxBackMetres);
             this.guideTrailing = settings.DefineSetting("GuideTrailing", Wisp.Guide.WispTrailing.Medium, () => "3D wisp trailing", () => "How far the 3D wisp gets left behind when you jump, dash, turn or run off, before it catches up. Off = it stays exactly in its spot. Changes apply instantly.");
             this.guideScreenBoxPct = settings.DefineSetting("GuideScreenBoxPct", Wisp.Guide.ScreenWispMath.DefaultBoxPct, () => "2D wisp area (% screen)", () => "Size of the area the 2D wisp swings in, as a percentage of the screen height. It orbits the middle of the area, at the top when the objective is ahead and the edge when it is 90 degrees to the side. Relative to the screen height, so it looks the same at any resolution. Only for the 2D wisp: the Screen style, or World without live positions.");
@@ -574,6 +574,9 @@ namespace Wisp
                     // the old map's candidates with the new map's name.
                     var mapId = mapService.MapId;
                     var mapName = mapService.MapName;
+
+                    // 0.27.0: saved progress announces nothing.
+                    var accountsOwn = this.dependencyInjectionContainer.AchievementService.ApiStatus == AchievementApiStatus.Ok;
                     var result = await this.dependencyInjectionContainer.HereService.GetCandidatesAsync(this.hereCap.Value);
 
                     var candidateSummary = string.Join(", ", result.Candidates.Select(c => $"{c.Achievement.Name} ({c.Current}/{c.Max}, {c.AchievementPoints}AP)"));
@@ -590,7 +593,7 @@ namespace Wisp
 
                     // Skip the very first call (right after load) -- Blish is still coming up and the log line
                     // above is enough; a toast at that moment would just be noise on every startup.
-                    if (!suppressToast && this.hereToast.Value && result.Reason == HereResultReason.Ok && result.Candidates.Count > 0)
+                    if (!suppressToast && accountsOwn && this.hereToast.Value && result.Reason == HereResultReason.Ok && result.Candidates.Count > 0)
                     {
                         // 0.8.9: wait out the game's own map-name text. A newer map change, the toast being turned
                         // off, or the module being disabled during the wait drops this one (no stale toast).
