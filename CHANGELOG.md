@@ -2,6 +2,17 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.30.0: report a problem from Wisp (2026-12-31)
+
+- **Added:** a **Support** tab, under Settings. Say what happened and click **Submit report**: Wisp sends it with its log, settings and
+  versions, and shows your report number. Nothing is sent until you click.
+- If a report can't be sent, Wisp says why and keeps what you wrote, so you can try again.
+- **Changed:** **Save diagnostics file** is gone from Settings. Each report saves that file in `wisp/diagnostics` (the newest five), with
+  what you wrote in it. Its folder doesn't open any more.
+- Your character and account names are replaced in what you write too, but not under "How can I reach you?".
+- **Fixed:** in the diagnostics file, part of another Windows user's very long name could stay, and so could a computer's name in some
+  network paths. Text you copied or sent in chat could be in there after Blish failed to copy or send it.
+
 ## Wisp 0.29.0: one file for a bug report (2026-12-30)
 
 - **Added:** **Save diagnostics file**, on the Settings tab under General. It saves one text file for a bug report and opens its folder:

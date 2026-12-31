@@ -167,7 +167,7 @@ namespace Wisp.UserInterface.Windows
             PathingProfileService pathingProfileService = null,
             CharacterSwitchService characterSwitchService = null,
             Func<(IReadOnlyList<Wisp.Guide.StatusItem> Items, string Note)> liveWispStatus = null,
-            DiagnosticsService diagnosticsService = null)
+            SupportForm supportForm = null)
             : base(
                 // Asset 155985: the panel the Target List and the Inspector use too. Pathing ships its own
                 // trimmed copy of 156006, with a clean left edge; PaintBeforeChildren trims this one's rough left edge.
@@ -252,15 +252,25 @@ namespace Wisp.UserInterface.Windows
                     g => g != null && groupIcons.TryGetValue(g, out var icon) ? icon : null,
                     (key, width) => key == "GuideStyle" && liveWispStatus != null ? new StatusDotsRow(textureService.GetRefTexture("status_dot.png"), liveWispStatus, width)
                         : key == "TargetListPerCharacter" ? ProfilesRows(characterSwitchService, achievementTrackerService, achievementService, pathingHideService, pathingProfileService, width)
-                        : key == SettingGroups.General.Last() && diagnosticsService != null ? new DiagnosticsRow(diagnosticsService, width)
                         : (Control)null)),
                 MainWindowTabs.Tooltip(MainWindowTabs.Settings));
+
+            // 0.30.0 (docs/DIAGNOSTICS-DESIGN.md). A speech bubble.
+            var supportTab = new Tab(
+                contentsManager.GetTexture("support_tab_icon.png"),
+                this.WithNote(() => new SupportView(supportForm)),
+                MainWindowTabs.Tooltip(MainWindowTabs.Support));
 
             this.Tabs.Add(storyTab);
             this.Tabs.Add(hereTab);
             this.Tabs.Add(closestTab);
             this.Tabs.Add(achievementsTab);
             this.Tabs.Add(settingsTab);
+            if (supportForm != null)
+            {
+                this.Tabs.Add(supportTab);
+            }
+
             this.SelectedTab = storyTab;
             this.storyTabRef = storyTab;
             this.settingsTab = settingsTab;

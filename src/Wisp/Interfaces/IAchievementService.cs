@@ -58,6 +58,9 @@ namespace Wisp.Interfaces
 
         event Action ApiAchievementsLoadFailed;
 
+        // 0.30.0: from the game's API, so a problem report can replace it. Null until it's known.
+        string AccountName { get; }
+
         // The expansion an achievement belongs to when the account doesn't own it, else null. Also null
         // while account access is unknown (no permission, fetch failed): nothing is filtered then.
         string MissingExpansionFor(int achievementId);

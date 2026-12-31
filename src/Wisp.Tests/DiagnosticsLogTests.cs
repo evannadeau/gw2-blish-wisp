@@ -16,7 +16,7 @@ namespace Wisp.Tests
         private static string Line(string level, string logger, string message) => $"21:01:42.1220 -06:00 | {level,-5} | {logger} | {message}\r\n";
 
         private static string Written(string log, DiagnosticsRedactor redactor = null, int limit = 100000)
-            => DiagnosticsLog.Select(DiagnosticsLog.Parse(log), redactor ?? Nobody, Own, limit);
+            => DiagnosticsLog.Select(DiagnosticsLog.Parse(log), redactor ?? Nobody, Own, limit).ToString();
 
         [Fact]
         public void ParsesBothTimeFormatsAndKeepsAnExceptionWithItsLine()
@@ -105,6 +105,30 @@ namespace Wisp.Tests
         {
             Assert.Contains(DiagnosticsLog.LeftOut, Written(Line("WARN", "Blish_HUD.X", message)));
             Assert.Contains(DiagnosticsLog.LeftOut, Written(Line("WARN", "Blish_HUD.X", "failed") + "System.Exception: " + message + "\r\n"));
+        }
+
+        // What was copied, or sent in the game's chat. Blish logs it when that fails.
+        [Theory]
+        [InlineData("Failed to set clipboard text to Mira Unknown!")]
+        [InlineData("Failed to send message hi Mira Unknown")]
+        [InlineData("Failed to paste Mira Unknown")]
+        public void WhatThePlayerCopiedOrWroteIsLeftOut(string message)
+        {
+            var text = Written(Line("WARN", "Blish_HUD.X", message + "\nMira Unknown again") + "System.Exception: broken\r\n   at Blish_HUD.X.Run()\r\n");
+            Assert.DoesNotContain("Mira", text);
+            Assert.Contains(DiagnosticsLog.LeftOut + "\nSystem.Exception\n   at Blish_HUD.X.Run()\n", text);
+        }
+
+        [Fact]
+        public void TheOldestEntriesGoFirst()
+        {
+            var log = new LogText(new[] { "one\n", "two\n", "three\n" }, 4);
+            Assert.Equal("(4 older entries left out)\none\ntwo\nthree\n", log.ToString());
+            Assert.Equal(8, log.DropOldest(5, e => e.Length));
+            Assert.Equal("(6 older entries left out)\nthree\n", log.ToString());
+            Assert.Equal(6, log.DropOldest(100, e => e.Length));
+            Assert.Equal("(7 older entries left out)\n", log.ToString());
+            Assert.Equal(0, log.DropOldest(100, e => e.Length));
         }
 
         [Fact]

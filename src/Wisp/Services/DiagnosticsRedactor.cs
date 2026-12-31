@@ -31,24 +31,33 @@ namespace Wisp.Services
         // Every repeat in the patterns below has a limit, so a very long text without a space takes no longer than any other.
         private const string PathLetter = @"(?!%5C|%2F)[^\\/:*?""<>|\r\n]";
         private const string Drive = Start + "[A-Z](?::|%3A)";
-        private const string Host = @"(?:(?<![\w:\\/])(?:[\\/]|%5C|%2F){2,8}|(?<=\bfile:)//)(?:(?!%5C|%2F)[^\\/\s]){1,64}";
+        private const string Host = @"(?:(?<![\w:\\/])(?:[\\/]|%5C|%2F){2,8}|(?<=\b(?:" + Schemes + @"):)(?:[\\/]{4,5}|[\\/]{2}))(?:(?!%5C|%2F)[^\\/\s]){1,255}";
+        private const string Schemes = "file|smb|cifs|nfs|davs?|s?ftp";
         private const string Root = @"(?:(?<![\w.:/\\%-])|(?<=\bfile://))";
-        private const string Folders = "(?:" + Slash + "(?:" + PathLetter + "){1,64}){0,4}?";
+        private const string Folders = "(?:" + Slash + "(?:" + PathLetter + "){1,255}){0,12}?";
+
+        // A name is never cut off at a limit: what's left of it would stay in the text. A folder's name has at most 255 letters, and
+        // percent-encoded a letter takes up to nine.
+        private const string All = "{1,4000}";
 
         // Words after a name that can be the rest of it: they start with a capital.
-        private const string MoreWords = @"(?-i:(?: \p{Lu}[\p{L}\p{M}]{0,40}){0,3})";
+        private const string MoreWords = @"(?-i:(?: \p{Lu}[\p{L}\p{M}\p{N}_-]{0,4000}){0,3})";
 
         // A user's folder: up to the next slash, the quote that closes the path, or the end of the line. Else one word, and capitalized
         // ones after it.
-        private const string UserFolder = "(?:(?:" + PathLetter + @"){1,64}(?=[\\/]|%5C|%2F)"
-            + @"|(?<=[""'][^\s""']{0,200})(?:" + PathLetter + @"){1,64}?(?=[""']|%2[27])"
-            + @"|(?:(?!%5C|%2F)[^\s\\/:*?""<>|]){1,64}?(?: (?:(?!%5C|%2F)[^\s\\/:*?""<>|]){1,64}?){0,2}(?=[.""']{0,2}[ \t]{0,4}(?:[\r\n]|\z))"
-            + @"|(?:(?!%5C|%2F)[^\s\\/:*?""'<>|]){1,64}" + MoreWords + ")";
+        private const string UserFolder = "(?:(?:" + PathLetter + ")" + All + @"(?=[\\/]|%5C|%2F)"
+            + @"|(?<=[""'][^\s""']{0,1000})(?:" + PathLetter + ")" + All + @"?(?=[""']|%2[27])"
+            + @"|(?:(?!%5C|%2F)[^\s\\/:*?""<>|])" + All + @"?(?: (?:(?!%5C|%2F)[^\s\\/:*?""<>|])" + All + @"?){0,2}(?=[.""']{0,2}[ \t]{0,4}(?:[\r\n]|\z))"
+            + @"|(?:(?!%5C|%2F)(?:[^\s\\/:*?""'<>|]|'(?=\p{L})))" + All + MoreWords + ")";
+
+        // The name of a computer on the network, or its address.
+        private const string Server = @"(?:\[[0-9A-F:.%]{2,64}\]|(?!%5C|%2F|\.(?:[\\/]|%5C|%2F))(?:(?!%5C|%2F)[^\\/\s:*?""'<>|]){1,255})";
 
         private static readonly Regex EscapedLetter = new Regex(@"\\u([0-9a-f]{4})", Options);
 
         private readonly Dictionary<string, string> exact = new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly Dictionary<string, string> plain = new Dictionary<string, string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> joined = new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly Regex pattern;
 
         // characters: numbered in this order. homes: the player's home folders. Nulls and blanks are skipped.
@@ -70,6 +79,11 @@ namespace Wisp.Services
                 if (!this.plain.ContainsKey(Plain(clean)))
                 {
                     this.plain[Plain(clean)] = label;
+                }
+
+                if (!this.joined.ContainsKey(Joined(clean)))
+                {
+                    this.joined[Joined(clean)] = label;
                 }
 
                 words.Add(clean);
@@ -123,10 +137,23 @@ namespace Wisp.Services
             parts.Add(Group("home", "(?:" + Drive + Folders + "|" + Host + Folders + "|" + Root + @"(?:(?:[\\/]|%2F|%5C)(?:(?!%5C|%2F)[^\s\\/:""'<>|]){1,64}){0,4}?)"
                 + Slash + "(?:Users|home|Documents(?: |%20)and(?: |%20)Settings)" + Slash + UserFolder));
 
+            // The folders of a network's users, right on the server.
+            parts.Add(Group("home", Host + Slash + @"(?:homes?|profiles?|user(?:s|data|profiles)?)\$?" + Slash + UserFolder));
+
+            // Users deep in some path, or in one of a kind that isn't known here. In a web address it's an ordinary word.
+            parts.Add(Group("home", @"(?<=[\\/]|%5C|%2F)(?:Users|Documents(?: |%20)and(?: |%20)Settings)(?<!\bhttps?(?::|%3A)[^\s""'<>]{0,1000})" + Slash + UserFolder));
+
             // The name of a company or a school. Without a slash or a quote after it nothing says where it ends, so the rest of the line goes.
-            parts.Add(Group("org", @"(?<=OneDrive)(?: |%20|\+)-(?: |%20|\+)(?:(?!%5C|%2F|%22|'(?!\p{L}))[^\\/:*?""<>|\r\n]){1,200}"));
-            parts.Add(Group("computer", @"(?<![\w:\\])\\\\[\w.-]{1,64}(?=\\)"));
-            parts.Add(Group("url", @"(?<=(?:/|%2F)characters(?:\\?/|%2F|\?(?:[^\s""'&]{0,100}&){0,4}ids?=))(?!\{name\})(?:(?:(?!%2F)[^\\/?""'&\r\n]){1,80}(?=\\?[/?""'&]|%2F)|(?:(?!%2F)[^\s\\/?""'&]){1,200}" + MoreWords + ")"));
+            parts.Add(Group("org", @"(?<=OneDrive)(?: |%20|\+)-(?: |%20|\+)(?:(?!%5C|%2F|%22|'(?!\p{L}))[^\\/:*?""<>|\r\n])" + All));
+
+            // \\server\share, with either slash, escaped, encoded, in a URL or as \\?\UNC\server\share. At the end it needs no share.
+            parts.Add(Group("computer", @"(?:(?<=(?<![\w:\\/])(?:[\\/]|%5C|%2F){2,8})(?<!(?<![\\/])\\/)|(?<=\b(?:" + Schemes + @"):(?:[\\/]{2}|[\\/]{4,5}))|(?<=(?:[\\/]|%5C|%2F){2}(?:\?|\.|%3F)" + Slash + "UNC" + Slash + "))"
+                + Server + @"(?=(?::\d{1,5})?(?:[\\/]|%5C|%2F)|[""']|\.?[ \t]{0,4}(?:[\r\n]|\z))"));
+
+            // A name in an address. A list of them (ids=) can have spaces, so it goes on to where the address certainly ends.
+            parts.Add(Group("url", @"(?<=(?:/|%2F)characters(?:\\?/|%2F|\?(?:[^\s""'&]{0,100}&){0,4}ids?=))(?!\{name\})"
+                + @"(?:(?<=ids?=)(?:(?!%2F)[^\\/?""'&\r\n])" + All + @"(?=\\?[/?""'&]|%2F|[\r\n]|\z)"
+                + @"|(?:(?!%2F)[^\\/?""'&\r\n]){1,200}(?=\\?[/?""'&]|%2F)|(?:(?!%2F)[^\s\\/?""'&])" + All + MoreWords + ")"));
 
             var ordered = words.OrderByDescending(w => w.Length).ToList();
             var known = ordered.Where(w => LooksLikeAccount(w)).ToList();
@@ -183,7 +210,7 @@ namespace Wisp.Services
                     : m.Groups["key"].Success ? Key
                     : m.Groups["email"].Success ? Email
                     : m.Groups["account"].Success ? Account
-                    : m.Groups["computer"].Success ? @"\\" + Computer
+                    : m.Groups["computer"].Success ? Computer
                     : string.Empty;
             });
 
@@ -218,7 +245,7 @@ namespace Wisp.Services
                 }
             }
 
-            return null;
+            return this.joined.TryGetValue(Joined(name), out var written) ? written : null;
         }
 
         // Composed accents, single spaces.
@@ -242,9 +269,11 @@ namespace Wisp.Services
         private static string Plain(string name)
             => new string(name.Normalize(NormalizationForm.FormD).Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark).ToArray()).ToUpperInvariant();
 
-        // The name as written, in a URL, in a file name, and without its accents.
+        private static string Joined(string name) => new string(Plain(name).Where(c => !char.IsWhiteSpace(c) && c != '_' && c != '-').ToArray());
+
+        // The name as written, in a URL, in a file name, in one word, and without its accents.
         private static string WordPattern(string name)
-            => string.Join(@"(?:\s|%20|\+|_)+", name.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Select(word => string.Concat(word.Select(LetterPattern))));
+            => string.Join(@"(?:\s|%20|\+|_|-)*", name.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Select(word => string.Concat(word.Select(LetterPattern))));
 
         private static string LetterPattern(char c)
         {

@@ -91,6 +91,11 @@
     <Compile Include="..\Wisp\Services\DiagnosticsLog.cs" Link="DiagnosticsLog.cs" />
     <Compile Include="..\Wisp\Services\DiagnosticsText.cs" Link="DiagnosticsText.cs" />
     <Compile Include="..\Wisp\Services\DiagnosticsFiles.cs" Link="DiagnosticsFiles.cs" />
+    <Compile Include="..\Wisp\Services\SupportText.cs" Link="SupportText.cs" />
+    <Compile Include="..\Wisp\Services\SupportPackage.cs" Link="SupportPackage.cs" />
+    <Compile Include="..\Wisp\Services\SupportSender.cs" Link="SupportSender.cs" />
+    <Compile Include="..\Wisp\Services\SupportForm.cs" Link="SupportForm.cs" />
+    <Compile Include="..\Wisp\Services\TextWrap.cs" Link="TextWrap.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />

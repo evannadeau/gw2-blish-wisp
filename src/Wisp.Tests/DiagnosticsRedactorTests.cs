@@ -168,6 +168,84 @@ namespace Wisp.Tests
         [InlineData(@"one\nC:\\Users\\builder\\x", @"one\n(home folder)\\x")]
         public void ReplacesSomeoneElsesHomeFolderInEveryForm(string text, string expected) => Assert.Equal(expected, Redactor.Redact(text));
 
+        // What's left of a name that's cut off at a limit still gives it away.
+        [Theory]
+        [InlineData(@"C:\Users\{0}\x", @"(home folder)\x")]
+        [InlineData(@"C:\Users\{0}", "(home folder)")]
+        [InlineData(@"no access to C:\Users\{0} right here, or there", "no access to (home folder) right here, or there")]
+        [InlineData(@"C:\Users\Other {0} was not found today", "(home folder) was not found today")]
+        [InlineData(@"C:\Users\Other Smith-Jones was not found today", "(home folder) was not found today")]
+        [InlineData(@"C:\Users\O'Person was not found today", "(home folder) was not found today")]
+        [InlineData(@"""C:\Users\{0}"" was", @"""(home folder)"" was")]
+        [InlineData("in /home/{0}/x", "in (home folder)/x")]
+        [InlineData(@"\\srv\share\Users\{0}\x", @"(home folder)\x")]
+        [InlineData(@"D:\{0}\Users\builder\x", @"(home folder)\x")]
+        [InlineData("GET /v2/characters/{0} failed", "GET /v2/characters/(character) failed")]
+        [InlineData(@"D:\OneDrive - {0}\x", @"D:\OneDrive\x")]
+        public void ALongNameLeavesNothingBehind(string text, string expected)
+        {
+            foreach (var length in new[] { 40, 64, 65, 120, 255 })
+            {
+                Assert.Equal(expected, Redactor.Redact(text.Replace("{0}", "X" + new string('y', length - 1))));
+            }
+
+            // Percent-encoded, a letter takes nine.
+            Assert.Equal("(home folder)/x", Redactor.Redact("C:/Users/" + string.Concat(Enumerable.Repeat("%E3%81%82", 255)) + "/x"));
+        }
+
+        [Fact]
+        public void AListOfNamesInAnAddressGoesAsAWhole()
+        {
+            var names = string.Join(",", Enumerable.Range(0, 60).Select(i => "Some One" + (char)('a' + (i % 26))));
+            Assert.Equal("GET /v2/characters?ids=(character)", Redactor.Redact("GET /v2/characters?ids=" + names));
+            Assert.Equal("GET /v2/characters?ids=(character)&v=1 failed", Redactor.Redact("GET /v2/characters?ids=" + names + "&v=1 failed"));
+        }
+
+        [Theory]
+        [InlineData(@"open \\?\UNC\some-pc\share\x", @"open \\?\UNC\(computer)\share\x")]
+        [InlineData(@"open \\?\UNC\some-pc\share\Users\builder\x", @"open (home folder)\x")]
+        [InlineData(@"open \\?\C:\Users\builder\x", @"open \\?\(home folder)\x")]
+        [InlineData(@"open \??\C:\Users\builder\x", @"open \??\(home folder)\x")]
+        [InlineData(@"open \\some-pc\C$\Users\builder\x", @"open (home folder)\x")]
+        [InlineData(@"open \\some-pc\C$\games\x", @"open \\(computer)\C$\games\x")]
+        [InlineData(@"open \\some-pc", @"open \\(computer)")]
+        [InlineData(@"open '\\some-pc'", @"open '\\(computer)'")]
+        [InlineData(@"open \\some-pc@SSL\DavWWWRoot\x", @"open \\(computer)\DavWWWRoot\x")]
+        [InlineData(@"open \\some-pc@SSL@8443\DavWWWRoot\Users\builder\x", @"open (home folder)\x")]
+        [InlineData(@"open \\[fe80::1%4]\share\x", @"open \\(computer)\share\x")]
+        [InlineData(@"{""p"":""\\\\some-pc\\share\\x""}", @"{""p"":""\\\\(computer)\\share\\x""}")]
+        [InlineData("open //some-pc/share/x", "open //(computer)/share/x")]
+        [InlineData("open file://some-pc/share/x", "open file://(computer)/share/x")]
+        [InlineData("open file:////some-pc/share/x", "open file:////(computer)/share/x")]
+        [InlineData("open smb://some-pc/share/x", "open smb://(computer)/share/x")]
+        [InlineData("open smb://some-pc/share/Users/builder/x", "open smb:(home folder)/x")]
+        [InlineData("p=%5C%5Csome-pc%5Cshare%5Cx", "p=%5C%5C(computer)%5Cshare%5Cx")]
+        [InlineData(@"open \\wsl$\Ubuntu\home\builder\x", @"open (home folder)\x")]
+        [InlineData(@"open \\srv\profiles$\Other Person\x", @"open (home folder)\x")]
+        [InlineData(@"open \\srv\homes\builder\x", @"open (home folder)\x")]
+        [InlineData(@"open \\srv\UserData\builder", "open (home folder)")]
+        [InlineData(@"open E:\a\b\c\d\e\f\Users\builder\x", @"open (home folder)\x")]
+        [InlineData("open E:/a/b/c/d/e/f/Users/builder/x", "open (home folder)/x")]
+        [InlineData(@"open %DISK%\Users\builder\x", @"open %DISK%\(home folder)\x")]
+        [InlineData(@"open \Device\HarddiskVolume3\Users\builder\x", @"open (home folder)\x")]
+        public void ReplacesUnusualNetworkPaths(string text, string expected) => Assert.Equal(expected, Redactor.Redact(text));
+
+        [Theory]
+        [InlineData("https://www.example.com/a/Users/list")]
+        [InlineData("https://api.guildwars2.com/v2/account")]
+        [InlineData(@"https:\/\/www.example.com\/a")]
+        [InlineData(@"E:\games\wisp\profiles\index.json")]
+        [InlineData("a // b")]
+        [InlineData("file:///D:/games/x")]
+        public void LeavesOtherAddressesAlone(string text) => Assert.Equal(text, Redactor.Redact(text));
+
+        [Theory]
+        [InlineData("TarnAshfall.json", "Character 1.json")]
+        [InlineData("tarn-ashfall", "Character 1")]
+        [InlineData("ZoeBrightwood", "Character 2")]
+        [InlineData("Tarn\nAshfall", "Character 1")]
+        public void ReplacesANameWrittenInOneWord(string text, string expected) => Assert.Equal(expected, Redactor.Redact(text));
+
         [Theory]
         [InlineData(@"x\nTarn Ashfall", @"x\nCharacter 1")]
         [InlineData(@"x\r\n\tTarn Ashfall\n", @"x\r\n\tCharacter 1\n")]
@@ -200,6 +278,17 @@ namespace Wisp.Tests
         [InlineData("a@")]
         [InlineData("C:\\a ")]
         [InlineData("\\n")]
+        [InlineData("/Users/a")]
+        [InlineData("/Users/a ")]
+        [InlineData("//a ")]
+        [InlineData("\\\\a")]
+        [InlineData("C:\\Users\\a ")]
+        [InlineData("'C:\\Users\\a ")]
+        [InlineData("C:\\Users\\Aa Aa Aa ")]
+        [InlineData("http:/Users/")]
+        [InlineData("/characters/a ")]
+        [InlineData("/characters?ids=a ")]
+        [InlineData("OneDrive - a")]
         public void VeryLongUnbrokenTextIsNoProblem(string piece)
         {
             var text = string.Concat(Enumerable.Repeat(piece, 200000 / piece.Length));

@@ -62,7 +62,7 @@ body:
   - type: textarea
     id: logs
     attributes:
-      label: Diagnostics file or log
-      description: In Wisp, open Settings > General and click "Save diagnostics file" (0.29.0 or later). Look through the file, then drag it onto this box. In an older Wisp, attach the log from the Blish HUD logs folder (`Documents\Guild Wars 2\addons\blishhud\logs`); it has your account and character names in it.
+      label: Report number, diagnostics file or log
+      description: In Wisp, open the Support tab and click "Submit report" (0.30.0 or later), then put your report number here. If it couldn't be sent, look through the newest file in `Documents\Guild Wars 2\addons\blishhud\wisp\diagnostics` and drag it onto this box; what you wrote in the form is in it. In an older Wisp, attach the log from the Blish HUD logs folder (`Documents\Guild Wars 2\addons\blishhud\logs`); it has your account and character names in it.
     validations:
       required: false

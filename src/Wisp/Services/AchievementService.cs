@@ -784,12 +784,15 @@ namespace Wisp.Services
             this.expansionByAchievement = map;
         }
 
+        public string AccountName { get; private set; }
+
         // Best effort: on failure ownership stays as it was (unknown on first load), so nothing is hidden.
         private async Task LoadOwnedProductsAsync(CancellationToken cancellationToken)
         {
             try
             {
                 var account = await this.gw2ApiManager.Gw2ApiClient.V2.Account.GetAsync(cancellationToken);
+                this.AccountName = account?.Name;
                 if (account?.Access == null)
                 {
                     return;

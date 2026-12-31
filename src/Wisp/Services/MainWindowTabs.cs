@@ -12,9 +12,10 @@ namespace Wisp.Services
         public const string ClosestToDone = "Closest to done";
         public const string AllAchievements = "All achievements";
         public const string Settings = "Settings";
+        public const string Support = "Support";
 
         // In sidebar order.
-        public static readonly IReadOnlyList<string> Names = new[] { Story, Here, ClosestToDone, AllAchievements, Settings };
+        public static readonly IReadOnlyList<string> Names = new[] { Story, Here, ClosestToDone, AllAchievements, Settings, Support };
 
         private static readonly IReadOnlyDictionary<string, string> Descriptions = new Dictionary<string, string>
         {
@@ -23,6 +24,7 @@ namespace Wisp.Services
             [ClosestToDone] = "The achievements you're closest to finishing, wherever they are.",
             [AllAchievements] = "Every achievement by category, with a search box.",
             [Settings] = "Wisp's settings, grouped by the window or feature they change.",
+            [Support] = "Report a problem with Wisp.",
         };
 
         public static string Description(string name)

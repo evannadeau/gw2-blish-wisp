@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Threading.Tasks;
 using Blish_HUD;
 using Blish_HUD.Input;
@@ -16,8 +17,9 @@ using Microsoft.Win32;
 
 namespace Wisp.Services
 {
-    // 0.29.0 (docs/DIAGNOSTICS-DESIGN.md): saves one text file for a bug report. SaveAsync is called on the main thread and reads what
-    // Blish and Wisp have in memory there; the files are read and written on a pool thread. Nothing is sent.
+    // 0.29.0 (docs/DIAGNOSTICS-DESIGN.md): saves one text file for a problem report. 0.30.0: with what the player wrote in it, and sends
+    // it. SubmitAsync is called on the main thread and reads what Blish and Wisp have in memory there; files and network are for a pool
+    // thread.
     public sealed class DiagnosticsService
     {
         // Pathing, BhudLens and NexusShim: what Wisp works with.
@@ -37,10 +39,12 @@ namespace Wisp.Services
         private readonly SettingCollection defaults;
         private readonly Func<bool> keyReceived;
         private readonly Logger logger;
+        private readonly SupportSender sender;
 
         // defaults: Wisp's settings defined over an empty collection.
-        public DiagnosticsService(DirectoriesManager directoriesManager, Gw2ApiManager gw2ApiManager, DependencyInjectionContainer container, SettingCollection settings, SettingCollection defaults, Func<bool> keyReceived, Logger logger)
+        public DiagnosticsService(DirectoriesManager directoriesManager, Gw2ApiManager gw2ApiManager, DependencyInjectionContainer container, SettingCollection settings, SettingCollection defaults, Func<bool> keyReceived, SupportSender sender, Logger logger)
         {
+            this.sender = sender;
             this.directoriesManager = directoriesManager;
             this.gw2ApiManager = gw2ApiManager;
             this.container = container;
@@ -50,46 +54,50 @@ namespace Wisp.Services
             this.logger = logger;
         }
 
-        public bool Busy { get; private set; }
-
-        // For the line under the button. Null until it was used.
-        public string LastResult { get; private set; }
-
-        public async Task SaveAsync()
+        // For SupportForm. What the player wrote is never logged.
+        public async Task<ReportResult> SubmitAsync(SupportAnswers answers, CancellationToken stop)
         {
-            if (this.Busy)
-            {
-                return;
-            }
-
-            this.Busy = true;
-            this.LastResult = null;
+            SupportPackage package;
 
             try
             {
-                var info = this.Read(out var names, out var ownText);
+                var info = this.Read(out var names, out var accounts, out var ownText, out var version);
                 var dataFolder = this.directoriesManager.GetFullDirectoryPath(ModuleConstants.DataDirectoryName);
                 var markersFolder = this.directoriesManager.GetFullDirectoryPath(ModuleConstants.MarkerPacksDirectoryName);
-                this.LastResult = await Task.Run(() => this.Write(info, names, ownText, dataFolder, markersFolder));
+                package = await Task.Run(() => this.Save(info, names, accounts, ownText, version, answers, dataFolder, markersFolder), stop).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested)
+            {
+                return new ReportResult(ReportOutcome.Stopped);
             }
             catch (Exception ex)
             {
-                this.logger.Warn(ex, "Diagnostics: couldn't save the file.");
-                this.LastResult = $"Couldn't save the file: {ex.Message}";
+                this.logger.Warn(ex, "Report: couldn't save the diagnostics file, so nothing was sent.");
+                return new ReportResult(ReportOutcome.NotSaved);
             }
-            finally
+
+            var result = await Task.Run(() => this.sender.SendAsync(package.Body, stop)).ConfigureAwait(false);
+
+            if (result.Outcome == ReportOutcome.Sent)
             {
-                this.Busy = false;
+                this.logger.Info($"Report: sent, number {result.Number}.");
             }
+            else
+            {
+                this.logger.Warn($"Report: not sent, {result.Outcome} ({result.Detail}).");
+            }
+
+            return result;
         }
 
         // Main thread.
-        private DiagnosticsInfo Read(out List<string> names, out Func<string, bool> ownText)
+        private DiagnosticsInfo Read(out List<string> names, out List<string> accounts, out Func<string, bool> ownText, out string version)
         {
             var info = new DiagnosticsInfo { NowUtc = DateTime.UtcNow };
             var graphics = GameService.Graphics;
 
-            info.Versions.Add(("Wisp", Version(GameService.Module.Modules.FirstOrDefault(m => m.Manifest?.Namespace == "schmevn.wisp")?.Manifest)));
+            version = Version(GameService.Module.Modules.FirstOrDefault(m => m.Manifest?.Namespace == "schmevn.wisp")?.Manifest);
+            info.Versions.Add(("Wisp", version));
             info.Versions.Add(("Blish HUD", typeof(Program).GetProperty("OverlayVersion")?.GetValue(null)?.ToString() ?? "unknown"));
             info.Versions.Add(("Windows", WindowsVersion()));
             info.Versions.Add((".NET", RuntimeInformation.FrameworkDescription));
@@ -135,17 +143,21 @@ namespace Wisp.Services
             names = new List<string> { GameService.Gw2Mumble.PlayerCharacter.Name, switcher.LiveCharacter, switcher.TurnedOffOn, this.container.PathingProfileService.LiveCharacter };
             names.AddRange(switcher.Snapshot().Keys);
             names.AddRange(this.container.StoryService.SnapshotState().Keys);
+
+            // From the game's API: characters Wisp hasn't seen being played, and the account's own name.
+            names.AddRange(this.container.StoryService.AccountCharacters);
+            accounts = new List<string> { this.container.AchievementService.AccountName };
             return info;
         }
 
         // Pool thread.
-        private string Write(DiagnosticsInfo info, List<string> names, Func<string, bool> ownText, string dataFolder, string markersFolder)
+        private SupportPackage Save(DiagnosticsInfo info, List<string> names, List<string> accounts, Func<string, bool> ownText, string version, SupportAnswers answers, string dataFolder, string markersFolder)
         {
             var unreadable = new List<string>();
             var characters = names.Concat(DiagnosticsFiles.CharacterNames(dataFolder, unreadable)).Where(n => !string.IsNullOrWhiteSpace(n)).ToList();
             info.Counts.Add(("Characters", characters.Distinct(StringComparer.OrdinalIgnoreCase).Count().ToString(CultureInfo.InvariantCulture)));
             info.Counts.Add(("Marker packs", Count(markersFolder)));
-            info.Warnings.AddRange(unreadable.Select(f => $"Wisp couldn't read {f}. A character name that is only in there isn't replaced."));
+            info.Warnings.AddRange(unreadable.Select(f => $"Wisp's file {f} is damaged or in use."));
 
             // From both sessions before anything is replaced: a name can come up long after the line that has it.
             var logFolder = Path.Combine(DirectoryUtil.BasePath, "logs");
@@ -155,7 +167,6 @@ namespace Wisp.Services
             var previous = DiagnosticsFiles.ReadSession(logFolder, previousFiles);
             var currentEntries = DiagnosticsLog.Parse(current);
             var previousEntries = DiagnosticsLog.Parse(previous);
-            var accounts = new List<string>();
             DiagnosticsLog.FindNames(currentEntries.Concat(previousEntries), characters, accounts);
 
             var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -165,19 +176,10 @@ namespace Wisp.Services
             info.CurrentLog = current is null ? null : DiagnosticsLog.Select(currentEntries, redactor, ownText, DiagnosticsLog.CurrentLimit);
             info.PreviousLog = previous is null ? null : DiagnosticsLog.Select(previousEntries, redactor, ownText, DiagnosticsLog.PreviousLimit);
 
-            var path = DiagnosticsFiles.Save(dataFolder, DateTime.Now, DiagnosticsText.Build(info, redactor));
-            this.logger.Info($"Diagnostics: saved {Path.GetFileName(path)} ({DiagnosticsText.Size(new FileInfo(path).Length)}).");
-
-            try
-            {
-                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = false })?.Dispose();
-                return "Saved. Look through it before you share it.";
-            }
-            catch (Exception ex)
-            {
-                this.logger.Warn(ex, "Diagnostics: the folder didn't open.");
-                return $"Saved as {Path.GetFileName(path)} in {ModuleConstants.DataDirectoryName}\\{DiagnosticsFiles.FolderName}. The folder didn't open.";
-            }
+            var package = SupportPackage.Make(info, redactor, version, answers);
+            var path = DiagnosticsFiles.Save(dataFolder, DateTime.Now, package.File);
+            this.logger.Info($"Report: saved {Path.GetFileName(path)} ({DiagnosticsText.Size(new FileInfo(path).Length)}).");
+            return package;
         }
 
         private static string Count(string markersFolder)
