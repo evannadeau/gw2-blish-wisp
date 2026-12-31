@@ -29,7 +29,7 @@ namespace Wisp.UserInterface.Views
         private CardGrid panel;
         private bool apiDataRequested;
         // Blish's Control exposes Disposed as an event, not a flag -- this is the flag.
-        private bool panelDisposed;
+        private volatile bool panelDisposed;
         // 0.27.0: the progress the cards were built from while the account's own isn't in; null once they're built from that.
         private string builtFrom;
 
@@ -75,16 +75,9 @@ namespace Wisp.UserInterface.Views
 
             this.panel.Disposed += (s, e) => this.panelDisposed = true;
 
-            // Listening first, and noted before the cards are built, so an answer that lands meanwhile isn't missed.
-            this.achievementService.PlayerAchievementsLoaded += this.AchievementService_PlayerAchievementsLoaded;
+            // Noted before the cards are built: what lands meanwhile shows as a difference in the check at the end of this method.
             this.builtFrom = this.achievementService.ApiStatus == AchievementApiStatus.Ok ? null : this.ProgressSignature();
             this.Populate();
-
-            if (this.builtFrom is null)
-            {
-                this.achievementService.PlayerAchievementsLoaded -= this.AchievementService_PlayerAchievementsLoaded;
-            }
-
             this.EnsureApiDataForSort();
 
             sortDropdown.ValueChanged += (s, e) =>
@@ -93,6 +86,14 @@ namespace Wisp.UserInterface.Views
                 this.Populate();
                 this.EnsureApiDataForSort();
             };
+
+            // Blish runs Build on a pool thread and the rebuild runs on the main thread. Listening only now, so the two are never in the
+            // grid at once; the check catches up on an answer that came in before.
+            if (this.builtFrom != null)
+            {
+                this.achievementService.PlayerAchievementsLoaded += this.AchievementService_PlayerAchievementsLoaded;
+                this.AchievementService_PlayerAchievementsLoaded();
+            }
         }
 
         protected override void Unload()
@@ -109,6 +110,8 @@ namespace Wisp.UserInterface.Views
             {
                 if (this.panelDisposed || this.builtFrom is null)
                 {
+                    // Closed while Build was still running: Unload came before Build started listening.
+                    this.achievementService.PlayerAchievementsLoaded -= this.AchievementService_PlayerAchievementsLoaded;
                     return;
                 }
 
