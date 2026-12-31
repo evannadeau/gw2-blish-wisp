@@ -78,6 +78,14 @@ namespace Wisp.Services
             }
         }
 
+        // Everything an earlier one remembers too. On in either is on: Restore only turns on.
+        public void Add(PathingSnapshot other)
+        {
+            this.WasOn.UnionWith(other?.WasOn ?? Enumerable.Empty<string>());
+            this.WasOff.UnionWith(other?.WasOff ?? Enumerable.Empty<string>());
+            this.WasOff.ExceptWith(this.WasOn);
+        }
+
         public PathingSnapshot Clone()
         {
             var copy = new PathingSnapshot();
