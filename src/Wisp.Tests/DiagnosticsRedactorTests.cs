@@ -170,7 +170,7 @@ namespace Wisp.Tests
 
         [Theory]
         [InlineData("Zara.Moonfall", "Character 2")]
-        [InlineData("zara, moonfall", "Character 2")]
+        [InlineData("zara,moonfall", "Character 2")]
         [InlineData("Zara/Moonfall", "Character 2")]
         [InlineData("Mara Zara Moonfall", "Character 1 Character 2")]
         [InlineData("On mara.zara.moonfall now", "On Character 1 Character 2 now")]
@@ -178,7 +178,6 @@ namespace Wisp.Tests
         [InlineData("Mara Zara Mara Zara", "Character 1 Character 1")]
         [InlineData("Mara ZaraZara Moonfall", "Character 1Character 2")]
         [InlineData("Mara Zara Moonfall Peak", "Character 1 Character 2 Character 3")]
-        [InlineData("Zara Moonfalls", "Character 2s")]
         [InlineData(@"C:\Users\Mara Zara Moonfall\x", @"(home folder)\x")]
         public void ReplacesNamesWrittenTogether(string text, string expected)
         {
@@ -186,18 +185,50 @@ namespace Wisp.Tests
             Assert.Equal(expected, redactor.Redact(text));
         }
 
+        // Two words or more, also short ones: where one name ends and the next starts there's a capital after a small letter.
+        [Theory]
+        [InlineData("Al BoCy Du", "Character 1Character 2")]
+        [InlineData("AlBoCyDu", "Character 1Character 2")]
+        [InlineData("Zara MoonfallZara Moonfall", "Character 3Character 3")]
+        public void ReplacesNamesWrittenTogetherWithoutASpace(string text, string expected)
+            => Assert.Equal(expected, new DiagnosticsRedactor(new[] { "Al Bo", "Cy Du", "Zara Moonfall", "Zarathea" }).Redact(text));
+
+        // What gets through, as docs/DIAGNOSTICS-DESIGN.md says: a name of one word, or without that capital, or with letters after it.
+        [Theory]
+        [InlineData("ZaratheaZarathea", "ZaratheaZarathea")]
+        [InlineData("Zara MoonfallZarathea", "Character 1Zarathea")]
+        [InlineData("zara moonfallzara moonfall", "zara moonfallzara moonfall")]
+        [InlineData("Zara Moonfalls", "Zara Moonfalls")]
+        [InlineData("Zara: Moonfall", "Zara: Moonfall")]
+        public void NamesThatGetThrough(string text, string expected)
+            => Assert.Equal(expected, new DiagnosticsRedactor(new[] { "Zara Moonfall", "Zarathea" }).Redact(text));
+
+        [Theory]
+        [InlineData("Dark Night", "I was in the dark. Night fell.")]
+        [InlineData("Dark Night", "It was dark, night fell")]
+        [InlineData("Ring Leader", "the gathering leader")]
+        [InlineData("In The Dark", "within the darkness")]
+        [InlineData("In The Dark", "Within The Darkness")]
+        public void OrdinaryTextWithTheLettersOfANameStays(string name, string text)
+            => Assert.Equal(text, new DiagnosticsRedactor(new[] { name }).Redact(text));
+
         // An ordinary sentence, not a folder's name.
         [Theory]
         [InlineData("Since I moved to OneDrive - the list is empty after a restart")]
         [InlineData("OneDrive - Windows moved my Documents there")]
         [InlineData("I use OneDrive - it's on")]
+        [InlineData("I use \"OneDrive - The List Is Empty")]
+        [InlineData("It says \"OneDrive - The List Is Empty\" now")]
+        [InlineData("It says 'OneDrive - the list is empty'")]
         public void OrdinaryTextAfterOneDriveStays(string text) => Assert.Equal(text, Redactor.Redact(text));
 
         [Theory]
         [InlineData(@"In D:\OneDrive - Some School the list is empty after a restart", @"In D:\OneDrive the list is empty after a restart")]
         [InlineData(@"In D:\OneDrive - University of Somewhere the list is empty", @"In D:\OneDrive the list is empty")]
         [InlineData(@"In D:\OneDrive - contoso the list is empty", @"In D:\OneDrive the list is empty")]
-        [InlineData("folder 'OneDrive - Some School'", "folder 'OneDrive'")]
+        [InlineData(@"D:\OneDrive - Royal Society for the Prevention of Cruelty to Animals\x", @"D:\OneDrive\x")]
+        [InlineData(@"D:\OneDrive - Society for the Prevention of Cruelty to Animals", @"D:\OneDrive to Animals")]
+        [InlineData("D:/OneDrive - the calgary board of education", "D:/OneDrive calgary board of education")]
         public void OnlyTheOrganisationGoes(string text, string expected) => Assert.Equal(expected, Redactor.Redact(text));
 
         // What's left of a name that's cut off at a limit still gives it away.

@@ -56,7 +56,7 @@ namespace Wisp.Services
             // One less: half an emoji at the end is dropped.
             var cut = written.Length >= SupportText.MaxAnswer - 1;
             var text = SupportText.Clean(written);
-            text = redactor.Redact(cut ? redactor.WithoutCutName(text) : text);
+            text = cut ? redactor.RedactCut(text) : redactor.Redact(text);
 
             // A replacement can be longer than the name.
             return text.Length <= SupportText.MaxAnswer ? text : DiagnosticsRedactor.WithoutLastWord(SupportText.Clip(text, SupportText.MaxAnswer));

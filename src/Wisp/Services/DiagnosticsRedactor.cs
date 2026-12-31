@@ -28,6 +28,8 @@ namespace Wisp.Services
         private const string Start = @"(?:(?<![\p{L}\p{M}\p{N}])|(?<=%[0-9A-F]{2})|(?<=\\[nrtbf])|(?<=\\u[0-9A-F]{4}))";
         private const string End = @"(?![\p{L}\p{M}\p{N}])";
 
+        private const string NextName = @"(?-i:(?<=\p{Ll})(?=\p{Lu}))";
+
         // Every repeat in the patterns below has a limit, so a very long text without a space takes no longer than any other.
         private const string PathLetter = @"(?!%5C|%2F)[^\\/:*?""<>|\r\n]";
         private const string Drive = Start + "[A-Z](?::|%3A)";
@@ -53,13 +55,14 @@ namespace Wisp.Services
         // Up to the slash or quote that closes the folder's name, or a few words at the end of the line. Else the words with a capital, or
         // one word: what's after them can be the rest of a sentence.
         private const string OrganisationLetter = @"(?:(?!%5C|%2F|%22|'(?!\p{L}))[^\s\\/:*?""<>|])";
-        private const string Organisation = "(?:" + OrganisationLetter + All + "(?: " + OrganisationLetter + All + @"){0,6}(?=[\\/""]|%5C|%2F|%22|'(?!\p{L}))"
+        private const string Organisation = "(?:" + OrganisationLetter + All + "(?: " + OrganisationLetter + All + @"){0,15}(?=[\\/""]|%5C|%2F|%22|'(?!\p{L}))"
             + "|" + OrganisationLetter + All + "(?: " + OrganisationLetter + All + @"){0,3}(?=[ \t]{0,4}(?:[\r\n]|\z))"
             + @"|(?-i:\p{Lu}" + OrganisationLetter + "{0,4000}(?: (?:(?:of|the|and|for|de|du|des|la|le|van|der|&) ){0,2}[\\p{Lu}\\p{N}]" + OrganisationLetter + "{0,4000}){0,6})"
             + "|" + OrganisationLetter + All + ")";
 
-        // More than any character's or account's name has.
+        // More than any character's or account's name has, and the same percent-encoded.
         private const int LongestName = 100;
+        private const int LongestEncodedName = 300;
 
         // The name of a computer on the network, or its address.
         private const string Server = @"(?:\[[0-9A-F:.%]{2,64}\]|(?!%5C|%2F|\.(?:[\\/]|%5C|%2F))(?:(?!%5C|%2F)[^\\/\s:*?""'<>|]){1,255})";
@@ -157,8 +160,8 @@ namespace Wisp.Services
             // Users deep in some path, or in one of a kind that isn't known here. In a web address it's an ordinary word.
             parts.Add(Group("home", @"(?<=[\\/]|%5C|%2F)(?:Users|Documents(?: |%20)and(?: |%20)Settings)(?<!\bhttps?(?::|%3A)[^\s""'<>]{0,1000})" + Slash + UserFolder));
 
-            // The name of a company or a school, only where OneDrive is a folder: in a sentence a dash can come after it too.
-            parts.Add(Group("org", @"(?<=(?:[\\/""']|%5C|%2F|%2[27])OneDrive)(?: |%20|\+)-(?: |%20|\+)" + Organisation));
+            // The name of a company or a school, only right after a slash: in a sentence, or in quotes, a dash can come after OneDrive too.
+            parts.Add(Group("org", @"(?<=(?:[\\/]|%5C|%2F)OneDrive)(?: |%20|\+)-(?: |%20|\+)" + Organisation));
 
             // \\server\share, with either slash, escaped, encoded, in a URL or as \\?\UNC\server\share. At the end it needs no share.
             parts.Add(Group("computer", @"(?:(?<=(?<![\w:\\/])(?:[\\/]|%5C|%2F){2,8})(?<!(?<![\\/])\\/)|(?<=\b(?:" + Schemes + @"):(?:[\\/]{2}|[\\/]{4,5}))|(?<=(?:[\\/]|%5C|%2F){2}(?:\?|\.|%3F)" + Slash + "UNC" + Slash + "))"
@@ -174,7 +177,7 @@ namespace Wisp.Services
 
             if (known.Count > 0)
             {
-                parts.Add(Group("name", string.Join("|", known.Select(NamePattern))));
+                parts.Add(Group("name", NamesPattern(known)));
             }
 
             parts.Add(Group("account", @"(?<=[""'])[\p{L}\p{N}][^""'\r\n:\\/]{0,40}\.\d{4}(?=[""'])"));
@@ -182,11 +185,11 @@ namespace Wisp.Services
 
             if (ordered.Count > known.Count)
             {
-                parts.Add(Group("name", string.Join("|", ordered.Except(known).Select(NamePattern))));
+                parts.Add(Group("name", NamesPattern(ordered.Except(known).ToList())));
             }
 
             this.pattern = new Regex(string.Join("|", parts), Options);
-            this.nameHere = ordered.Count == 0 ? null : new Regex(@"\G(?:" + string.Join("|", ordered.Select(NamePattern)) + ")", Options);
+            this.nameHere = ordered.Count == 0 ? null : new Regex(@"\G(?:" + NamesPattern(ordered) + ")", Options);
         }
 
         public string Redact(string text) => this.Redact(text, out _);
@@ -258,11 +261,26 @@ namespace Wisp.Services
             return null;
         }
 
-        // For a text that was cut off at its end, before Redact: without its last word, and without the start of a known name before that.
-        // One very long word stays.
-        public string WithoutCutName(string text)
+        // For a text that was cut off at its end, maybe in a name.
+        public string RedactCut(string text)
         {
-            text = WithoutLastWord(Clean(text));
+            text = Clean(text);
+
+            if (text.Length - StartOfLastWord(text) <= LongestName)
+            {
+                return this.Redact(this.WithoutCutName(text));
+            }
+
+            // A web address, or a language without spaces. Only the end of the word goes, after the whole names in it are replaced, so no
+            // other name is cut in two.
+            text = this.Redact(text);
+            return SupportText.Clip(text, Math.Max(StartOfLastWord(text), text.Length - LongestEncodedName)).TrimEnd();
+        }
+
+        // Without its last word, and without the start of a known name before that.
+        private string WithoutCutName(string text)
+        {
+            text = WithoutLastWord(text);
 
             while (true)
             {
@@ -276,7 +294,14 @@ namespace Wisp.Services
             }
         }
 
+        // One very long word stays.
         public static string WithoutLastWord(string text)
+        {
+            var end = StartOfLastWord(text);
+            return end == 0 || text.Length - end > LongestName ? text : text.Substring(0, end).TrimEnd();
+        }
+
+        private static int StartOfLastWord(string text)
         {
             var end = text.Length;
             while (end > 0 && !char.IsWhiteSpace(text[end - 1]))
@@ -284,7 +309,7 @@ namespace Wisp.Services
                 end--;
             }
 
-            return end == 0 || text.Length - end > LongestName ? text : text.Substring(0, end).TrimEnd();
+            return end;
         }
 
         private int StartOfCutName(string text)
@@ -304,7 +329,7 @@ namespace Wisp.Services
 
                 if (this.joined.ContainsKey(end))
                 {
-                    // A whole one, which gets replaced.
+                    // A whole one.
                     return -1;
                 }
             }
@@ -365,13 +390,31 @@ namespace Wisp.Services
 
         private static string Joined(string name) => new string(Plain(name).Where(char.IsLetterOrDigit).ToArray());
 
-        // As a word of its own. A name of two words or more that isn't short can also be in the middle of others: no other word has it.
-        private static string NamePattern(string name)
-            => name.Contains(" ") && Joined(name).Length >= 8 ? WordPattern(name) : Start + WordPattern(name) + End;
+        // As words of their own. Names of two words or more, looked for first, can also be right against another name, where a capital comes
+        // after a small letter. One word can't: "MapService" isn't about a character called Map.
+        private static string NamesPattern(IEnumerable<string> names)
+        {
+            var several = names.Where(n => n.Contains(" ")).Select(WordPattern).ToList();
+            var one = names.Where(n => !n.Contains(" ")).Select(WordPattern).ToList();
+            var parts = new List<string>();
 
-        // The name as written, with a dot or a comma, in a URL, in a file name, in one word, and without its accents.
+            if (several.Count > 0)
+            {
+                parts.Add("(?:" + Start + "|" + NextName + ")(?:" + string.Join("|", several) + ")(?:" + End + "|" + NextName + ")");
+            }
+
+            if (one.Count > 0)
+            {
+                parts.Add(Start + "(?:" + string.Join("|", one) + ")" + End);
+            }
+
+            return string.Join("|", parts);
+        }
+
+        // The name as written, in a URL, in a file name, in one word, and without its accents. Also with one dot, comma or slash and no space:
+        // with a space after it, it's the end of a sentence ("in the dark. Night fell").
         private static string WordPattern(string name)
-            => string.Join(@"(?:\s|%20|[+_.,*~/-])*", name.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Select(word => string.Concat(word.Select(LetterPattern))));
+            => string.Join(@"(?:(?:\s|%20|[+_-])*|[.,/])", name.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Select(word => string.Concat(word.Select(LetterPattern))));
 
         private static string LetterPattern(char c)
         {

@@ -92,9 +92,36 @@ namespace Wisp.Tests
             }
         }
 
+        // A web address has no spaces.
+        [Theory]
+        [InlineData("Zo%C3%AB%20Va")]
+        [InlineData("Zo%C3%AB%20Vale")]
+        [InlineData("Zo%C3%AB%20Vale/Zo%C3%AB%20V")]
+        [InlineData("Tarn%20A")]
+        public void ANameCutInALongWordLeavesNoFragment(string end)
+        {
+            foreach (var start in new[] { "see https://example.com/", "https://example.com/" })
+            {
+                var text = start + string.Concat(Enumerable.Repeat("page/", 400));
+                text = text.Substring(0, SupportText.MaxAnswer - end.Length - 1) + "/" + end;
+                Assert.Matches("^(?:see )?https://example.com/(?:page/)+(?:p?a?g?e?|p?a?g?e?/Character)$", Json(Make(new SupportAnswers(text))).GetProperty("what").GetString());
+            }
+        }
+
+        [Theory]
+        [InlineData(101)]
+        [InlineData(250)]
+        public void ALastWordOver100CharactersGoesToo(int length)
+        {
+            var text = string.Concat(Enumerable.Repeat("word ", 400)).Substring(0, SupportText.MaxAnswer - length - 1) + " ";
+            text += new string('x', length - 8) + "/Tarn%20";
+            Assert.Matches("^(?:word )+w?o?r?d?$", Json(Make(new SupportAnswers(text))).GetProperty("what").GetString());
+        }
+
+        // Without spaces (one very long word, or Chinese) only its end goes.
         [Fact]
         public void OneLongWordAtTheLimitIsStillSent()
-            => Assert.Equal(new string('x', 2000), Json(Make(new SupportAnswers(new string('x', 2000)))).GetProperty("what").GetString());
+            => Assert.Equal(new string('x', 1700), Json(Make(new SupportAnswers(new string('x', 2000)))).GetProperty("what").GetString());
 
         [Fact]
         public void TheEndOfAShorterTextStays()

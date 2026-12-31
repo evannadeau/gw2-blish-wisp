@@ -6,8 +6,9 @@ Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
 - **Added:** with **Target List per character** off, a line under it says that the lists of your other characters are saved and come back
   when you tick it again. It shows only when there are any.
-- **Fixed:** your characters' names are also replaced in a report with a dot or a comma in them, two written together, and when the text
-  box stopped you halfway through one.
+- **Fixed:** your characters' names are also replaced in a report with a dot, comma or slash for the space ("Zara.Moonfall"), when two share
+  a word ("Mara Zara Moonfall"), and when the text box stopped you halfway through one. Names of two words are also replaced right against
+  each other ("Mara ZaraZara Moonfall"); a name of one word isn't.
 - **Fixed:** what you wrote after "OneDrive -" in a report was left out.
 - **Fixed:** in the text boxes on the Support tab, Home and End go to the ends of the line you see. With Ctrl they go to the ends of the
   text.
