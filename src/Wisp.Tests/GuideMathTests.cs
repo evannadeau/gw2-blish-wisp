@@ -140,6 +140,25 @@ namespace Wisp.Tests
             }
         }
 
+        [Fact]
+        public void WithinTheHoverDistance_TurningTheCameraLeavesTheWispOnItsSpot()
+        {
+            foreach (var degrees in new[] { 0, 45, 90, 180 })
+            {
+                var p = GuideMath.Position(P(0, 0), P(0, 4.5f, 6), true, false, 0f, 1f, 0f, Ahead(degrees, 20f, 1f));
+                Assert.Equal(4.5f, p.Y, 3);
+                Assert.Equal(6f + GuideMath.HoverHeightAboveTarget, p.Z, 3);
+            }
+        }
+
+        [Fact]
+        public void TheLeadNeverGoesPastTheTarget()
+        {
+            var p = GuideMath.Position(P(0, 0), P(0, 9), false, false, 0f, 1f, 0f, 20f);
+            Assert.Equal(9f, p.Y, 3);
+            Assert.Equal(GuideMath.HeightMetres, p.Z, 3);
+        }
+
         // The objective stays put and so does the player: only the camera turns, at every distance the hover blend can see.
         [Fact]
         public void TurningTheCamera_NearATarget_NeverMakesTheWispJump()
@@ -149,7 +168,7 @@ namespace Wisp.Tests
                 GuidePoint? prev = null;
                 for (var d = 0.0; d <= 360; d += 0.5)
                 {
-                    var cur = GuideMath.Position(P(0, 0), P(0, away, 6), true, false, 0f, 1f, 0f, Ahead(d, 20f, 1f));
+                    var cur = GuideMath.Position(P(0, 0), P(0, away, 30), true, false, 0f, 1f, 0f, Ahead(d, 20f, 1f));
                     if (prev is GuidePoint pv)
                     {
                         var jump = Math.Sqrt(Math.Pow(cur.X - pv.X, 2) + Math.Pow(cur.Y - pv.Y, 2) + Math.Pow(cur.Z - pv.Z, 2));
@@ -185,9 +204,9 @@ namespace Wisp.Tests
         [Fact]
         public void BeyondTheBlendBand_NoHoverInfluence()
         {
-            Assert.Equal(0f, GuideMath.HoverWeight(Lead + GuideMath.HoverBlendMetres + 0.01f, Lead), 5);
-            Assert.Equal(1f, GuideMath.HoverWeight(Lead, Lead), 5);
-            Assert.Equal(1f, GuideMath.HoverWeight(0f, Lead), 5);
+            Assert.Equal(0f, GuideMath.HoverWeight(GuideMath.HoverWithinMetres + GuideMath.HoverBlendMetres + 0.01f, false), 5);
+            Assert.Equal(1f, GuideMath.HoverWeight(GuideMath.HoverWithinMetres, false), 5);
+            Assert.Equal(1f, GuideMath.HoverWeight(0f, false), 5);
         }
 
         [Theory]

@@ -58,7 +58,12 @@ namespace Wisp.Guide
         // to its distance at the sides.
         public const float LevelLook = 0.15f;
 
-        // Within Ahead + this much of the target the wisp blends from the lead point into the hover
+        // This close to the target (ground) the wisp hovers over it. On its own, not tied to Ahead: that changes with the camera, and
+        // turning around would pull the wisp off the spot it marks.
+        public const float HoverWithinMetres = 5f;
+        public const float MountedHoverWithinMetres = 7f;
+
+        // Within HoverWithin + this much of the target the wisp blends from the lead point into the hover
         // point over the target. The blend is by distance (smoothstep), so there is no switch to pop at.
         public const float HoverBlendMetres = 3f;
 
@@ -76,7 +81,7 @@ namespace Wisp.Guide
         public const float BobRadiansPerSecond = 2.4f;
 
         // The quad's half-width is BaseHalfSize (0.25 m, the 0.10.0 size) up to FullSizeWithinMetres from the
-        // camera, then grows with distance so the wisp reads at its 5 m lead: half-size = BaseHalfSize *
+        // camera, then grows with distance so the wisp reads at its distance: half-size = BaseHalfSize *
         // clamp(distance / FullSizeWithinMetres, 1, MaxQuadScale). At 5 m that is about 0.36 m (a 0.7 m quad,
         // about 8 degrees of view across); the cap keeps it from becoming a beacon when the camera is far off.
         public const float BaseHalfSize = 0.25f;
@@ -133,11 +138,11 @@ namespace Wisp.Guide
             return (float)Math.Sqrt((dx * dx) + (dy * dy));
         }
 
-        // 0 at or beyond ahead + HoverBlendMetres from the target, 1 at or inside ahead, smoothstep between.
-        // At ahead the lead point is horizontally over the target, so the blend only has to move it vertically.
-        public static float HoverWeight(float groundToTarget, float ahead)
+        // 0 at or beyond the hover distance + HoverBlendMetres from the target, 1 at or inside it, smoothstep between.
+        public static float HoverWeight(float groundToTarget, bool mounted)
         {
-            var t = (ahead + HoverBlendMetres - groundToTarget) / HoverBlendMetres;
+            var within = mounted ? MountedHoverWithinMetres : HoverWithinMetres;
+            var t = (within + HoverBlendMetres - groundToTarget) / HoverBlendMetres;
             if (t <= 0f)
             {
                 return 0f;
@@ -152,17 +157,20 @@ namespace Wisp.Guide
         }
 
         // The wisp's world position this frame, bob included. player is the live character position (feet),
-        // dirX / dirY the unit ground direction toward the target (LeadDirection.Update), ahead how far to lead (Ahead).
+        // dirX / dirY the unit ground direction toward the target (LeadDirection.Update), ahead how far to lead (Ahead):
+        // never past the target.
         public static GuidePoint Position(GuidePoint player, GuidePoint target, bool heightKnown, bool mounted, float dirX, float dirY, float bobPhase, float ahead)
         {
             var height = Height(mounted);
             var bob = Bob(bobPhase);
+            var ground = GroundDistance(player, target);
+            ahead = Math.Min(ahead, ground);
 
             var leadX = player.X + (dirX * ahead);
             var leadY = player.Y + (dirY * ahead);
             var leadZ = player.Z + height;
 
-            var w = HoverWeight(GroundDistance(player, target), ahead);
+            var w = HoverWeight(ground, mounted);
             if (w <= 0f)
             {
                 return new GuidePoint(leadX, leadY, leadZ + bob);

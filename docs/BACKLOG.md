@@ -254,7 +254,7 @@ follow versions were jittery; the anchor "did not work very well". A survey of o
 (PlayerMarker, DistanceRings) found the pattern that is smooth in game: the world entity reads
 `PlayerCharacter.Position` directly each frame (Blish's own smoothing) and draws with the camera's view and
 projection, so it is pinned rigidly to the player. 0.11.1 does that, with a fixed offset toward the target
-(5 m ahead, 3 m up; 7 m and 4 m mounted). Not planned: any follower, prediction or anchor again. Open: scaling
+(5 m ahead, 3 m up; 7 m and 4 m mounted; how far is a setting since 0.26.0). Not planned: any follower, prediction or anchor again. Open: scaling
 the offset with character size (no easy Mumble API for it; mounts are covered by `CurrentMount`).
 Deferred: a wavy tail for the wisp.
 
