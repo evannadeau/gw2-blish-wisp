@@ -1,3 +1,4 @@
+using Blish_HUD;
 using Blish_HUD.Controls;
 using Microsoft.Xna.Framework;
 using System;
@@ -9,7 +10,8 @@ using Wisp.Services;
 namespace Wisp.UserInterface.Controls
 {
     // 0.24.0 (docs/PROFILES-PAGE-DESIGN.md): under "Target List per character" on the Profiles settings page: the question when it's
-    // just been turned on, everyone's list with View and Copy, and Untrack all. Takes no room while the setting is off. Reads the
+    // just been turned on, everyone's list with View and Copy, and Untrack all. While the setting is off, only a line saying that the other
+    // characters' lists are kept (0.30.1), and no room at all when there are none. Reads the
     // service twice a second, since a character switch or a click elsewhere can change it at any time.
     public class CharacterListsPanel : Panel
     {
@@ -19,6 +21,8 @@ namespace Wisp.UserInterface.Controls
         private const string ViewTooltip = "Show or hide what's in this list.";
         private const string CopyTooltip = "Track these on the character you're on too. Nothing you track now is lost, and what's done is left out.";
         private const string WaitingText = "Starts with the character you play next.";
+
+        private const string SharedText = "All your characters now share this list. Their own lists are saved, and come back if you tick this again.";
 
         private const int Indent = 25;
         private const int RowHeight = 27;
@@ -76,7 +80,7 @@ namespace Wisp.UserInterface.Controls
             var rows = this.service.IsOn
                 ? CharacterLists.Rows(this.service.LiveCharacter, this.achievementTrackerService.ActiveAchievements, this.service.ForAll, this.service.Others())
                 : Array.Empty<CharacterLists.Row>();
-            var now = string.Join("|", new[] { this.service.IsWaiting.ToString(), this.service.Asking.ToString(), this.open, this.result }
+            var now = string.Join("|", new[] { this.service.OthersComeBack.ToString(), this.service.IsWaiting.ToString(), this.service.Asking.ToString(), this.open, this.result }
                 .Concat(rows.Select(r => r.Label + ":" + string.Join(",", r.Ids))));
 
             if (now == this.shown)
@@ -90,6 +94,11 @@ namespace Wisp.UserInterface.Controls
             this.built.Clear();
 
             var y = 0;
+
+            if (this.service.OthersComeBack)
+            {
+                y += this.AddWrapped(SharedText, y);
+            }
 
             if (this.service.IsWaiting)
             {
@@ -180,6 +189,27 @@ namespace Wisp.UserInterface.Controls
             => this.achievementService.AchievementsById != null && this.achievementService.AchievementsById.TryGetValue(achievementId, out var achievement)
                 ? achievement.Name.Trim()
                 : $"#{achievementId}";
+
+        // Returns its height, measured here: a label's own comes a frame later.
+        private int AddWrapped(string text, int y)
+        {
+            var width = Math.Max(this.Width - Indent - 8, 100);
+            var label = new Label
+            {
+                Parent = this,
+                Text = text,
+                Location = new Point(Indent, y),
+                Width = width,
+                Height = (int)Math.Ceiling(UiStyle.BodyFont.MeasureString(DrawUtil.WrapText(UiStyle.BodyFont, text, width)).Height) + 6,
+                WrapText = true,
+                VerticalAlignment = VerticalAlignment.Top,
+                Font = UiStyle.BodyFont,
+                TextColor = UiStyle.TextSecondary,
+            };
+
+            this.built.Add(label);
+            return label.Height;
+        }
 
         private Label AddLabel(string text, int x, int y, int width, string tooltip)
         {

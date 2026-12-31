@@ -65,6 +65,8 @@ Agreed with the operator, 2026-12-29:
 - **Copy** tracks the items as if you'd clicked them: routes follow the settings, and the other character's points and paths
   choices aren't copied.
 - **Turning the feature off** works as before: what's shown now becomes the one list. Which items were for all is remembered.
+  Since 0.30.1 a line under the box says "All your characters now share this list. Their own lists are saved, and come back if you tick this
+  again.", only while a character other than the one it was turned off on has a saved list with something in it (`OthersComeBack`).
 - Only characters played with the feature on are listed. Copy to every character is left out; All characters does that job.
 - The Pathing profile controls stay below the three buttons, unchanged, until their own rework.
 

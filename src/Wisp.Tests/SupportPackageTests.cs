@@ -62,10 +62,53 @@ namespace Wisp.Tests
         {
             var package = Make(new SupportAnswers(string.Concat(Enumerable.Repeat("Zoë Vale ", 230)), new string('d', 3000), new string('c', 99) + "\U0001F525"));
             var json = Json(package);
-            Assert.Equal(SupportText.MaxAnswer, json.GetProperty("what").GetString().Length);
+            Assert.InRange(json.GetProperty("what").GetString().Length, SupportText.MaxAnswer - 20, SupportText.MaxAnswer);
+            Assert.Matches("^(?:Character 2 )+Character(?: 2)?$", json.GetProperty("what").GetString());
             Assert.DoesNotContain("Zo", json.GetProperty("what").GetString());
             Assert.Equal(SupportText.MaxAnswer, json.GetProperty("doing").GetString().Length);
             Assert.Equal(new string('c', 99), json.GetProperty("contact").GetString());
+        }
+
+        // The boxes stop at 2,000 characters, also in the middle of a name.
+        [Theory]
+        [InlineData("Zoë Va")]
+        [InlineData("Zoë Vale")]
+        [InlineData("Zoë ")]
+        [InlineData("zoe")]
+        [InlineData("tarn ash")]
+        [InlineData("Tarn.A")]
+        [InlineData("Sample Pla")]
+        [InlineData("Sample Player.12")]
+        public void ANameCutAtTheLimitLeavesNoFragment(string end)
+        {
+            var text = string.Concat(Enumerable.Repeat("word ", 400));
+            text = text.Substring(0, SupportText.MaxAnswer - end.Length - 1) + " " + end;
+            var json = Json(Make(new SupportAnswers(text, text)));
+            foreach (var answer in new[] { "what", "doing" })
+            {
+                var sent = json.GetProperty(answer).GetString();
+                Assert.Matches("^(?:word )+w?o?r?d?(?: Character [12]| \\(account\\))?$", sent);
+                Assert.True(sent.Length > 1900);
+            }
+        }
+
+        [Fact]
+        public void OneLongWordAtTheLimitIsStillSent()
+            => Assert.Equal(new string('x', 2000), Json(Make(new SupportAnswers(new string('x', 2000)))).GetProperty("what").GetString());
+
+        [Fact]
+        public void TheEndOfAShorterTextStays()
+            => Assert.Equal("I met Zoë", Json(Make(new SupportAnswers("I met Zoë"))).GetProperty("what").GetString());
+
+        // Only the log has it, with its digits.
+        [Fact]
+        public void AnAccountNameFromBlishsLogIsReplacedWithoutItsDigitsToo()
+        {
+            var characters = new System.Collections.Generic.List<string>();
+            var accounts = new System.Collections.Generic.List<string>();
+            DiagnosticsLog.FindNames(DiagnosticsLog.Parse("21:01:42.1220 | INFO  | Blish_HUD.Gw2WebApiService | Associated API key \"Some One.4321\" with characters: \"Bram\"\n"), characters, accounts);
+            var package = SupportPackage.Make(Info(), new DiagnosticsRedactor(characters, accounts), "1.2.3", new SupportAnswers("some one, SomeOne and Some One.4321 broke"));
+            Assert.Equal("(account), (account) and (account) broke", Json(package).GetProperty("what").GetString());
         }
 
         [Fact]

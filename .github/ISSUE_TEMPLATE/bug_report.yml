@@ -63,6 +63,6 @@ body:
     id: logs
     attributes:
       label: Report number, diagnostics file or log
-      description: In Wisp, open the Support tab and click "Submit report" (0.30.0 or later), then put your report number here. If it couldn't be sent, look through the newest file in `Documents\Guild Wars 2\addons\blishhud\wisp\diagnostics` and drag it onto this box; what you wrote in the form is in it. In an older Wisp, attach the log from the Blish HUD logs folder (`Documents\Guild Wars 2\addons\blishhud\logs`); it has your account and character names in it.
+      description: In Wisp, open the Support tab and click "Submit report" (0.30.0 or later). If you get a report number, put it here. If not, look through the newest file in `Documents\Guild Wars 2\addons\blishhud\wisp\diagnostics` and drag it onto this box; what you wrote in the form is in it. In an older Wisp, attach the log from the Blish HUD logs folder (`Documents\Guild Wars 2\addons\blishhud\logs`); it has your account and character names in it.
     validations:
       required: false

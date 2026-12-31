@@ -58,6 +58,17 @@ namespace Wisp.UserInterface.Controls
             this.UpdateSelectionIfShiftDown();
         }
 
+        // Blish's go to the ends of the paragraph. With Ctrl they go to the ends of the text, as there.
+        protected override void HandleHome(bool ctrlDown) => this.MoveTo(ctrlDown ? 0 : TextWrap.StartOfLine(this.Lines(this._text), this._cursorIndex));
+
+        protected override void HandleEnd(bool ctrlDown) => this.MoveTo(ctrlDown ? this._text.Length : TextWrap.EndOfLine(this.Lines(this._text), this._cursorIndex));
+
+        private void MoveTo(int index)
+        {
+            this.UserSetCursorIndex(index);
+            this.UpdateSelectionIfShiftDown();
+        }
+
         public override int GetCursorIndexFromPosition(int x, int y)
         {
             var text = this._text;

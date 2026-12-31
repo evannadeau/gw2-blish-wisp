@@ -68,6 +68,24 @@ namespace Wisp.Services
         // Turned on, and no character has been seen since.
         public bool IsWaiting => !this.IsOn && this.enabled();
 
+        // 0.30.1: the setting is off, and a character other than the one it was turned off on has a list that comes back when it's turned
+        // on again. An empty list doesn't count.
+        public bool OthersComeBack
+        {
+            get
+            {
+                if (this.IsOn || this.enabled())
+                {
+                    return false;
+                }
+
+                lock (this.SyncRoot)
+                {
+                    return this.others.Any(o => o.Key != this.TurnedOffOn && o.Value.Tracked.Count > 0);
+                }
+            }
+        }
+
         // The items in All characters. Remembered while the setting is off, when they're part of the one list.
         public IReadOnlyList<int> ForAll => this.forAll;
 

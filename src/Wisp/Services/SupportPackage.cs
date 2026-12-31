@@ -31,10 +31,10 @@ namespace Wisp.Services
         // Uses up info: over the limit, the oldest log entries go, first those of the session before. The file says how many.
         public static SupportPackage Make(DiagnosticsInfo info, DiagnosticsRedactor redactor, string version, SupportAnswers answers, int maxBytes = MaxBytes)
         {
-            // Replaced first and shortened after, so half a name can't stay behind. How to reach them is given on purpose.
+            // How to reach them is given on purpose.
             info.Answers = new SupportAnswers(
-                SupportText.Clip(redactor.Redact(SupportText.Clean(answers.What)), SupportText.MaxAnswer),
-                SupportText.Clip(redactor.Redact(SupportText.Clean(answers.Doing)), SupportText.MaxAnswer),
+                Answer(answers.What, redactor),
+                Answer(answers.Doing, redactor),
                 SupportText.Clip(SupportText.Clean(answers.Contact), SupportText.MaxContact));
 
             while (true)
@@ -48,6 +48,18 @@ namespace Wisp.Services
                     return new SupportPackage(file, body);
                 }
             }
+        }
+
+        // Names are replaced before anything is shortened. A text as long as the box takes was probably cut there, maybe in a name.
+        private static string Answer(string written, DiagnosticsRedactor redactor)
+        {
+            // One less: half an emoji at the end is dropped.
+            var cut = written.Length >= SupportText.MaxAnswer - 1;
+            var text = SupportText.Clean(written);
+            text = redactor.Redact(cut ? redactor.WithoutCutName(text) : text);
+
+            // A replacement can be longer than the name.
+            return text.Length <= SupportText.MaxAnswer ? text : DiagnosticsRedactor.WithoutLastWord(SupportText.Clip(text, SupportText.MaxAnswer));
         }
 
         private static int Drop(LogText log, int over) => log?.DropOldest(over, Size) ?? 0;

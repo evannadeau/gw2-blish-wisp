@@ -168,6 +168,38 @@ namespace Wisp.Tests
         [InlineData(@"one\nC:\\Users\\builder\\x", @"one\n(home folder)\\x")]
         public void ReplacesSomeoneElsesHomeFolderInEveryForm(string text, string expected) => Assert.Equal(expected, Redactor.Redact(text));
 
+        [Theory]
+        [InlineData("Zara.Moonfall", "Character 2")]
+        [InlineData("zara, moonfall", "Character 2")]
+        [InlineData("Zara/Moonfall", "Character 2")]
+        [InlineData("Mara Zara Moonfall", "Character 1 Character 2")]
+        [InlineData("On mara.zara.moonfall now", "On Character 1 Character 2 now")]
+        [InlineData("MaraZaraMoonfall", "Character 1 Character 2")]
+        [InlineData("Mara Zara Mara Zara", "Character 1 Character 1")]
+        [InlineData("Mara ZaraZara Moonfall", "Character 1Character 2")]
+        [InlineData("Mara Zara Moonfall Peak", "Character 1 Character 2 Character 3")]
+        [InlineData("Zara Moonfalls", "Character 2s")]
+        [InlineData(@"C:\Users\Mara Zara Moonfall\x", @"(home folder)\x")]
+        public void ReplacesNamesWrittenTogether(string text, string expected)
+        {
+            var redactor = new DiagnosticsRedactor(new[] { "Mara Zara", "Zara Moonfall", "Moonfall Peak" });
+            Assert.Equal(expected, redactor.Redact(text));
+        }
+
+        // An ordinary sentence, not a folder's name.
+        [Theory]
+        [InlineData("Since I moved to OneDrive - the list is empty after a restart")]
+        [InlineData("OneDrive - Windows moved my Documents there")]
+        [InlineData("I use OneDrive - it's on")]
+        public void OrdinaryTextAfterOneDriveStays(string text) => Assert.Equal(text, Redactor.Redact(text));
+
+        [Theory]
+        [InlineData(@"In D:\OneDrive - Some School the list is empty after a restart", @"In D:\OneDrive the list is empty after a restart")]
+        [InlineData(@"In D:\OneDrive - University of Somewhere the list is empty", @"In D:\OneDrive the list is empty")]
+        [InlineData(@"In D:\OneDrive - contoso the list is empty", @"In D:\OneDrive the list is empty")]
+        [InlineData("folder 'OneDrive - Some School'", "folder 'OneDrive'")]
+        public void OnlyTheOrganisationGoes(string text, string expected) => Assert.Equal(expected, Redactor.Redact(text));
+
         // What's left of a name that's cut off at a limit still gives it away.
         [Theory]
         [InlineData(@"C:\Users\{0}\x", @"(home folder)\x")]
