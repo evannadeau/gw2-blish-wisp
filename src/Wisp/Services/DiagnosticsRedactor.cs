@@ -21,11 +21,29 @@ namespace Wisp.Services
         private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
         // A slash either way, doubled (JSON) or percent-encoded (a URL).
-        private const string Slash = @"(?:[\\/]|%5C|%2F)+";
+        private const string Slash = @"(?:[\\/]|%5C|%2F){1,8}";
 
-        // A word starts here: nothing that belongs to a word before it, or a percent-encoded character.
-        private const string Start = @"(?:(?<=%[0-9A-F]{2})|(?<![\p{L}\p{M}\p{N}]))";
+        // A word starts here: nothing that belongs to a word before it, or a percent-encoded character, or an escape in JSON (\n, \u0022).
+        // A folder that starts with an n or a t looks the same; then too much is replaced, not too little.
+        private const string Start = @"(?:(?<![\p{L}\p{M}\p{N}])|(?<=%[0-9A-F]{2})|(?<=\\[nrtbf])|(?<=\\u[0-9A-F]{4}))";
         private const string End = @"(?![\p{L}\p{M}\p{N}])";
+
+        // Every repeat in the patterns below has a limit, so a very long text without a space takes no longer than any other.
+        private const string PathLetter = @"(?!%5C|%2F)[^\\/:*?""<>|\r\n]";
+        private const string Drive = Start + "[A-Z](?::|%3A)";
+        private const string Host = @"(?:(?<![\w:\\/])(?:[\\/]|%5C|%2F){2,8}|(?<=\bfile:)//)(?:(?!%5C|%2F)[^\\/\s]){1,64}";
+        private const string Root = @"(?:(?<![\w.:/\\%-])|(?<=\bfile://))";
+        private const string Folders = "(?:" + Slash + "(?:" + PathLetter + "){1,64}){0,4}?";
+
+        // Words after a name that can be the rest of it: they start with a capital.
+        private const string MoreWords = @"(?-i:(?: \p{Lu}[\p{L}\p{M}]{0,40}){0,3})";
+
+        // A user's folder: up to the next slash, the quote that closes the path, or the end of the line. Else one word, and capitalized
+        // ones after it.
+        private const string UserFolder = "(?:(?:" + PathLetter + @"){1,64}(?=[\\/]|%5C|%2F)"
+            + @"|(?<=[""'][^\s""']{0,200})(?:" + PathLetter + @"){1,64}?(?=[""']|%2[27])"
+            + @"|(?:(?!%5C|%2F)[^\s\\/:*?""<>|]){1,64}?(?: (?:(?!%5C|%2F)[^\s\\/:*?""<>|]){1,64}?){0,2}(?=[.""']{0,2}[ \t]{0,4}(?:[\r\n]|\z))"
+            + @"|(?:(?!%5C|%2F)[^\s\\/:*?""'<>|]){1,64}" + MoreWords + ")";
 
         private static readonly Regex EscapedLetter = new Regex(@"\\u([0-9a-f]{4})", Options);
 
@@ -87,12 +105,12 @@ namespace Wisp.Services
                 Group("keep", @"(?<![\w.])schmevn\.wisp(?!\w)"),
 
                 // A Guild Wars 2 key, any other id in that style, a token with its dots, and a long run of letters and digits.
-                Group("key", @"(?<![\p{L}\p{N}])[0-9A-F]{8}(?:-[0-9A-F]{4,20}){2,}(?![\p{L}\p{N}])"),
-                Group("key", @"(?<![\p{L}\p{N}])eyJ[\w-]{5,}(?:\.[\w-]*)*"),
-                Group("key", @"(?<=\b(?:access_token|subtoken|token|api[ _-]?key|secret|password|authorization)[""']?\s*[=:]\s*[""']?)(?:Bearer\s+)?[^\s""'&,;]{4,}"),
-                Group("key", @"(?<=\bBearer\s+)[^\s""'&,;]{4,}"),
-                Group("key", @"(?<![\p{L}\p{N}])(?=[A-Z]*\d)(?=\d*[A-Z])[A-Z0-9]{32,}(?![\p{L}\p{N}])"),
-                Group("email", @"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"),
+                Group("key", Start + @"[0-9A-F]{8}(?:-[0-9A-F]{4,20}){2,}(?![\p{L}\p{N}])"),
+                Group("key", Start + @"eyJ[\w-]{5,}(?:\.[\w-]*)*"),
+                Group("key", @"(?<=\b(?:access_token|subtoken|token|api[ _-]?key|secret|password|authorization)[""']?\s{0,4}[=:]\s{0,4}[""']?)(?:Bearer\s{1,4})?[^\s""'&,;]{4,}"),
+                Group("key", @"(?<=\bBearer\s{1,4})[^\s""'&,;]{4,}"),
+                Group("key", Start + @"(?=[A-Z]*\d)(?=\d*[A-Z])[A-Z0-9]{32,}(?![\p{L}\p{N}])"),
+                Group("email", @"[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}"),
             };
 
             parts.AddRange((homes ?? Enumerable.Empty<string>())
@@ -101,13 +119,14 @@ namespace Wisp.Services
                 .OrderByDescending(h => h.Length)
                 .Select(h => Group("home", string.Join(Slash, h.Split(new[] { '\\', '/' }, StringSplitOptions.RemoveEmptyEntries).Select(s => WordPattern(s))) + End)));
 
-            // Anyone's home folder: a stack trace has the one a module was built in. A name with spaces only when a slash ends it.
-            parts.Add(Group("home", @"(?:[A-Z]:|(?<![\w:\\])\\\\[^\\/\s]+|(?<![\w.:/\\%-]))" + Slash + "(?:Users|home|Documents and Settings)" + Slash + @"(?:[^\\/:*?""<>|%\r\n]{1,64}(?=[\\/])|[^\s\\/:*?""<>|]+)"));
+            // Anyone's home folder: a stack trace has the one a module was built in.
+            parts.Add(Group("home", "(?:" + Drive + Folders + "|" + Host + Folders + "|" + Root + @"(?:(?:[\\/]|%2F|%5C)(?:(?!%5C|%2F)[^\s\\/:""'<>|]){1,64}){0,4}?)"
+                + Slash + "(?:Users|home|Documents(?: |%20)and(?: |%20)Settings)" + Slash + UserFolder));
 
-            // The name of a company or a school.
-            parts.Add(Group("org", @"(?<=OneDrive)(?: |%20)-(?: |%20)[^\\/""\r\n]+(?=[\\/])"));
-            parts.Add(Group("computer", @"(?<![\w:\\])\\\\[\w.-]+(?=\\)"));
-            parts.Add(Group("url", @"(?<=/characters(?:/|\?(?:[^\s""'&]*&)*ids?=))(?!\{name\})(?:[^/?""'&\r\n]{1,80}(?=[/?""'&])|[^\s/?""'&]+)"));
+            // The name of a company or a school. Without a slash or a quote after it nothing says where it ends, so the rest of the line goes.
+            parts.Add(Group("org", @"(?<=OneDrive)(?: |%20|\+)-(?: |%20|\+)(?:(?!%5C|%2F|%22|'(?!\p{L}))[^\\/:*?""<>|\r\n]){1,200}"));
+            parts.Add(Group("computer", @"(?<![\w:\\])\\\\[\w.-]{1,64}(?=\\)"));
+            parts.Add(Group("url", @"(?<=(?:/|%2F)characters(?:\\?/|%2F|\?(?:[^\s""'&]{0,100}&){0,4}ids?=))(?!\{name\})(?:(?:(?!%2F)[^\\/?""'&\r\n]){1,80}(?=\\?[/?""'&]|%2F)|(?:(?!%2F)[^\s\\/?""'&]){1,200}" + MoreWords + ")"));
 
             var ordered = words.OrderByDescending(w => w.Length).ToList();
             var known = ordered.Where(w => LooksLikeAccount(w)).ToList();
@@ -118,7 +137,7 @@ namespace Wisp.Services
             }
 
             parts.Add(Group("account", @"(?<=[""'])[\p{L}\p{N}][^""'\r\n:\\/]{0,40}\.\d{4}(?=[""'])"));
-            parts.Add(Group("someone", @"(?<![\p{L}\p{M}\p{N}])(?=[\p{N}_-]*\p{L})[\p{L}\p{M}\p{N}_-]+\.\d{4}" + End));
+            parts.Add(Group("someone", Start + @"(?=[\p{N}_-]{0,40}\p{L})[\p{L}\p{M}\p{N}_-]{1,64}\.\d{4}" + End));
 
             if (ordered.Count > known.Count)
             {

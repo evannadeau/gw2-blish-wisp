@@ -137,6 +137,77 @@ namespace Wisp.Tests
         [InlineData("GET /v2/characters?ids=Someone%20Else,Ash&v=1", "GET /v2/characters?ids=(character)&v=1")]
         public void ReplacesAnUnknownNameInAnAddress(string text, string expected) => Assert.Equal(expected, Redactor.Redact(text));
 
+        [Theory]
+        [InlineData(@"'C:\Users\pat_\OneDrive - Some School'.", @"'(home folder)\OneDrive'.")]
+        [InlineData(@"D:\OneDrive - Some School", @"D:\OneDrive")]
+        [InlineData(@"""D:\OneDrive - Children's School"" is gone", @"""D:\OneDrive"" is gone")]
+        [InlineData(@"{""p"":""D:\\OneDrive - Some School\""}", @"{""p"":""D:\\OneDrive\""}")]
+        [InlineData("file:///D:/OneDrive%20-%20Some%20School/x", "file:///D:/OneDrive/x")]
+        [InlineData("D%3A%5COneDrive%20-%20Some%20School%5Cx", "D%3A%5COneDrive%5Cx")]
+        public void ReplacesAnOrganisationWhateverComesAfterIt(string text, string expected) => Assert.Equal(expected, Redactor.Redact(text));
+
+        [Theory]
+        [InlineData(@"C:\Users\Other Person", "(home folder)")]
+        [InlineData(@"C:\Users\other person", "(home folder)")]
+        [InlineData(@"no access to C:\Users\Other Person.", "no access to (home folder).")]
+        [InlineData(@"no access to 'C:\Users\other person' now", "no access to '(home folder)' now")]
+        [InlineData(@"C:\Users\Other Person was not found today", "(home folder) was not found today")]
+        [InlineData(@"C:\Users\O'Person\x", @"(home folder)\x")]
+        [InlineData(@"D:\Old Disk\Users\builder\x", @"(home folder)\x")]
+        [InlineData(@"\\srv\share\Users\builder\x", @"(home folder)\x")]
+        [InlineData(@"\\\\srv\\share\\Users\\builder\\x", @"(home folder)\\x")]
+        [InlineData("//srv/share/Users/Other Person", "(home folder)")]
+        [InlineData("file://srv/Users/builder/x", "file:(home folder)/x")]
+        [InlineData("file:///home/builder/x", "file://(home folder)/x")]
+        [InlineData("/mnt/c/Users/builder/x", "(home folder)/x")]
+        [InlineData("in /mnt/c/Users/Other Person", "in (home folder)")]
+        [InlineData("C%3A%5CUsers%5Cbuilder%5Cx", "(home folder)%5Cx")]
+        [InlineData("p=C%3a%2fUsers%2fOther%20Person%2fx", "p=(home folder)%2fx")]
+        [InlineData("p=%2Fhome%2Fbuilder%2Fx", "p=(home folder)%2Fx")]
+        [InlineData("%5C%5Csrv%5Cshare%5CUsers%5Cbuilder%5Cx", "(home folder)%5Cx")]
+        [InlineData(@"one\nC:\\Users\\builder\\x", @"one\n(home folder)\\x")]
+        public void ReplacesSomeoneElsesHomeFolderInEveryForm(string text, string expected) => Assert.Equal(expected, Redactor.Redact(text));
+
+        [Theory]
+        [InlineData(@"x\nTarn Ashfall", @"x\nCharacter 1")]
+        [InlineData(@"x\r\n\tTarn Ashfall\n", @"x\r\n\tCharacter 1\n")]
+        [InlineData(@"{\""name\"":\""Tarn Ashfall\""}", @"{\""name\"":\""Character 1\""}")]
+        [InlineData(@"\u0022Zoë Brightwood\u0022", @"\u0022Character 2\u0022")]
+        [InlineData(@"x\\nAsh", @"x\\nCharacter 3")]
+        [InlineData(@"x\nSample Player.1234", @"x\n(account)")]
+        [InlineData(@"x\npat_", @"x\n(Windows user)")]
+        [InlineData(@"x\neyJhbGciOiJI.eyJzdWIiOiIx.abc", @"x\n(key)")]
+        [InlineData(@"x\n01234567-89ab-cdef-0123-456789abcdef", @"x\n(key)")]
+        [InlineData(@"\/v2\/characters\/Someone\/core", @"\/v2\/characters\/(character)\/core")]
+        public void ReplacesWhatComesRightAfterAnEscapeInJson(string text, string expected) => Assert.Equal(expected, Redactor.Redact(text));
+
+        [Theory]
+        [InlineData("GET /v2/characters/Some One", "GET /v2/characters/(character)")]
+        [InlineData("GET /v2/characters/Some One failed", "GET /v2/characters/(character) failed")]
+        public void ReplacesAnUnknownNameAtTheEndOfAnAddress(string text, string expected) => Assert.Equal(expected, Redactor.Redact(text));
+
+        [Theory]
+        [InlineData("a")]
+        [InlineData("a-")]
+        [InlineData("a.")]
+        [InlineData("a/")]
+        [InlineData("a\\")]
+        [InlineData("/")]
+        [InlineData("\\")]
+        [InlineData(" ")]
+        [InlineData("%5C")]
+        [InlineData("1a")]
+        [InlineData("a@")]
+        [InlineData("C:\\a ")]
+        [InlineData("\\n")]
+        public void VeryLongUnbrokenTextIsNoProblem(string piece)
+        {
+            var text = string.Concat(Enumerable.Repeat(piece, 200000 / piece.Length));
+            var watch = Stopwatch.StartNew();
+            _ = Redactor.Redact(text);
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), watch.Elapsed.ToString());
+        }
+
         [Fact]
         public void WorksWithNothingKnownAndWithBrokenText()
         {

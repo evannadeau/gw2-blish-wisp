@@ -29,6 +29,7 @@ says where something was cut.
 | Character names Wisp knows | `Character 1`, `Character 2`, ... the one being played first |
 | Account names, with or without the four digits | `(account)` |
 | Home folders, anyone's (a stack trace has the one a module was built in) | `(home folder)` |
+| The company or school in a `OneDrive - ...` folder | nothing, `OneDrive` stays |
 | The Windows user name and the computer's name elsewhere | `(Windows user)`, `(computer)` |
 | API keys, tokens, ids in that style, 32 or more letters and digits in a row | `(key)` |
 | E-mail addresses | `(email)` |
@@ -40,6 +41,8 @@ says where something was cut.
 - **How:** whole words, upper or lower case, with or without accents, with spaces as they are in a URL or a file name. "Ash" doesn't
   touch "ashes". A name that is an ordinary word is replaced wherever that word stands on its own; a line that reads oddly is better than
   one that gives a name away.
+- **Paths and names are found in every form they're written in:** with either slash, on a network drive, under `/mnt/c`, in a URL and in JSON.
+  When nothing says where a name with spaces ends, a word too many goes rather than one too few.
 - The text is gone through once, so a replacement is never replaced again. It happens before anything is shortened, so half a name can't
   stay behind.
 
@@ -66,4 +69,7 @@ file asks the player to look first.
 - The log is opened so that Blish can go on writing, and move or delete it. Blish starts a file per run (`blishhud.<date>-<time>.log`)
   and moves one aside at 1 MB. This session's is the first one from when Blish's process started: a second Blish that finds the first
   one running leaves a newer file.
+- Every repeat in the patterns has a limit, so a very long text without a space doesn't hold it up.
+- The file is written under another name and then renamed, so a full disk leaves no half file. Only files with exactly the name Wisp gives
+  them are deleted; a copy the player renamed stays.
 - Blish doesn't keep a setting's default. `Module.DefineSettings` runs once over an empty collection first, and that one is compared with.

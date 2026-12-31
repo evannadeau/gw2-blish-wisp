@@ -75,6 +75,49 @@ namespace Wisp.Tests
         }
 
         [Fact]
+        public void ACopyThePlayerRenamedStays()
+        {
+            var own = Path.Combine(this.folder, DiagnosticsFiles.FolderName);
+            Directory.CreateDirectory(own);
+            var copies = new[] { "wisp-diagnostics-2025-01-01-100000 - Copy.txt", "wisp-diagnostics-mine.txt", "wisp-diagnostics-2025-01-01-100000.txt.txt" };
+            foreach (var copy in copies)
+            {
+                File.WriteAllText(Path.Combine(own, copy), "x");
+            }
+
+            File.WriteAllText(Path.Combine(own, "wisp-diagnostics-2025-01-01-100000.txt"), "x");
+            foreach (var second in Enumerable.Range(0, DiagnosticsFiles.Keep))
+            {
+                _ = DiagnosticsFiles.Save(this.folder, new DateTime(2026, 1, 1, 10, 0, second), "x");
+            }
+
+            Assert.All(copies, c => Assert.True(File.Exists(Path.Combine(own, c)), c));
+            Assert.False(File.Exists(Path.Combine(own, "wisp-diagnostics-2025-01-01-100000.txt")));
+            Assert.Equal(copies.Length + DiagnosticsFiles.Keep, Directory.GetFiles(own).Length);
+        }
+
+        [Fact]
+        public void AFullDiskLeavesNothingBehindAndTheOldFilesStay()
+        {
+            var old = Enumerable.Range(0, DiagnosticsFiles.Keep).Select(i => DiagnosticsFiles.Save(this.folder, new DateTime(2026, 1, 1, 10, 0, i), "x")).ToList();
+
+            Assert.Throws<IOException>(() => DiagnosticsFiles.Save(this.folder, new DateTime(2026, 1, 2), "whole", (path, text) =>
+            {
+                File.WriteAllText(path, "wh");
+                throw new IOException("There is not enough space on the disk.");
+            }));
+
+            Assert.Equal(old, Directory.GetFiles(Path.Combine(this.folder, DiagnosticsFiles.FolderName)).OrderBy(p => p, StringComparer.Ordinal));
+        }
+
+        [Fact]
+        public void SavingTwiceInOneSecondKeepsTheLast()
+        {
+            _ = DiagnosticsFiles.Save(this.folder, new DateTime(2026, 1, 1), "one");
+            Assert.Equal("two", File.ReadAllText(DiagnosticsFiles.Save(this.folder, new DateTime(2026, 1, 1), "two")));
+        }
+
+        [Fact]
         public void TheTextHasEverySectionInOrder()
         {
             var info = new DiagnosticsInfo { NowUtc = new DateTime(2026, 1, 2), CurrentLog = "log line\n" };
