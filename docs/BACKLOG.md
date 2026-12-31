@@ -347,6 +347,7 @@ build and CHANGELOG shipped with 2.0.0. The four NuGet warnings are tracked priv
   - A profile file that's locked while a lost `index.json` is put together again is left out of the list.
   - Blish closing during a Hide all pass: a tracked route that was on before you tracked it isn't turned on at the next start.
   - A route you turned off in Pathing does come back at a start where Wisp turns off its last routes before the packs are indexed.
+- **Restore can turn on what a character turned off itself (0.28.0):** when the profile hid it too and the character's changes were saved again since; see "What Restore goes by" in `PROFILES-PAGE-DESIGN.md`.
 - **The refresh timer (0.24.0) is temporary.** `RefreshTimer` goes, or drops to Debug, once 0.25.0's refresh has been measured in
   game with a long list.
 - **Steps of a daily or weekly ticked by hand can outlive the reset (2026-12-29, from the code).** A hand tick goes away when the API

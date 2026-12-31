@@ -124,6 +124,7 @@ namespace Wisp.Services
 
                     storage.LiveCharacter = this.characterSwitchService.LiveCharacter;
                     storage.Characters = this.characterSwitchService.Snapshot();
+                    storage.TurnedOffOn = this.characterSwitchService.TurnedOffOn;
 
                     // An item untracked in between is in neither.
                     storage.ForAll = this.characterSwitchService.ForAll.Where(storage.TrackedAchievements.Contains).ToList();

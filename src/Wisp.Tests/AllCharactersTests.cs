@@ -52,7 +52,7 @@ namespace Wisp.Tests
             this.parts = new RoutePartsService(this.pathing, this.hunt, this.index, this.tracker, () => RouteParts.PointsOnly);
             this.parts.Load(saved.RouteParts);
             this.service = new CharacterSwitchService(this.tracker, this.hunt, this.parts, () => this.enabled, () => this.name, null);
-            this.service.Load(saved.LiveCharacter, saved.Characters, forgetRevealed, saved.ForAll);
+            this.service.Load(saved.LiveCharacter, saved.Characters, forgetRevealed, saved.ForAll, saved.TurnedOffOn);
         }
 
         // As PersistenceService.Save writes it.
@@ -66,6 +66,7 @@ namespace Wisp.Tests
             LiveCharacter = this.service.LiveCharacter,
             Characters = this.service.Snapshot(),
             ForAll = this.service.ForAll.ToList(),
+            TurnedOffOn = this.service.TurnedOffOn,
         });
 
         private void Restart() => this.Start(JsonSerializer.Deserialize<Storage>(this.Save()));
@@ -431,6 +432,228 @@ namespace Wisp.Tests
             this.AssertTracked(A, Weekly);
             this.Play("Alt");
             Assert.Equal(122, this.tracker.ActiveAchievements.Count);
+        }
+
+        // ---- 0.28.0: off on one character and on again, the table in docs/PROFILES-PAGE-DESIGN.md ----
+
+        private void Off()
+        {
+            this.enabled = false;
+            this.service.Update();
+        }
+
+        private void On(string character)
+        {
+            this.enabled = true;
+            this.Play(character);
+        }
+
+        // Closed and started again, as the file is now or as a version before 0.28.0 wrote it.
+        private void Restart(bool olderFile)
+        {
+            var saved = JsonSerializer.Deserialize<Storage>(this.Save());
+            saved.TurnedOffOn = olderFile ? null : saved.TurnedOffOn;
+            this.Start(saved);
+        }
+
+        // Main has A, with its route shown by hand while Pack items is Off, and Alt has B and Shown. Main is on.
+        private void TwoListsOnMain()
+        {
+            this.service.Update();
+            this.Play("Alt");
+            this.tracker.TrackAchievement(B);
+            this.tracker.TrackAchievement(Shown);
+            this.parts.Replace(new Dictionary<int, RouteParts> { [B] = RouteParts.PathsOnly, [Shown] = RouteParts.PathsOnly });
+            this.Play("Main");
+            this.tracker.TrackAchievement(A);
+        }
+
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        public void OffOnOneAndOnAgainOnAnother_ItsListIsAdded(bool restart, bool olderFile)
+        {
+            this.TwoListsOnMain();
+            this.Off();
+            this.Play("Alt");
+            this.AssertTracked(A);
+
+            // Shown is tracked for everyone meanwhile, with another choice: that one is newer.
+            this.tracker.TrackAchievement(Shown);
+            this.parts.Replace(new Dictionary<int, RouteParts> { [Shown] = RouteParts.PointsOnly });
+
+            if (restart)
+            {
+                this.Restart(olderFile);
+            }
+
+            this.On("Alt");
+            this.AssertTracked(A, B, Shown);
+            Assert.Equal(RouteParts.PathsOnly, this.parts.Choices[B]);
+            Assert.Equal(RouteParts.PointsOnly, this.parts.Choices[Shown]);
+            Assert.True(this.service.Asking);
+            Assert.Null(this.service.TurnedOffOn);
+            this.hunt.SettleLastSession();
+            this.AssertOn("r.a", "r.b", "r.shown");
+
+            // Main has what it had, and Alt keeps the sum.
+            this.Play("Main");
+            this.AssertTracked(A);
+            this.Play("Alt");
+            this.AssertTracked(A, B, Shown);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void OffAndOnAgainOnTheSameOne_WhatsTrackedNowIsItsList(bool restart)
+        {
+            this.TwoListsOnMain();
+            this.tracker.TrackAchievement(Weekly);
+            this.Off();
+            this.tracker.RemoveAchievement(A);
+
+            if (restart)
+            {
+                this.Restart(olderFile: false);
+            }
+
+            this.On("Main");
+            this.AssertTracked(Weekly);
+            this.Play("Alt");
+            this.AssertTracked(B, Shown);
+            this.Play("Main");
+            this.AssertTracked(Weekly);
+        }
+
+        // A file from before 0.28.0 doesn't say where it was turned off, so nothing is taken for untracked.
+        [Fact]
+        public void OffAndOnAgainOnTheSameOne_WithAnOlderFileTheListsAreAdded()
+        {
+            this.TwoListsOnMain();
+            this.tracker.TrackAchievement(Weekly);
+            this.Off();
+            this.tracker.RemoveAchievement(A);
+            this.Restart(olderFile: true);
+            this.On("Main");
+            this.AssertTracked(A, Weekly);
+        }
+
+        [Fact]
+        public void UntrackedWhileOff_ACharacterThatHadItToo_StillHasIt()
+        {
+            this.TwoListsOnMain();
+            this.tracker.TrackAchievement(B);
+            this.Off();
+            this.tracker.RemoveAchievement(B);
+            this.On("Alt");
+            this.AssertTracked(A, B, Shown);
+        }
+
+        [Fact]
+        public void OnAgainOnACharacterWispHasntSeen_ItTakesWhatsThere()
+        {
+            this.TwoListsOnMain();
+            this.Off();
+            this.On("New");
+            this.AssertTracked(A);
+            this.Play("Alt");
+            this.AssertTracked(B, Shown);
+        }
+
+        // Turned on at character select: the first character played is the one it's on again for.
+        [Fact]
+        public void OnAgainAtCharacterSelect_WaitsForTheCharacter()
+        {
+            this.TwoListsOnMain();
+            this.Off();
+            this.On(null);
+            this.AssertTracked(A);
+            Assert.True(this.service.IsWaiting);
+            Assert.Equal("Main", this.service.TurnedOffOn);
+            this.Restart(olderFile: false);
+            this.Play("Alt");
+            this.AssertTracked(A, B, Shown);
+        }
+
+        [Fact]
+        public void OffAndOnAgain_RoutesShownByHandComeBackToo()
+        {
+            this.mode = PackItemsMode.Off;
+            this.service.Update();
+            this.hunt.Peek(A);
+            this.Play("Alt");
+            this.hunt.Peek(Shown);
+            this.Play("Main");
+            this.Off();
+            this.On("Alt");
+            Assert.Equal(new[] { A, Shown }, this.hunt.RevealedIds.OrderBy(x => x));
+            this.AssertOn("r.a", "r.shown");
+            this.Play("Main");
+            this.AssertOn("r.a");
+        }
+
+        // What Alt had of its own among the "for all" items stays apart, and isn't shown twice.
+        [Fact]
+        public void OffAndOnAgain_OwnCopiesStayApart()
+        {
+            this.TwoListsOnMain();
+            this.tracker.TrackAchievement(B);
+            this.service.SetForAll(B, true);
+            this.Off();
+            this.On("Alt");
+            this.AssertTracked(A, B, Shown);
+            Assert.Equal(new[] { B }, this.service.ForAll);
+            Assert.Equal(new[] { A, Shown }, this.service.Own.OrderBy(x => x));
+            Assert.Equal(new[] { B }, this.service.Snapshot()["Alt"].Tracked);
+        }
+
+        // The setting and the list are saved in two files, and Blish can stop between them. enabled is what the settings say at the
+        // next start; the list was saved before or after the box was clicked.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ACrashBetweenTheTwoFilesLosesNothing(bool turningOn)
+        {
+            this.TwoListsOnMain();
+
+            if (turningOn)
+            {
+                this.Off();
+            }
+
+            var before = this.Save();
+            this.enabled = turningOn;
+            this.Play("Alt");
+            this.Start(JsonSerializer.Deserialize<Storage>(before));
+            this.Play("Alt");
+
+            if (!turningOn)
+            {
+                this.AssertTracked(A);
+                Assert.Equal(new[] { B, Shown }, this.service.Snapshot()["Alt"].Tracked);
+                this.On("Alt");
+            }
+
+            this.AssertTracked(A, B, Shown);
+            this.Play("Main");
+            this.AssertTracked(A);
+        }
+
+        [Fact]
+        public void TheFileSaysWhereItWasTurnedOff_AndAnOlderWispCanReadIt()
+        {
+            this.TwoListsOnMain();
+            Assert.Null(JsonDocument.Parse(this.Save()).RootElement.GetProperty("TurnedOffOn").GetString());
+            this.Off();
+            var saved = JsonDocument.Parse(this.Save()).RootElement;
+            Assert.Equal("Main", saved.GetProperty("TurnedOffOn").GetString());
+
+            // Everything an older version reads is where it was: the one list, no live character, and both lists by name.
+            Assert.Equal(JsonValueKind.Null, saved.GetProperty("LiveCharacter").ValueKind);
+            Assert.Equal(new[] { A }, saved.GetProperty("TrackedAchievements").EnumerateArray().Select(e => e.GetInt32()));
+            Assert.Equal(new[] { "Alt", "Main" }, saved.GetProperty("Characters").EnumerateObject().Select(p => p.Name).OrderBy(n => n));
         }
 
         // Written by 0.20.2's own Storage class: no Characters, HandShown, ForAll or NotesSeen.

@@ -115,7 +115,7 @@ namespace Wisp.Services
                     {
                         names.AddRange(property.Value.EnumerateObject().Select(p => p.Name));
                     }
-                    else if (property.Value.ValueKind == JsonValueKind.String && Is(property, "LiveCharacter"))
+                    else if (property.Value.ValueKind == JsonValueKind.String && (Is(property, "LiveCharacter") || Is(property, "TurnedOffOn")))
                     {
                         names.Add(property.Value.GetString());
                     }

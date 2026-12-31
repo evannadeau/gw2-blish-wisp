@@ -132,7 +132,7 @@ namespace Wisp.Services
             info.Counts.Add(("Pathing profiles", this.container.PathingProfileService.Profiles.Count.ToString(CultureInfo.InvariantCulture)));
 
             // The one being played first, so it's Character 1.
-            names = new List<string> { GameService.Gw2Mumble.PlayerCharacter.Name, switcher.LiveCharacter, this.container.PathingProfileService.LiveCharacter };
+            names = new List<string> { GameService.Gw2Mumble.PlayerCharacter.Name, switcher.LiveCharacter, switcher.TurnedOffOn, this.container.PathingProfileService.LiveCharacter };
             names.AddRange(switcher.Snapshot().Keys);
             names.AddRange(this.container.StoryService.SnapshotState().Keys);
             return info;

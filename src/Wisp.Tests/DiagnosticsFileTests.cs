@@ -59,6 +59,28 @@ namespace Wisp.Tests
             Assert.Equal(new[] { "character_quests.json" }, unreadable);
         }
 
+        // A new text in Wisp's saved data is a character's name until it's listed here as something else.
+        [Fact]
+        public void EveryTextInTheSavedDataIsKnownToBeANameOrNot()
+        {
+            var noNames = new[] { "NotesSeen", "Live", "NewCharacters" };
+
+            foreach (var type in new[] { typeof(Storage), typeof(PathingProfileIndex) })
+            {
+                foreach (var property in type.GetProperties().Where(p => p.CanWrite && !noNames.Contains(p.Name)))
+                {
+                    var json = property.PropertyType == typeof(string) ? $"{{\"{property.Name}\":\"Tarn Ashfall\"}}"
+                        : property.PropertyType.Name == "Dictionary`2" && property.PropertyType.GetGenericArguments()[0] == typeof(string) ? $"{{\"{property.Name}\":{{\"Tarn Ashfall\":{{}}}}}}"
+                        : null;
+
+                    if (json != null)
+                    {
+                        Assert.True(DiagnosticsFiles.CharacterNamesIn(json, byName: false).Contains("Tarn Ashfall"), $"{type.Name}.{property.Name}");
+                    }
+                }
+            }
+        }
+
         [Fact]
         public void KeepsTheNewestAndNothingOfThePlayersGoes()
         {

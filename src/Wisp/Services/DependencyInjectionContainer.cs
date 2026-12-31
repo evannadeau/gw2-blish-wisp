@@ -213,7 +213,7 @@ namespace Wisp.Services
             achievementTrackerService.Load(this.PersistenceService);
             huntService.Load(this.PersistenceService.Get().HuntEnabledNamespaces, this.PersistenceService.Get().PackItemsRevealed, this.RevertRoutesFromLastSession, this.PersistenceService.Get().HandShown);
             this.RoutePartsService.Load(this.PersistenceService.Get().RouteParts);
-            this.CharacterSwitchService.Load(this.PersistenceService.Get().LiveCharacter, this.PersistenceService.Get().Characters, this.RevertRoutesFromLastSession, this.PersistenceService.Get().ForAll);
+            this.CharacterSwitchService.Load(this.PersistenceService.Get().LiveCharacter, this.PersistenceService.Get().Characters, this.RevertRoutesFromLastSession, this.PersistenceService.Get().ForAll, this.PersistenceService.Get().TurnedOffOn);
             this.PathingProfileService.Load();
             hereExclusionService.Load(this.PersistenceService);
             dismissedPinService.Load(this.PersistenceService);

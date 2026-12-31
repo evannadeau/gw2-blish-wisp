@@ -54,6 +54,10 @@ namespace Wisp.Models.Persistence
         // the live character too when it has a copy of its own of one of these.
         public List<int> ForAll { get; set; }
 
+        // 0.28.0: whose list TrackedAchievements was when "Target List per character" was turned off. Null in older files, and
+        // while it's on.
+        public string TurnedOffOn { get; set; }
+
         // 0.24.0: the All characters section of the Target List is folded. For every character, like the window's place.
         public bool AllCharactersFolded { get; set; }
 

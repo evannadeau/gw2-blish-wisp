@@ -60,6 +60,9 @@ namespace Wisp.Services
         // Whose list is live; null while the setting is off or no character has been seen since it was turned on.
         public string LiveCharacter { get; private set; }
 
+        // 0.28.0: whose list it was when the setting was turned off; null while it's on, or when that isn't known.
+        public string TurnedOffOn { get; private set; }
+
         public bool IsOn => this.LiveCharacter != null;
 
         // Turned on, and no character has been seen since.
@@ -189,11 +192,12 @@ namespace Wisp.Services
 
         // forgetRevealed: "Turn off Wisp's routes on disable" is on, so routes shown by hand don't outlive a restart.
         // After the tracker has its list back.
-        public void Load(string liveCharacter, IReadOnlyDictionary<string, CharacterList> saved, bool forgetRevealed, IReadOnlyCollection<int> forAll = null)
+        public void Load(string liveCharacter, IReadOnlyDictionary<string, CharacterList> saved, bool forgetRevealed, IReadOnlyCollection<int> forAll = null, string turnedOffOn = null)
         {
             lock (this.SyncRoot)
             {
                 this.LiveCharacter = string.IsNullOrWhiteSpace(liveCharacter) ? null : liveCharacter;
+                this.TurnedOffOn = this.IsOn ? null : turnedOffOn;
                 this.forAll = (forAll ?? Array.Empty<int>()).Distinct().Where(this.achievementTrackerService.IsBeingTracked).ToList();
 
                 foreach (var entry in saved ?? new Dictionary<string, CharacterList>())
@@ -280,13 +284,19 @@ namespace Wisp.Services
                 if (!on)
                 {
                     this.ownCopies = new CharacterList();
+                    this.TurnedOffOn = this.LiveCharacter;
                     this.logInfo("Target List per character: off; the current list is now everyone's.");
                 }
                 else if (this.LiveCharacter is null)
                 {
+                    // On the character it was turned off on, what's tracked now is its list, less what was untracked since. Another
+                    // one gets its own back on top of it.
+                    var own = name != this.TurnedOffOn && this.others.TryGetValue(name, out var saved) ? saved : new CharacterList();
                     this.TakeOwnCopies(name);
+                    this.Add(own);
+                    this.TurnedOffOn = null;
                     this.asking = this.Own.Count > 0;
-                    this.logInfo($"Target List per character: on; this character keeps the current list ({this.forAll.Count} for all characters).");
+                    this.logInfo($"Target List per character: on; this character keeps the current list, with {own.Tracked.Count} it had ({this.forAll.Count} for all characters).");
                 }
                 else
                 {
@@ -344,19 +354,37 @@ namespace Wisp.Services
             Revealed = list.Revealed.Where(of).ToList(),
         };
 
-        // The "for all" items stay as they are, with their choices and routes: nothing of theirs is turned off and on again.
-        // The choices go last: dropping an achievement forgets its choice. A step that fails (a window that listens, say) doesn't
-        // stop the next: half a list must never be saved as this character's.
+        // Instead of the live character's list. The "for all" items stay as they are, with their choices and routes: nothing of
+        // theirs is turned off and on again.
         private void Apply(CharacterList list)
         {
-            var staying = Part(this.Live(), this.forAll.Contains);
             var coming = Part(list, id => !this.forAll.Contains(id));
+            this.Apply(Part(this.Live(), this.forAll.Contains), coming, coming.Tracked.Concat(this.forAll).ToList());
+        }
+
+        // Along with everything that's live. A points/paths choice that's live wins from the saved one.
+        private void Add(CharacterList list)
+        {
+            var live = this.Live();
+            var coming = Part(list, id => !this.forAll.Contains(id));
+
+            if (!coming.IsEmpty)
+            {
+                coming.RouteParts = coming.RouteParts.Where(kv => !live.RouteParts.ContainsKey(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value);
+                this.Apply(live, coming, live.Tracked.Union(coming.Tracked).ToList());
+            }
+        }
+
+        // The choices go last: dropping an achievement forgets its choice. A step that fails (a window that listens, say) doesn't
+        // stop the next: half a list must never be saved as this character's.
+        private void Apply(CharacterList staying, CharacterList coming, IReadOnlyCollection<int> tracked)
+        {
             var choices = staying.RouteParts.Concat(coming.RouteParts).ToDictionary(kv => kv.Key, kv => kv.Value);
 
             foreach (var step in new Action[]
             {
                 () => this.huntService.ReplaceReveals(staying.Revealed),
-                () => this.achievementTrackerService.Replace(coming.Tracked.Concat(this.forAll).ToList()),
+                () => this.achievementTrackerService.Replace(tracked),
                 () => this.huntService.ReplaceReveals(staying.Revealed.Concat(coming.Revealed).ToList()),
                 () => this.routePartsService.Replace(choices),
             })

@@ -2,7 +2,8 @@
 
 Status: agreed with the operator 2026-12-24. Built: the Target List part in 0.21.0, profiles in 0.22.0. Read against 0.20.2 and Pathing's source.
 `PROFILES-PAGE-DESIGN.md` (0.24.0) adds the All characters list, and replaces what this says about the page's order and about how a
-new character's Target List starts.
+new character's Target List starts. Since 0.28.0 it also has the Pathing part of the page, and what happens when either box is turned
+off and on again.
 
 ## Why
 
@@ -43,7 +44,8 @@ what you want is how a base gets made. Pack items and Tracked routes show stay o
   empty list (0.24.0; it was a copy before).
 - **Untrack all** (new, asks once first) empties the current list: the quick start for a fresh character.
 - **Turning it off:** what's on now becomes the shared list again. The saved lists are kept. If it's turned back on later,
-  the character you're on takes what's there now, and the others return to what they had.
+  the character you're on takes what's there now, and the others return to what they had. (0.28.0: with its own list added, when it
+  was turned off on another character.)
 
 **Pathing profiles** (operator's idea, 2026-12-24)
 
@@ -63,7 +65,9 @@ what you want is how a base gets made. Pack items and Tracked routes show stay o
   - Loading another profile starts an empty layer on it; the layer on the old one is kept for when you come back.
 - **Turning the checkbox on:** what's on now stays, as the loaded profile with an empty layer. **Off:** what's on now, layer
   included, stays on. If the layer isn't empty Wisp asks first, since it becomes part of the profile. Other characters'
-  layers are kept, in case it's turned on again.
+  layers are kept, in case it's turned on again. (0.28.0: that goes for the character it's turned on again on, too.)
+- 0.28.0 renamed the controls: the checkbox is **Pathing per character**, Copy is **New profile**, Add to the profile and Drop are
+  **Add to** and **Back to** with the profile's name.
 - **Pack items on Leave alone:** Wisp never touches Pathing, so profiles are greyed out and the tooltip says why.
 
 ## What is kept where
@@ -152,6 +156,7 @@ The log has timings for a pass of 33,000 categories, about the worst case: 175 t
 - `persistanceStorage.json` gets `Characters` (name to list, choices, hand-shown routes) and the live character.
   `TrackedAchievements` and the rest stay as the **current** character's, so an older Wisp and the outside-edit merge
   still work. A save by an older Wisp drops the other characters' lists, though: it doesn't know the field. Missing fields read as "off", so no migration.
+- `TurnedOffOn` (0.28.0) is the character Target List per character was turned off on.
 - `HandShown` says which routes are shown by hand. The records of what Wisp turned on lag behind it while Pathing is away or
   loading, so a close at that moment neither loses a route nor moves it to another character.
 - `wisp/profiles/index.json` has the profiles' names, which one is live, the live character, each character's last profile,
