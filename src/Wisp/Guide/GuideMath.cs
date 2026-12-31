@@ -33,14 +33,14 @@ namespace Wisp.Guide
     public static class GuideMath
     {
         // How far from the player the wisp floats, toward the target and along the ground (0.26.0; 5 m all round before). Two
-        // settings: with the target where the camera looks, and with it to the side or behind, where a wisp that far out leaves
-        // the screen. Ahead goes from one to the other.
-        public const int DefaultFrontMetres = 10;
+        // settings: with the target where the camera looks, and with it right behind, where a wisp that far out leaves the
+        // screen. Ahead goes from one to the other. The defaults are the operator's, found on a 15" laptop.
+        public const int DefaultFrontMetres = 8;
         public const int MinFrontMetres = 3;
         public const int MaxFrontMetres = 20;
-        public const int DefaultSidesMetres = 5;
-        public const int MinSidesMetres = 1;
-        public const int MaxSidesMetres = 10;
+        public const int DefaultBackMetres = 3;
+        public const int MinBackMetres = 1;
+        public const int MaxBackMetres = 10;
 
         // This far above their feet (PlayerCharacter.Position is feet-based): over a tall character's head without pushing the
         // wisp off the top of the screen.
@@ -97,18 +97,19 @@ namespace Wisp.Guide
 
         public static float Bob(float bobPhase) => BobAmplitude * (float)Math.Sin(bobPhase);
 
-        // front and sides: the settings. dirX / dirY: the unit ground direction to the target. look: where the camera looks. Straight
-        // ahead gives front, 90 degrees to the side and everything behind that gives sides, smoothstep between.
-        public static float Ahead(float front, float sides, bool mounted, float dirX, float dirY, GuidePoint look)
+        // front and back: the settings. dirX / dirY: the unit ground direction to the target. look: where the camera looks. Turning
+        // the camera all the way round takes the wisp along an ellipse with the player in one focus: front at the far end, back at
+        // the near end, in between at the sides. 0.26.1 did it all within the first 90 degrees, which in game looked like a slide
+        // along a straight line.
+        public static float Ahead(float front, float back, bool mounted, float dirX, float dirY, GuidePoint look)
         {
             var level = (float)Math.Sqrt((look.X * look.X) + (look.Y * look.Y));
-            var share = level < 1e-4f ? 0f : ((dirX * look.X) + (dirY * look.Y)) / level * Math.Min(1f, level / LevelLook);
-            share = Math.Max(0f, Math.Min(1f, share));
-            share = share * share * (3f - (2f * share));
+            var cos = level < 1e-4f ? 0f : ((dirX * look.X) + (dirY * look.Y)) / level * Math.Min(1f, level / LevelLook);
+            cos = Math.Max(-1f, Math.Min(1f, cos));
 
             front = Math.Max(MinFrontMetres, Math.Min(MaxFrontMetres, front));
-            sides = Math.Max(MinSidesMetres, Math.Min(MaxSidesMetres, sides));
-            return (sides + ((front - sides) * share)) * (mounted ? MountedAheadFactor : 1f);
+            back = Math.Max(MinBackMetres, Math.Min(MaxBackMetres, back));
+            return 2f * front * back / (front + back - ((front - back) * cos)) * (mounted ? MountedAheadFactor : 1f);
         }
 
         // How much of the trailing the wisp gets this close to the player.

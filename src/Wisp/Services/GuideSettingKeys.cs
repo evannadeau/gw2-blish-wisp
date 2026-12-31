@@ -17,7 +17,7 @@ namespace Wisp.Services
             "GuideLayer",   // 0.17.5: World style only, so it sits under the style
             "GuideWorldSizePct",   // 0.19.4: World style only
             "GuideWorldFrontMetres",   // 0.26.0: World style only
-            "GuideWorldSidesMetres",   // 0.26.0: World style only
+            "GuideWorldBackMetres",   // 0.26.0: World style only
             "GuideTrailing",   // 0.18.0: World style only
             "GuideScreenBoxPct",
             "GuideScreenSpritePct",

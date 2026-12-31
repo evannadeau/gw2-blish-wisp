@@ -49,7 +49,7 @@ namespace Wisp.Guide
         private readonly SettingEntry<WispTrailing> trailing;
         private readonly SettingEntry<int> sizePct;
         private readonly SettingEntry<int> frontMetres;
-        private readonly SettingEntry<int> sidesMetres;
+        private readonly SettingEntry<int> backMetres;
         private readonly TrailSpring spring = new TrailSpring();
         private readonly TargetGlide glide = new TargetGlide();
         private WispOverlayControl overlay; // paints nothing unless the wisp goes on the UI layer
@@ -59,14 +59,14 @@ namespace Wisp.Guide
         private Matrix frameView;
         private Matrix frameProjection;
 
-        public WispGuideEntity(WispArt art, SettingEntry<WispLayer> layer, SettingEntry<WispTrailing> trailing, SettingEntry<int> sizePct, SettingEntry<int> frontMetres, SettingEntry<int> sidesMetres)
+        public WispGuideEntity(WispArt art, SettingEntry<WispLayer> layer, SettingEntry<WispTrailing> trailing, SettingEntry<int> sizePct, SettingEntry<int> frontMetres, SettingEntry<int> backMetres)
         {
             this.art = art;
             this.layer = layer;
             this.trailing = trailing;
             this.sizePct = sizePct;
             this.frontMetres = frontMetres;
-            this.sidesMetres = sidesMetres;
+            this.backMetres = backMetres;
             this.overlay = new WispOverlayControl();
         }
 
@@ -184,7 +184,7 @@ namespace Wisp.Guide
                 this.glide.Start();
             }
 
-            var ahead = GuideMath.Ahead(this.frontMetres.Value, this.sidesMetres.Value, mounted, dirX, dirY, live.Forward);
+            var ahead = GuideMath.Ahead(this.frontMetres.Value, this.backMetres.Value, mounted, dirX, dirY, live.Forward);
             var p = GuideMath.Position(live.Player, this.target, this.heightKnown, mounted, dirX, dirY, (float)(this.clock * GuideMath.BobRadiansPerSecond), ahead);
             var trail = this.spring.Update(elapsed, live.Player, this.trailing.Value);
             var free = (1f - GuideMath.HoverWeight(GuideMath.GroundDistance(live.Player, this.target), mounted)) * GuideMath.TrailShare(ahead); // over the target it stays put

@@ -77,24 +77,42 @@ namespace Wisp.Tests
 
         // ---- 0.26.0: how far ahead ----
 
-        private static float Ahead(double degreesOff, float front = 10f, float sides = 5f, bool mounted = false, float lookDown = 0f)
+        private static float Ahead(double degreesOff, float front = 8f, float back = 3f, bool mounted = false, float lookDown = 0f)
         {
             // The camera looks north; the target is this many degrees off that.
             var a = degreesOff * Math.PI / 180;
-            return GuideMath.Ahead(front, sides, mounted, (float)Math.Sin(a), (float)Math.Cos(a), P(0, (float)Math.Cos(lookDown), -(float)Math.Sin(lookDown)));
+            return GuideMath.Ahead(front, back, mounted, (float)Math.Sin(a), (float)Math.Cos(a), P(0, (float)Math.Cos(lookDown), -(float)Math.Sin(lookDown)));
         }
 
         [Fact]
-        public void Ahead_IsFrontWhereTheCameraLooks_AndSidesFromNinetyDegreesOn()
+        public void Ahead_IsFrontWhereTheCameraLooks_BackRightBehind_AndInBetweenAtTheSides()
         {
-            Assert.Equal(10f, Ahead(0), 3);
-            foreach (var degrees in new[] { 90, 120, 180, 240, 270 })
-            {
-                Assert.Equal(5f, Ahead(degrees), 3);
-            }
-
-            Assert.InRange(Ahead(45), 5.5f, 9.9f);
+            Assert.Equal(8f, Ahead(0), 3);
+            Assert.Equal(3f, Ahead(180), 3);
+            Assert.Equal(48f / 11f, Ahead(90), 3);
             Assert.Equal(Ahead(45), Ahead(-45), 3);
+
+            // The other way round works too.
+            Assert.Equal(3f, Ahead(0, 3f, 10f), 3);
+            Assert.Equal(10f, Ahead(180, 3f, 10f), 3);
+        }
+
+        // What the operator saw in 0.26.1: a stretch of the way round that was a straight line. An ellipse bends all the way.
+        [Theory]
+        [InlineData(8f, 3f)]
+        [InlineData(20f, 1f)]
+        [InlineData(5f, 5f)]
+        [InlineData(3f, 10f)]
+        public void Ahead_TakesTheWispAroundOnAnEllipse(float front, float back)
+        {
+            // The sum of the distances to the two foci is the same all the way round; the other one is front - back ahead.
+            for (var d = 0; d < 360; d += 5)
+            {
+                var r = Ahead(d, front, back);
+                var a = d * Math.PI / 180;
+                double x = r * Math.Sin(a), y = (r * Math.Cos(a)) - (front - back);
+                Assert.Equal(front + back, r + Math.Sqrt((x * x) + (y * y)), 2);
+            }
         }
 
         [Fact]
@@ -109,8 +127,8 @@ namespace Wisp.Tests
         [Fact]
         public void Ahead_TheCamerasTiltDoesNotCount_UntilItLooksNearlyStraightDown()
         {
-            Assert.Equal(10f, Ahead(0, lookDown: 1.2f), 3);
-            Assert.Equal(5f, Ahead(0, lookDown: (float)(Math.PI / 2)), 1);
+            Assert.Equal(8f, Ahead(0, lookDown: 1.2f), 3);
+            Assert.Equal(Ahead(90), Ahead(0, lookDown: (float)(Math.PI / 2)), 1);
             var before = Ahead(0, lookDown: 1.3f);
             for (var t = 1.3f; t < 1.57f; t += 0.002f)
             {
@@ -124,9 +142,9 @@ namespace Wisp.Tests
         public void Ahead_KeepsToTheRanges_AndIsLongerOnAMount()
         {
             Assert.Equal(GuideMath.MaxFrontMetres, Ahead(0, 500f), 3);
-            Assert.Equal(GuideMath.MinSidesMetres, Ahead(180, 10f, -4f), 3);
-            Assert.Equal(10f * GuideMath.MountedAheadFactor, Ahead(0, mounted: true), 3);
-            Assert.Equal(7f, Ahead(180, mounted: true), 3);
+            Assert.Equal(GuideMath.MinBackMetres, Ahead(180, 10f, -4f), 3);
+            Assert.Equal(8f * GuideMath.MountedAheadFactor, Ahead(0, mounted: true), 3);
+            Assert.Equal(3f * GuideMath.MountedAheadFactor, Ahead(180, mounted: true), 3);
         }
 
         [Fact]
@@ -147,6 +165,10 @@ namespace Wisp.Tests
             {
                 var p = GuideMath.Position(P(0, 0), P(0, 4.5f, 6), true, false, 0f, 1f, 0f, Ahead(degrees, 20f, 1f));
                 Assert.Equal(4.5f, p.Y, 3);
+                Assert.Equal(6f + GuideMath.HoverHeightAboveTarget, p.Z, 3);
+
+                p = GuideMath.Position(P(0, 0), P(0, 6.5f, 6), true, true, 0f, 1f, 0f, Ahead(degrees, 20f, 1f, true));
+                Assert.Equal(6.5f, p.Y, 3);
                 Assert.Equal(6f + GuideMath.HoverHeightAboveTarget, p.Z, 3);
             }
         }

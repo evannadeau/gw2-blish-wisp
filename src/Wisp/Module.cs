@@ -75,7 +75,7 @@ namespace Wisp
         private SettingEntry<Wisp.Guide.WispLayer> guideLayer;
         private SettingEntry<int> guideWorldSizePct;
         private SettingEntry<int> guideWorldFrontMetres;
-        private SettingEntry<int> guideWorldSidesMetres;
+        private SettingEntry<int> guideWorldBackMetres;
         private SettingEntry<Wisp.Guide.WispTrailing> guideTrailing;
         private SettingEntry<int> guideScreenBoxPct;
         private SettingEntry<int> guideScreenSpritePct;
@@ -219,10 +219,10 @@ namespace Wisp
             this.guideLayer = settings.DefineSetting("GuideLayer", Wisp.Guide.WispLayer.OverGameUi, () => "Draw 3D wisp", () => "Where the 3D wisp is drawn while BhudLens draws Blish HUD's 3D elements inside the game. Over Game UI = on top of the game's windows and HUD, and the steadiest. Behind Game UI = the game's windows and HUD cover it. It changes nothing when BhudLens is off, when its own Draw 3D Elements is set to Over Game UI, or without the gw2-good-render addon in Nexus. Changes apply instantly.");
             this.guideWorldSizePct = settings.DefineSetting("GuideWorldSizePct", Wisp.Guide.GuideMath.DefaultSizePct, () => "3D wisp size (%)", () => "Size of the 3D wisp, from 20 to 200. The default is 50. Changes apply instantly.");
             this.guideWorldSizePct.SetRange(Wisp.Guide.GuideMath.MinSizePct, Wisp.Guide.GuideMath.MaxSizePct);
-            this.guideWorldFrontMetres = settings.DefineSetting("GuideWorldFrontMetres", Wisp.Guide.GuideMath.DefaultFrontMetres, () => "3D wisp distance in front (m)", () => "How far ahead of you the 3D wisp floats when the objective is where the camera looks, from 3 to 20. The default is 10. It changes to the distance below as you turn away. Further out on a mount. Changes apply instantly.");
+            this.guideWorldFrontMetres = settings.DefineSetting("GuideWorldFrontMetres", Wisp.Guide.GuideMath.DefaultFrontMetres, () => "3D wisp distance in front (m)", () => "How far ahead of you the 3D wisp floats when the objective is where the camera looks, from 3 to 20. The default is 8. It changes to the distance below as you turn away. Further out on a mount. Changes apply instantly.");
             this.guideWorldFrontMetres.SetRange(Wisp.Guide.GuideMath.MinFrontMetres, Wisp.Guide.GuideMath.MaxFrontMetres);
-            this.guideWorldSidesMetres = settings.DefineSetting("GuideWorldSidesMetres", Wisp.Guide.GuideMath.DefaultSidesMetres, () => "3D wisp distance sides/back (m)", () => "How far from you the 3D wisp floats when the objective is to the side or behind you, from 1 to 10. The default is 5. Lower it if the wisp leaves the screen there. Changes apply instantly.");
-            this.guideWorldSidesMetres.SetRange(Wisp.Guide.GuideMath.MinSidesMetres, Wisp.Guide.GuideMath.MaxSidesMetres);
+            this.guideWorldBackMetres = settings.DefineSetting("GuideWorldBackMetres", Wisp.Guide.GuideMath.DefaultBackMetres, () => "3D wisp distance behind (m)", () => "How far from you the 3D wisp floats when the objective is right behind you, from 1 to 10. The default is 3. At the sides it is in between. Lower it if the wisp leaves the screen there. Changes apply instantly.");
+            this.guideWorldBackMetres.SetRange(Wisp.Guide.GuideMath.MinBackMetres, Wisp.Guide.GuideMath.MaxBackMetres);
             this.guideTrailing = settings.DefineSetting("GuideTrailing", Wisp.Guide.WispTrailing.Medium, () => "3D wisp trailing", () => "How far the 3D wisp gets left behind when you jump, dash, turn or run off, before it catches up. Off = it stays exactly in its spot. Changes apply instantly.");
             this.guideScreenBoxPct = settings.DefineSetting("GuideScreenBoxPct", Wisp.Guide.ScreenWispMath.DefaultBoxPct, () => "2D wisp area (% screen)", () => "Size of the area the 2D wisp swings in, as a percentage of the screen height. It orbits the middle of the area, at the top when the objective is ahead and the edge when it is 90 degrees to the side. Relative to the screen height, so it looks the same at any resolution. Only for the 2D wisp: the Screen style, or World without live positions.");
             this.guideScreenBoxPct.SetRange(Wisp.Guide.ScreenWispMath.MinBoxPct, Wisp.Guide.ScreenWispMath.MaxBoxPct);
@@ -859,7 +859,7 @@ namespace Wisp
                 this.guideTrailing,
                 this.guideWorldSizePct,
                 this.guideWorldFrontMetres,
-                this.guideWorldSidesMetres);
+                this.guideWorldBackMetres);
 
             Wisp.Services.AchievementLock.Icon = this.dependencyInjectionContainer.TextureService.GetRefTexture("lock.png");
             Wisp.Services.AchievementLock.GameIcon = Blish_HUD.Content.AsyncTexture2D.FromAssetId(Wisp.Services.AchievementLock.GameAssetId);
