@@ -47,6 +47,16 @@ namespace Wisp.Services
         private volatile ProgressSource progressSource;
         private readonly object progressSync = new object();
         private readonly SavedProgressStore savedProgress;
+
+        // The saved progress this session began with, and how much of it had reset when it was last shown.
+        private volatile SavedProgress startedFrom;
+        private int savedResetCount;
+
+        // The API's latest answer and when it was asked for, for the save.
+        private static readonly TimeSpan SaveDelay = TimeSpan.FromSeconds(3);
+        private readonly object saveSync = new object();
+        private Tuple<Dictionary<int, AccountAchievement>, DateTime> lastAnswer;
+        private int saveTicket;
         private CancellationTokenSource trackAchievementProgressCancellationTokenSource;
         private readonly CancellationTokenSource apiAchievementsCancellationTokenSource = new CancellationTokenSource();
 
@@ -507,6 +517,8 @@ namespace Wisp.Services
             this.ManualCompletedAchievements = this.getPersistenceService().Get().ManualCompletedAchievements;
 
             // 0.27.0: Blish can take half a minute to hand over the API key. Until then the guide works from the last session's progress.
+            this.getBitAlignmentService().RecordsFetched -= this.BitAlignment_RecordsFetched; // a retried load comes by here again
+            this.getBitAlignmentService().RecordsFetched += this.BitAlignment_RecordsFetched;
             this.UseSavedProgress(cancellationToken);
 
             var apiStopwatch = Stopwatch.StartNew();
@@ -1026,6 +1038,7 @@ namespace Wisp.Services
                             this.PlayerAchievements = byId.Values.ToList();
                             this.PlayerAchievementsById = byId;
                             this.playerAchievementsLoadFailed = false;
+                            Volatile.Write(ref this.lastAnswer, Tuple.Create(byId, askedUtc));
                             this.progressSource = ProgressSource.Account;
                         }
 
@@ -1059,7 +1072,7 @@ namespace Wisp.Services
                         }
 
                         this.RaisePlayerAchievementsLoaded(cancellationToken);
-                        _ = Task.Run(() => this.SaveProgress(byId, askedUtc));
+                        _ = Task.Run(this.SaveProgress);
                     }
                     catch (Exception ex)
                     {
@@ -1114,54 +1127,125 @@ namespace Wisp.Services
                 return;
             }
 
-            var now = DateTime.UtcNow;
-            var byId = saved.At(now).ToDictionary(a => a.Id, a => new AccountAchievement
+            this.startedFrom = saved;
+            if (this.ShowSaved(saved))
             {
-                Id = a.Id,
-                Bits = a.Bits,
-                Current = a.Current,
-                Max = a.Max,
-                Done = a.Done,
-                Repeated = a.Repeated,
-                Unlocked = a.Unlocked,
-            });
+                this.logger.Info($"Using the progress saved {Math.Max(0, (DateTime.UtcNow - saved.SavedUtc).TotalHours):F1} hours ago ({saved.Achievements.Count} achievements) until the account's own is in.");
+                this.RaisePlayerAchievementsLoaded(cancellationToken);
+            }
+        }
+
+        // False when the account's own progress is in, or when nothing more has reset than what is shown already.
+        private bool ShowSaved(SavedProgress saved)
+        {
+            var bitAlignment = this.getBitAlignmentService();
 
             lock (this.progressSync)
             {
-                if (this.progressSource != ProgressSource.None)
+                if (this.progressSource == ProgressSource.Account)
                 {
-                    return;
+                    return false;
                 }
 
-                this.PlayerAchievementsById = byId;
-                this.PlayerAchievements = byId.Values.ToList();
-                this.progressSource = ProgressSource.Saved;
-            }
+                var reset = saved.ResetBy(DateTime.UtcNow, bitAlignment.ResetName);
+                if (this.progressSource == ProgressSource.Saved && reset.Count <= this.savedResetCount)
+                {
+                    return false;
+                }
 
-            this.logger.Info($"Using the progress saved {Math.Max(0, (now - saved.SavedUtc).TotalHours):F1} hours ago ({byId.Count} achievements) until the account's own is in.");
-            this.RaisePlayerAchievementsLoaded(cancellationToken);
-        }
-
-        private void SaveProgress(IReadOnlyDictionary<int, AccountAchievement> byId, DateTime askedUtc)
-        {
-            try
-            {
-                var bitAlignment = this.getBitAlignmentService();
-                var saved = this.savedProgress.Save(askedUtc, byId.Values.Select(a => new SavedAchievement
+                var byId = saved.Without(reset).ToDictionary(a => a.Id, a => new AccountAchievement
                 {
                     Id = a.Id,
-                    Bits = a.Bits?.ToList(),
+                    Bits = a.Bits,
                     Current = a.Current,
                     Max = a.Max,
                     Done = a.Done,
                     Repeated = a.Repeated,
                     Unlocked = a.Unlocked,
-                    Resets = bitAlignment.ResetName(a.Id),
-                }));
+                });
 
-                if (saved)
+                this.savedResetCount = reset.Count;
+                this.PlayerAchievementsById = byId;
+                this.PlayerAchievements = byId.Values.ToList();
+                this.progressSource = ProgressSource.Saved;
+                return true;
+            }
+        }
+
+        // The records say what resets. With saved progress shown, a daily or weekly it has as done may turn out to have reset: put right
+        // before the caller that asked for the records reads on. With the account's own, it's worth saving; a burst of fetches saves once.
+        private void BitAlignment_RecordsFetched()
+        {
+            try
+            {
+                if (this.progressSource == ProgressSource.Saved)
                 {
-                    this.logger.Debug($"Saved the account's progress ({byId.Count} achievements).");
+                    if (this.ShowSaved(this.startedFrom))
+                    {
+                        this.RaisePlayerAchievementsLoaded(this.apiAchievementsCancellationTokenSource.Token);
+                    }
+                }
+                else if (this.progressSource == ProgressSource.Account)
+                {
+                    this.SaveProgressSoon();
+                }
+            }
+            catch (Exception ex)
+            {
+                // Also when the module is unloading. The fetch itself went well.
+                this.logger.Debug(ex, "Couldn't use the new achievement records for the saved progress.");
+            }
+        }
+
+        private void SaveProgressSoon()
+        {
+            var ticket = Interlocked.Increment(ref this.saveTicket);
+            var token = this.apiAchievementsCancellationTokenSource.Token;
+
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await Task.Delay(SaveDelay, token);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+
+                if (ticket == Volatile.Read(ref this.saveTicket))
+                {
+                    this.SaveProgress();
+                }
+            }, token);
+        }
+
+        private void SaveProgress()
+        {
+            try
+            {
+                // Read under the lock, so an older answer never lands after a newer one.
+                lock (this.saveSync)
+                {
+                    var (byId, askedUtc) = Volatile.Read(ref this.lastAnswer);
+                    var saved = this.savedProgress.Save(
+                        askedUtc,
+                        byId.Values.Select(a => new SavedAchievement
+                        {
+                            Id = a.Id,
+                            Bits = a.Bits?.ToList(),
+                            Current = a.Current,
+                            Max = a.Max,
+                            Done = a.Done,
+                            Repeated = a.Repeated,
+                            Unlocked = a.Unlocked,
+                        }),
+                        this.getBitAlignmentService().ResetName);
+
+                    if (saved)
+                    {
+                        this.logger.Debug($"Saved the account's progress ({byId.Count} achievements).");
+                    }
                 }
             }
             catch (Exception ex)

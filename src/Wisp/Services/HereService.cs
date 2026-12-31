@@ -61,6 +61,8 @@ namespace Wisp.Services
 
         public event Action CandidatesInvalidated;
 
+        public bool ProgressIsOwn => this.achievementService.ApiStatus == AchievementApiStatus.Ok;
+
         public string ProgressProblem
         {
             get

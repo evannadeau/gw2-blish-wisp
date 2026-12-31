@@ -8,7 +8,7 @@ using System.Text.Json.Serialization;
 namespace Wisp.Services
 {
     // 0.27.0: wisp/account_progress.json. Shape: {"version":1,"savedUtc":"...","achievements":[{"id":1,"bits":[0],"current":1,"max":5,
-    // "done":true,"resets":"daily"}]}, without what is empty, 0 or false. No account name. It can always be fetched again, so a file that
+    // "done":true}],"resets":{"1":"daily"}}, without what is empty, 0 or false. No account name. It can always be fetched again, so a file that
     // can't be used is just ignored, and the next save replaces it. Pure file IO, so the test project links it.
     public sealed class SavedProgressStore
     {
@@ -50,15 +50,15 @@ namespace Wisp.Services
             }
         }
 
-        // False when nothing changed or the write failed.
-        public bool Save(DateTime savedUtc, IEnumerable<SavedAchievement> achievements)
+        // resetName: AchievementResets.ResetName. False when nothing changed or the write failed.
+        public bool Save(DateTime savedUtc, IEnumerable<SavedAchievement> achievements, Func<int, string> resetName)
         {
             lock (this.sync)
             {
                 this.Look();
 
-                var next = new SavedProgress(savedUtc, achievements.OrderBy(a => a.Id));
-                this.KeepKnownResets(next);
+                var ordered = achievements.OrderBy(a => a.Id).ToList();
+                var next = new SavedProgress(savedUtc, ordered, this.KnownResets(ordered, resetName));
 
                 if (!IsNews(this.last, next))
                 {
@@ -71,7 +71,7 @@ namespace Wisp.Services
                     _ = Directory.CreateDirectory(folder);
                     var path = Path.Combine(folder, FileName);
                     var temp = path + ".tmp";
-                    File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(new ProgressFile { Version = Version, SavedUtc = next.SavedUtc, Achievements = next.Achievements.ToList() }, Options));
+                    File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(new ProgressFile { Version = Version, SavedUtc = next.SavedUtc, Achievements = next.Achievements.ToList(), Resets = next.Resets.ToDictionary(kv => kv.Key, kv => kv.Value) }, Options));
 
                     if (File.Exists(path))
                     {
@@ -101,17 +101,25 @@ namespace Wisp.Services
         private static bool IsNews(SavedProgress last, SavedProgress next)
             => last is null
                 || JsonSerializer.Serialize(last.Achievements, Options) != JsonSerializer.Serialize(next.Achievements, Options)
-                || next.Achievements.Any(a => GameReset.Passed(a.Resets, last.SavedUtc, next.SavedUtc));
+                || next.Resets.Count != last.Resets.Count
+                || next.Resets.Any(kv => last.Resets[kv.Key] != kv.Value || GameReset.Passed(kv.Value, last.SavedUtc, next.SavedUtc));
 
-        // An achievement's API record isn't fetched in every session, but once a daily, always a daily.
-        private void KeepKnownResets(SavedProgress next)
+        // An achievement's API record isn't fetched in every session, but once a daily, always a daily. So this only grows.
+        private IReadOnlyDictionary<int, string> KnownResets(IEnumerable<SavedAchievement> achievements, Func<int, string> resetName)
         {
-            var known = (this.last?.Achievements ?? new List<SavedAchievement>()).Where(a => a.Resets != null).ToDictionary(a => a.Id, a => a.Resets);
+            var known = new Dictionary<int, string>();
 
-            foreach (var achievement in next.Achievements.Where(a => a.Resets is null))
+            foreach (var kv in this.last?.Resets ?? known)
             {
-                achievement.Resets = known.TryGetValue(achievement.Id, out var resets) ? resets : null;
+                known[kv.Key] = kv.Value;
             }
+
+            foreach (var id in achievements.Select(a => a.Id))
+            {
+                known[id] = resetName(id) ?? (known.TryGetValue(id, out var before) ? before : null);
+            }
+
+            return known.Where(kv => kv.Value != null).OrderBy(kv => kv.Key).ToDictionary(kv => kv.Key, kv => kv.Value);
         }
 
         private void Look()
@@ -151,7 +159,8 @@ namespace Wisp.Services
                 // One per id, as the API's answer is made (AchievementService.DeduplicateAccountAchievements).
                 this.last = new SavedProgress(
                     file.SavedUtc.ToUniversalTime(),
-                    file.Achievements.Where(a => a != null).GroupBy(a => a.Id).Select(g => g.Last()));
+                    file.Achievements.Where(a => a != null).GroupBy(a => a.Id).Select(g => g.Last()),
+                    file.Resets ?? new Dictionary<int, string>());
             }
             catch (Exception ex)
             {
@@ -171,6 +180,8 @@ namespace Wisp.Services
             public DateTime SavedUtc { get; set; }
 
             public List<SavedAchievement> Achievements { get; set; }
+
+            public Dictionary<int, string> Resets { get; set; }
         }
     }
 }

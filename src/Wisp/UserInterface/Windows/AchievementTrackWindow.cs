@@ -2540,7 +2540,7 @@ namespace Wisp.UserInterface.Windows
 
             if (this.savedProgressText != null)
             {
-                this.sessionSummaryLabel.Text = this.Trim(this.savedProgressText, this.ContentRegion.Width - 8, this.BodyFont);
+                this.sessionSummaryLabel.Text = this.TrimmedSavedProgressText();
             }
 
             if (this.sessionSummaryLabel.Visible)
@@ -2702,6 +2702,9 @@ namespace Wisp.UserInterface.Windows
         private void PersistWindowState()
             => this.persistenceService.Save(this.Location.X, this.Location.Y, this.IsOpenOrHeldHidden, this.windowSize.X, this.windowSize.Y, placement: this.PlacementIntent);
 
+        // One line at any window width; the tooltip has the whole text.
+        private string TrimmedSavedProgressText() => this.Trim(this.savedProgressText, this.ContentRegion.Width - 8, this.BodyFont);
+
         private void UpdateSessionSummaryLabel()
         {
             if (this.sessionSummaryLabel is null)
@@ -2713,7 +2716,7 @@ namespace Wisp.UserInterface.Windows
             this.savedProgressText = this.achievementService.HasProgress ? AchievementApiStatusText.For(this.achievementService.ApiStatus, hasProgress: true) : null;
             var line = this.savedProgressText ?? this.sessionSummaryService.GetSummaryLine();
 
-            this.sessionSummaryLabel.Text = line;
+            this.sessionSummaryLabel.Text = this.savedProgressText is null ? line : this.TrimmedSavedProgressText();
             this.sessionSummaryLabel.Visible = line != null;
 
             if (this.savedProgressText != null)

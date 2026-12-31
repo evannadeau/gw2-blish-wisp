@@ -236,9 +236,11 @@ namespace Wisp.UserInterface.Views
             var trackable = this.CountTrackable();
 
             this.trackTheseButton.Visible = true;
-            this.trackTheseButton.Enabled = trackable > 0;
+            this.trackTheseButton.Enabled = trackable > 0 && this.hereService.ProgressIsOwn;
             this.trackTheseButton.Text = $"Target these ({trackable})";
-            this.trackTheseButton.BasicTooltipText = "Track everything listed here that isn't tracked yet. Nothing is ever untracked.";
+            this.trackTheseButton.BasicTooltipText = !this.hereService.ProgressIsOwn
+                ? "This list is from your last session. You can target all of it once your real progress is in."
+                : "Track everything listed here that isn't tracked yet. Nothing is ever untracked.";
         }
 
         // Counts every hidden and snoozed achievement account-wide, not just this map's -- otherwise
@@ -265,6 +267,13 @@ namespace Wisp.UserInterface.Views
         // purpose survives. Hidden and snoozed achievements are already out of Candidates (Phase 31).
         private void TrackTheseButton_Click(object sender, Blish_HUD.Input.MouseEventArgs e)
         {
+            // As "Track unfinished" on the Story tab: from saved progress it could track what was finished since.
+            if (!this.hereService.ProgressIsOwn)
+            {
+                ScreenNotification.ShowNotification("Achievement progress hasn't loaded yet, so nothing was tracked");
+                return;
+            }
+
             var tracked = 0;
 
             foreach (var candidate in this.lastCandidates)

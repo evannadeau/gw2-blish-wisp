@@ -28,8 +28,13 @@ namespace Wisp.Tests
 
         private static DateTime Utc(string time) => DateTime.Parse(time, null, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal);
 
-        private static SavedAchievement Done(int id, string resets = null)
-            => new SavedAchievement { Id = id, Bits = new List<int> { 0, 2 }, Current = 5, Max = 5, Done = true, Unlocked = true, Resets = resets };
+        private static SavedAchievement Done(int id) => new SavedAchievement { Id = id, Bits = new List<int> { 0, 2 }, Current = 5, Max = 5, Done = true, Unlocked = true };
+
+        private static Dictionary<int, string> Resets(params (int Id, string Name)[] resets) => resets.ToDictionary(r => r.Id, r => r.Name);
+
+        // records: what the API's records in the cache say.
+        private static bool Save(SavedProgressStore store, string time, SavedAchievement[] achievements, params (int Id, string Name)[] records)
+            => store.Save(Utc(time), achievements, id => Resets(records).TryGetValue(id, out var name) ? name : null);
 
         // 2026-12-28 is a Monday.
         [Theory]
@@ -62,8 +67,10 @@ namespace Wisp.Tests
         [Fact]
         public void WhatHasResetIsNotDone_AndStaysUnlocked()
         {
-            var saved = new SavedProgress(Utc("2026-12-29 20:00"), new[] { Done(1), Done(2, GameReset.Daily), Done(3, GameReset.Weekly) });
-            var now = saved.At(Utc("2026-12-30 01:00")).ToDictionary(a => a.Id);
+            var saved = new SavedProgress(Utc("2026-12-29 20:00"), new[] { Done(1), Done(2), Done(3) }, Resets((2, GameReset.Daily), (3, GameReset.Weekly)));
+            var reset = saved.ResetBy(Utc("2026-12-30 01:00"), _ => null);
+            Assert.Equal(new[] { 2 }, reset);
+            var now = saved.Without(reset).ToDictionary(a => a.Id);
 
             Assert.True(now[1].Done);
             Assert.True(now[3].Done);
@@ -75,6 +82,16 @@ namespace Wisp.Tests
 
             // The saved one itself isn't changed: the next save is compared with it.
             Assert.True(saved.Achievements[1].Done);
+        }
+
+        // The record came in only after the start, and says it's a daily.
+        [Fact]
+        public void WhatIsLearnedLaterCountsToo()
+        {
+            var saved = new SavedProgress(Utc("2026-12-29 20:00"), new[] { Done(1), Done(2) }, Resets());
+            Assert.Empty(saved.ResetBy(Utc("2026-12-30 01:00"), _ => null));
+            Assert.Equal(new[] { 2 }, saved.ResetBy(Utc("2026-12-30 01:00"), id => id == 2 ? GameReset.Daily : null));
+            Assert.Empty(saved.ResetBy(Utc("2026-12-29 21:00"), id => id == 2 ? GameReset.Daily : null));
         }
 
         [Fact]
@@ -111,18 +128,17 @@ namespace Wisp.Tests
         [Fact]
         public void ItComesBackAsSaved()
         {
-            var time = Utc("2026-12-30 20:15:30");
-            Assert.True(this.Store().Save(time, new[] { Done(7, GameReset.Weekly), new SavedAchievement { Id = 3, Current = 1, Max = 4, Repeated = 2, Unlocked = false } }));
+            Assert.True(Save(this.Store(), "2026-12-30 20:15:30", new[] { Done(7), new SavedAchievement { Id = 3, Current = 1, Max = 4, Repeated = 2, Unlocked = false } }, (7, GameReset.Weekly)));
 
             var back = this.Store().Load();
-            Assert.Equal(time, back.SavedUtc);
+            Assert.Equal(Utc("2026-12-30 20:15:30"), back.SavedUtc);
             Assert.Equal(DateTimeKind.Utc, back.SavedUtc.Kind);
             Assert.Equal(new[] { 3, 7 }, back.Achievements.Select(a => a.Id));
             Assert.Equal((1, 4, false, 2, false), (back.Achievements[0].Current, back.Achievements[0].Max, back.Achievements[0].Done, back.Achievements[0].Repeated, back.Achievements[0].Unlocked));
             Assert.Null(back.Achievements[0].Bits);
             Assert.Equal(new[] { 0, 2 }, back.Achievements[1].Bits);
             Assert.True(back.Achievements[1].Done);
-            Assert.Equal(GameReset.Weekly, back.Achievements[1].Resets);
+            Assert.Equal(Resets((7, GameReset.Weekly)), back.Resets);
             Assert.False(File.Exists(this.FilePath + ".tmp"));
             Assert.Empty(this.warnings);
         }
@@ -157,7 +173,7 @@ namespace Wisp.Tests
             Assert.Single(this.warnings);
             Assert.Empty(this.info);
 
-            Assert.True(store.Save(Utc("2026-12-30 20:00"), new[] { Done(1) }));
+            Assert.True(Save(store, "2026-12-30 20:00", new[] { Done(1) }));
             Assert.Single(this.warnings);
             Assert.Single(this.Store().Load().Achievements);
         }
@@ -173,10 +189,10 @@ namespace Wisp.Tests
         [Fact]
         public void AWriteThatStoppedHalfwayLeavesTheOldFile()
         {
-            Assert.True(this.Store().Save(Utc("2026-12-30 20:00"), new[] { Done(1) }));
+            Assert.True(Save(this.Store(), "2026-12-30 20:00", new[] { Done(1) }));
             File.WriteAllText(this.FilePath + ".tmp", "{\"version\":1,\"sav");
             Assert.Single(this.Store().Load().Achievements);
-            Assert.True(this.Store().Save(Utc("2026-12-30 20:05"), new[] { Done(1), Done(2) }));
+            Assert.True(Save(this.Store(), "2026-12-30 20:05", new[] { Done(1), Done(2) }));
             Assert.Equal(2, this.Store().Load().Achievements.Count);
         }
 
@@ -184,31 +200,41 @@ namespace Wisp.Tests
         public void NothingNewIsNotWritten_AlsoInTheNextSession()
         {
             var store = this.Store();
-            Assert.True(store.Save(Utc("2026-12-30 20:00"), new[] { Done(1), Done(2, GameReset.Daily) }));
-            Assert.False(store.Save(Utc("2026-12-30 20:05"), new[] { Done(2, GameReset.Daily), Done(1) }));
-            Assert.False(this.Store().Save(Utc("2026-12-30 23:59"), new[] { Done(1), Done(2, GameReset.Daily) }));
-            Assert.True(store.Save(Utc("2026-12-30 20:10"), new[] { Done(1) }));
+            Assert.True(Save(store, "2026-12-30 20:00", new[] { Done(1), Done(2) }, (2, GameReset.Daily)));
+            Assert.False(Save(store, "2026-12-30 20:05", new[] { Done(2), Done(1) }, (2, GameReset.Daily)));
+            Assert.False(Save(this.Store(), "2026-12-30 23:59", new[] { Done(1), Done(2) }));
+            Assert.True(Save(store, "2026-12-30 20:10", new[] { Done(1) }));
         }
 
         [Fact]
         public void ADailyDoneAgainAfterItsResetIsWritten()
         {
             var store = this.Store();
-            Assert.True(store.Save(Utc("2026-12-30 20:00"), new[] { Done(2, GameReset.Daily) }));
-            Assert.True(store.Save(Utc("2026-12-31 20:00"), new[] { Done(2, GameReset.Daily) }));
-            Assert.True(Assert.Single(this.Store().Load().At(Utc("2026-12-31 21:00"))).Done);
+            Assert.True(Save(store, "2026-12-30 20:00", new[] { Done(2) }, (2, GameReset.Daily)));
+            Assert.True(Save(store, "2026-12-31 20:00", new[] { Done(2) }));
+            Assert.Empty(this.Store().Load().ResetBy(Utc("2026-12-31 21:00"), _ => null));
         }
 
+        // The same answer again: only the records are new.
         [Fact]
-        public void WhetherItResetsIsRememberedWhenItsRecordIsntIn()
+        public void LearningThatItResetsIsWorthASave()
         {
-            Assert.True(this.Store().Save(Utc("2026-12-30 20:00"), new[] { Done(1), Done(2, GameReset.Daily) }));
-            Assert.False(this.Store().Save(Utc("2026-12-30 21:00"), new[] { Done(1), Done(2) }));
-            Assert.True(this.Store().Save(Utc("2026-12-30 22:00"), new[] { Done(1), Done(2), Done(3) }));
-            Assert.Equal(GameReset.Daily, this.Store().Load().Achievements[1].Resets);
+            var store = this.Store();
+            Assert.True(Save(store, "2026-12-30 20:00", new[] { Done(1), Done(2) }));
+            Assert.True(Save(store, "2026-12-30 20:00", new[] { Done(1), Done(2) }, (2, GameReset.Daily)));
+            Assert.False(Save(store, "2026-12-30 20:00", new[] { Done(1), Done(2) }, (2, GameReset.Daily)));
+            Assert.Equal(new[] { 2 }, this.Store().Load().ResetBy(Utc("2026-12-31 01:00"), _ => null));
+        }
 
-            // Learned later in a session: that alone is worth a save.
-            Assert.True(this.Store().Save(Utc("2026-12-30 23:00"), new[] { Done(1), Done(2), Done(3, GameReset.Weekly) }));
+        // Neither a session without the record nor an answer without the achievement makes Wisp forget it.
+        [Fact]
+        public void WhetherItResetsIsRemembered()
+        {
+            Assert.True(Save(this.Store(), "2026-12-30 20:00", new[] { Done(1), Done(2) }, (2, GameReset.Daily)));
+            Assert.True(Save(this.Store(), "2026-12-30 21:00", new[] { Done(1) }));
+            Assert.Equal(Resets((2, GameReset.Daily)), this.Store().Load().Resets);
+            Assert.True(Save(this.Store(), "2026-12-30 22:00", new[] { Done(1), Done(2) }));
+            Assert.Equal(new[] { 2 }, this.Store().Load().ResetBy(Utc("2026-12-31 01:00"), _ => null));
         }
 
         [Fact]
@@ -218,8 +244,8 @@ namespace Wisp.Tests
             try
             {
                 var store = this.Store();
-                Assert.False(store.Save(Utc("2026-12-30 20:00"), new[] { Done(1) }));
-                Assert.False(store.Save(Utc("2026-12-30 20:05"), new[] { Done(1) }));
+                Assert.False(Save(store, "2026-12-30 20:00", new[] { Done(1) }));
+                Assert.False(Save(store, "2026-12-30 20:05", new[] { Done(1) }));
                 Assert.Single(this.warnings);
             }
             finally

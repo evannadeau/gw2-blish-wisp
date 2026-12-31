@@ -8,10 +8,11 @@ namespace Wisp.Services
     // API key. Blish-free, so the test project links it.
     public sealed class SavedProgress
     {
-        public SavedProgress(DateTime savedUtc, IEnumerable<SavedAchievement> achievements)
+        public SavedProgress(DateTime savedUtc, IEnumerable<SavedAchievement> achievements, IReadOnlyDictionary<int, string> resets)
         {
             this.SavedUtc = savedUtc;
             this.Achievements = achievements.ToList();
+            this.Resets = resets;
         }
 
         // When the game's API was asked for it.
@@ -19,21 +20,30 @@ namespace Wisp.Services
 
         public IReadOnlyList<SavedAchievement> Achievements { get; }
 
-        // As it counts now: a daily or weekly that has reset since is back at nothing done. It keeps Unlocked, or it would show a lock.
-        public IReadOnlyList<SavedAchievement> At(DateTime nowUtc)
+        // GameReset.Daily or Weekly, by achievement. Every one Wisp has ever seen the API record of, also when the account's answer leaves
+        // it out: that answer doesn't say what resets, and at the next start the records aren't in yet either.
+        public IReadOnlyDictionary<int, string> Resets { get; }
+
+        // What has reset since the save. learned: the same for records that came in this session, or null.
+        public ISet<int> ResetBy(DateTime nowUtc, Func<int, string> learned)
+            => new HashSet<int>(this.Achievements
+                .Select(a => a.Id)
+                .Where(id => GameReset.Passed(this.Resets.TryGetValue(id, out var saved) ? saved : learned(id), this.SavedUtc, nowUtc)));
+
+        // As it counts once these have reset: back at nothing done. They keep Unlocked, or they would show a lock.
+        public IReadOnlyList<SavedAchievement> Without(ISet<int> reset)
             => this.Achievements
-                .Select(a => !GameReset.Passed(a.Resets, this.SavedUtc, nowUtc) ? a : new SavedAchievement
+                .Select(a => !reset.Contains(a.Id) ? a : new SavedAchievement
                 {
                     Id = a.Id,
                     Max = a.Max,
                     Repeated = a.Repeated,
                     Unlocked = a.Unlocked,
-                    Resets = a.Resets,
                 })
                 .ToList();
     }
 
-    // One achievement in the file. The same fields as the API's account record, plus Resets.
+    // One achievement in the file. The same fields as the API's account record.
     public sealed class SavedAchievement
     {
         public int Id { get; set; }
@@ -49,10 +59,6 @@ namespace Wisp.Services
         public int? Repeated { get; set; }
 
         public bool? Unlocked { get; set; }
-
-        // GameReset.Daily or Weekly. Null when it doesn't reset, or when Wisp hasn't seen its API record: the account's answer doesn't
-        // say. It's saved because at the next start those records aren't in yet either.
-        public string Resets { get; set; }
     }
 
     // The game's reset times: every day at 00:00 UTC, every week on Monday at 07:30 UTC.

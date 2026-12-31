@@ -14,6 +14,10 @@ namespace Wisp.Interfaces
         // background thread -- marshal before touching controls.
         event Action<int> AlignmentLoaded;
 
+        // Achievement records came in from the API, and TryGetCachedAchievement has them. Raised on the thread that fetched them, before
+        // GetAchievementsAsync returns.
+        event Action RecordsFetched;
+
         // Shared id->Achievement cache (flags/tiers/bits), fetched in 200-id batches. HereService and
         // SessionSummaryService both used to fetch this independently; this is the one place now.
         Task<IReadOnlyDictionary<int, Achievement>> GetAchievementsAsync(IEnumerable<int> ids, CancellationToken cancellationToken = default);
