@@ -17,6 +17,9 @@ namespace Wisp.Services
         public const string HuntEscGroup = "Hunt & Esc";
         public const string ProfilesGroup = "Profiles"; // 0.21.0
 
+        // 0.30.2: the problem report form (docs/DIAGNOSTICS-DESIGN.md). It has no settings, so it's not in Order.
+        public const string SupportGroup = "Support";
+
         // Section order, top to bottom.
         public static readonly string[] Order = { GuideGroup, TargetListGroup, InspectorGroup, GeneralGroup, HuntEscGroup, ProfilesGroup };
 
@@ -108,6 +111,10 @@ namespace Wisp.Services
             var groups = new HashSet<string>(keys.Where(k => !IsHidden(k)).Select(GroupOf).Where(g => g != null), StringComparer.Ordinal);
             return Order.Where(groups.Contains).ToList();
         }
+
+        // 0.30.2: the same, with Support last when there's a form to show.
+        public static IReadOnlyList<string> MenuItems(IEnumerable<string> keys, bool withSupport)
+            => withSupport ? PresentGroups(keys).Concat(new[] { SupportGroup }).ToList() : PresentGroups(keys);
 
         // The group to show: the one picked last this session while it is still in the menu, else the first.
         public static string ResolveSelected(string remembered, IReadOnlyList<string> present)

@@ -19,9 +19,9 @@ namespace Wisp.Tests
         }
 
         [Fact]
-        public void SixTabsInSidebarOrder()
+        public void FiveTabsInSidebarOrder()
         {
-            Assert.Equal(new[] { "Story", "Here", "Closest to done", "All achievements", "Settings", "Support" }, MainWindowTabs.Names);
+            Assert.Equal(new[] { "Story", "Here", "Closest to done", "All achievements", "Settings" }, MainWindowTabs.Names);
         }
 
         [Theory]

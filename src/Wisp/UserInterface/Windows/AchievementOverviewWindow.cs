@@ -243,6 +243,9 @@ namespace Wisp.UserInterface.Windows
                 [SettingGroups.GeneralGroup] = AsyncTexture2D.FromAssetId(155052),
                 [SettingGroups.HuntEscGroup] = AsyncTexture2D.FromAssetId(157123),
                 [SettingGroups.ProfilesGroup] = contentsManager.GetTexture("story_tab_icon.png"),
+
+                // No picture of its own; an empty one keeps its name in line with the others.
+                [SettingGroups.SupportGroup] = Blish_HUD.ContentService.Textures.TransparentPixel,
             };
 
             var settingsTab = new Tab(
@@ -252,24 +255,15 @@ namespace Wisp.UserInterface.Windows
                     g => g != null && groupIcons.TryGetValue(g, out var icon) ? icon : null,
                     (key, width) => key == "GuideStyle" && liveWispStatus != null ? new StatusDotsRow(textureService.GetRefTexture("status_dot.png"), liveWispStatus, width)
                         : key == "TargetListPerCharacter" ? ProfilesRows(characterSwitchService, achievementTrackerService, achievementService, pathingHideService, pathingProfileService, width)
-                        : (Control)null)),
+                        : (Control)null,
+                    supportForm)),
                 MainWindowTabs.Tooltip(MainWindowTabs.Settings));
-
-            // 0.30.0 (docs/DIAGNOSTICS-DESIGN.md). A speech bubble.
-            var supportTab = new Tab(
-                contentsManager.GetTexture("support_tab_icon.png"),
-                this.WithNote(() => new SupportView(supportForm)),
-                MainWindowTabs.Tooltip(MainWindowTabs.Support));
 
             this.Tabs.Add(storyTab);
             this.Tabs.Add(hereTab);
             this.Tabs.Add(closestTab);
             this.Tabs.Add(achievementsTab);
             this.Tabs.Add(settingsTab);
-            if (supportForm != null)
-            {
-                this.Tabs.Add(supportTab);
-            }
 
             this.SelectedTab = storyTab;
             this.storyTabRef = storyTab;

@@ -90,6 +90,24 @@ namespace Wisp.Tests
         }
 
         [Fact]
+        public void SupportIsLastInTheMenuAndHasNoSettings()
+        {
+            var keys = GuideSettingKeys.All.Concat(WindowSettingKeys.All).Concat(SettingGroups.General).Concat(SettingGroups.HuntEsc).Concat(SettingGroups.Profiles).ToList();
+            var menu = SettingGroups.MenuItems(keys, withSupport: true);
+
+            Assert.Equal(SettingGroups.Order.Concat(new[] { "Support" }), menu);
+            Assert.Empty(SettingGroups.KeysIn(keys, SettingGroups.SupportGroup));
+            Assert.Equal(SettingGroups.SupportGroup, SettingGroups.ResolveSelected(SettingGroups.SupportGroup, menu));
+            Assert.Equal(SettingGroups.GuideGroup, SettingGroups.ResolveSelected(null, menu));
+        }
+
+        [Fact]
+        public void NoSupportInTheMenuWithoutItsForm()
+        {
+            Assert.Equal(new[] { SettingGroups.GuideGroup }, SettingGroups.MenuItems(new[] { "GuideToNearest" }, withSupport: false));
+        }
+
+        [Fact]
         public void RemembersTheLastGroupWhileItExists()
         {
             var present = SettingGroups.Order;

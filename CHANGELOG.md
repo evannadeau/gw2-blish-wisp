@@ -2,6 +2,11 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.30.2: Support is on the Settings tab (2026-12-31)
+
+- **Changed:** the problem report form is now on the Settings tab: pick **Support**, last in the list on the left. The separate Support
+  tab is gone. The form works as before, and keeps what you wrote when you pick another page.
+
 ## Wisp 0.30.1: names in problem reports, and what happens to your lists (2026-12-31)
 
 - **Added:** with **Target List per character** off, a line under it says that the lists of your other characters are saved and come back
