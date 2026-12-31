@@ -10,7 +10,7 @@ namespace Wisp.Tests
     // Every name here is made up.
     public class SupportPackageTests
     {
-        private static readonly DiagnosticsRedactor Redactor = new DiagnosticsRedactor(new[] { "Tarn Ashfall", "Zoë Vale" }, new[] { "Sample Player.1234" });
+        private static readonly DiagnosticsRedactor Redactor = new DiagnosticsRedactor(new[] { "Tarn Ashfall", "Zoë Vale", "An Der La Van" }, new[] { "Sample Player.1234" });
 
         private static DiagnosticsInfo Info(int current = 0, int previous = 0, string entry = "x")
             => new DiagnosticsInfo
@@ -22,6 +22,8 @@ namespace Wisp.Tests
 
         private static SupportPackage Make(SupportAnswers answers, DiagnosticsInfo info = null, int max = SupportPackage.MaxBytes)
             => SupportPackage.Make(info ?? Info(), Redactor, "1.2.3", answers, max);
+
+        private static string What(string text) => Json(Make(new SupportAnswers(text))).GetProperty("what").GetString();
 
         private static JsonElement Json(SupportPackage package) => JsonDocument.Parse(package.Body).RootElement;
 
@@ -62,66 +64,98 @@ namespace Wisp.Tests
         {
             var package = Make(new SupportAnswers(string.Concat(Enumerable.Repeat("Zoë Vale ", 230)), new string('d', 3000), new string('c', 99) + "\U0001F525"));
             var json = Json(package);
-            Assert.InRange(json.GetProperty("what").GetString().Length, SupportText.MaxAnswer - 20, SupportText.MaxAnswer);
+            Assert.InRange(json.GetProperty("what").GetString().Length, SupportText.MaxAnswer - 120, SupportText.MaxAnswer);
             Assert.Matches("^(?:Character 2 )+Character(?: 2)?$", json.GetProperty("what").GetString());
             Assert.DoesNotContain("Zo", json.GetProperty("what").GetString());
-            Assert.Equal(SupportText.MaxAnswer, json.GetProperty("doing").GetString().Length);
+            Assert.Equal(1700, json.GetProperty("doing").GetString().Length);
             Assert.Equal(new string('c', 99), json.GetProperty("contact").GetString());
         }
 
-        // The boxes stop at 2,000 characters, also in the middle of a name.
+        // The boxes stop at 2,000 characters, also in the middle of a name. It starts at every place around there.
         [Theory]
-        [InlineData("Zoë Va")]
         [InlineData("Zoë Vale")]
-        [InlineData("Zoë ")]
-        [InlineData("zoe")]
-        [InlineData("tarn ash")]
-        [InlineData("Tarn.A")]
-        [InlineData("Sample Pla")]
-        [InlineData("Sample Player.12")]
-        public void ANameCutAtTheLimitLeavesNoFragment(string end)
-        {
-            var text = string.Concat(Enumerable.Repeat("word ", 400));
-            text = text.Substring(0, SupportText.MaxAnswer - end.Length - 1) + " " + end;
-            var json = Json(Make(new SupportAnswers(text, text)));
-            foreach (var answer in new[] { "what", "doing" })
-            {
-                var sent = json.GetProperty(answer).GetString();
-                Assert.Matches("^(?:word )+w?o?r?d?(?: Character [12]| \\(account\\))?$", sent);
-                Assert.True(sent.Length > 1900);
-            }
-        }
-
-        // A web address has no spaces.
-        [Theory]
-        [InlineData("Zo%C3%AB%20Va")]
+        [InlineData("tarn ashfall")]
+        [InlineData("Tarn.Ashfall")]
+        [InlineData("Sample Player.1234")]
+        [InlineData("An Der La Van")]
         [InlineData("Zo%C3%AB%20Vale")]
-        [InlineData("Zo%C3%AB%20Vale/Zo%C3%AB%20V")]
-        [InlineData("Tarn%20A")]
-        public void ANameCutInALongWordLeavesNoFragment(string end)
+        public void ANameCutAtTheLimitLeavesNoFragment(string name)
         {
-            foreach (var start in new[] { "see https://example.com/", "https://example.com/" })
+            foreach (var filler in new[] { "word ", "word/" })
             {
-                var text = start + string.Concat(Enumerable.Repeat("page/", 400));
-                text = text.Substring(0, SupportText.MaxAnswer - end.Length - 1) + "/" + end;
-                Assert.Matches("^(?:see )?https://example.com/(?:page/)+(?:p?a?g?e?|p?a?g?e?/Character)$", Json(Make(new SupportAnswers(text))).GetProperty("what").GetString());
+                for (var at = SupportText.MaxAnswer - 60; at <= SupportText.MaxAnswer; at++)
+                {
+                    var words = string.Concat(Enumerable.Repeat(filler, 400)).Substring(0, at - 1) + filler[4];
+                    var text = SupportText.Clip(words + name + filler[4] + string.Concat(Enumerable.Repeat(filler, 20)), SupportText.MaxAnswer);
+                    var sent = What(text);
+                    Assert.True(System.Text.RegularExpressions.Regex.IsMatch(sent, "^(?:(?:w?o?r?d?|Character \\d|\\(account\\))[ /])*w?o?r?d?$"), $"{at}: ...{sent.Substring(sent.Length - 120)}");
+                    Assert.InRange(sent.Length, SupportText.MaxAnswer - 310, SupportText.MaxAnswer);
+                }
             }
         }
 
+        // Shorter after replacing than what's cut off.
         [Theory]
-        [InlineData(101)]
-        [InlineData(250)]
-        public void ALastWordOver100CharactersGoesToo(int length)
+        [InlineData("", "a1")]
+        [InlineData("eyJ", "abc1")]
+        [InlineData("https://example.com/?access_token=", "a1b2")]
+        [InlineData("see https://example.com/?access_token=", "a1b2")]
+        public void OneLongTokenStillMakesAReport(string start, string piece)
         {
-            var text = string.Concat(Enumerable.Repeat("word ", 400)).Substring(0, SupportText.MaxAnswer - length - 1) + " ";
-            text += new string('x', length - 8) + "/Tarn%20";
-            Assert.Matches("^(?:word )+w?o?r?d?$", Json(Make(new SupportAnswers(text))).GetProperty("what").GetString());
+            var sent = What(SupportText.Clip(start + string.Concat(Enumerable.Repeat(piece, 1000)), SupportText.MaxAnswer));
+            Assert.Equal("(left out)", sent);
         }
 
-        // Without spaces (one very long word, or Chinese) only its end goes.
         [Fact]
         public void OneLongWordAtTheLimitIsStillSent()
-            => Assert.Equal(new string('x', 1700), Json(Make(new SupportAnswers(new string('x', 2000)))).GetProperty("what").GetString());
+        {
+            Assert.Equal(new string('x', 1700), What(new string('x', 2000)));
+
+            // No half an emoji where it's cut.
+            Assert.Equal("x" + string.Concat(Enumerable.Repeat("\U0001F525", 849)), What("x" + string.Concat(Enumerable.Repeat("\U0001F525", 999)) + "y"));
+        }
+
+        [Fact]
+        public void AnyTextMakesAReportWithinTheLimitAndWithoutNames()
+        {
+            var random = new Random(302);
+            var names = new[] { "Tarn Ashfall", "Zoë Vale", "ZOË VALE", "zoe vale", "Tarn.Ashfall", "An Der La Van", "Zo%C3%AB%20Vale", "Sample Player.1234", "Sample Player", "TarnAshfall" };
+            var pieces = new Func<string>[]
+            {
+                () => names[random.Next(names.Length)],
+                () => new string('x', random.Next(1, 700)),
+                () => string.Concat(Enumerable.Repeat("a1B2", random.Next(1, 500))),
+                () => "eyJ" + string.Concat(Enumerable.Repeat("aB1_", random.Next(1, 500))) + ".aa",
+                () => "https://example.com/?access_token=" + new string('k', random.Next(1, 1500)),
+                () => string.Concat(Enumerable.Repeat("\U0001F525", random.Next(1, 400))),
+                () => "\ud83d",
+                () => string.Concat(Enumerable.Repeat("some words ", random.Next(1, 150))),
+                () => "\r\n",
+                () => @"C:\Users\someone\OneDrive - A School\x",
+                () => string.Empty,
+            };
+
+            // Where a name stands on its own: after and before something that's no letter.
+            var separators = new[] { " ", "/", "\n", ", ", "%20" };
+            var known = new System.Text.RegularExpressions.Regex(@"(?<![\p{L}\p{N}])(?:tarn[ .]?ashfall|zo(?:e|ë|%C3%AB)(?: |%20)vale|an der la van|sample player)(?![\p{L}\p{N}])", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+            for (var i = 0; i < 1500; i++)
+            {
+                var text = string.Empty;
+                var length = random.Next(4) == 0 ? random.Next(0, 1998) : random.Next(1990, 2300);
+                while (text.Length < length)
+                {
+                    text += pieces[random.Next(pieces.Length)]() + separators[random.Next(separators.Length)];
+                }
+
+                // As the box and the form cut it, or not at all.
+                var written = random.Next(5) == 0 ? text : SupportText.Clip(text, SupportText.MaxAnswer);
+                var sent = What(written);
+                Assert.True(sent.Length <= SupportText.MaxAnswer, $"{i}: {sent.Length}");
+                Assert.False(known.IsMatch(sent), $"{i}: {known.Match(sent).Value} in {sent}");
+                Assert.Equal(string.IsNullOrWhiteSpace(written), sent.Length == 0);
+            }
+        }
 
         [Fact]
         public void TheEndOfAShorterTextStays()

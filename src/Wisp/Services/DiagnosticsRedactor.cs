@@ -55,7 +55,7 @@ namespace Wisp.Services
         // Up to the slash or quote that closes the folder's name, or a few words at the end of the line. Else the words with a capital, or
         // one word: what's after them can be the rest of a sentence.
         private const string OrganisationLetter = @"(?:(?!%5C|%2F|%22|'(?!\p{L}))[^\s\\/:*?""<>|])";
-        private const string Organisation = "(?:" + OrganisationLetter + All + "(?: " + OrganisationLetter + All + @"){0,15}(?=[\\/""]|%5C|%2F|%22|'(?!\p{L}))"
+        private const string Organisation = "(?:" + OrganisationLetter + All + "(?: " + OrganisationLetter + All + @"){0,6}(?=[\\/""]|%5C|%2F|%22|'(?!\p{L}))"
             + "|" + OrganisationLetter + All + "(?: " + OrganisationLetter + All + @"){0,3}(?=[ \t]{0,4}(?:[\r\n]|\z))"
             + @"|(?-i:\p{Lu}" + OrganisationLetter + "{0,4000}(?: (?:(?:of|the|and|for|de|du|des|la|le|van|der|&) ){0,2}[\\p{Lu}\\p{N}]" + OrganisationLetter + "{0,4000}){0,6})"
             + "|" + OrganisationLetter + All + ")";
@@ -261,80 +261,20 @@ namespace Wisp.Services
             return null;
         }
 
-        // For a text that was cut off at its end, maybe in a name.
-        public string RedactCut(string text)
+        // For a text that was cut off at its end, after Redact: without as much of the end as a part of a name can take there. From a space
+        // on, or in the middle of a word if that's longer than any name.
+        public static string WithoutEnd(string text)
         {
-            text = Clean(text);
+            var end = Math.Max(text.Length - LongestName, 0);
+            var least = Math.Max(text.Length - LongestEncodedName, 0);
 
-            if (text.Length - StartOfLastWord(text) <= LongestName)
-            {
-                return this.Redact(this.WithoutCutName(text));
-            }
-
-            // A web address, or a language without spaces. Only the end of the word goes, after the whole names in it are replaced, so no
-            // other name is cut in two.
-            text = this.Redact(text);
-            return SupportText.Clip(text, Math.Max(StartOfLastWord(text), text.Length - LongestEncodedName)).TrimEnd();
-        }
-
-        // Without its last word, and without the start of a known name before that.
-        private string WithoutCutName(string text)
-        {
-            text = WithoutLastWord(text);
-
-            while (true)
-            {
-                var cut = this.StartOfCutName(text);
-                if (cut < 0)
-                {
-                    return text;
-                }
-
-                text = text.Substring(0, cut).TrimEnd();
-            }
-        }
-
-        // One very long word stays.
-        public static string WithoutLastWord(string text)
-        {
-            var end = StartOfLastWord(text);
-            return end == 0 || text.Length - end > LongestName ? text : text.Substring(0, end).TrimEnd();
-        }
-
-        private static int StartOfLastWord(string text)
-        {
-            var end = text.Length;
-            while (end > 0 && !char.IsWhiteSpace(text[end - 1]))
+            while (end > least && !char.IsWhiteSpace(text[end - 1]))
             {
                 end--;
             }
 
-            return end;
-        }
-
-        private int StartOfCutName(string text)
-        {
-            for (var i = Math.Max(text.Length - LongestName, 0); i < text.Length; i++)
-            {
-                if (!char.IsLetterOrDigit(text[i]) || (i > 0 && char.IsLetterOrDigit(text[i - 1])))
-                {
-                    continue;
-                }
-
-                var end = Joined(text.Substring(i));
-                if (this.joined.Keys.Any(n => n.Length > end.Length && n.StartsWith(end, StringComparison.Ordinal)))
-                {
-                    return i;
-                }
-
-                if (this.joined.ContainsKey(end))
-                {
-                    // A whole one.
-                    return -1;
-                }
-            }
-
-            return -1;
+            // Not half an emoji.
+            return text.Substring(0, end > 0 && char.IsHighSurrogate(text[end - 1]) ? end - 1 : end).TrimEnd();
         }
 
         private static string Group(string name, string part) => $"(?<{name}>{part})";

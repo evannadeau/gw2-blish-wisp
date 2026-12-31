@@ -90,7 +90,8 @@ says where something was cut.
   have them (Blish's "Associated API key ... with characters" and three like it, Wisp's "character changed" and "pruned"). They are all
   collected before anything is replaced, so a character first seen at the end of the log is replaced at the start of it too.
 - **How:** whole words, upper or lower case, with or without accents, with spaces as they are in a URL or a file name, or without them, or with one dot, comma or slash
-  instead ("Zara.Moonfall"; not "Zara. Moonfall", which can be the end of a sentence). "Ash" doesn't
+  instead ("Zara.Moonfall"; not "Zara. Moonfall", which can be the end of a sentence). A dash can have spaces around it, so with a
+  Dark Night "it was dark - night fell" loses three words. "Ash" doesn't
   touch "ashes". A name that is an ordinary word is replaced wherever that word stands on its own; a line that reads oddly is better than
   one that gives a name away.
 - **Paths and names are found in every form they're written in:** with either slash, on a network drive, under `/mnt/c`, in a URL and in JSON.
@@ -100,8 +101,9 @@ says where something was cut.
 - **Names written together without a space** are replaced only if they have two words or more, and only where a capital comes after a small
   letter: "Mara ZaraZara Moonfall".
 - **A name is never cut at a length.** What's left of it would stay in the file. A box of the form can stop in the middle of one, so when an
-  answer is as long as the box takes, its last word goes, and so does the start of a known name before that. Of a last word of over 100 characters (a web address, or a
-  language without spaces) the last 300 go, after the whole names in it are replaced.
+  answer is as long as the box takes, its last 100 characters go, back to a space, or 300 in a long word without one. That happens after the
+  names in it are replaced. If nothing is left (it was one long token), the answer is "(left out)".
+- **If replacing goes wrong**, nothing is saved or sent, and the player reads that Wisp couldn't put the report together (`ReportSteps`).
 - The text is gone through once, so a replacement is never replaced again. It happens before anything is shortened, so half a name can't
   stay behind.
 
@@ -125,8 +127,8 @@ neither the game's API nor the logs of the last two sessions gave it (no API key
 - A name of one word, written together with another word or name without a space ("ZaraMoonfall" for a Zara and a Moonfall), and a longer one
   written like that without the capital, or with letters after it ("Zara Moonfalls").
 - A name with something else between its words ("Zara: Moonfall", "Zara, Moonfall"), or with an accent it doesn't have.
-- The company or school in "OneDrive - ..." without a slash before it. In quotes it can be a sentence. Without a slash after it, part of a name
-  that's long or has no capitals.
+- The company or school in "OneDrive - ..." without a slash before it. In quotes it can be a sentence. Of a name with more than seven
+  words, or without capitals and without a slash after it, part can stay. The other way round, up to seven words before a next slash go.
 
 ## How it's built
 

@@ -226,7 +226,7 @@ namespace Wisp.Tests
         [InlineData(@"In D:\OneDrive - Some School the list is empty after a restart", @"In D:\OneDrive the list is empty after a restart")]
         [InlineData(@"In D:\OneDrive - University of Somewhere the list is empty", @"In D:\OneDrive the list is empty")]
         [InlineData(@"In D:\OneDrive - contoso the list is empty", @"In D:\OneDrive the list is empty")]
-        [InlineData(@"D:\OneDrive - Royal Society for the Prevention of Cruelty to Animals\x", @"D:\OneDrive\x")]
+        [InlineData(@"In D:\OneDrive - contoso the list is empty after a restart and/or an update", @"In D:\OneDrive the list is empty after a restart and/or an update")]
         [InlineData(@"D:\OneDrive - Society for the Prevention of Cruelty to Animals", @"D:\OneDrive to Animals")]
         [InlineData("D:/OneDrive - the calgary board of education", "D:/OneDrive calgary board of education")]
         public void OnlyTheOrganisationGoes(string text, string expected) => Assert.Equal(expected, Redactor.Redact(text));
