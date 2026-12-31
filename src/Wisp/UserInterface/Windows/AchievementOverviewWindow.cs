@@ -261,9 +261,7 @@ namespace Wisp.UserInterface.Windows
                 [SettingGroups.GeneralGroup] = AsyncTexture2D.FromAssetId(155052),
                 [SettingGroups.HuntEscGroup] = AsyncTexture2D.FromAssetId(157123),
                 [SettingGroups.ProfilesGroup] = contentsManager.GetTexture("story_tab_icon.png"),
-
-                // No picture of its own; an empty one keeps its name in line with the others.
-                [SettingGroups.SupportGroup] = Blish_HUD.ContentService.Textures.TransparentPixel,
+                [SettingGroups.SupportGroup] = contentsManager.GetTexture("support_tab_icon.png"),
             };
 
             var settingsTab = new Tab(

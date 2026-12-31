@@ -2,6 +2,11 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.31.1: a clearer question, and an icon for Support (2026-12-31)
+
+- **Changed:** the question about usage stats now says what they're for: showing me which features you use, so I know what to improve.
+- **Fixed:** **Support** has its speech bubble icon again in the list on the Settings tab.
+
 ## Wisp 0.31.0: share usage stats, if you want to (2026-12-31)
 
 - **Added:** Wisp can send me which features you use and how much you finish, once an hour while you play. It asks once, when you open its
