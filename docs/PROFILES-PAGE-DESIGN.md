@@ -245,7 +245,7 @@ Tests are in `AllCharactersTests` (Target List) and `PathingProfileServiceTests`
 | Another profile loaded meanwhile | - | The changes the character has on that profile come back, Ann's too. `OffAndOnAgainWithAnotherProfileLoaded_TheChangesOnThatOneComeBack` |
 | Bo has a Hide of his own, and something else is hidden while it's off | - | Restore on Bo brings both back: on again on Bo, at character select, after a restart, or on Ann and then to Bo. `HiddenWhileOff_RestoreBringsItBackToo`, and `HiddenWhileOffOnAnotherProfile_RestoreBringsItBackToo` with another profile loaded |
 | Bo used Restore for himself, and something is hidden while it's off | - | Restore brings that back too. `HiddenWhileOff_AfterARestoreOfHisOwn_RestoreBringsItBack` |
-| Bo turned something off himself, and it's hidden for everyone while it's off | - | It's Bo's own choice, so Restore leaves it off for him. `HiddenWhileOff_RestoreLeavesWhatHeTurnedOffHimself` |
+| Bo turned something off himself, and it's hidden for everyone while it's off | - | Restore leaves it off for him, but only until his changes are saved again. After a switch away and back, Restore turns it on: a known gap, see below. `HiddenWhileOff_RestoreLeavesWhatHeTurnedOffHimself`, `KnownGap_AfterASecondSave_RestoreTurnsOnWhatHeTurnedOffHimself` |
 | Blish stops halfway | The setting and the list are in two files; either can be the older one. `ACrashBetweenTheTwoFilesLosesNothing` | Finished at the next start. `OnAgain_CutOffHalfway_IsFinishedAtTheNextStart`, `Off_StoppedHalfway_IsStillOn` |
 | The character changes during it | The list switches in one go, so it can't | The first is finished, then the switch follows. `OnAgain_TheCharacterChangesDuringIt` |
 | A file is locked | - | It's tried again; nothing is taken for empty. `OnAgain_ChangesThatCantBeReadNow_ArentLost` |
@@ -258,6 +258,12 @@ it's on. An older Wisp ignores it, and its next save drops it, which is the miss
 A character's own record goes on top of the profile's, also on an ordinary switch (`PathingChoices.HiddenOf`). Before 0.28.0 it
 replaced it, so what was hidden in the profile since stayed off and Restore didn't know it. What the character has a choice of its own
 about isn't added.
+
+**Known gap:** that last rule holds only until the character's changes are saved again. A save keeps only what differs from the
+profile. Something the character turned off itself, and that a Hide turned off in the profile since, no longer differs, so its own choice
+isn't in the file any more. After a switch away and back, Restore turns it on. The other way round, something could stay off that
+Restore can't bring back, which is worse. Closing the gap needs a change to the profile files.
+`KnownGap_AfterASecondSave_RestoreTurnsOnWhatHeTurnedOffHimself` shows it.
 
 A category from a new pack can be hidden before a profile has seen it. The Hide belongs to the character or profile it was made on, so
 in the others the category is on. `ANewCategoryHiddenOnOneCharacter_IsOnlyHiddenThere`, `ANewCategoryHiddenOnOneProfile_IsOnInTheOther`,

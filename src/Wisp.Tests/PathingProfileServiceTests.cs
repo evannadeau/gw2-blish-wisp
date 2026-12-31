@@ -612,6 +612,55 @@ namespace Wisp.Tests
             this.AssertOff("a.b", "r", "r.x", "r.y");
         }
 
+        // Known gap (docs/BACKLOG.md), not what's wanted: once Bo's changes are saved again, his own a.b and the Hide's look the same, so
+        // Restore turns a.b on. When this fails because a.b stays off, the gap is closed: change the test and the docs.
+        [Fact]
+        public async Task KnownGap_AfterASecondSave_RestoreTurnsOnWhatHeTurnedOffHimself()
+        {
+            _ = await this.service.SetPerCharacterAsync(true);
+            await this.Play("Bo");
+            this.TurnOff("a.b");
+            _ = await this.hide.HideAllAsync();
+            await this.Play("Ann");
+            _ = await this.service.SetPerCharacterAsync(false);
+            _ = await this.hide.HideAllAsync();
+            await this.Play("Bo");
+            _ = await this.service.SetPerCharacterAsync(true);
+
+            // Away and back before Restore.
+            await this.Play("Ann");
+            await this.Play("Bo");
+            _ = await this.hide.RestoreAsync();
+            this.AssertOff("r", "r.x", "r.y");
+        }
+
+        // The steps the operator tries in game: M1 is a.c, which went into the profile from Ann, and M2 is a.b, Bo's own.
+        [Fact]
+        public async Task HiddenOnBothCharacters_TheInGameSteps()
+        {
+            _ = await this.service.CopyAsync();
+            _ = await this.service.SetPerCharacterAsync(true);
+            this.TurnOff("a.c");
+            await this.Play("Bo");
+            this.TurnOff("a.b");
+            await this.Play("Ann");
+            _ = await this.service.SetPerCharacterAsync(false);
+            await this.Play("Bo");
+            _ = await this.service.SetPerCharacterAsync(true);
+            await this.Play("Ann");
+
+            await this.Play("Bo");
+            _ = await this.hide.HideAllAsync();
+            await this.Play("Ann");
+            Assert.Equal(0, this.Count());
+            _ = await this.service.SetPerCharacterAsync(false);
+            _ = await this.hide.HideAllAsync();
+            await this.Play("Bo");
+            _ = await this.service.SetPerCharacterAsync(true);
+            _ = await this.hide.RestoreAsync();
+            this.AssertOff("a.b", "a.c", "r", "r.x", "r.y");
+        }
+
         // A new category that's hidden before the other profile has seen it: the Hide belongs to the one it was made on.
         [Theory]
         [InlineData(false)]
