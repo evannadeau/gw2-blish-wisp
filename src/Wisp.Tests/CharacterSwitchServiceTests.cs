@@ -155,11 +155,12 @@ namespace Wisp.Tests
             this.Play("Main");
             Assert.Equal(new[] { B, Shared }, this.tracker.ActiveAchievements);
 
-            // On again while on Main: it takes what's there now, and Alt returns to what it had.
+            // On again while on Main: its own list and route are added to what's there now, and Alt returns to what it had.
             this.tracker.RemoveAchievement(B);
             this.enabled = true;
             this.service.Update();
-            Assert.Equal(new[] { Shared }, this.tracker.ActiveAchievements);
+            Assert.Equal(new[] { Shared, A }, this.tracker.ActiveAchievements);
+            this.AssertOn("r.a", "r.common", "r.shown");
             this.Play("Alt");
             Assert.Equal(new[] { B, Shared }, this.tracker.ActiveAchievements);
         }
