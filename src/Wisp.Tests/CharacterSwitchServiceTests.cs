@@ -116,6 +116,60 @@ namespace Wisp.Tests
             Assert.Equal(new[] { A }, this.tracker.ActiveAchievements);
         }
 
+        // The line on the Profiles page that says the other characters' lists come back.
+        [Fact]
+        public void TurnedOff_OthersWithAListComeBack()
+        {
+            this.TwoCharacters();
+            Assert.False(this.service.OthersComeBack);
+
+            this.enabled = false;
+            this.service.Update();
+            Assert.True(this.service.OthersComeBack);
+
+            // Also after a restart, and until it's on again.
+            var saved = this.service.Snapshot();
+            var restarted = this.Create();
+            restarted.Load(null, saved, false, null, this.service.TurnedOffOn);
+            Assert.True(restarted.OthersComeBack);
+
+            this.enabled = true;
+            Assert.False(this.service.OthersComeBack);
+            this.service.Update();
+            Assert.False(this.service.OthersComeBack);
+        }
+
+        [Fact]
+        public void NeverTurnedOn_NothingComesBack()
+        {
+            this.enabled = false;
+            this.service.Update();
+            this.tracker.TrackAchievement(A);
+            Assert.False(this.service.OthersComeBack);
+        }
+
+        // Its list is the one everyone has now.
+        [Fact]
+        public void TurnedOffWithOneCharacter_NothingComesBack()
+        {
+            this.service.Update();
+            this.tracker.TrackAchievement(A);
+            this.enabled = false;
+            this.service.Update();
+            Assert.False(this.service.OthersComeBack);
+        }
+
+        [Fact]
+        public void TurnedOffWhenTheOthersListIsEmpty_NothingComesBack()
+        {
+            this.service.Update();
+            this.Play("Alt");
+            this.tracker.TrackAchievement(A);
+            this.enabled = false;
+            this.service.Update();
+            Assert.False(this.service.OthersComeBack);
+        }
+
         [Theory]
         [InlineData(null)]
         [InlineData("")]

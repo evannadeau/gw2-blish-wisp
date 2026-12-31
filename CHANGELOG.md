@@ -2,10 +2,21 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.30.1: names in problem reports, and what happens to your lists (2026-12-31)
+
+- **Added:** with **Target List per character** off, a line under it says that the lists of your other characters are saved and come back
+  when you tick it again. It shows only when there are any.
+- **Fixed:** your characters' names are also replaced in a report with a dot, comma or slash for the space ("Zara.Moonfall"), when two share
+  a word ("Mara Zara Moonfall"), and when the text box stopped you halfway through one.
+- **Fixed:** what you wrote after "OneDrive -" in a report was left out. After a path like `D:\OneDrive - ...` a few words still can be.
+- **Changed:** when you fill a text box to its limit, the last 100 to 300 characters aren't sent, since a name could be cut off there.
+- **Fixed:** in the text boxes on the Support tab, Home and End go to the ends of the line you see. With Ctrl they go to the ends of the
+  text.
+
 ## Wisp 0.30.0: report a problem from Wisp (2026-12-31)
 
-- **Added:** a **Support** tab, under Settings. Say what happened and click **Submit report**: Wisp sends it with its log, settings and
-  versions, and shows your report number. Nothing is sent until you click.
+- **Added:** a **Support** tab, under Settings. Say what happened and click **Submit report**: Wisp saves it with its log, settings and
+  versions, and tries to send it. If it arrives, you get a report number. Nothing is sent until you click.
 - If a report can't be sent, Wisp says why and keeps what you wrote, so you can try again.
 - **Changed:** **Save diagnostics file** is gone from Settings. Each report saves that file in `wisp/diagnostics` (the newest five), with
   what you wrote in it. Its folder doesn't open any more.

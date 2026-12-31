@@ -103,11 +103,18 @@ namespace Wisp.Services
             return line;
         }
 
+        // Where Home and End go: the ends of the line as it's seen.
+        public static int StartOfLine(IReadOnlyList<Line> lines, int index) => lines[LineOf(lines, index)].Start;
+
+        public static int EndOfLine(IReadOnlyList<Line> lines, int index) => End(lines[LineOf(lines, index)]);
+
+        // The last place that's still in the line. Past the end of a soft one is the start of the next, so there it's one place back.
+        private static int End(Line line) => line.Start + Math.Max(line.Soft ? line.Length - 1 : line.Length, 0);
+
         // The place in the text that's nearest to x in a line.
         public static int IndexAt(string text, Line line, float x, Func<string, float> measure)
         {
-            // Past the end of a soft line is the start of the next one, so there it's one place back.
-            var most = line.Soft ? line.Length - 1 : line.Length;
+            var most = End(line) - line.Start;
             var before = 0f;
 
             for (var i = 0; i < most; i++)
@@ -121,7 +128,7 @@ namespace Wisp.Services
                 before = after;
             }
 
-            return line.Start + Math.Max(most, 0);
+            return End(line);
         }
     }
 }

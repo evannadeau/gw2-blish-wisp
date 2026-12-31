@@ -48,5 +48,20 @@ namespace Wisp.Tests
             Assert.Equal(16, TextWrap.IndexAt(Text, lines[2], 2.2f, Measure));
             Assert.Equal(14, TextWrap.IndexAt(Text, lines[2], -5, Measure));
         }
+
+        // Home and End, then once more: they stay in the line that's seen.
+        [Theory]
+        [InlineData(4, 0, 7)]
+        [InlineData(7, 0, 7)]
+        [InlineData(8, 8, 13)]
+        [InlineData(13, 8, 13)]
+        [InlineData(15, 14, 18)]
+        [InlineData(18, 14, 18)]
+        public void HomeAndEndStayInTheLine(int index, int start, int end)
+        {
+            var lines = TextWrap.Lines("one two three\nfour", 10, Measure);
+            Assert.Equal((start, end), (TextWrap.StartOfLine(lines, index), TextWrap.EndOfLine(lines, index)));
+            Assert.Equal((start, end), (TextWrap.StartOfLine(lines, end), TextWrap.EndOfLine(lines, start)));
+        }
     }
 }

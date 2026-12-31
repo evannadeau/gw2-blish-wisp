@@ -94,6 +94,7 @@
     <Compile Include="..\Wisp\Services\SupportText.cs" Link="SupportText.cs" />
     <Compile Include="..\Wisp\Services\SupportPackage.cs" Link="SupportPackage.cs" />
     <Compile Include="..\Wisp\Services\SupportSender.cs" Link="SupportSender.cs" />
+    <Compile Include="..\Wisp\Services\ReportSteps.cs" Link="ReportSteps.cs" />
     <Compile Include="..\Wisp\Services\SupportForm.cs" Link="SupportForm.cs" />
     <Compile Include="..\Wisp\Services\TextWrap.cs" Link="TextWrap.cs" />
   </ItemGroup>

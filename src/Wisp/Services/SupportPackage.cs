@@ -14,6 +14,9 @@ namespace Wisp.Services
         // The server's limit, 300 KB for the finished JSON: a line break, a quote or a backslash takes two bytes in it.
         public const int MaxBytes = 300 * 1024;
 
+        // An answer that was only one long token or address.
+        private const string LeftOut = "(left out)";
+
         // Letters with an accent as they are: written as \u00eb they'd take three times the room.
         private static readonly JsonSerializerOptions Json = new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
@@ -31,10 +34,10 @@ namespace Wisp.Services
         // Uses up info: over the limit, the oldest log entries go, first those of the session before. The file says how many.
         public static SupportPackage Make(DiagnosticsInfo info, DiagnosticsRedactor redactor, string version, SupportAnswers answers, int maxBytes = MaxBytes)
         {
-            // Replaced first and shortened after, so half a name can't stay behind. How to reach them is given on purpose.
+            // How to reach them is given on purpose.
             info.Answers = new SupportAnswers(
-                SupportText.Clip(redactor.Redact(SupportText.Clean(answers.What)), SupportText.MaxAnswer),
-                SupportText.Clip(redactor.Redact(SupportText.Clean(answers.Doing)), SupportText.MaxAnswer),
+                Answer(answers.What, redactor),
+                Answer(answers.Doing, redactor),
                 SupportText.Clip(SupportText.Clean(answers.Contact), SupportText.MaxContact));
 
             while (true)
@@ -48,6 +51,22 @@ namespace Wisp.Services
                     return new SupportPackage(file, body);
                 }
             }
+        }
+
+        // Names are replaced first. After that a text as long as the box takes loses its end: it was probably cut there, maybe in a name.
+        // So does one that's too long with the replacements in it.
+        private static string Answer(string written, DiagnosticsRedactor redactor)
+        {
+            var text = redactor.Redact(SupportText.Clean(written));
+
+            // One less: half an emoji at the end is dropped.
+            if (text.Length == 0 || (written.Length < SupportText.MaxAnswer - 1 && text.Length <= SupportText.MaxAnswer))
+            {
+                return text;
+            }
+
+            text = DiagnosticsRedactor.WithoutEnd(SupportText.Clip(text, SupportText.MaxAnswer));
+            return text.Length == 0 ? LeftOut : text;
         }
 
         private static int Drop(LogText log, int over) => log?.DropOldest(over, Size) ?? 0;
