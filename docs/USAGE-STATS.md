@@ -12,7 +12,8 @@ worth working on.
 - **A random ID, never your name or account.** Wisp makes it up when you say yes. It's there so I can see if people keep using Wisp.
 - **See it yourself:** in Settings, under **Support**, **See what's sent** shows the last report exactly as it was sent, and the hour so far.
 - **Stop:** untick **Share usage stats** there. Wisp stops and deletes what it had counted on your PC.
-- **Delete:** click **Delete my data** there. Everything under your ID is deleted from the server, and Wisp forgets the ID.
+- **Delete:** click **Delete my data** there. Every usage stats report under your ID is deleted from the server, and Wisp forgets
+  the ID. Totals have no ID, so they stay. Problem reports are separate and aren't deleted.
 
 ## What's in a report
 
@@ -37,7 +38,9 @@ names or folders, your language, or anything about your PC. There's no free text
 - To `wisp.evannadeau.ca`, a server of mine at Cloudflare. Only I can read the reports.
 - **A report is deleted when it's 12 months old**, by a job that runs once a day, so it can take up to a day longer. After that it can stay
   up to 7 more days in the database's backup, which can't be cleared sooner. The same 7 days go for **Delete my data**.
-- Before old reports are deleted, they're added to totals. Those have no ID, so they stay.
+- **Totals:** each night the day before is added up, for example how many players used the Target List. Those daily totals have no ID and are
+  deleted after 12 months. Before old reports are deleted, they're also added to monthly totals without an ID, which are kept for good. **Delete my
+  data** can't take you out of totals that are already added up.
 - The server keeps the day a report came in, not the time. It doesn't read or keep your IP address. Cloudflare has to handle it to get the
   report there.
 - **A problem report is separate.** Your ID is never in it, in Wisp's log or in the diagnostics file, and nothing in a problem report says
@@ -45,7 +48,7 @@ names or folders, your language, or anything about your PC. There's no free text
 
 ## If deleting doesn't work
 
-**Delete my data** first saves that sharing is off, then has the server delete everything, then forgets the ID. If one of these fails, Wisp
+**Delete my data** first saves that sharing is off, then has the server delete your reports, then forgets the ID. If one of these fails, Wisp
 stops there, says which, and keeps the ID so you can try again. Nothing is counted or sent meanwhile. Only when Wisp can't write to its data
 folder at all, your old choice is back at the next start; it says that too, for a delete and for unticking. Without the ID, nobody can
 tell which reports are yours, me included. So click it before you remove Wisp or its files.
