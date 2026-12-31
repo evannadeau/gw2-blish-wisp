@@ -83,6 +83,7 @@ namespace Wisp
         private SettingEntry<int> guideScreenOffsetY;
         private SettingEntry<bool> guideScreenDiagnostics;
         private Wisp.Guide.WispGuideService guideService;
+        private SettingCollection settingDefaults;
 
         private SettingEntry<bool> escClosesInspector;
         private SettingEntry<HereGuidanceFilter> hereGuidanceFilter;
@@ -130,6 +131,15 @@ namespace Wisp
 
         protected override void DefineSettings(SettingCollection settings)
         {
+            // 0.29.0: over an empty collection first, so the diagnostics file knows every default (Blish doesn't keep them). The run
+            // over the real one sets the fields again.
+            if (this.settingDefaults is null)
+            {
+                this.settingDefaults = new SettingCollection();
+                this.DefineSettings(this.settingDefaults);
+                this.toggleTrackWindowKeyBind.Value.Enabled = false;
+            }
+
             this.showCornerIcon = settings.DefineSetting("ShowCornerIcon", true, () => "Show corner icon", () => "Show a corner icon to open the Wisp window. Turn off if you only use the keybind or the Target List button.");
 
             this.bitAlignmentValidation = settings.DefineSetting("BitAlignmentValidation", false, () => "Validate bit alignment (debug)", () => "One-time startup check: aligns every collection/objective achievement and logs a summary, including a comparison against the old hand-written table. Leave off unless debugging \"what's left\" text.");
@@ -889,7 +899,8 @@ namespace Wisp
                 this.dependencyInjectionContainer.PathingHideService,
                 this.dependencyInjectionContainer.PathingProfileService,
                 this.dependencyInjectionContainer.CharacterSwitchService,
-                this.ReadLiveWispStatus)
+                this.ReadLiveWispStatus,
+                new DiagnosticsService(this.DirectoriesManager, this.Gw2ApiManager, this.dependencyInjectionContainer, this.SettingsManager.ModuleSettings, this.settingDefaults, () => this.subtokenReceived, this.logger))
             {
                 Parent = GameService.Graphics.SpriteScreen,
                 Location = new Point(100, 100),

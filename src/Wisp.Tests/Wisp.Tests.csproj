@@ -86,6 +86,10 @@
     <Compile Include="..\Wisp\Services\PathingProfileStore.cs" Link="PathingProfileStore.cs" />
     <Compile Include="..\Wisp\Services\PathingProfileService.cs" Link="PathingProfileService.cs" />
     <Compile Include="..\Wisp\Services\PathingChoices.cs" Link="PathingChoices.cs" />
+    <Compile Include="..\Wisp\Services\DiagnosticsRedactor.cs" Link="DiagnosticsRedactor.cs" />
+    <Compile Include="..\Wisp\Services\DiagnosticsLog.cs" Link="DiagnosticsLog.cs" />
+    <Compile Include="..\Wisp\Services\DiagnosticsText.cs" Link="DiagnosticsText.cs" />
+    <Compile Include="..\Wisp\Services\DiagnosticsFiles.cs" Link="DiagnosticsFiles.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />

@@ -166,7 +166,8 @@ namespace Wisp.UserInterface.Windows
             IPathingHideService pathingHideService = null,
             PathingProfileService pathingProfileService = null,
             CharacterSwitchService characterSwitchService = null,
-            Func<(IReadOnlyList<Wisp.Guide.StatusItem> Items, string Note)> liveWispStatus = null)
+            Func<(IReadOnlyList<Wisp.Guide.StatusItem> Items, string Note)> liveWispStatus = null,
+            DiagnosticsService diagnosticsService = null)
             : base(
                 // Asset 155985: the panel the Target List and the Inspector use too. Pathing ships its own
                 // trimmed copy of 156006, with a clean left edge; PaintBeforeChildren trims this one's rough left edge.
@@ -251,6 +252,7 @@ namespace Wisp.UserInterface.Windows
                     g => g != null && groupIcons.TryGetValue(g, out var icon) ? icon : null,
                     (key, width) => key == "GuideStyle" && liveWispStatus != null ? new StatusDotsRow(textureService.GetRefTexture("status_dot.png"), liveWispStatus, width)
                         : key == "TargetListPerCharacter" ? ProfilesRows(characterSwitchService, achievementTrackerService, achievementService, pathingHideService, pathingProfileService, width)
+                        : key == SettingGroups.General.Last() && diagnosticsService != null ? new DiagnosticsRow(diagnosticsService, width)
                         : (Control)null)),
                 MainWindowTabs.Tooltip(MainWindowTabs.Settings));
 

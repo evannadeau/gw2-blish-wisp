@@ -2,6 +2,15 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.29.0: one file for a bug report (2026-12-30)
+
+- **Added:** **Save diagnostics file**, on the Settings tab under General. It saves one text file for a bug report and opens its folder:
+  versions, your settings, how much Wisp has saved, and the log of this session and the one before. Nothing is sent. Look through it,
+  then add it to your report yourself.
+- Character and account names, your home folder, and API keys are replaced. Warnings and errors of modules Wisp doesn't work with are
+  listed without their text, since that can have anyone's name in it.
+- The files are in `wisp/diagnostics`. Wisp keeps the newest five.
+
 ## Wisp 0.27.0: the guide works at once (2026-12-30)
 
 - **Added:** Wisp saves your achievement progress and starts from it next time, so the wisp, the Target List and the Here tab work as
