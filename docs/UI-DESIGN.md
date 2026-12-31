@@ -326,8 +326,9 @@ the two places.
   unlocked item; a row icon wins while active. The entity exists only while guiding.
 - **How far ahead (0.26.0; 5 m all round before):** two settings, `GuideMath.Ahead`. **3D wisp distance in front** (3 to 20 m, default
   8) counts with the target where the camera looks, **3D wisp distance behind** (1 to 10 m, default 3) with it right behind. Turning the
-  camera takes the wisp round on an ellipse with the player in one focus, so the sides are in between (4.4 m at the defaults); 1.4
-  times that on a mount. The first try (0.26.1) was done moving in at 90 degrees, and the operator saw it slide along a straight line. With the camera nearly straight down it eases to the distance at the sides. Under 5 m the trailing
+  camera takes the wisp round on an ellipse that bends around the player's back like a circle, so the sides are in between (3.6 m at the
+  defaults); 1.4 times that on a mount. Tried in game before it: moving in within 90 degrees (0.26.1, a slide along a straight line) and
+  a wider ellipse with the player in a focus (0.26.2, flat across the back, too far out at the sides). With the camera nearly straight down it eases to the distance at the sides. Under 5 m the trailing
   is scaled down along with it, so the wisp can't fall through the player. Mounting and dismounting glide (`TargetGlide`). Chosen by the operator over pulling the wisp in
   automatically to keep it on screen.
 - **The wisp's look (0.19.4):** `WispArt` stacks three pictures, back to front: the halo, the flame and the light on top. The

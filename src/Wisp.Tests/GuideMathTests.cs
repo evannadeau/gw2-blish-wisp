@@ -89,7 +89,7 @@ namespace Wisp.Tests
         {
             Assert.Equal(8f, Ahead(0), 3);
             Assert.Equal(3f, Ahead(180), 3);
-            Assert.Equal(48f / 11f, Ahead(90), 3);
+            Assert.Equal(3.618f, Ahead(90), 3);
             Assert.Equal(Ahead(45), Ahead(-45), 3);
 
             // The other way round works too.
@@ -97,7 +97,8 @@ namespace Wisp.Tests
             Assert.Equal(10f, Ahead(180, 3f, 10f), 3);
         }
 
-        // What the operator saw in 0.26.1: a stretch of the way round that was a straight line. An ellipse bends all the way.
+        // Seen in game: a straight stretch (0.26.1) and a flat crossing behind the player (0.26.2). An ellipse has no straight
+        // stretch, and this one bends around the player's back like a circle with the player in the middle.
         [Theory]
         [InlineData(8f, 3f)]
         [InlineData(20f, 1f)]
@@ -105,13 +106,18 @@ namespace Wisp.Tests
         [InlineData(3f, 10f)]
         public void Ahead_TakesTheWispAroundOnAnEllipse(float front, float back)
         {
-            // The sum of the distances to the two foci is the same all the way round; the other one is front - back ahead.
+            double half = (front + back) / 2, middle = (front - back) / 2;
             for (var d = 0; d < 360; d += 5)
             {
                 var r = Ahead(d, front, back);
                 var a = d * Math.PI / 180;
-                double x = r * Math.Sin(a), y = (r * Math.Cos(a)) - (front - back);
-                Assert.Equal(front + back, r + Math.Sqrt((x * x) + (y * y)), 2);
+                double x = r * Math.Sin(a), y = (r * Math.Cos(a)) - middle;
+                Assert.Equal(1.0, (x * x / (half * back)) + (y * y / (half * half)), 3);
+            }
+
+            foreach (var d in new[] { 170, 175, 185, 190 })
+            {
+                Assert.InRange(Ahead(d, front, back), back * 0.97f, back * 1.03f);
             }
         }
 
@@ -120,7 +126,10 @@ namespace Wisp.Tests
         {
             for (var d = 0.0; d < 360; d += 0.5)
             {
-                Assert.True(Math.Abs(Ahead(d + 0.5, 20f, 1f) - Ahead(d, 20f, 1f)) < 0.3f, "at " + d);
+                Assert.True(Math.Abs(Ahead(d + 0.5) - Ahead(d)) < 0.05f, "at " + d);
+
+                // As far apart as the settings go, the oval is a needle: steep, still no jump.
+                Assert.True(Math.Abs(Ahead(d + 0.5, 20f, 1f) - Ahead(d, 20f, 1f)) < 0.5f, "20 and 1, at " + d);
             }
         }
 

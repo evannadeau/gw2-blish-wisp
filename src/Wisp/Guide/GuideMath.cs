@@ -98,9 +98,10 @@ namespace Wisp.Guide
         public static float Bob(float bobPhase) => BobAmplitude * (float)Math.Sin(bobPhase);
 
         // front and back: the settings. dirX / dirY: the unit ground direction to the target. look: where the camera looks. Turning
-        // the camera all the way round takes the wisp along an ellipse with the player in one focus: front at the far end, back at
-        // the near end, in between at the sides. 0.26.1 did it all within the first 90 degrees, which in game looked like a slide
-        // along a straight line.
+        // the camera all the way round takes the wisp along an ellipse: front at the far end, back at the near end, and just wide
+        // enough that around the near end it bends like a circle around the player. Two other ways were tried in game: all of the
+        // change within the first 90 degrees looked like a slide along a straight line (0.26.1), and a wider ellipse, with the
+        // player in a focus, went flat across behind them and too far out at the sides (0.26.2).
         public static float Ahead(float front, float back, bool mounted, float dirX, float dirY, GuidePoint look)
         {
             var level = (float)Math.Sqrt((look.X * look.X) + (look.Y * look.Y));
@@ -109,7 +110,13 @@ namespace Wisp.Guide
 
             front = Math.Max(MinFrontMetres, Math.Min(MaxFrontMetres, front));
             back = Math.Max(MinBackMetres, Math.Min(MaxBackMetres, back));
-            return 2f * front * back / (front + back - ((front - back) * cos)) * (mounted ? MountedAheadFactor : 1f);
+
+            // Half the length, and how far the middle is ahead of the player. Half the width is sqrt(half * back).
+            var half = (front + back) / 2f;
+            var middle = (front - back) / 2f;
+            var k = ((1f - (cos * cos)) * half / back) + (cos * cos);
+            var ahead = ((middle * cos) + (float)Math.Sqrt((middle * middle * cos * cos) + (k * front * back))) / k;
+            return ahead * (mounted ? MountedAheadFactor : 1f);
         }
 
         // How much of the trailing the wisp gets this close to the player.
