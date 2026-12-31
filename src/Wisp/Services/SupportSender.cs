@@ -24,6 +24,7 @@ namespace Wisp.Services
         BadAnswer,
         Stopped,
         NotSaved,
+        NotMade,
     }
 
     public sealed class ReportResult

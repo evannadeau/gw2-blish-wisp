@@ -14,6 +14,9 @@ namespace Wisp.Services
         // The server's limit, 300 KB for the finished JSON: a line break, a quote or a backslash takes two bytes in it.
         public const int MaxBytes = 300 * 1024;
 
+        // An answer that was only one long token or address.
+        private const string LeftOut = "(left out)";
+
         // Letters with an accent as they are: written as \u00eb they'd take three times the room.
         private static readonly JsonSerializerOptions Json = new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
@@ -50,16 +53,20 @@ namespace Wisp.Services
             }
         }
 
-        // Names are replaced before anything is shortened. A text as long as the box takes was probably cut there, maybe in a name.
+        // Names are replaced first. After that a text as long as the box takes loses its end: it was probably cut there, maybe in a name.
+        // So does one that's too long with the replacements in it.
         private static string Answer(string written, DiagnosticsRedactor redactor)
         {
-            // One less: half an emoji at the end is dropped.
-            var cut = written.Length >= SupportText.MaxAnswer - 1;
-            var text = SupportText.Clean(written);
-            text = cut ? redactor.RedactCut(text) : redactor.Redact(text);
+            var text = redactor.Redact(SupportText.Clean(written));
 
-            // A replacement can be longer than the name.
-            return text.Length <= SupportText.MaxAnswer ? text : DiagnosticsRedactor.WithoutLastWord(SupportText.Clip(text, SupportText.MaxAnswer));
+            // One less: half an emoji at the end is dropped.
+            if (text.Length == 0 || (written.Length < SupportText.MaxAnswer - 1 && text.Length <= SupportText.MaxAnswer))
+            {
+                return text;
+            }
+
+            text = DiagnosticsRedactor.WithoutEnd(SupportText.Clip(text, SupportText.MaxAnswer));
+            return text.Length == 0 ? LeftOut : text;
         }
 
         private static int Drop(LogText log, int over) => log?.DropOldest(over, Size) ?? 0;

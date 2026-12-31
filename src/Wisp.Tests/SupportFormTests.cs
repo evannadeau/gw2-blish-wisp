@@ -108,7 +108,7 @@ namespace Wisp.Tests
             Assert.True(now.CanSubmit);
             Assert.StartsWith("Your report wasn't sent: ", now.Message);
             Assert.Contains("try again", now.Message);
-            Assert.Equal(outcome != ReportOutcome.NotSaved && outcome != ReportOutcome.Stopped, now.Message.Contains("saved on your PC.") || now.Message.Contains("saved on your PC,"));
+            Assert.Equal(outcome != ReportOutcome.NotSaved && outcome != ReportOutcome.NotMade && outcome != ReportOutcome.Stopped, now.Message.Contains("saved on your PC.") || now.Message.Contains("saved on your PC,"));
             Assert.DoesNotContain('\u2014', now.Message);
             Assert.InRange(now.Message.Length, 30, 160);
 

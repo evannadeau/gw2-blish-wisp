@@ -54,6 +54,7 @@ namespace Wisp.Services
                 case ReportOutcome.NoConnection: return "Your report wasn't sent: Wisp couldn't reach the server. " + Kept;
                 case ReportOutcome.BadAnswer: return "Your report wasn't sent: Wisp didn't understand the server's answer. " + Kept;
                 case ReportOutcome.Stopped: return "Your report wasn't sent: Wisp was turned off. You can try again.";
+                case ReportOutcome.NotMade: return "Your report wasn't sent: Wisp couldn't put it together. You can change the text and try again.";
                 default: return "Your report wasn't sent: Wisp couldn't save it on your PC. You can try again.";
             }
         }

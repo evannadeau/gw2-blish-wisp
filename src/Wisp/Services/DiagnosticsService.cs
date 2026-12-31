@@ -57,26 +57,32 @@ namespace Wisp.Services
         // For SupportForm. What the player wrote is never logged.
         public async Task<ReportResult> SubmitAsync(SupportAnswers answers, CancellationToken stop)
         {
-            SupportPackage package;
+            void Warn(Exception ex, string what) => this.logger.Warn(ex, $"Report: {what}, so nothing was sent.");
+
+            ReportResult result;
 
             try
             {
                 var info = this.Read(out var names, out var accounts, out var ownText, out var version);
                 var dataFolder = this.directoriesManager.GetFullDirectoryPath(ModuleConstants.DataDirectoryName);
                 var markersFolder = this.directoriesManager.GetFullDirectoryPath(ModuleConstants.MarkerPacksDirectoryName);
-                package = await Task.Run(() => this.Save(info, names, accounts, ownText, version, answers, dataFolder, markersFolder), stop).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (stop.IsCancellationRequested)
-            {
-                return new ReportResult(ReportOutcome.Stopped);
+                result = await ReportSteps.RunAsync(
+                    () => Make(info, names, accounts, ownText, version, answers, dataFolder, markersFolder),
+                    file => this.Save(dataFolder, file),
+                    this.sender.SendAsync,
+                    Warn,
+                    stop).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
-                this.logger.Warn(ex, "Report: couldn't save the diagnostics file, so nothing was sent.");
-                return new ReportResult(ReportOutcome.NotSaved);
+                Warn(ex, "couldn't put it together");
+                return new ReportResult(ReportOutcome.NotMade);
             }
 
-            var result = await Task.Run(() => this.sender.SendAsync(package.Body, stop)).ConfigureAwait(false);
+            if (result.Outcome == ReportOutcome.NotMade || result.Outcome == ReportOutcome.NotSaved || result.Outcome == ReportOutcome.Stopped)
+            {
+                return result;
+            }
 
             if (result.Outcome == ReportOutcome.Sent)
             {
@@ -151,7 +157,7 @@ namespace Wisp.Services
         }
 
         // Pool thread.
-        private SupportPackage Save(DiagnosticsInfo info, List<string> names, List<string> accounts, Func<string, bool> ownText, string version, SupportAnswers answers, string dataFolder, string markersFolder)
+        private static SupportPackage Make(DiagnosticsInfo info, List<string> names, List<string> accounts, Func<string, bool> ownText, string version, SupportAnswers answers, string dataFolder, string markersFolder)
         {
             var unreadable = new List<string>();
             var characters = names.Concat(DiagnosticsFiles.CharacterNames(dataFolder, unreadable)).Where(n => !string.IsNullOrWhiteSpace(n)).ToList();
@@ -176,10 +182,13 @@ namespace Wisp.Services
             info.CurrentLog = current is null ? null : DiagnosticsLog.Select(currentEntries, redactor, ownText, DiagnosticsLog.CurrentLimit);
             info.PreviousLog = previous is null ? null : DiagnosticsLog.Select(previousEntries, redactor, ownText, DiagnosticsLog.PreviousLimit);
 
-            var package = SupportPackage.Make(info, redactor, version, answers);
-            var path = DiagnosticsFiles.Save(dataFolder, DateTime.Now, package.File);
+            return SupportPackage.Make(info, redactor, version, answers);
+        }
+
+        private void Save(string dataFolder, string file)
+        {
+            var path = DiagnosticsFiles.Save(dataFolder, DateTime.Now, file);
             this.logger.Info($"Report: saved {Path.GetFileName(path)} ({DiagnosticsText.Size(new FileInfo(path).Length)}).");
-            return package;
         }
 
         private static string Count(string markersFolder)
