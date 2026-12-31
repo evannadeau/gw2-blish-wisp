@@ -2,6 +2,11 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.25.1: the Target List keeps its width (2026-12-30)
+
+- **Fixed:** double-clicking the Target List's bottom corner resets its height only. It also made the window about three times as
+  wide.
+
 ## Wisp 0.25.0: longer lists, and one click for all characters (2026-12-29)
 
 - **Added:** with **Target List per character** on, cards have a second icon next to the eye: two overlapping eyes for **All

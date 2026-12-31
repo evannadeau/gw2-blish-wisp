@@ -98,7 +98,8 @@ Calls made here, not yet seen by the operator:
 - The maximum is kept as a number of rows, so it still fits after a change of text size. The 85% of the screen stays as the
   outer cap.
 - Dragging taller than the list needs sets the maximum, and the window goes back to fitting when the mouse is let go.
-- Blish's double-click on the resize corner puts the maximum back to 15.
+- A double-click on the resize corner puts the maximum back to 15. The width stays (operator, 2026-12-30; Blish's own reset made it
+  913 px).
 - **Fixed** height works as before and keeps its own saved height.
 - A drag of less than half a row sets nothing, so changing the width doesn't set a maximum by accident. The All characters
   heading comes on top of the rows, and the least is three rows.
