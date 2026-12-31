@@ -1,7 +1,7 @@
 # Problem reports and the diagnostics file (0.30.0)
 
-A form on the **Support** tab that sends a problem report with everything needed to look into it. The file it sends is from 0.29.0, when a
-button on the Settings tab only saved it; the operator decided on 2026-12-31 that the form replaces that button.
+A form on the Settings tab, under **Support**, that sends a problem report with everything needed to look into it. The file it sends is from 0.29.0, when a
+button on the Settings tab only saved it; the operator decided on 2026-12-31 that the form replaces that button. In 0.30.0 and 0.30.1 it was on a tab of its own.
 
 ```
 REPORT A PROBLEM
@@ -22,7 +22,7 @@ Sent. Your report number is 123.
 - **When it can't be sent** the file stays, the form keeps its text, and a sentence says why and that they can try again. If the file can't
   be saved, nothing is sent.
 - Once it's sent, the form is empty and the report number shows.
-- What's written stays when the window closes or another tab opens, until Blish closes or Wisp is turned off. A report on its way is
+- What's written stays when the window closes or another page or tab opens, until Blish closes or Wisp is turned off. A report on its way is
   given up then.
 - The usage stats get their place above the form later (`docs/ROADMAP.md`).
 
@@ -137,6 +137,8 @@ neither the game's API nor the logs of the last two sessions gave it (no API key
   `DiagnosticsService` reads what's in memory on the main thread and does everything with files and the network on a pool thread.
 - `SupportForm` lives as long as the module, so a report goes on when the window closes. `ReportForm` is the controls; it reads the form
   each frame, and nothing calls into controls from another thread. `Module.Unload` stops a report that's on its way.
+- `SettingEntriesView` disposes `ReportForm` when another page or tab opens, since Blish only takes it off the page. A resize changes
+  its width and doesn't rebuild it, so the box being typed in stays the same.
 - `WrappingTextBox` is there because Blish's box of several lines doesn't wrap (1.0.0 to 1.3).
 - The log is opened so that Blish can go on writing, and move or delete it. Blish starts a file per run (`blishhud.<date>-<time>.log`)
   and moves one aside at 1 MB. This session's is the first one from when Blish's process started: a second Blish that finds the first

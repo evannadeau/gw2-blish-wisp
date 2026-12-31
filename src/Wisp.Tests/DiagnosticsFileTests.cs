@@ -167,7 +167,7 @@ namespace Wisp.Tests
             info.Files.Add(new DiagnosticsDataFile { Name = "Tarn Ashfall.bak", Bytes = 2048, ChangedUtc = new DateTime(2026, 1, 1) });
             var text = DiagnosticsText.Build(info, new DiagnosticsRedactor(new[] { "Tarn Ashfall" }));
 
-            Assert.StartsWith("A problem report from Wisp's Support tab.", text);
+            Assert.StartsWith("A problem report from Wisp.", text);
             Assert.DoesNotContain("\n", text.Replace("\r\n", string.Empty));
             var lines = text.Split(new[] { "\r\n" }, StringSplitOptions.None);
             Assert.Equal(

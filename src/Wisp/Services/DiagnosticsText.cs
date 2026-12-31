@@ -65,7 +65,7 @@ namespace Wisp.Services
         public static string Build(DiagnosticsInfo info, DiagnosticsRedactor redactor)
         {
             var text = new StringBuilder();
-            text.Append("A problem report from Wisp's Support tab. This is all that's sent with a report, and it stays on your PC too.\n");
+            text.Append("A problem report from Wisp. This is all that's sent with a report, and it stays on your PC too.\n");
             text.Append("Character and account names, home folders and API keys are replaced.\n");
 
             foreach (var warning in info.Warnings)

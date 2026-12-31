@@ -5,8 +5,8 @@ using Wisp.Services;
 
 namespace Wisp.UserInterface.Controls
 {
-    // 0.30.0 (docs/DIAGNOSTICS-DESIGN.md): the problem report form on the Support tab. SupportForm has the state, since these controls are
-    // gone whenever another tab is opened. It's read each frame, as a report can finish on any thread.
+    // 0.30.0 (docs/DIAGNOSTICS-DESIGN.md): the problem report form, on the Support page of the Settings tab. SupportForm has the state, since these controls are
+    // gone whenever another page or tab is opened. It's read each frame, as a report can finish on any thread.
     public sealed class ReportForm : Panel
     {
         private const int LabelWidth = 160;

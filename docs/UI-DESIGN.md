@@ -532,7 +532,6 @@ third; 0.12.20 cut it off where the cap starts, as `WindowBase2` does, which at 
 `HeadingBarLayout.TitleArt` now scales it whole into the space left of the `window-topright` cap, with no seam, so it
 fades into the cap.
 
-**Support tab (0.30.0).** Sixth tab, under Settings, with a speech bubble (`tools/make_support_icon.py`, the grey of the other tab
-icons). `SupportView` is one page that scrolls with blocks under each other: now only `ReportForm`, labels 160 px wide with the
-boxes next to them, at most 620 px. The boxes (`WrappingTextBox`) wrap and grow with their text, since Blish's neither wraps nor
-scrolls. The words are in `SupportText`; the design is in `docs/DIAGNOSTICS-DESIGN.md`.
+**Support (0.30.2; a sixth tab in 0.30.0 and 0.30.1).** The last item of the Settings menu (`SettingGroups.MenuItems`), without an
+icon. Its page has no settings, only `ReportForm` (the usage stats come above it later): labels 160 px wide with the boxes
+next to them, at most 620 px. The boxes (`WrappingTextBox`) wrap and grow with their text, since Blish's neither wraps nor scrolls. The words are in `SupportText`; the design is in `docs/DIAGNOSTICS-DESIGN.md`.

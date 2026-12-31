@@ -19,6 +19,9 @@ namespace Wisp.UserInterface.Views
     // 0.12.16: laid out like Blish's own Settings window: a "Settings" panel on the left holding a Blish Menu of the
     // groups (SettingGroups.Order), and on the right a scrolling page with only the selected group's settings. The last
     // group picked is remembered for the session (a static: the tab's view is rebuilt each time the tab opens).
+    //
+    // 0.30.2: the menu's last item is Support. Its page has the problem report form (docs/DIAGNOSTICS-DESIGN.md) and no
+    // settings.
     public class SettingEntriesView : View
     {
         // Room kept on the right for the scroll bar, so it never sits on top of a row's controls.
@@ -26,6 +29,7 @@ namespace Wisp.UserInterface.Views
         private const double SettleSeconds = 0.3;
 
         // Tuning: room above the page's first row, and the menu's item height (Blish's Settings menu uses about 40).
+        private const int PaddingX = 6;
         private const int TopPadding = 2;
         private const int MenuItemHeight = 40;
 
@@ -37,16 +41,22 @@ namespace Wisp.UserInterface.Views
         private readonly IReadOnlyList<SettingEntry> entries;
         private readonly Func<string, AsyncTexture2D> groupIcon;
         private readonly Func<string, int, Control> rowAfter;
+        private readonly SupportForm supportForm;
         private Panel menuPanel;
         private Menu menu;
         private SettleFlowPanel flow;
         private int builtWidth;
         private string shownGroup;
 
+        // Only while the Support page shows.
+        private ReportForm report;
+
         // groupIcon (optional): the icon a group's menu item shows, like Blish's own Settings menu.
         // rowAfter (optional, 0.13.0): a control to show right under a setting's row (key, width), or null.
-        public SettingEntriesView(IEnumerable<SettingEntry> entries, Func<string, AsyncTexture2D> groupIcon = null, Func<string, int, Control> rowAfter = null)
+        // supportForm (optional, 0.30.2): the state of the problem report form; without it there's no Support page.
+        public SettingEntriesView(IEnumerable<SettingEntry> entries, Func<string, AsyncTexture2D> groupIcon = null, Func<string, int, Control> rowAfter = null, SupportForm supportForm = null)
         {
+            this.supportForm = supportForm;
             this.rowAfter = rowAfter;
             // Same filter as Blish's own SettingsView: only settings this version defines, so stored keys no longer
             // defined (AutoSave, the 0.12.3 test settings) do not show as rows.
@@ -57,7 +67,7 @@ namespace Wisp.UserInterface.Views
         protected override void Build(Container buildPanel)
         {
             var keys = this.entries.Select(e => e.EntryKey).ToList();
-            var groups = SettingGroups.PresentGroups(keys);
+            var groups = SettingGroups.MenuItems(keys, this.supportForm != null);
 
             // 0.12.19: the shared heading box, as on the other tabs. It replaces the menu's "Settings" panel title, which
             // would only repeat it.
@@ -86,7 +96,7 @@ namespace Wisp.UserInterface.Views
                 CanScroll = true,
                 FlowDirection = ControlFlowDirection.SingleTopToBottom,
                 ControlPadding = new Vector2(0, 4),
-                OuterControlPadding = new Vector2(6, TopPadding),
+                OuterControlPadding = new Vector2(PaddingX, TopPadding),
             };
 
             this.LayoutRegions(buildPanel);
@@ -116,8 +126,9 @@ namespace Wisp.UserInterface.Views
 
             this.flow.Settled = () =>
             {
-                // Rows are built at a fixed width, so a real width change rebuilds them (values live in the settings).
-                if (Math.Abs(this.flow.Width - this.builtWidth) >= 8)
+                // Rows are built at a fixed width, so a real width change rebuilds them (values live in the settings). The
+                // report form isn't rebuilt: it would lose the box the player is typing in. LayoutRegions sets its width.
+                if (this.report == null && Math.Abs(this.flow.Width - this.builtWidth) >= 8)
                 {
                     this.Populate();
                 }
@@ -153,7 +164,14 @@ namespace Wisp.UserInterface.Views
             this.menu.Size = this.menuPanel.ContentRegion.Size;
             this.flow.Location = new Point(menuWidth + SettingGroups.MenuGap, top);
             this.flow.Size = new Point(Math.Max(region.Width - menuWidth - SettingGroups.MenuGap, 0), height);
+
+            if (this.report != null)
+            {
+                this.report.Width = this.ReportWidth;
+            }
         }
+
+        private int ReportWidth => Math.Max(this.flow.Width - PaddingX - ScrollBarReserve, 0);
 
         private void ShowGroup(string group)
         {
@@ -163,11 +181,19 @@ namespace Wisp.UserInterface.Views
 
         private void Populate()
         {
+            this.CloseReport();
             this.flow.ClearChildren();
             this.builtWidth = this.flow.Width;
 
             if (this.shownGroup is null)
             {
+                return;
+            }
+
+            if (this.shownGroup == SettingGroups.SupportGroup)
+            {
+                // The usage stats come above the form later: add them to the page before it.
+                this.report = new ReportForm(this.supportForm, this.ReportWidth) { Parent = this.flow };
                 return;
             }
 
@@ -194,6 +220,20 @@ namespace Wisp.UserInterface.Views
 
                 this.AddExtra(this.rowAfter, entry.EntryKey);
             }
+        }
+
+        // Blish only takes a page's controls off it. Disposed, the form hands its text to SupportForm and its boxes let go of
+        // the keyboard.
+        private void CloseReport()
+        {
+            this.report?.Dispose();
+            this.report = null;
+        }
+
+        protected override void Unload()
+        {
+            this.CloseReport();
+            base.Unload();
         }
 
         private void AddExtra(Func<string, int, Control> row, string key)

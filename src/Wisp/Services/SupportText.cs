@@ -1,4 +1,4 @@
-// 0.30.0 (docs/DIAGNOSTICS-DESIGN.md): the words of the Support tab and the limits of its form. Pure, so the tests compile it.
+// 0.30.0 (docs/DIAGNOSTICS-DESIGN.md): the words of the problem report form and its limits. Pure, so the tests compile it.
 using System.Text;
 
 namespace Wisp.Services

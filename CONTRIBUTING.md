@@ -5,7 +5,7 @@ change fits I'll say so there before you write it.
 
 ## What to open
 
-- **Found a bug?** Report it from Wisp itself, on the Support tab (0.30.0 or later), or use the [bug report template](.github/ISSUE_TEMPLATE/bug_report.yml).
+- **Found a bug?** Report it from Wisp itself, on the Settings tab under Support (0.30.2 or later), or use the [bug report template](.github/ISSUE_TEMPLATE/bug_report.yml).
 - **Data looks wrong** (wrong objective, wrong location, or the API ticks the wrong one)? Use the
   [data error template](.github/ISSUE_TEMPLATE/data_error.yml). Most of Wisp's data comes from the
   Guild Wars 2 Wiki, and the template helps separate wiki errors from Wisp bugs. A wiki error is best
