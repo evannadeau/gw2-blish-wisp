@@ -92,7 +92,7 @@ namespace Wisp.Tests
             Assert.True(form.Now.CanSubmit);
         }
 
-        public static IEnumerable<object[]> Failures() => Enum.GetValues(typeof(ReportOutcome)).Cast<ReportOutcome>().Where(o => o != ReportOutcome.Sent).Select(o => new object[] { o });
+        public static IEnumerable<object[]> Failures() => Enum.GetValues(typeof(ReportOutcome)).Cast<ReportOutcome>().Where(o => o != ReportOutcome.Sent && o != ReportOutcome.TooOld).Select(o => new object[] { o });
 
         [Theory]
         [MemberData(nameof(Failures))]
@@ -118,6 +118,27 @@ namespace Wisp.Tests
             await form.SubmitAsync();
             Assert.Equal("Sent. Your report number is 7.", form.Now.Message);
             Assert.Equal(2, this.sent.Count);
+        }
+
+        [Fact]
+        public async Task AVersionThatCantSendAnyMoreIsntOfferedToTryAgain()
+        {
+            var form = this.Form();
+            form.Write(Filled, 0);
+            this.answer.SetResult(new ReportResult(ReportOutcome.TooOld));
+            await form.SubmitAsync();
+            Assert.Equal("Your report wasn't sent: this version of Wisp can't send reports any more. It's saved on your PC. Update Wisp, then you can try again.", form.Now.Message);
+            Assert.Equal("what", form.Now.Answers.What);
+            Assert.False(form.Now.CanSubmit);
+            await form.SubmitAsync();
+            Assert.Single(this.sent);
+        }
+
+        [Fact]
+        public void EachKindOfTooManySaysWhenToTryAgain()
+        {
+            Assert.Contains("after 00:00 UTC", SupportText.Result(new ReportResult(ReportOutcome.TooManyToday)));
+            Assert.Contains("in a minute", SupportText.Result(new ReportResult(ReportOutcome.TooFast)));
         }
 
         [Fact]

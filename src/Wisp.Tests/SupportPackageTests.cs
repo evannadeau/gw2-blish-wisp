@@ -115,7 +115,8 @@ namespace Wisp.Tests
         {
             var info = Info(4000, 1500, new string('\\', 40));
             var package = Make(new SupportAnswers(new string('あ', 2000), new string('"', 2000), new string('ë', 100)), info);
-            Assert.InRange(package.Body.Length, SupportPackage.MaxBytes - 1000, SupportPackage.MaxBytes);
+            Assert.Equal(307200, SupportPackage.MaxBytes);
+            Assert.InRange(package.Body.Length, 307200 - 1000, 307200);
         }
 
         [Fact]

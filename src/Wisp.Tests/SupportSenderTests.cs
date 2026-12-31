@@ -34,7 +34,7 @@ namespace Wisp.Tests
             {
                 Assert.Equal(HttpMethod.Post, request.Method);
                 Assert.Equal("https://wisp.evannadeau.ca/v1/diagnostics", request.RequestUri.AbsoluteUri);
-                Assert.Equal("application/json", request.Content.Headers.ContentType.MediaType);
+                Assert.Equal("application/json", request.Content.Headers.ContentType.ToString());
                 Assert.Equal(Body, await request.Content.ReadAsByteArrayAsync());
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"number\":123}") };
             });
@@ -45,7 +45,8 @@ namespace Wisp.Tests
         [Theory]
         [InlineData(400, ReportOutcome.NotAccepted)]
         [InlineData(413, ReportOutcome.TooLarge)]
-        [InlineData(429, ReportOutcome.TooMany)]
+        [InlineData(415, ReportOutcome.NotAccepted)]
+        [InlineData(429, ReportOutcome.TooFast)]
         [InlineData(410, ReportOutcome.TooOld)]
         [InlineData(503, ReportOutcome.Unavailable)]
         [InlineData(500, ReportOutcome.Unavailable)]
@@ -59,6 +60,15 @@ namespace Wisp.Tests
             Assert.Equal(expected, result.Outcome);
             Assert.Equal(0, result.Number);
         }
+
+        [Theory]
+        [InlineData("{\"error\":\"dailyLimit\"}", ReportOutcome.TooManyToday)]
+        [InlineData("{\"error\":\"other\"}", ReportOutcome.TooFast)]
+        [InlineData("{\"error\":1}", ReportOutcome.TooFast)]
+        [InlineData("\"dailyLimit\"", ReportOutcome.TooFast)]
+        [InlineData("error code: 1015", ReportOutcome.TooFast)]
+        [InlineData("", ReportOutcome.TooFast)]
+        public async Task TheLimitForTheDayIsToldApartFromABurst(string answer, ReportOutcome expected) => Assert.Equal(expected, (await Answered(429, answer)).Outcome);
 
         [Theory]
         [InlineData("")]

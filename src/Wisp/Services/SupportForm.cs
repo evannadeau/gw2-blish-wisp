@@ -14,6 +14,9 @@ namespace Wisp.Services
         private readonly Func<SupportAnswers, CancellationToken, Task<ReportResult>> send;
         private SupportAnswers answers = new SupportAnswers();
         private bool sending;
+
+        // The server said this version can't send any more. Blish has to start again for a new one.
+        private bool closed;
         private int cleared;
         private string message = string.Empty;
 
@@ -32,7 +35,7 @@ namespace Wisp.Services
             }
         }
 
-        private bool CanSubmit => !this.sending && !this.stop.IsCancellationRequested && !string.IsNullOrWhiteSpace(this.answers.What);
+        private bool CanSubmit => !this.sending && !this.closed && !this.stop.IsCancellationRequested && !string.IsNullOrWhiteSpace(this.answers.What);
 
         // What's in the boxes now. seenCleared: State.Cleared of when the boxes were last filled, so text that was just sent doesn't come
         // back from a box that still has it. False when it isn't taken; the boxes then have to be filled from Now.
@@ -84,6 +87,7 @@ namespace Wisp.Services
             {
                 this.sending = false;
                 this.message = SupportText.Result(result);
+                this.closed = result.Outcome == ReportOutcome.TooOld;
 
                 if (result.Outcome == ReportOutcome.Sent)
                 {

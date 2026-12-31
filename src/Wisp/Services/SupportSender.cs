@@ -15,7 +15,8 @@ namespace Wisp.Services
         Sent,
         NotAccepted,
         TooLarge,
-        TooMany,
+        TooManyToday,
+        TooFast,
         TooOld,
         Unavailable,
         NoAnswer,
@@ -50,8 +51,8 @@ namespace Wisp.Services
         // The answer is one short line.
         public const int MaxAnswerBytes = 1024;
 
-        // For all of it: connecting, sending up to 300 KB and the answer.
-        public static readonly TimeSpan Patience = TimeSpan.FromSeconds(45);
+        // For all of it: connecting, sending up to 300 KB and the answer, which the server can take a while for.
+        public static readonly TimeSpan Patience = TimeSpan.FromSeconds(60);
 
         private readonly HttpClient client;
         private readonly TimeSpan patience;
@@ -77,7 +78,7 @@ namespace Wisp.Services
                 {
                     using (var request = new HttpRequestMessage(HttpMethod.Post, Address) { Content = new ByteArrayContent(body) })
                     {
-                        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
+                        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
 
                         using (var response = await this.client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, limit.Token).ConfigureAwait(false))
 
@@ -108,9 +109,15 @@ namespace Wisp.Services
                 case 200:
                     var number = Number(await ReadBounded(response, token).ConfigureAwait(false));
                     return number is null ? new ReportResult(ReportOutcome.BadAnswer, detail: detail + " without a number") : new ReportResult(ReportOutcome.Sent, number.Value, detail);
-                case 400: return new ReportResult(ReportOutcome.NotAccepted, detail: detail);
+                case 400:
+                case 415: return new ReportResult(ReportOutcome.NotAccepted, detail: detail);
                 case 413: return new ReportResult(ReportOutcome.TooLarge, detail: detail);
-                case 429: return new ReportResult(ReportOutcome.TooMany, detail: detail);
+
+                // The server's own limit for a day says so. Any other 429 is the network in front of it, slowing down a burst.
+                case 429:
+                    return IsDailyLimit(await ReadBounded(response, token).ConfigureAwait(false))
+                        ? new ReportResult(ReportOutcome.TooManyToday, detail: detail + " for today")
+                        : new ReportResult(ReportOutcome.TooFast, detail: detail);
                 case 410: return new ReportResult(ReportOutcome.TooOld, detail: detail);
                 default: return new ReportResult(status >= 500 ? ReportOutcome.Unavailable : ReportOutcome.BadAnswer, detail: detail);
             }
@@ -142,27 +149,31 @@ namespace Wisp.Services
         }
 
         // {"number":123}: a whole number over 0, or null.
-        public static long? Number(byte[] answer)
+        private static long? Number(byte[] answer)
+            => Read(answer, "number", value => value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var number) && number > 0 ? number : (long?)null);
+
+        // {"error":"dailyLimit"}
+        private static bool IsDailyLimit(byte[] answer)
+            => Read(answer, "error", value => value.ValueKind == JsonValueKind.String && value.ValueEquals("dailyLimit"));
+
+        // The default when the answer isn't an object with that in it.
+        private static T Read<T>(byte[] answer, string name, Func<JsonElement, T> take)
         {
             if (answer is null)
             {
-                return null;
+                return default;
             }
 
             try
             {
                 using (var document = JsonDocument.Parse(answer))
                 {
-                    return document.RootElement.ValueKind == JsonValueKind.Object
-                        && document.RootElement.TryGetProperty("number", out var value)
-                        && value.ValueKind == JsonValueKind.Number
-                        && value.TryGetInt64(out var number)
-                        && number > 0 ? number : (long?)null;
+                    return document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty(name, out var value) ? take(value) : default;
                 }
             }
             catch (JsonException)
             {
-                return null;
+                return default;
             }
         }
     }

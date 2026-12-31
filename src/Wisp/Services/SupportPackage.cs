@@ -11,8 +11,8 @@ namespace Wisp.Services
     {
         public const int Format = 1;
 
-        // The server's limit for the whole request, in bytes.
-        public const int MaxBytes = 300000;
+        // The server's limit, 300 KB for the finished JSON: a line break, a quote or a backslash takes two bytes in it.
+        public const int MaxBytes = 300 * 1024;
 
         // Letters with an accent as they are: written as \u00eb they'd take three times the room.
         private static readonly JsonSerializerOptions Json = new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };

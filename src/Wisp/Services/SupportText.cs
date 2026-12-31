@@ -46,8 +46,9 @@ namespace Wisp.Services
                 case ReportOutcome.Sent: return $"Sent. Your report number is {result.Number}.";
                 case ReportOutcome.NotAccepted: return "Your report wasn't sent: the server didn't accept it. It's saved on your PC. You can change the text and try again.";
                 case ReportOutcome.TooLarge: return "Your report wasn't sent: it's too large. It's saved on your PC. You can shorten the text and try again.";
-                case ReportOutcome.TooMany: return "Your report wasn't sent: there were too many reports today. It's saved on your PC, and you can try again tomorrow.";
-                case ReportOutcome.TooOld: return "Your report wasn't sent: this version of Wisp is too old to send reports. It's saved on your PC. Update Wisp, then you can try again.";
+                case ReportOutcome.TooManyToday: return "Your report wasn't sent: there were too many reports today. It's saved on your PC, and you can try again after 00:00 UTC.";
+                case ReportOutcome.TooFast: return "Your report wasn't sent: the server is busy. It's saved on your PC, and you can try again in a minute.";
+                case ReportOutcome.TooOld: return "Your report wasn't sent: this version of Wisp can't send reports any more. It's saved on your PC. Update Wisp, then you can try again.";
                 case ReportOutcome.Unavailable: return "Your report wasn't sent: the server can't take reports right now. It's saved on your PC, and you can try again later.";
                 case ReportOutcome.NoAnswer: return "Your report wasn't sent: the server took too long to answer. " + Kept;
                 case ReportOutcome.NoConnection: return "Your report wasn't sent: Wisp couldn't reach the server. " + Kept;

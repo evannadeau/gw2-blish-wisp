@@ -36,23 +36,24 @@ Sent. Your report number is 123.
 |---|---|
 | What happened, what were you doing | 2,000 characters each; the second may be empty |
 | How can I reach you | 100 characters, may be empty |
-| The whole request | 300 KB, taken as 300,000 bytes of UTF-8 |
+| The whole request | 300 KB (307,200 bytes) of finished JSON, where a line break, a quote or a backslash takes two bytes |
 
 Over 300 KB the oldest log entries go, first those of the session before, and the file says how many.
 
 | Answer | What the player reads |
 |---|---|
 | 200 with `{"number":123}` | the report number |
-| 400 | the server didn't accept it; change the text |
+| 400 or 415 | the server didn't accept it; change the text |
 | 413 | it's too large; shorten the text |
-| 429 | too many reports today; try again tomorrow |
-| 410 | this version is too old to send reports; update Wisp |
+| 429 with `{"error":"dailyLimit"}` | too many reports today; try again after 00:00 UTC |
+| any other 429 (a burst, stopped before the server) | the server is busy; try again in a minute |
+| 410 | this version can't send reports any more; update Wisp. The button stays off until Blish starts again |
 | 503 and the other 5xx | the server can't take reports right now; try again later |
-| nothing in 45 seconds, or no connection | that, and that they can try again |
+| nothing in 60 seconds, or no connection | that, and that they can try again |
 | anything else | Wisp didn't understand the answer; try again |
 
 The answer isn't trusted: at most 1,024 bytes are read, only a whole number over 0 counts, no other text of it is ever shown, and
-redirects aren't followed.
+redirects aren't followed. Trying again after a 503 or no answer can file a report twice, which does no harm.
 
 ## What's in the file
 
