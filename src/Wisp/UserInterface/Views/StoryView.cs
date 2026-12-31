@@ -210,8 +210,8 @@ namespace Wisp.UserInterface.Views
                 CanScroll = true,
             };
 
-            // 0.8.1: Fill only takes effect on the panel's first update, and Render() below makes rows now,
-            // as wide as the panel is now. So it starts at the size Fill will give it.
+            // 0.8.1: Fill only takes effect on the panel's first update, and Render() can make rows before
+            // that, as wide as the panel is then. So it starts at the size Fill will give it.
             this.listPanel.Size = new Point(width, buildPanel.ContentRegion.Height - this.listPanel.Top);
 
             // 0.12.18: the header, the toolbar and the rows follow the window's width live. Before, they kept the width
@@ -231,7 +231,10 @@ namespace Wisp.UserInterface.Views
             this.sortOrder.SettingChanged += this.SortOrder_SettingChanged;
             this.objectiveHintService.ParentsLoaded += this.Progress_Changed;
             this.achievementService.ApiAchievementsLoaded += this.Progress_Changed;
-            this.Render();
+
+            // Queued, not called: Blish runs Build on a pool thread, and the rows are only ever touched on the main thread, where an event
+            // from above could otherwise cross the first draw (0.27.0). It reads what is current by then, so nothing is missed.
+            this.Changed();
             _ = this.storyService.RequestCharacterProgressAsync();
         }
 

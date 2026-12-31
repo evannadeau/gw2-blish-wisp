@@ -157,16 +157,8 @@ namespace Wisp.UserInterface.Views
             // tab or window goes away -- unlike a service, which outlives nothing and would be pinned.
             this.hereCap.SettingChanged += this.HereCap_SettingChanged;
 
-            // 0.12.10: the closest-to-done ranking is computed ahead (HereService.StartPrecompute); when it is ready the tab
-            // draws it straight away instead of showing "Loading" first.
-            if (this.closestToDone && !this.showHidden && this.hereService.TryGetCachedNearlyDoneAnywhere(this.hereCap.Value, out var cached))
-            {
-                this.UpdateShowHiddenCheckbox();
-                this.flowPanel.ClearItems();
-                this.RenderClosestToDone(cached);
-                return;
-            }
-
+            // Blish runs Build on a pool thread, and the cards are only ever touched on the main thread: 0.12.10 drew a ready closest-to-done
+            // list right here, where a refresh could cross it (0.27.0). A list that's ready still shows within a frame or two.
             this.StartLoadCandidates();
         }
 
@@ -301,6 +293,12 @@ namespace Wisp.UserInterface.Views
 
         private void StartLoadCandidates()
         {
+            // Closed: Unload has disposed of cts, and its token can't be asked for any more.
+            if (this.cts.IsCancellationRequested)
+            {
+                return;
+            }
+
             var requestId = Interlocked.Increment(ref this.requestSequence);
             var token = this.cts.Token;
             _ = Task.Run(() => this.LoadCandidatesAsync(requestId, token), token);

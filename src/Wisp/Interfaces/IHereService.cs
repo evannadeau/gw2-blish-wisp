@@ -35,9 +35,6 @@ namespace Wisp.Interfaces
         // on a finished answer. maxProvider supplies the cap the views ask with.
         void StartPrecompute(Func<int> maxProvider);
 
-        // 0.12.10: the finished ranking if it is ready for this cap, else false (the tab then computes it as before).
-        bool TryGetCachedNearlyDoneAnywhere(int max, out IReadOnlyList<HereCandidate> candidates);
-
         // Everything currently hidden or snoozed, account-wide and unfiltered -- what the Here
         // header's "Show hidden" mode lists so anything hidden can always be reached again.
         Task<IReadOnlyList<HereCandidate>> GetHiddenAsync(int max, CancellationToken cancellationToken = default);

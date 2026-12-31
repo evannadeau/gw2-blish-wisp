@@ -13,6 +13,7 @@ Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 - Dailies and weeklies that have reset since the save count as not done, as soon as Wisp knows from the game's API that they reset. It
   remembers that for the next start.
 - The progress is in `wisp/account_progress.json`, without your account's name.
+- **Fixed:** opening the Story or Closest to done tab at the very moment new progress came in could crash Blish.
 
 ## Wisp 0.26.3: choose how far away the wisp floats (2026-12-30)
 

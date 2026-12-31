@@ -154,21 +154,6 @@ namespace Wisp.Services
             });
         }
 
-        public bool TryGetCachedNearlyDoneAnywhere(int max, out IReadOnlyList<HereCandidate> candidates)
-        {
-            lock (this.anywhereCacheLock)
-            {
-                if (this.anywhereCachedTask != null && this.anywhereCachedMax == max && this.anywhereCachedTask.Status == TaskStatus.RanToCompletion)
-                {
-                    candidates = this.anywhereCachedTask.Result;
-                    return true;
-                }
-            }
-
-            candidates = null;
-            return false;
-        }
-
         private void InvalidateCache()
         {
             lock (this.cacheLock)
