@@ -13,7 +13,7 @@ namespace Wisp.Services
         {
             "Your stats show me which features you use and how much you finish, so I know what to improve.",
             "They're sent once an hour while you play, under a random ID, never your name or account.",
-            "You can stop, or delete your reports, in Settings, under Support.",
+            "You can stop, or delete your stats, in Settings, under Support.",
         };
 
         public const string Yes = "Share usage stats";
@@ -25,17 +25,17 @@ namespace Wisp.Services
         public const string Keeping = "A report is deleted after 12 months.";
         public const string Delete = "Delete my data";
         public const string DeleteAgain = "Click again to delete";
-        public const string DeleteTooltip = "Stops sharing, deletes your reports from the server, and forgets the random ID. Daily totals, which have no ID, stay.";
+        public const string DeleteTooltip = "Stops sharing, deletes your usage stats from the server, and forgets the random ID. Totals, which have no ID, stay.";
 
         public const string Off = "This is off. Nothing is counted or sent.";
-        public const string StillStored = "This is off. Nothing is counted or sent. What you shared before stays on the server until you delete it.";
+        public const string StillStored = "This is off. Nothing is counted or sent. The usage stats you shared before stay on the server for 12 months, or until you delete them.";
         public const string OtherCopy = "Another Wisp is open and takes care of this, so this one counts and sends nothing. When the other closes, this one takes over in about a minute.";
         public const string Unreadable = "Wisp can't open its usage stats file, so nothing is counted or sent. Restart Blish to try again.";
         public const string Gone = "This version of Wisp can't share usage stats any more. Update Wisp to go on.";
         public const string YesNotSaved = "Wisp couldn't save your choice, so nothing is counted or sent. You can try again.";
         public const string NoNotSaved = "Nothing is counted or sent now, but Wisp couldn't save that and keeps trying. If it still can't when Blish closes, your old choice is back at the next start.";
         public const string DeleteNotSaved = "Nothing was deleted yet: Wisp couldn't save that sharing is off, and keeps trying. Nothing is counted or sent now. If it still can't save when Blish closes, your old choice is back at the next start.";
-        public const string IdNotForgotten = "Your reports are deleted from the server, and sharing stays off. But Wisp couldn't save that, so the random ID is still in its file. It keeps trying.";
+        public const string IdNotForgotten = "Your usage stats are deleted from the server, and sharing stays off. But Wisp couldn't save that, so the random ID is still in its file. It keeps trying.";
         public const string Deleting = "Deleting...";
 
         private const string StillThere = " What you shared is still there. ";

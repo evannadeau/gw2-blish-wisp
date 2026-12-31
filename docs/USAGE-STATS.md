@@ -12,8 +12,8 @@ worth working on.
 - **A random ID, never your name or account.** Wisp makes it up when you say yes. It's there so I can see if people keep using Wisp.
 - **See it yourself:** in Settings, under **Support**, **See what's sent** shows the last report exactly as it was sent, and the hour so far.
 - **Stop:** untick **Share usage stats** there. Wisp stops and deletes what it had counted on your PC.
-- **Delete:** click **Delete my data** there. Every report under your ID is deleted from the server, and Wisp forgets the ID.
-  Daily totals have no ID, so they stay.
+- **Delete:** click **Delete my data** there. Every usage stats report under your ID is deleted from the server, and Wisp forgets
+  the ID. Totals have no ID, so they stay. Problem reports are separate and aren't deleted.
 
 ## What's in a report
 
@@ -39,8 +39,8 @@ names or folders, your language, or anything about your PC. There's no free text
 - **A report is deleted when it's 12 months old**, by a job that runs once a day, so it can take up to a day longer. After that it can stay
   up to 7 more days in the database's backup, which can't be cleared sooner. The same 7 days go for **Delete my data**.
 - **Totals:** each night the day before is added up, for example how many players used the Target List. Those daily totals have no ID and are
-  deleted after 12 months. **Delete my data** can't take you out of a day that's already added up. Before old reports are deleted, they're also
-  added to monthly totals without an ID. Those stay.
+  deleted after 12 months. Before old reports are deleted, they're also added to monthly totals without an ID, which are kept for good. **Delete my
+  data** can't take you out of totals that are already added up.
 - The server keeps the day a report came in, not the time. It doesn't read or keep your IP address. Cloudflare has to handle it to get the
   report there.
 - **A problem report is separate.** Your ID is never in it, in Wisp's log or in the diagnostics file, and nothing in a problem report says

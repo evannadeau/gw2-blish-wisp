@@ -4,8 +4,8 @@ Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
 ## Wisp 0.31.2: what "Delete my data" deletes (2026-12-31)
 
-- **Changed:** the server now adds up each day in totals without an ID. **Delete my data** deletes your reports, but can't take you out of
-  those totals. Its tooltip, the question and `docs/USAGE-STATS.md` say so.
+- **Changed:** the server now adds up each day in totals without an ID. **Delete my data** deletes your usage stats, but can't take you
+  out of those totals. Its tooltip and `docs/USAGE-STATS.md` say so. It doesn't touch problem reports.
 
 ## Wisp 0.31.1: a clearer question, and an icon for Support (2026-12-31)
 
