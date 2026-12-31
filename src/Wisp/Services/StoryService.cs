@@ -549,6 +549,8 @@ namespace Wisp.Services
             this.RaiseChanged();
         }
 
+        public IReadOnlyCollection<string> AccountCharacters { get; private set; } = Array.Empty<string>();
+
         public Dictionary<string, StoryCharacterState> SnapshotState()
         {
             lock (this.stateLock)
@@ -1573,6 +1575,8 @@ namespace Wisp.Services
                     var names = await v2.Characters.IdsAsync(this.disposeCts.Token);
                     if (names?.Count > 0)
                     {
+                        this.AccountCharacters = names.ToList();
+
                         // The character being played is never pruned, even if the roster spells it differently.
                         var current = new HashSet<string>(names, StringComparer.Ordinal) { name };
                         if (this.CharacterName != null)

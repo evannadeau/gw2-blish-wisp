@@ -30,6 +30,8 @@ namespace Wisp
         private readonly DependencyInjectionContainer dependencyInjectionContainer;
         private readonly Logger logger;
         private AchievementOverviewWindow overviewWindow;
+        private SupportForm supportForm;
+        private SupportSender supportSender;
         private AchievementTrackWindow window;
         private CornerIcon cornerIcon;
         private ContextMenuStrip cornerMenu;
@@ -877,6 +879,9 @@ namespace Wisp
             Wisp.Services.AchievementLock.Icon = this.dependencyInjectionContainer.TextureService.GetRefTexture("lock.png");
             Wisp.Services.AchievementLock.GameIcon = Blish_HUD.Content.AsyncTexture2D.FromAssetId(Wisp.Services.AchievementLock.GameAssetId);
 
+            this.supportSender = new SupportSender();
+            this.supportForm = new SupportForm(new DiagnosticsService(this.DirectoriesManager, this.Gw2ApiManager, this.dependencyInjectionContainer, this.SettingsManager.ModuleSettings, this.settingDefaults, () => this.subtokenReceived, this.supportSender, this.logger).SubmitAsync);
+
             this.overviewWindow = new AchievementOverviewWindow(
                 this.ContentsManager,
                 this.dependencyInjectionContainer.AchievementItemOverviewFactory,
@@ -900,7 +905,7 @@ namespace Wisp
                 this.dependencyInjectionContainer.PathingProfileService,
                 this.dependencyInjectionContainer.CharacterSwitchService,
                 this.ReadLiveWispStatus,
-                new DiagnosticsService(this.DirectoriesManager, this.Gw2ApiManager, this.dependencyInjectionContainer, this.SettingsManager.ModuleSettings, this.settingDefaults, () => this.subtokenReceived, this.logger))
+                this.supportForm)
             {
                 Parent = GameService.Graphics.SpriteScreen,
                 Location = new Point(100, 100),
@@ -1033,6 +1038,7 @@ namespace Wisp
             // Cancelled first, before anything else, so any LoadAsync/CurrentMapService_Changed work still
             // in flight stops touching state we're about to tear down below.
             this.cts?.Cancel();
+            this.supportForm?.Stop();
             this.dependencyInjectionContainer.PathingProfileService?.Dispose();
 
             this.Gw2ApiManager.SubtokenUpdated -= this.Gw2ApiManager_SubtokenUpdated;
@@ -1073,6 +1079,7 @@ namespace Wisp
             this.RemoveCornerIcon();
             this.window?.Dispose();
             this.overviewWindow?.Dispose();
+            this.supportSender?.Dispose();
             PackHintWindow.CloseCurrent();
 
             this.dependencyInjectionContainer.HuntService?.Dispose();

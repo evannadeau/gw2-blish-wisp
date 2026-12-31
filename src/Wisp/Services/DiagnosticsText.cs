@@ -50,9 +50,12 @@ namespace Wisp.Services
         public List<string> Warnings { get; } = new List<string>();
 
         // Written by DiagnosticsLog.Select.
-        public string CurrentLog { get; set; }
+        public LogText CurrentLog { get; set; }
 
-        public string PreviousLog { get; set; }
+        public LogText PreviousLog { get; set; }
+
+        // What the player wrote, with the names replaced (SupportPackage).
+        public SupportAnswers Answers { get; set; } = new SupportAnswers();
     }
 
     public static class DiagnosticsText
@@ -62,13 +65,18 @@ namespace Wisp.Services
         public static string Build(DiagnosticsInfo info, DiagnosticsRedactor redactor)
         {
             var text = new StringBuilder();
-            text.Append("Wisp saved this for a bug report. Nothing has been sent: it's only on your computer until you share it.\n");
-            text.Append("Look through it first. Character and account names, your home folder and API keys are replaced, but check for anything else you'd rather keep to yourself.\n");
+            text.Append("A problem report from Wisp's Support tab. This is all that's sent with a report, and it stays on your PC too.\n");
+            text.Append("Character and account names, home folders and API keys are replaced.\n");
 
             foreach (var warning in info.Warnings)
             {
                 text.Append(redactor.Redact(warning)).Append('\n');
             }
+
+            Heading(text, "Report");
+            Answer(text, SupportText.WhatLabel, info.Answers.What);
+            Answer(text, SupportText.DoingLabel, info.Answers.Doing);
+            Answer(text, SupportText.ContactLabel, info.Answers.Contact);
 
             Heading(text, "Versions and screen");
             Lines(text, info.Versions);
@@ -98,15 +106,27 @@ namespace Wisp.Services
             }
 
             Heading(text, "Log, this session (Wisp's lines, and all warnings and errors)");
-            text.Append(info.CurrentLog ?? "(not found)\n");
+            text.Append(info.CurrentLog?.ToString() ?? "(not found)\n");
 
             Heading(text, "Log, the session before");
-            text.Append(info.PreviousLog ?? "(none)\n");
+            text.Append(info.PreviousLog?.ToString() ?? "(none)\n");
 
-            return text.ToString().Replace("\r\n", "\n").Replace("\n", "\r\n");
+            return WindowsLines(text.ToString());
         }
 
+        public static string WindowsLines(string text) => text.Replace("\r\n", "\n").Replace("\n", "\r\n");
+
         private static string Label(DiagnosticsSetting setting) => string.IsNullOrEmpty(setting.Name) ? setting.Key : $"{setting.Name} [{setting.Key}]";
+
+        // Set in from the edge, so a line of it can't look like a heading of the file.
+        private static void Answer(StringBuilder text, string question, string answer)
+        {
+            text.Append(question).Append('\n');
+            foreach (var line in (string.IsNullOrEmpty(answer) ? "(nothing)" : answer).Split('\n'))
+            {
+                text.Append("    ").Append(line).Append('\n');
+            }
+        }
 
         private static void Heading(StringBuilder text, string heading) => text.Append("\n== ").Append(heading).Append(" ==\n");
 

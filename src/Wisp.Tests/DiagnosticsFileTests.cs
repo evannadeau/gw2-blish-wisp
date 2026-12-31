@@ -59,6 +59,23 @@ namespace Wisp.Tests
             Assert.Equal(new[] { "character_quests.json" }, unreadable);
         }
 
+        [Fact]
+        public void ADamagedFileStillGivesItsNames()
+        {
+            var storage = new Storage { LiveCharacter = "Aa One", TurnedOffOn = "Zoë Two" };
+            storage.StoryCharacters["Bb \"Three\""] = new StoryCharacterState();
+            storage.Characters["Cc Four"] = new CharacterList();
+            storage.ManualCompletedAchievements[12] = new List<int> { 1 };
+            var json = JsonSerializer.Serialize(storage);
+            File.WriteAllText(Path.Combine(this.folder, "persistanceStorage.json"), json.Substring(0, json.Length - 1));
+            File.WriteAllText(Path.Combine(this.folder, "character_quests.json"), "{\"Dd Five\":{\"Ids\":[1]},\"Ee");
+
+            var unreadable = new List<string>();
+            var names = DiagnosticsFiles.CharacterNames(this.folder, unreadable);
+            Assert.Equal(2, unreadable.Count);
+            Assert.Equal(new[] { "Aa One", "Bb \"Three\"", "Cc Four", "Dd Five", "Zoë Two" }, names.OrderBy(n => n, StringComparer.Ordinal));
+        }
+
         // A new text in Wisp's saved data is a character's name until it's listed here as something else.
         [Fact]
         public void EveryTextInTheSavedDataIsKnownToBeANameOrNot()
@@ -142,7 +159,7 @@ namespace Wisp.Tests
         [Fact]
         public void TheTextHasEverySectionInOrder()
         {
-            var info = new DiagnosticsInfo { NowUtc = new DateTime(2026, 1, 2), CurrentLog = "log line\n" };
+            var info = new DiagnosticsInfo { NowUtc = new DateTime(2026, 1, 2), CurrentLog = new LogText(new[] { "log line\n" }) };
             info.Versions.Add(("Wisp", "1.2.3"));
             info.Settings.Add(new DiagnosticsSetting { Key = "A", Name = "Aa", Value = "1", Default = "2" });
             info.Settings.Add(new DiagnosticsSetting { Key = "B", Value = "1", Default = "1" });
@@ -150,11 +167,11 @@ namespace Wisp.Tests
             info.Files.Add(new DiagnosticsDataFile { Name = "Tarn Ashfall.bak", Bytes = 2048, ChangedUtc = new DateTime(2026, 1, 1) });
             var text = DiagnosticsText.Build(info, new DiagnosticsRedactor(new[] { "Tarn Ashfall" }));
 
-            Assert.StartsWith("Wisp saved this for a bug report.", text);
+            Assert.StartsWith("A problem report from Wisp's Support tab.", text);
             Assert.DoesNotContain("\n", text.Replace("\r\n", string.Empty));
             var lines = text.Split(new[] { "\r\n" }, StringSplitOptions.None);
             Assert.Equal(
-                new[] { "Versions and screen", "Related modules", "API key", "Settings that differ from the default", "All settings", "Saved data, counted", "Wisp's data files", "Log, this session (Wisp's lines, and all warnings and errors)", "Log, the session before" }.Select(h => $"== {h} =="),
+                new[] { "Report", "Versions and screen", "Related modules", "API key", "Settings that differ from the default", "All settings", "Saved data, counted", "Wisp's data files", "Log, this session (Wisp's lines, and all warnings and errors)", "Log, the session before" }.Select(h => $"== {h} =="),
                 lines.Where(l => l.StartsWith("==", StringComparison.Ordinal)));
             Assert.Contains("== Settings that differ from the default ==\r\nAa [A]: 1 (default 2)\r\n\r\n== All settings ==\r\nAa [A]: 1\r\nB: 1\r\nC: 1\r\n", text);
             Assert.Contains("Character 1.bak: 2 KB, changed 1 day ago", text);

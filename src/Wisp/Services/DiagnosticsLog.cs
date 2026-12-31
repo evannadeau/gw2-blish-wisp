@@ -23,6 +23,41 @@ namespace Wisp.Services
         public List<string> More { get; } = new List<string>();
     }
 
+    // The chosen entries of one session, as they're written, oldest first.
+    public sealed class LogText
+    {
+        private readonly List<string> entries;
+
+        public LogText(IEnumerable<string> entries, int leftOut = 0)
+        {
+            this.entries = entries.ToList();
+            this.LeftOut = leftOut;
+        }
+
+        // How many older ones aren't in it.
+        public int LeftOut { get; private set; }
+
+        // Leaves out the oldest entries until size says at least enough is gone. Returns how much that was, 0 when there's nothing left.
+        public int DropOldest(int enough, Func<string, int> size)
+        {
+            var gone = 0;
+            var count = 0;
+
+            while (gone < enough && count < this.entries.Count)
+            {
+                gone += size(this.entries[count++]);
+            }
+
+            this.entries.RemoveRange(0, count);
+            this.LeftOut += count;
+            return gone;
+        }
+
+        public override string ToString()
+            => (this.LeftOut > 0 ? $"({this.LeftOut} older entries left out)\n" : string.Empty)
+                + (this.entries.Count == 0 && this.LeftOut == 0 ? "(nothing)\n" : string.Concat(this.entries));
+    }
+
     public static class DiagnosticsLog
     {
         public const int CurrentLimit = 200000;
@@ -39,6 +74,9 @@ namespace Wisp.Services
         private static readonly Regex Noise = new Regex(@"^(?:-{3} .* -{3}$|\s+\p{L}+ System\.Runtime\.(?:ExceptionServices\.ExceptionDispatchInfo|CompilerServices\.\w*Awaiter)\b)", RegexOptions.CultureInvariant);
         private static readonly Regex ExceptionType = new Regex(@"^\s*(?:-+> ?(?:\(Inner Exception #\d+\) )?)?((?:[A-Za-z_][\w`+]*\.)+[A-Za-z_][\w`+]*)(?=:|\s*$)", RegexOptions.CultureInvariant);
         private static readonly Regex NamesSomeone = new Regex(@"\b(?:characters?|players?|guilds?|friends?|squads?|whispers?|nick ?names?|user ?names?|display ?names?)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        // What a player copied, pasted or sent in the game's chat.
+        private static readonly Regex PlayersText = new Regex(@"^Failed to (?:set clipboard text to|send message|paste)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         // Blish's lines about the API key, and Wisp's about the character, with names in a known place.
         private static readonly Regex[] BlishNames =
@@ -111,7 +149,7 @@ namespace Wisp.Services
 
         // The newest wanted entries that fit in limit characters, oldest first. ownText: whether a logger's text can be shown at all
         // (Blish itself, and the modules Wisp works with).
-        public static string Select(IReadOnlyList<LogEntry> entries, DiagnosticsRedactor redactor, Func<string, bool> ownText, int limit)
+        public static LogText Select(IReadOnlyList<LogEntry> entries, DiagnosticsRedactor redactor, Func<string, bool> ownText, int limit)
         {
             var wanted = entries.Where(IsWanted).ToList();
             var kept = new List<string>();
@@ -129,13 +167,8 @@ namespace Wisp.Services
                 kept.Add(text);
             }
 
-            if (kept.Count < wanted.Count)
-            {
-                kept.Add($"({wanted.Count - kept.Count} older entries left out)\n");
-            }
-
             kept.Reverse();
-            return kept.Count == 0 ? "(nothing)\n" : string.Concat(kept);
+            return new LogText(kept, wanted.Count - kept.Count);
         }
 
         // Replaced first and shortened after, so half a name can't stay behind.
@@ -148,7 +181,7 @@ namespace Wisp.Services
                 var text = redactor.Redact(string.Join("\n", new[] { entry.Message }.Concat(entry.More)), out var unsure);
 
                 // Wisp's own lines, and the ones whose names are in a known place, are sure.
-                if (IsWisp(entry) || Names(entry) != null || !(unsure || Prose(entry).Any(l => NamesSomeone.IsMatch(l))))
+                if (IsWisp(entry) || Names(entry) != null || !(unsure || PlayersText.IsMatch(entry.Message) || Prose(entry).Any(l => NamesSomeone.IsMatch(l))))
                 {
                     return start + Shorten(text, EntryLines) + "\n";
                 }
