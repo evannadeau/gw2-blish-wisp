@@ -292,6 +292,12 @@ namespace Wisp.Services
         {
             this.Locked(() =>
             {
+                // 0.28.0: a profile is being swapped, and what stayed on for these is among the tracked ones (ForgetRoutes), as in Hide.
+                foreach (var id in this.revealsOwed.Except(achievementIds).Where(id => !this.IsTrackedRoute(id)).ToList())
+                {
+                    this.RevertForAchievement(id, this.enabledNamespacesByAchievementId);
+                }
+
                 this.revealsOwed.Clear();
 
                 foreach (var id in this.ShownIds(withTracked: false).Except(achievementIds).ToList())

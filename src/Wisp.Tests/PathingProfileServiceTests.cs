@@ -632,6 +632,61 @@ namespace Wisp.Tests
             this.AssertOff("r", "r.x", "r.y", "s");
         }
 
+        // 0.28.0: the character changes while a profile is swapped. What ForgetRoutes left on for a hand-shown route is among the
+        // tracked ones then, and has to go off with the route.
+        [Theory]
+        [InlineData(PackItemsMode.Tracked, false)]
+        [InlineData(PackItemsMode.Off, false)]
+        [InlineData(PackItemsMode.Tracked, true)]
+        public async Task AHandShownRouteGoesOffWhenTheCharacterChangesDuringTheSwap(PackItemsMode packItems, bool forAll)
+        {
+            this.mode = packItems;
+            var parts = new RoutePartsService(this.pathing, this.hunt, this.packs, this.tracker, () => RouteParts.PointsOnly);
+            var lists = new CharacterSwitchService(this.tracker, this.hunt, parts, () => true, () => this.name, null);
+            lists.Update();
+            _ = await this.service.CopyAsync();
+            this.TurnOff("s");
+
+            if (forAll)
+            {
+                // Then it's shown on every character, and stays.
+                this.mode = PackItemsMode.Off;
+                this.tracker.TrackAchievement(Route);
+                lists.SetForAll(Route, true);
+            }
+
+            this.hunt.Peek(Route);
+            this.AssertOff("r.y", "s");
+
+            this.pathing.HoldPasses = true;
+            var load = this.service.LoadProfileAsync(this.Id("Main"));
+            await this.WaitForPass();
+            this.name = "Bo";
+            lists.Update();
+            this.pathing.RunPass();
+            await this.WaitForPass();
+            this.pathing.RunPass();
+            _ = await load;
+            this.hunt.SettleLastSession();
+
+            if (forAll)
+            {
+                Assert.True(this.hunt.IsRevealed(Route));
+                this.AssertOff("r.y");
+                return;
+            }
+
+            this.AssertOff("r", "r.x", "r.y");
+            Assert.Empty(this.hunt.HeldNamespaces);
+
+            // Ann still has it.
+            this.pathing.HoldPasses = false;
+            this.name = "Ann";
+            lists.Update();
+            Assert.True(this.hunt.IsRevealed(Route));
+            this.AssertOff("r.y");
+        }
+
         // ---- Interrupted ----
 
         [Fact]
