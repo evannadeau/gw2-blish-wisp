@@ -47,6 +47,8 @@ namespace Wisp.Guide
         private readonly SettingEntry<WispLayer> layer;
         private readonly SettingEntry<WispTrailing> trailing;
         private readonly SettingEntry<int> sizePct;
+        private readonly SettingEntry<int> frontMetres;
+        private readonly SettingEntry<int> sidesMetres;
         private readonly TrailSpring spring = new TrailSpring();
         private readonly TargetGlide glide = new TargetGlide();
         private WispOverlayControl overlay; // paints nothing unless the wisp goes on the UI layer
@@ -56,12 +58,14 @@ namespace Wisp.Guide
         private Matrix frameView;
         private Matrix frameProjection;
 
-        public WispGuideEntity(WispArt art, SettingEntry<WispLayer> layer, SettingEntry<WispTrailing> trailing, SettingEntry<int> sizePct)
+        public WispGuideEntity(WispArt art, SettingEntry<WispLayer> layer, SettingEntry<WispTrailing> trailing, SettingEntry<int> sizePct, SettingEntry<int> frontMetres, SettingEntry<int> sidesMetres)
         {
             this.art = art;
             this.layer = layer;
             this.trailing = trailing;
             this.sizePct = sizePct;
+            this.frontMetres = frontMetres;
+            this.sidesMetres = sidesMetres;
             this.overlay = new WispOverlayControl();
         }
 
@@ -172,9 +176,10 @@ namespace Wisp.Guide
 
             var mounted = GameService.Gw2Mumble.PlayerCharacter.CurrentMount != MountType.None;
             this.direction.Update(live.Player, this.target, out var dirX, out var dirY);
-            var p = GuideMath.Position(live.Player, this.target, this.heightKnown, mounted, dirX, dirY, (float)(this.clock * GuideMath.BobRadiansPerSecond));
+            var ahead = GuideMath.Ahead(this.frontMetres.Value, this.sidesMetres.Value, mounted, dirX, dirY, live.Forward);
+            var p = GuideMath.Position(live.Player, this.target, this.heightKnown, mounted, dirX, dirY, (float)(this.clock * GuideMath.BobRadiansPerSecond), ahead);
             var trail = this.spring.Update(elapsed, live.Player, this.trailing.Value);
-            var free = 1f - GuideMath.HoverWeight(GuideMath.GroundDistance(live.Player, this.target), GuideMath.Ahead(mounted)); // over the target it stays put
+            var free = (1f - GuideMath.HoverWeight(GuideMath.GroundDistance(live.Player, this.target), ahead)) * GuideMath.TrailShare(ahead); // over the target it stays put
 
             // The glide comes last, so that whatever a new target changes, the trailing too, it changes smoothly.
             var spot = this.glide.Update(elapsed, new GuidePoint(p.X + (trail.X * free) - live.Player.X, p.Y + (trail.Y * free) - live.Player.Y, p.Z + (trail.Z * free) - live.Player.Z));

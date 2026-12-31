@@ -32,6 +32,8 @@ namespace Wisp.Guide
         private readonly SettingEntry<WispLayer> layer;
         private readonly SettingEntry<WispTrailing> trailing;
         private readonly SettingEntry<int> worldSizePct;
+        private readonly SettingEntry<int> frontMetres;
+        private readonly SettingEntry<int> sidesMetres;
         private WispArt art;
         private readonly Logger logger;
 
@@ -62,7 +64,9 @@ namespace Wisp.Guide
             SettingEntry<bool> hideInCombat,
             SettingEntry<WispLayer> layer,
             SettingEntry<WispTrailing> trailing,
-            SettingEntry<int> worldSizePct)
+            SettingEntry<int> worldSizePct,
+            SettingEntry<int> frontMetres,
+            SettingEntry<int> sidesMetres)
         {
             this.nearestObjectiveService = nearestObjectiveService;
             this.trackerService = trackerService;
@@ -82,6 +86,8 @@ namespace Wisp.Guide
             this.layer = layer;
             this.trailing = trailing;
             this.worldSizePct = worldSizePct;
+            this.frontMetres = frontMetres;
+            this.sidesMetres = sidesMetres;
 
             this.trackerService.AchievementUntracked += this.TrackerService_AchievementUntracked;
         }
@@ -204,7 +210,7 @@ namespace Wisp.Guide
 
             if (this.entity is null)
             {
-                this.entity = new WispGuideEntity(this.Art, this.layer, this.trailing, this.worldSizePct);
+                this.entity = new WispGuideEntity(this.Art, this.layer, this.trailing, this.worldSizePct, this.frontMetres, this.sidesMetres);
                 GameService.Graphics.World.AddEntity(this.entity);
                 this.logger.Info("Wisp guide: entity added");
             }

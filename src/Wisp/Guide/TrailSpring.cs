@@ -14,7 +14,7 @@ namespace Wisp.Guide
     public sealed class TrailSpring
     {
         // Never further than this from its usual spot, however hard the push. Along the ground that keeps the wisp from falling
-        // behind the player (it leads by GuideMath.AheadMetres), up and down from sinking into the ground they stand on.
+        // behind the player (GuideMath.TrailShare scales it down when the wisp leads by less), up and down from sinking into the ground they stand on.
         public const float MaxGroundMetres = 5f;
         public const float MaxHeightMetres = 2.5f;
 

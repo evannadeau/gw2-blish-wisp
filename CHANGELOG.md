@@ -2,6 +2,15 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.26.0: choose how far away the wisp floats (2026-12-30)
+
+- **Added:** two settings for the 3D wisp, under Guide wisp: **3D wisp distance in front** (3 to 20 m) and **3D wisp distance
+  sides/back** (1 to 10 m). It moves smoothly from one to the other as you turn the camera. Lower the second if the wisp leaves
+  your screen when the objective is behind you.
+- **Changed:** the 3D wisp leads by 10 m when you look toward the objective, and by 5 m otherwise. It was 5 m all round.
+- **Added:** a tooltip on the Target List's bottom corner, with **Target List height** on Fit to content: what dragging and
+  double-clicking it do.
+
 ## Wisp 0.25.1: the Target List keeps its width (2026-12-30)
 
 - **Fixed:** double-clicking the Target List's bottom corner resets its height only. It also made the window about three times as

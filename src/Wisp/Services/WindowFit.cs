@@ -59,6 +59,9 @@ namespace Wisp.Services
         public const int DefaultMaxRows = 15;
         public const int MinRows = 3;
 
+        // 0.26.0: on the resize corner, since a list that snaps back to its rows after a drag looks broken without a word about it.
+        public static readonly string FitCornerTooltip = $"Fits your items. Drag to set the most rows it shows, double-click for {DefaultMaxRows}.";
+
         public static int ValidMaxRows(int saved) => Math.Max(saved, MinRows);
 
         // The room for the list. shown: the rows that show and the All characters heading, each with the gap under it. heading: that
