@@ -363,7 +363,7 @@ namespace Wisp.Services
             }
 
             var own = PathingChoices.OwnStates(categories, this.huntService.HeldNamespaces);
-            this.LayerCount = PathingChoices.LayerOf(this.liveLayer, this.liveProfile, own, out _).States.Count;
+            this.LayerCount = PathingChoices.LayerOf(this.liveLayer, this.liveProfile, own, this.hideService.CurrentSnapshot(), out _).States.Count;
             this.countedVersion = version;
             this.sinceCount = Stopwatch.StartNew();
         }
@@ -481,8 +481,9 @@ namespace Wisp.Services
             }
 
             // Turned on at character select, there can be changes since. They're this character's too, and the newer ones.
-            var since = PathingChoices.LayerOf(null, this.liveProfile, PathingChoices.OwnStates(categories, this.huntService.HeldNamespaces), out _);
+            var own = PathingChoices.OwnStates(categories, this.huntService.HeldNamespaces);
             var hidden = this.hideService.CurrentSnapshot();
+            var since = PathingChoices.LayerOf(null, this.liveProfile, own, hidden, out _);
             var hiddenSince = !PathingChoices.SameHidden(hidden, this.liveProfile.Hidden);
 
             if (since.States.Count > 0 || hiddenSince)
@@ -491,8 +492,7 @@ namespace Wisp.Services
 
                 if (hiddenSince)
                 {
-                    hidden.Add(layer.Hidden);
-                    layer.Hidden = hidden;
+                    layer.Hidden = PathingChoices.Combine(read.Choices, hidden, ns => own.TryGetValue(ns, out var on) && on);
                 }
 
                 if (!await this.SaveAsync(next.Live, character, layer))
@@ -575,6 +575,12 @@ namespace Wisp.Services
                 layer = read.Choices ?? new PathingChoices();
             }
 
+            // Saved before anything changes, so a pass that's cut off still ends right.
+            if (PathingChoices.AddHidden(ref profile, layer, this.hideService.CurrentSnapshot()) && !await this.SaveAsync(next.Live, null, profile))
+            {
+                return CouldntSave;
+            }
+
             var before = this.index;
             next.Applying = true;
 
@@ -583,7 +589,7 @@ namespace Wisp.Services
                 return CouldntSave;
             }
 
-            if (!await this.hideService.ReplaceSnapshotAsync(layer?.Hidden ?? profile.Hidden))
+            if (!await this.hideService.ReplaceSnapshotAsync(PathingChoices.HiddenOf(profile, layer)))
             {
                 // Nothing in Pathing has changed yet.
                 _ = await this.CommitAsync(before);
@@ -606,8 +612,18 @@ namespace Wisp.Services
         {
             this.redo = true;
 
-            if (!await this.EnsureLiveAsync()
-                || !(snapshotReplaced || await this.hideService.ReplaceSnapshotAsync(this.liveLayer?.Hidden ?? this.liveProfile.Hidden))
+            if (!await this.EnsureLiveAsync())
+            {
+                return false;
+            }
+
+            var profile = this.liveProfile;
+            if (PathingChoices.AddHidden(ref profile, this.liveLayer, this.hideService.CurrentSnapshot()) && !await this.SaveLiveProfileAsync(profile, profile.Hidden))
+            {
+                return false;
+            }
+
+            if (!(snapshotReplaced || await this.hideService.ReplaceSnapshotAsync(PathingChoices.HiddenOf(this.liveProfile, this.liveLayer)))
                 || this.disposed || !this.pathingBridge.TryGetCategories(out var categories))
             {
                 return false;
@@ -676,7 +692,7 @@ namespace Wisp.Services
                 return await this.SaveLiveProfileAsync(this.liveProfile.With(own), hidden);
             }
 
-            var layer = PathingChoices.LayerOf(this.liveLayer, this.liveProfile, own, out var unknown);
+            var layer = PathingChoices.LayerOf(this.liveLayer, this.liveProfile, own, hidden, out var unknown);
 
             if ((unknown.Count > 0 || !this.liveProfileSaved) && !await this.SaveLiveProfileAsync(this.liveProfile.With(unknown), this.liveProfile.Hidden))
             {

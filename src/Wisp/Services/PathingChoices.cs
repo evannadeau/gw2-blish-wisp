@@ -55,8 +55,9 @@ namespace Wisp.Services
 
         // What a character has different from the profile. unknown gets the categories the profile doesn't have yet (a new pack):
         // they belong in the profile. What the old layer says about packs that aren't loaded is kept, unless the profile
-        // says the same by now.
-        public static PathingChoices LayerOf(PathingChoices oldLayer, PathingChoices profile, IReadOnlyDictionary<string, bool> own, out Dictionary<string, bool> unknown)
+        // says the same by now. hidden is what Restore goes by: one of the new ones that a Hide turned off is on in the profile, and the
+        // Hide is the character's.
+        public static PathingChoices LayerOf(PathingChoices oldLayer, PathingChoices profile, IReadOnlyDictionary<string, bool> own, PathingSnapshot hidden, out Dictionary<string, bool> unknown)
         {
             var layer = new PathingChoices { Name = oldLayer?.Name };
             unknown = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
@@ -65,7 +66,13 @@ namespace Wisp.Services
             {
                 if (!profile.States.TryGetValue(entry.Key, out var on))
                 {
-                    unknown[entry.Key] = entry.Value;
+                    var wasHidden = !entry.Value && hidden != null && hidden.WasOn.Contains(entry.Key);
+                    unknown[entry.Key] = entry.Value || wasHidden;
+
+                    if (wasHidden)
+                    {
+                        layer.States[entry.Key] = false;
+                    }
                 }
                 else if (on != entry.Value)
                 {
@@ -104,6 +111,47 @@ namespace Wisp.Services
                     (on ? turnOn : turnOff).Add(category);
                 }
             }
+        }
+
+        // A new category that a Hide turned off before this profile saw it is on in it: the Hide belongs to what was live. True when
+        // there were any.
+        public static bool AddHidden(ref PathingChoices profile, PathingChoices layer, PathingSnapshot hiddenUntilNow)
+        {
+            var (known, over, own) = (profile.States, layer?.States, HiddenOf(profile, layer));
+            var add = hiddenUntilNow.WasOn.Where(ns => !known.ContainsKey(ns) && !(over?.ContainsKey(ns) ?? false) && !(own?.Knows(ns) ?? false)).ToList();
+
+            if (add.Count > 0)
+            {
+                profile = profile.With(add.Select(ns => new KeyValuePair<string, bool>(ns, true)));
+            }
+
+            return add.Count > 0;
+        }
+
+        // What Restore goes by with the layer over the profile. The layer's own record alone isn't enough: what a Hide turned off in
+        // the profile since is off here too, and would never come back.
+        public static PathingSnapshot HiddenOf(PathingChoices profile, PathingChoices layer)
+            => layer is null ? profile.Hidden : Combine(layer, profile.Hidden, ns => profile.States.TryGetValue(ns, out var on) && on);
+
+        // The layer's record with what's under it added: what that says was on and is off now (isOn is false). Not what the layer
+        // has a choice of its own about: that's on, or it was the player who turned it off.
+        public static PathingSnapshot Combine(PathingChoices layer, PathingSnapshot under, Func<string, bool> isOn)
+        {
+            var hidden = layer.Hidden?.Clone() ?? under?.Clone() ?? new PathingSnapshot();
+
+            if (layer.Hidden is null)
+            {
+                _ = hidden.WasOn.RemoveWhere(layer.States.ContainsKey);
+                return hidden;
+            }
+
+            foreach (var ns in (under?.WasOn ?? Enumerable.Empty<string>()).Where(ns => !layer.States.ContainsKey(ns) && !isOn(ns)))
+            {
+                _ = hidden.WasOn.Add(ns);
+                _ = hidden.WasOff.Remove(ns);
+            }
+
+            return hidden;
         }
 
         public static bool SameHidden(PathingSnapshot a, PathingSnapshot b)

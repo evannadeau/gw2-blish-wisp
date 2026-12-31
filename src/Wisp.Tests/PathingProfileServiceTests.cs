@@ -501,6 +501,199 @@ namespace Wisp.Tests
             this.AssertOff("r", "r.x", "r.y");
         }
 
+        // Bo hid everything before the box was turned off, and "n" is new and was hidden while it was off. Restore on Bo brings all of it
+        // back, whichever way he gets there.
+        [Theory]
+        [InlineData("on Bo")]
+        [InlineData("after a restart")]
+        [InlineData("at character select")]
+        [InlineData("on Ann, then to Bo")]
+        [InlineData("cut off halfway")]
+        public async Task HiddenWhileOff_RestoreBringsItBackToo(string onAgain)
+        {
+            _ = await this.service.SetPerCharacterAsync(true);
+            await this.Play("Bo");
+            _ = await this.hide.HideAllAsync();
+            await this.Play("Ann");
+            _ = await this.service.SetPerCharacterAsync(false);
+            this.pathing.AddTree("n");
+            _ = await this.hide.HideAllAsync();
+            this.name = onAgain.StartsWith("on Ann") ? "Ann" : onAgain == "at character select" ? null : "Bo";
+
+            if (onAgain == "after a restart")
+            {
+                await this.Tick(11);
+                this.Start();
+                await this.Tick();
+            }
+
+            if (onAgain == "cut off halfway")
+            {
+                // Something for the pass to turn off.
+                this.TurnOn("s");
+                this.pathing.HoldPasses = true;
+                _ = this.service.SetPerCharacterAsync(true);
+                await this.WaitForPass();
+                this.pathing.HoldPasses = false;
+                this.Start();
+                await this.Tick();
+            }
+            else
+            {
+                _ = await this.service.SetPerCharacterAsync(true);
+            }
+
+            await this.Play("Bo");
+            this.AssertOff(this.pathing.Tree.Select(t => t.Namespace).ToArray());
+            _ = await this.hide.RestoreAsync();
+            this.AssertOff("r", "r.x", "r.y");
+
+            // And Ann can still restore hers.
+            await this.Play("Ann");
+            _ = await this.hide.RestoreAsync();
+            Assert.False(this.pathing.Inactive.Contains("n"));
+            Assert.False(this.pathing.Inactive.Contains("a"));
+        }
+
+        // A profile that wasn't loaded when the box was turned off, with a Hide of the character's own on it.
+        [Fact]
+        public async Task HiddenWhileOffOnAnotherProfile_RestoreBringsItBackToo()
+        {
+            _ = await this.service.SetPerCharacterAsync(true);
+            _ = await this.hide.HideAllAsync();
+            _ = await this.service.CopyAsync();
+            _ = await this.service.SetPerCharacterAsync(false);
+            _ = await this.service.LoadProfileAsync(this.Id(Main));
+            this.AssertOff("r", "r.x", "r.y");
+            this.pathing.AddTree("n");
+            _ = await this.hide.HideAllAsync();
+            _ = await this.service.SetPerCharacterAsync(true);
+            _ = await this.hide.RestoreAsync();
+            this.AssertOff("r", "r.x", "r.y");
+        }
+
+        // Bo restored the profile's Hide for himself, so what he keeps is an empty record. It says nothing about a later Hide.
+        [Fact]
+        public async Task HiddenWhileOff_AfterARestoreOfHisOwn_RestoreBringsItBack()
+        {
+            _ = await this.hide.HideAllAsync();
+            _ = await this.service.SetPerCharacterAsync(true);
+            await this.Play("Bo");
+            _ = await this.hide.RestoreAsync();
+            this.TurnOff("a.b");
+            await this.Play("Ann");
+            _ = await this.service.SetPerCharacterAsync(false);
+            this.pathing.AddTree("n");
+            _ = await this.hide.HideAllAsync();
+            await this.Play("Bo");
+            _ = await this.service.SetPerCharacterAsync(true);
+            Assert.True(this.pathing.Inactive.Contains("n"));
+            Assert.True(this.hide.HasSnapshot);
+            _ = await this.hide.RestoreAsync();
+            Assert.False(this.pathing.Inactive.Contains("n"));
+        }
+
+        // What Bo turned off himself, before anything was hidden, isn't something a Hide turned off for him.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task HiddenWhileOff_RestoreLeavesWhatHeTurnedOffHimself(bool hidBefore)
+        {
+            _ = await this.service.SetPerCharacterAsync(true);
+            await this.Play("Bo");
+            this.TurnOff("a.b");
+            _ = hidBefore ? await this.hide.HideAllAsync() : null;
+            await this.Play("Ann");
+            _ = await this.service.SetPerCharacterAsync(false);
+            _ = await this.hide.HideAllAsync();
+            await this.Play("Bo");
+            _ = await this.service.SetPerCharacterAsync(true);
+            _ = await this.hide.RestoreAsync();
+            this.AssertOff("a.b", "r", "r.x", "r.y");
+        }
+
+        // A new category that's hidden before the other profile has seen it: the Hide belongs to the one it was made on.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task ANewCategoryHiddenOnOneProfile_IsOnInTheOther(bool restart)
+        {
+            _ = await this.service.CopyAsync();
+            this.pathing.AddTree("n");
+            _ = await this.hide.HideAllAsync();
+
+            if (restart)
+            {
+                await this.Tick(11);
+                this.Start();
+                await this.Tick();
+            }
+
+            _ = await this.service.LoadProfileAsync(this.Id(Main));
+            this.AssertOff("r", "r.x", "r.y");
+            _ = await this.service.LoadProfileAsync(this.Id("Main copy"));
+            this.AssertOff(All.Append("n").ToArray());
+            _ = await this.hide.RestoreAsync();
+            this.AssertOff("r", "r.x", "r.y");
+        }
+
+        [Fact]
+        public async Task ANewCategoryHiddenOnOneProfile_IsOnInTheOther_AlsoWhenTheSwitchIsCutOff()
+        {
+            _ = await this.service.CopyAsync();
+            this.pathing.AddTree("n");
+            _ = await this.hide.HideAllAsync();
+            this.pathing.HoldPasses = true;
+            _ = this.service.LoadProfileAsync(this.Id(Main));
+            await this.WaitForPass();
+            this.pathing.HoldPasses = false;
+            this.Start();
+            await this.Tick();
+            this.AssertOff("r", "r.x", "r.y");
+        }
+
+        // Closed right after a switch, the profile is put on again at the next start. What was hidden in between comes back with it.
+        [Fact]
+        public async Task HiddenJustBeforeARestart_NothingStaysOffForGood()
+        {
+            _ = await this.service.CopyAsync();
+            _ = await this.service.LoadProfileAsync(this.Id(Main));
+            this.pathing.AddTree("n");
+            _ = await this.hide.HideAllAsync();
+            this.Start();
+            await this.Tick();
+            this.AssertOff("r", "r.x", "r.y");
+        }
+
+        // A new category that Bo hides before Wisp has seen it on: it's hidden for Bo, and on for Ann.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task ANewCategoryHiddenOnOneCharacter_IsOnlyHiddenThere(bool atCharacterSelect)
+        {
+            _ = await this.service.SetPerCharacterAsync(true);
+            await this.Play("Bo");
+            this.TurnOff("s");
+
+            if (atCharacterSelect)
+            {
+                await this.Play("Ann");
+                _ = await this.service.SetPerCharacterAsync(false);
+                this.name = null;
+                _ = await this.service.SetPerCharacterAsync(true);
+            }
+
+            this.pathing.AddTree("n");
+            _ = await this.hide.HideAllAsync();
+            await this.Play("Bo");
+            await this.Play("Ann");
+            this.AssertOff("r", "r.x", "r.y");
+            await this.Play("Bo");
+            Assert.True(this.pathing.Inactive.Contains("n"));
+            _ = await this.hide.RestoreAsync();
+            this.AssertOff("r", "r.x", "r.y", "s");
+        }
+
         // The pass that brings Bo's changes back is cut off after its first half, and Blish starts again.
         [Fact]
         public async Task OnAgain_CutOffHalfway_IsFinishedAtTheNextStart()
