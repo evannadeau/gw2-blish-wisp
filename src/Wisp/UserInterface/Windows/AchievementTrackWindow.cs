@@ -681,16 +681,25 @@ namespace Wisp.UserInterface.Windows
             this.RelayoutChildren();
         }
 
-        // Blish's double-click on the resize corner sets its own default size; in Fit mode that also puts the maximum back.
+        // A double-click on the resize corner resets the height and leaves the width alone (0.25.1). Not passed on to Blish, which
+        // would set the size of the background art: 913 px wide, where this window starts at 300. Fit mode: the maximum goes back.
         protected override void OnClick(Blish_HUD.Input.MouseEventArgs e)
         {
-            if (this.IsFit && this.MouseOverResizeHandle && e.IsDoubleClick)
+            if (!this.MouseOverResizeHandle || !e.IsDoubleClick)
             {
-                this.fitDrag = null;
-                this.SetMaxRows(WindowFit.DefaultMaxRows);
+                base.OnClick(e);
+                return;
             }
 
-            base.OnClick(e);
+            if (!this.IsFit)
+            {
+                this.Size = new Point(this.Size.X, this.WindowRegion.Height + WindowTitleBarHeight);
+                return;
+            }
+
+            this.fitDrag = null;
+            this.SetMaxRows(WindowFit.DefaultMaxRows);
+            this.RelayoutChildren();
         }
 
         // Fit mode: the height follows the content (rows up to the maximum, Here strip, session line), at least a minimum and at
