@@ -1,0 +1,44 @@
+# Builds the module and runs the tests on every pull request and every merge to main.
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.x
+      - name: Build
+        run: dotnet build src/Wisp/Wisp.csproj -c Release
+      # Each test is listed by name. The net472 tests need Windows.
+      - name: Tests
+        shell: bash
+        run: dotnet test src/Wisp.Tests/Wisp.Tests.csproj -f net8.0 --logger "console;verbosity=normal" | tee tests.log
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo '### Tests'
+            echo '```'
+            grep -E '^(Total tests|Test Run|Skipped!|Failed!|Passed!)|^ +(Passed|Failed|Skipped|Total time)[: ]+[0-9]|^ +Failed Wisp' tests.log || echo 'The tests did not run.'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
