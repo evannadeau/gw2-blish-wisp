@@ -1618,7 +1618,8 @@ namespace Wisp.UserInterface.Windows
         {
             var state = this.GetChipState(rowIndex);
 
-            if (state == ChipState.Confirmed)
+            // Without a match in the API's list a tick does nothing (StepProgress.OpenTooltip).
+            if (state == ChipState.Confirmed || bitIndex < 0)
             {
                 return;
             }
