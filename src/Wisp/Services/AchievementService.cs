@@ -105,6 +105,11 @@ namespace Wisp.Services
 
         public Task<IReadOnlyList<CollectionAchievementTable>> GetAchievementDetailsAsync() => this.achievementDetailsLazy.Value;
 
+        private Func<Task<IReadOnlyList<CollectionAchievementTable>>> readAchievementTables = () => throw new InvalidOperationException("The wiki data isn't loaded yet.");
+
+        public Task<IReadOnlyList<CollectionAchievementTable>> ReadAchievementTablesAsync()
+            => this.achievementDetailsLazy.IsValueCreated ? this.achievementDetailsLazy.Value : this.readAchievementTables();
+
         // The cached file's own last-write time -- a real, auto-updating freshness signal for the wiki
         // Notes column (Phase 47) rather than a hand-typed date that goes stale the next time the data
         // refreshes. UTC because DateTime.MinValue (before LoadAsync has run) needs no timezone thought.
@@ -485,22 +490,26 @@ namespace Wisp.Services
                     achievementsById[achievement.Id] = achievement;
                 }
 
-                this.AchievementsById = achievementsById;
-
                 // Phase 46: deserialized on first access instead of here. The download and md5 checks
                 // above already ran (or the cached copy is known-good), so all this defers is the parse.
                 var achievementTablesPath = Path.Combine(dataFolder, AchievementTablesFileName);
                 this.AchievementTablesSnapshotDate = System.IO.File.GetLastWriteTimeUtc(achievementTablesPath);
-                this.achievementDetailsLazy = new Lazy<Task<IReadOnlyList<CollectionAchievementTable>>>(async () =>
+                this.readAchievementTables = async () =>
                 {
                     var lazyStopwatch = Stopwatch.StartNew();
-                    using (var achievementDetails = System.IO.File.Open(achievementTablesPath, FileMode.Open))
+
+                    // Shared: the Inspector and StepPlacesService can read it at the same time.
+                    using (var achievementDetails = System.IO.File.Open(achievementTablesPath, FileMode.Open, FileAccess.Read, FileShare.Read))
                     {
                         var result = (await JsonSerializer.DeserializeAsync<List<CollectionAchievementTable>>(achievementDetails, serializerOptions)).AsReadOnly();
                         this.logger.Debug($"Startup timing: achievement_tables.json deserialize took {lazyStopwatch.ElapsedMilliseconds} ms (deferred)");
                         return (IReadOnlyList<CollectionAchievementTable>)result;
                     }
-                });
+                };
+                this.achievementDetailsLazy = new Lazy<Task<IReadOnlyList<CollectionAchievementTable>>>(this.readAchievementTables);
+
+                // After the tables: StepPlacesService starts reading them once the achievements are in.
+                this.AchievementsById = achievementsById;
             }
             catch (Exception ex)
             {

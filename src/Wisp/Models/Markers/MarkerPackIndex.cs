@@ -38,7 +38,7 @@ namespace Wisp.Models.Markers
 
     // One marker or trail tagged (directly or via an ancestor category) with this achievement's id.
     // Xyz is the pack's raw coordinate space -- Pathing's (x, z, y) Vector3 transpose is Phase 17's job,
-    // not the index's.
+    // not the index's. A trail's points come transposed already (ObjectiveGeometry.ToWorld).
     public class AchievementObjective
     {
         public string Namespace { get; set; }

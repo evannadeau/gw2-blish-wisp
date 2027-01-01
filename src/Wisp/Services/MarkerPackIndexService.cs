@@ -405,8 +405,8 @@ namespace Wisp.Services
 
         // A trail has no xpos/ypos/zpos attributes at all -- its geometry lives in its .trl data: one map
         // id from the file header and the points split into sections, as System.Numerics.Vector3 in the
-        // same coordinate space a marker's xpos/ypos/zpos uses (TmfLib swaps the file's y/z on read, as
-        // 2.x did). Before Phase 24 the attribute lookups simply failed for
+        // world space, not the one a marker's xpos/ypos/zpos uses: TmfLib swaps the file's y/z on read, as
+        // 2.x did, and ObjectiveGeometry.ToWorld knows (0.33.2). Before Phase 24 the attribute lookups simply failed for
         // trails and every trail objective was indexed at (0,0,0), so its "distance" was really the
         // player's distance from the map origin -- a number that moves as you walk but has nothing to do
         // with the trail. That is the root cause behind the Auric Basin case the tagged-over-untagged

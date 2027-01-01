@@ -48,6 +48,17 @@
     <Compile Include="..\Wisp\Services\StoryPinRule.cs" Link="StoryPinRule.cs" />
     <Compile Include="..\Wisp\Services\RouteTally.cs" Link="RouteTally.cs" />
     <Compile Include="..\Wisp\Services\RouteShape.cs" Link="RouteShape.cs" />
+    <Compile Include="..\Wisp\Services\RoutePiece.cs" Link="RoutePiece.cs" />
+    <Compile Include="..\Wisp\Services\RouteAt.cs" Link="RouteAt.cs" />
+    <Compile Include="..\Wisp\Services\UntaggedRule.cs" Link="UntaggedRule.cs" />
+    <Compile Include="..\Wisp\Services\StepAreas.cs" Link="StepAreas.cs" />
+    <Compile Include="..\Wisp\Services\StepPlaces.cs" Link="StepPlaces.cs" />
+    <Compile Include="..\Wisp\Services\ObjectiveGeometry.cs" Link="ObjectiveGeometry.cs" />
+    <Compile Include="..\Wisp\Services\DismissedPinService.cs" Link="DismissedPinService.cs" />
+    <Compile Include="..\Wisp\Interfaces\IDismissedPinService.cs" Link="IDismissedPinService.cs" />
+    <Compile Include="..\Wisp\Models\MapSector.cs" Link="MapSector.cs" />
+    <Compile Include="..\Wisp\Models\RemainingObjective.cs" Link="RemainingObjective.cs" />
+    <Compile Include="..\Wisp.WikiData\Achievement\CollectionAchievementTable.cs" Link="CollectionAchievementTable.cs" />
     <Compile Include="..\Wisp\Services\MapPoints.cs" Link="MapPoints.cs" />
     <Compile Include="..\Wisp\Services\MapLookup.cs" Link="MapLookup.cs" />
     <Compile Include="..\Wisp\Services\TextTrimmer.cs" Link="TextTrimmer.cs" />

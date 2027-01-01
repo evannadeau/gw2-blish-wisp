@@ -73,7 +73,7 @@ namespace Wisp.UserInterface.Windows
             {
                 foreach (var mark in entry.Marks.Where(m => m.IsStep))
                 {
-                    var state = mark.Kind == HelpText.MarkKind.StepDone ? InspectorWindow.ChipState.Confirmed
+                    var state = mark.Kind == HelpText.MarkKind.StepDone || mark.Kind == HelpText.MarkKind.StepDoneAndStopped ? InspectorWindow.ChipState.Confirmed
                         : mark.Kind == HelpText.MarkKind.StepTicked ? InspectorWindow.ChipState.TickedByYou
                         : InspectorWindow.ChipState.NotDone;
                     _ = InspectorWindow.BuildChip(
@@ -82,6 +82,7 @@ namespace Wisp.UserInterface.Windows
                         state,
                         mark.Kind == HelpText.MarkKind.StepSelected,
                         UiStyle.BodyFont,
+                        mark.Kind == HelpText.MarkKind.StepDoneAndStopped,
                         new Point((HelpText.MarkWidth - IconStyle.StepSize) / 2, y + ((entry.Height - IconStyle.StepSize) / 2)));
                 }
             }

@@ -2,6 +2,17 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.33.2: no more routes to finished steps (2027-01-01)
+
+- **Fixed:** the wisp, the arrows and the Next line could lead to a step you had finished, if the marker pack doesn't say which step a trail
+  or pin is for (Dive Master in Lion's Arch). Where the wiki lists a map for every step, Wisp now skips the trails and pins on a map once
+  all its steps are done. Where it lists areas, a trail goes as a whole once it only leads to finished steps.
+- **Fixed:** Wisp read the points of trails with north and height swapped, so distances, arrows and the wisp were off for every trail.
+- **Added:** still led to a finished step? Go there and right-click the step in the Inspector: Wisp stops guiding to the trail or pin you're
+  at. The step gets a blue bar. On a step that isn't done, the same click also ticks it, and unticking brings the trail or pin back.
+- **Changed:** **Stop guiding to this trail** now drops the whole trail, not only its closest point. **Undo** shows as long as there's
+  something to bring back, also after a right-click on a step.
+
 ## Wisp 0.33.1: steps you tick yourself (2027-01-01)
 
 - **Changed:** in the Inspector, a step you ticked is now solid blue with a readable number. It turns green when the game confirms it.

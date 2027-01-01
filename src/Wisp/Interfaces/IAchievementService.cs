@@ -16,6 +16,9 @@ namespace Wisp.Interfaces
         // See AchievementService.LoadAsync (Phase 46).
         Task<IReadOnlyList<CollectionAchievementTable>> GetAchievementDetailsAsync();
 
+        // 0.33.2: the same tables, read anew and not kept unless the lazy copy is there already.
+        Task<IReadOnlyList<CollectionAchievementTable>> ReadAchievementTablesAsync();
+
         // The cached achievement_tables.json's own last-write time, so a UI element sourcing text from
         // it (the Inspector's Notes column, Phase 47) can say how current the guidance is.
         DateTime AchievementTablesSnapshotDate { get; }

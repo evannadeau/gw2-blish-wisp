@@ -48,6 +48,7 @@ namespace Wisp.Services
         private readonly IWikiSubpageDataService wikiSubpageDataService;
         private readonly IBitAlignmentService bitAlignmentService;
         private readonly ICurrentMapService currentMapService;
+        private readonly IStepPlacesService stepPlacesService;
         private readonly Logger logger;
 
         private readonly object buildLock = new object();
@@ -63,14 +64,15 @@ namespace Wisp.Services
         // same, only which steps are done, and comparing every name with every area is what took the time.
         private readonly object matchLock = new object();
         private readonly Dictionary<int, SectorMatches> rowSectorsByAchievementId = new Dictionary<int, SectorMatches>();
-        private readonly Dictionary<int, SectorMatches> stepSectorsByAchievementId = new Dictionary<int, SectorMatches>();
+        private readonly Dictionary<(int AchievementId, int MapId), StepMatches> stepMatches = new Dictionary<(int, int), StepMatches>();
 
-        public WikiLocationService(IAchievementService achievementService, IWikiSubpageDataService wikiSubpageDataService, IBitAlignmentService bitAlignmentService, ICurrentMapService currentMapService, Logger logger)
+        public WikiLocationService(IAchievementService achievementService, IWikiSubpageDataService wikiSubpageDataService, IBitAlignmentService bitAlignmentService, ICurrentMapService currentMapService, IStepPlacesService stepPlacesService, Logger logger)
         {
             this.achievementService = achievementService;
             this.wikiSubpageDataService = wikiSubpageDataService;
             this.bitAlignmentService = bitAlignmentService;
             this.currentMapService = currentMapService;
+            this.stepPlacesService = stepPlacesService;
             this.logger = logger;
         }
 
@@ -222,90 +224,120 @@ namespace Wisp.Services
             return result;
         }
 
-        public IReadOnlyList<MapSector> GetFinishedSectorsOnMap(int achievementId, int mapId)
+        public StepAreas GetStepAreas(int achievementId, int mapId)
         {
-            IReadOnlyList<MapSector> sectors = null;
-            var haveSectors = this.currentMapService.TryGetSectors(mapId, out sectors);
-            this.achievementService.AchievementsById.TryGetValue(achievementId, out var achievement);
-
-            // In step order. A wiki place name when the row's subpage gave one, else the row's own text, which for
-            // area-style achievements reads "Zone: Place" (e.g. "Divinity's Reach: Ossan Quarter"). A step with an exact
-            // coordinate has no area.
-            var steps = this.Matches(this.stepSectorsByAchievementId, achievementId, sectors, achievement, () =>
+            if (!this.currentMapService.TryGetSectors(mapId, out var sectors) || !this.achievementService.AchievementsById.TryGetValue(achievementId, out var achievement))
             {
-                var rowsByIndex = this.GetRows(achievementId).ToDictionary(r => r.Row);
-                var names = achievement is null ? null : GetEntryNames(achievement);
-                return names?.Select((name, row) => rowsByIndex.TryGetValue(row, out var wikiRow) && wikiRow.HasCoordinate
-                    ? null
-                    : FindSectorMatch(sectors, wikiRow?.PlaceNames ?? PlaceNamesFromText(name))).ToArray();
-            });
+                return StepAreas.None;
+            }
 
-            if (!haveSectors || steps is null || steps.Length == 0)
+            var matches = this.StepMatchesOn(achievement, mapId, sectors);
+
+            if (matches is null)
             {
-                this.LogFinishedSectors($"{achievementId}/{mapId}: nothing to match (sectors loaded {haveSectors}, rows {steps?.Length ?? 0})");
-                return Array.Empty<MapSector>();
+                return StepAreas.None;
             }
 
             // Row -> API bit depends on alignment, which is otherwise only requested when wiki rows exist.
-            _ = this.bitAlignmentService.PrefetchAsync(achievementId, achievement);
+            var aligned = this.bitAlignmentService.TryGetRowToBit(achievementId, out _);
 
-            // Per sector: how many steps name it, and how many of those are finished. Several steps can
-            // share one area (three posters in Shire of Beetletun), so a sector only counts as cleared
-            // once every step that names it is finished -- finishing one must not hide the others' pins.
-            var total = new Dictionary<MapSector, int>();
-            var done = new Dictionary<MapSector, int>();
-            var notes = new List<string>();
-
-            for (var row = 0; row < steps.Length; row++)
+            if (!aligned)
             {
-                var sector = steps[row];
+                _ = this.bitAlignmentService.PrefetchAsync(achievementId, achievement);
+            }
 
-                if (sector is null)
-                {
-                    continue;
-                }
+            var steps = new List<(MapSector Area, bool Finished)>();
+            var unplacedOpenStep = !aligned;
+            var finishedCount = 0;
 
-                total[sector] = (total.TryGetValue(sector, out var t) ? t : 0) + 1;
-
+            for (var row = 0; row < matches.Areas.Length; row++)
+            {
                 var bit = this.bitAlignmentService.MapRowToBit(achievementId, row);
+                var finished = bit >= 0 && this.achievementService.HasFinishedBitIndex(achievementId, bit);
 
-                if (bit >= 0 && this.achievementService.HasFinishedBitIndex(achievementId, bit))
+                if (matches.Areas[row] != null)
                 {
-                    done[sector] = (done.TryGetValue(sector, out var d) ? d : 0) + 1;
+                    steps.Add((matches.Areas[row], finished));
+                    finishedCount += finished ? 1 : 0;
+                }
+                else
+                {
+                    unplacedOpenStep |= !finished && !matches.Elsewhere[row];
                 }
             }
 
-            var result = new List<MapSector>();
-
-            foreach (var pair in total)
+            if (finishedCount != matches.LoggedFinished)
             {
-                var finished = done.TryGetValue(pair.Key, out var f) ? f : 0;
-                notes.Add($"'{pair.Key.Name}' {finished}/{pair.Value} done, {pair.Key.Outline?.Count ?? 0} outline pts");
-
-                if (finished == pair.Value)
-                {
-                    result.Add(pair.Key);
-                }
+                matches.LoggedFinished = finishedCount;
+                this.logger.Info($"Finished-step areas {achievementId}/{mapId}: "
+                    + string.Join("; ", steps.GroupBy(s => s.Area).Select(g => $"'{g.Key.Name}' {g.Count(s => s.Finished)}/{g.Count()} done, {g.Key.Outline?.Count ?? 0} outline pts")));
             }
 
-            this.LogFinishedSectors($"{achievementId}/{mapId}: {(notes.Count == 0 ? "no row text matched a sector" : string.Join("; ", notes))}");
-
-            return result;
+            return new StepAreas(steps, unplacedOpenStep);
         }
 
-        private readonly Dictionary<string, string> lastFinishedLogByKey = new Dictionary<string, string>();
-
-        private void LogFinishedSectors(string line)
+        // Which area of this map each step names, in step order: the wiki place name when the row's subpage gave one, else the row's own
+        // text, which for area-style achievements reads "Zone: Place" (e.g. "Divinity's Reach: Ossan Quarter"), else the achievement's
+        // wiki table (0.33.2). A step with an exact coordinate has no area. Null when none names one. Kept for each map: names and areas
+        // don't change, and comparing them all is what takes the time.
+        private StepMatches StepMatchesOn(AchievementTableEntry achievement, int mapId, IReadOnlyList<MapSector> sectors)
         {
-            var key = line.Substring(0, line.IndexOf(':'));
+            var places = this.stepPlacesService.For(achievement.Id);
 
-            if (this.lastFinishedLogByKey.TryGetValue(key, out var last) && last == line)
+            lock (this.matchLock)
             {
-                return;
+                if (this.stepMatches.TryGetValue((achievement.Id, mapId), out var kept) && ReferenceEquals(kept.Sectors, sectors) && ReferenceEquals(kept.Achievement, achievement) && ReferenceEquals(kept.Places, places))
+                {
+                    return kept.Areas is null ? null : kept;
+                }
             }
 
-            this.lastFinishedLogByKey[key] = line;
-            this.logger.Info($"Finished-step areas {line}");
+            var found = new StepMatches { Sectors = sectors, Achievement = achievement, Places = places };
+            var names = GetEntryNames(achievement);
+
+            if (names != null)
+            {
+                _ = this.currentMapService.TryGetMapName(mapId, out var mapName);
+                var rowsByIndex = this.GetRows(achievement.Id).ToDictionary(r => r.Row);
+                var areas = new MapSector[names.Count];
+                var elsewhere = new bool[names.Count];
+
+                for (var row = 0; row < names.Count; row++)
+                {
+                    var hasRow = rowsByIndex.TryGetValue(row, out var wikiRow);
+                    var map = places?.MapOf(row);
+
+                    // An empty name is no step. An area of the same name on another map isn't this one.
+                    elsewhere[row] = string.IsNullOrWhiteSpace(names[row]) || (map != null && !string.Equals(map, mapName, StringComparison.OrdinalIgnoreCase));
+
+                    if (hasRow && wikiRow.HasCoordinate)
+                    {
+                        elsewhere[row] |= !this.currentMapService.TryContinentToWorld(mapId, wikiRow.ContinentX, wikiRow.ContinentY, out _);
+                    }
+                    else
+                    {
+                        areas[row] = FindSectorMatch(sectors, wikiRow?.PlaceNames ?? PlaceNamesFromText(names[row]))
+                            ?? (elsewhere[row] ? null : FindSectorMatch(sectors, places?.AreasOf(row)));
+                    }
+                }
+
+                if (areas.Any(area => area != null))
+                {
+                    found.Areas = areas;
+                    found.Elsewhere = elsewhere;
+                }
+                else
+                {
+                    this.logger.Debug($"Finished-step areas {achievement.Id}/{mapId}: no step names an area");
+                }
+            }
+
+            lock (this.matchLock)
+            {
+                this.stepMatches[(achievement.Id, mapId)] = found;
+            }
+
+            return found.Areas is null ? null : found;
         }
 
         // "Divinity's Reach: Salma District (Home)" -> ["Salma District (Home)", "Salma District"]. Only the
@@ -638,6 +670,24 @@ namespace Wisp.Services
 
             // The area each row names, null where it names none.
             public MapSector[] ByRow { get; set; }
+        }
+
+        private class StepMatches
+        {
+            public IReadOnlyList<MapSector> Sectors { get; set; }
+
+            public AchievementTableEntry Achievement { get; set; }
+
+            public StepPlaces Places { get; set; }
+
+            // By step, null where it names none of this map. Null altogether when none does.
+            public MapSector[] Areas { get; set; }
+
+            // Steps known not to be on this map.
+            public bool[] Elsewhere { get; set; }
+
+            // So the log gets a line for each change, not for each question.
+            public int LoggedFinished { get; set; } = -1;
         }
 
         private class WikiRowLocation

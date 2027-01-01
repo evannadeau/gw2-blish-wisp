@@ -371,7 +371,7 @@ known issues that aren't filed.*
   inherits it and Dive Master shows in Here on Dragon's End, Verdant Brink and the rest. Being reported to the
   pack. A Wisp guard ("ignore inherited ids") would also drop her real core markers; the clean check
   is 2.1's per-row maps: distrust an untagged pack objective on a map where none of the achievement's
-  rows are. Players can hide the card meanwhile.
+  rows are. `StepPlaces` (0.33.2) reads those maps, so far only to skip maps whose steps are done. Players can hide the card meanwhile.
 - **Noted by the Phase 54 review but outside its lens; all core-path and rare (2026-09-14).**
   - `PersistenceService.Reload`, when triggered from `Save()` on the autosave/debounce thread, calls
     `AchievementTrackerService.TrackAchievement`, and so mutates the unsynchronised tracked list

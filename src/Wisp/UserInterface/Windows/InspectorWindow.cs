@@ -113,9 +113,14 @@ namespace Wisp.UserInterface.Windows
         private bool isPinned;
         // The status the content was last built with: a change rebuilds it, an unchanged Ok doesn't.
         private AchievementApiStatus builtApiStatus;
-        // True when the "Next" line just built is the pooled unlabelled-pin entry (no step selected), the only
-        // case where "Stop guiding" hides what the line shows.
-        private bool nextLineIsUntaggedPin;
+        // What the "Next" line just built leads to when that's the pooled unlabelled entry (no step selected), the only
+        // case where "Stop guiding" drops what the line shows. None otherwise.
+        private RouteKind nextLineUntagged;
+
+        // 0.33.2: the steps' tiles, and what the player was at when their tooltips were written: it changes as they move.
+        private readonly List<(int Index, Panel Chip, Label Number)> chips = new List<(int, Panel, Label)>();
+        private RouteKind chipsHere;
+        private (Checkbox Box, bool Ticked) tickBox;
         private Label nextLabel;
         private int? nextLineBitIndex;
         private double nextRefreshAccumulator;
@@ -265,6 +270,7 @@ namespace Wisp.UserInterface.Windows
             this.achievementService.PlayerAchievementsLoaded += this.AchievementService_DataOrStatusChanged;
             this.achievementService.ApiStatusChanged += this.AchievementService_DataOrStatusChanged;
             this.bitAlignmentService.RecordsFetched += this.AchievementService_DataOrStatusChanged;
+            this.dismissedPinService.Changed += this.AchievementService_DataOrStatusChanged;
             this.achievementTrackerService.AchievementTracked += this.Tracker_Changed;
             this.achievementTrackerService.AchievementUntracked += this.Tracker_Changed;
         }
@@ -719,8 +725,12 @@ namespace Wisp.UserInterface.Windows
             }
 
             // Done too: it changes what a gray step's tooltip and the tick box offer.
-            return string.Concat(Enumerable.Range(0, this.GetEntries().Count).Select(i => (int)this.GetChipState(i))) + (this.IsAchievementDone() ? "d" : string.Empty);
+            return string.Concat(Enumerable.Range(0, this.GetEntries().Count).Select(i => (int)this.GetChipState(i))) + (this.IsAchievementDone() ? "d" : string.Empty)
+                + "/" + this.BarSignature() + "/" + this.dismissedPinService.Count(this.achievement.Id);
         }
+
+        private string BarSignature()
+            => string.Join(",", Enumerable.Range(0, this.GetEntries().Count).Where(this.HasBar));
 
         protected override void DisposeControl()
         {
@@ -758,6 +768,7 @@ namespace Wisp.UserInterface.Windows
             this.achievementService.PlayerAchievementsLoaded -= this.AchievementService_DataOrStatusChanged;
             this.achievementService.ApiStatusChanged -= this.AchievementService_DataOrStatusChanged;
             this.bitAlignmentService.RecordsFetched -= this.AchievementService_DataOrStatusChanged;
+            this.dismissedPinService.Changed -= this.AchievementService_DataOrStatusChanged;
             this.achievementTrackerService.AchievementTracked -= this.Tracker_Changed;
             this.achievementTrackerService.AchievementUntracked -= this.Tracker_Changed;
             this.trackMenu.Dispose();
@@ -767,6 +778,8 @@ namespace Wisp.UserInterface.Windows
         private void RebuildContent()
         {
             this.chipSignature = this.ComputeSignature();
+            this.chips.Clear();
+            this.tickBox = default;
             this.childEyes.Clear();
             this.contentPanel?.Dispose();
             this.builtApiStatus = this.achievementService.ApiStatus;
@@ -801,7 +814,7 @@ namespace Wisp.UserInterface.Windows
             if (!hasContent)
             {
                 this.nextLabel = null;
-                this.nextLineIsUntaggedPin = false;
+                this.nextLineUntagged = RouteKind.None;
                 this.BuildPlaceholder();
             }
             else if (this.objectiveIndex.HasValue)
@@ -1213,14 +1226,8 @@ namespace Wisp.UserInterface.Windows
                 var state = this.GetChipState(index);
                 var selected = selectedIndex == index;
 
-                var (chip, numberLabel) = BuildChip(chipsPanel, index + 1, state, selected, this.BodyFont);
-
-                var tooltip = state == ChipState.Confirmed ? "Confirmed by the API"
-                    : state == ChipState.TickedByYou ? "Ticked by you. Wisp skips it. Right-click to undo."
-                    : StepProgress.GrayTooltip(this.IsAchievementDone(), this.bitAlignmentService.MapRowToBit(this.achievement.Id, index));
-
-                chip.BasicTooltipText = tooltip;
-                numberLabel.BasicTooltipText = tooltip;
+                var (chip, numberLabel) = BuildChip(chipsPanel, index + 1, state, selected, this.BodyFont, this.HasBar(index));
+                this.chips.Add((index, chip, numberLabel));
 
                 // Load-test 2026-09-13: clicking the already-selected chip did nothing -- it should go
                 // back to the achievement view, same as clicking the breadcrumb.
@@ -1239,16 +1246,52 @@ namespace Wisp.UserInterface.Windows
                 chip.Click += NavigateOrDeselect;
                 numberLabel.Click += NavigateOrDeselect;
 
-                if (state != ChipState.Confirmed)
-                {
-                    chip.RightMouseButtonReleased += (s, e) => this.ToggleAndRefresh(index);
-                    numberLabel.RightMouseButtonReleased += (s, e) => this.ToggleAndRefresh(index);
-                }
+                chip.RightMouseButtonReleased += (s, e) => this.RightClickStep(index);
+                numberLabel.RightMouseButtonReleased += (s, e) => this.RightClickStep(index);
+            }
+
+            this.WriteChipTooltips(this.RouteHere());
+        }
+
+        // The unlabelled trail or pin the player is at, for what a right-click on a step does.
+        private RouteKind RouteHere()
+            => this.achievement is null || this.IsAchievementDone()
+                ? RouteKind.None
+                : this.nearestObjectiveService.UntaggedHere(this.achievement.Id, this.currentMapService.MapId, GameService.Gw2Mumble.PlayerCharacter.Position);
+
+        private bool HasDropped(int rowIndex)
+            => this.nearestObjectiveService.HasDropped(this.achievement.Id, this.bitAlignmentService.MapRowToBit(this.achievement.Id, rowIndex));
+
+        private bool HasBar(int rowIndex)
+            => StepProgress.HasBar(this.GetChipState(rowIndex) == ChipState.Confirmed, this.HasDropped(rowIndex));
+
+        private void WriteChipTooltips(RouteKind here)
+        {
+            this.chipsHere = here;
+            var done = this.IsAchievementDone();
+
+            foreach (var (index, chip, number) in this.chips)
+            {
+                var state = this.GetChipState(index);
+                var tooltip = StepProgress.Tooltip(
+                    done,
+                    this.bitAlignmentService.MapRowToBit(this.achievement.Id, index),
+                    state == ChipState.Confirmed,
+                    state == ChipState.TickedByYou,
+                    here,
+                    this.HasDropped(index));
+                chip.BasicTooltipText = tooltip;
+                number.BasicTooltipText = tooltip;
+            }
+
+            if (this.tickBox.Box != null)
+            {
+                this.tickBox.Box.BasicTooltipText = StepProgress.TickBoxTooltip(this.tickBox.Ticked, here);
             }
         }
 
         // Also for the help window.
-        public static (Panel Chip, Label Number) BuildChip(Container parent, int number, ChipState state, bool selected, BitmapFont font, Point location = default)
+        public static (Panel Chip, Label Number) BuildChip(Container parent, int number, ChipState state, bool selected, BitmapFont font, bool bar = false, Point location = default)
         {
             var ring = new Panel
             {
@@ -1274,6 +1317,20 @@ namespace Wisp.UserInterface.Windows
                 BackgroundColor = fill,
             };
 
+            // 0.33.2: confirmed, and the player stopped the guiding to it: both colors. Under the number, which also gets the clicks.
+            if (bar)
+            {
+                _ = new Panel
+                {
+                    Parent = chip,
+                    Width = ChipSize,
+                    Height = IconStyle.StepBarHeight,
+                    Location = new Point(0, ChipSize - IconStyle.StepBarHeight),
+                    BackgroundColor = UiStyle.StepTicked,
+                    ZIndex = 0,
+                };
+            }
+
             var numberLabel = new Label
             {
                 Parent = chip,
@@ -1289,9 +1346,35 @@ namespace Wisp.UserInterface.Windows
             return (chip, numberLabel);
         }
 
-        private void ToggleAndRefresh(int index)
+        private void RightClickStep(int index)
         {
-            this.achievementService.ToggleManualCompleteStatus(this.achievement.Id, index);
+            var id = this.achievement.Id;
+            var mapId = this.currentMapService.MapId;
+            var player = GameService.Gw2Mumble.PlayerCharacter.Position;
+            var bit = this.bitAlignmentService.MapRowToBit(id, index);
+            var state = this.GetChipState(index);
+
+            switch (StepProgress.RightClick(this.IsAchievementDone(), bit, state == ChipState.Confirmed, state == ChipState.TickedByYou, this.RouteHere()))
+            {
+                case StepProgress.Click.Nothing:
+                    return;
+                case StepProgress.Click.Drop:
+                    _ = this.nearestObjectiveService.DropUntaggedHere(id, mapId, player, bit);
+                    break;
+                case StepProgress.Click.TickAndDrop:
+                    // First the trail: once the step is done it may not count as left any more, and then there'd be nothing to remember.
+                    _ = this.nearestObjectiveService.DropUntaggedHere(id, mapId, player, bit);
+                    this.achievementService.ToggleManualCompleteStatus(id, index);
+                    break;
+                case StepProgress.Click.Tick:
+                    this.achievementService.ToggleManualCompleteStatus(id, index);
+                    break;
+                case StepProgress.Click.Untick:
+                    _ = this.dismissedPinService.UndoStep(id, bit);
+                    this.achievementService.ToggleManualCompleteStatus(id, index);
+                    break;
+            }
+
             this.RebuildContent();
         }
 
@@ -1379,7 +1462,7 @@ namespace Wisp.UserInterface.Windows
         // The Next line: a wrapping label refreshed once a second (the nearest step can change as you move).
         private void BuildNextLine(int? bitIndex)
         {
-            this.nextLineIsUntaggedPin = false;
+            this.nextLineUntagged = RouteKind.None;
             this.nextLabel = null;
             this.nextLineBitIndex = bitIndex;
             this.nextRefreshAccumulator = 0;
@@ -1408,7 +1491,7 @@ namespace Wisp.UserInterface.Windows
             UiStyle.ApplyShadow(this.nextLabel, hasTarget ? UiStyle.TextPrimary : UiStyle.Rank);
         }
 
-        // Sets nextLineIsUntaggedPin as a side effect; the text and whether there is a target come back.
+        // Sets nextLineUntagged as a side effect; the text and whether there is a target come back.
         private (string Text, bool HasTarget, string Tooltip) ComputeNextLine(int? bitIndex)
         {
             var mapId = this.currentMapService.MapId;
@@ -1426,7 +1509,7 @@ namespace Wisp.UserInterface.Windows
                     ? nearest.FirstOrDefault(o => o.Bit == bitIndex.Value)
                     : nearest.FirstOrDefault();
 
-            this.nextLineIsUntaggedPin = !bitIndex.HasValue && target != null && target.Bit < 0;
+            this.nextLineUntagged = bitIndex.HasValue || target is null || target.Bit >= 0 ? RouteKind.None : target.IsTrail ? RouteKind.Trail : RouteKind.Pin;
 
             if (unresolved)
             {
@@ -1436,7 +1519,7 @@ namespace Wisp.UserInterface.Windows
             // A parent achievement says what's left in achievements, whatever pins it has.
             if (target is null || (!bitIndex.HasValue && this.objectiveHintService.Meta(this.achievement) != null))
             {
-                this.nextLineIsUntaggedPin = false;
+                this.nextLineUntagged = RouteKind.None;
                 var hint = this.objectiveHintService.Describe(this.achievement, mapId, bitIndex);
                 return (hint.Text, false, hint.Tooltip);
             }
@@ -1445,7 +1528,7 @@ namespace Wisp.UserInterface.Windows
         }
 
         // The Next line follows the nearest step: refresh it in place about once a second. A change in whether
-        // it shows an unlabelled pin changes which buttons exist, so that one case rebuilds the content.
+        // it shows an unlabelled pin or trail changes which buttons exist, so that one case rebuilds the content.
         public override void UpdateContainer(GameTime gameTime)
         {
             base.UpdateContainer(gameTime);
@@ -1481,7 +1564,7 @@ namespace Wisp.UserInterface.Windows
                 }
             }
 
-            if (!this.Visible || this.nextLabel is null)
+            if (!this.Visible || (this.nextLabel is null && this.chips.Count == 0))
             {
                 return;
             }
@@ -1495,10 +1578,25 @@ namespace Wisp.UserInterface.Windows
 
             this.nextRefreshAccumulator = 0;
 
-            var wasUntagged = this.nextLineIsUntaggedPin;
+            if (this.chips.Count > 0)
+            {
+                var here = this.RouteHere();
+
+                if (here != this.chipsHere)
+                {
+                    this.WriteChipTooltips(here);
+                }
+            }
+
+            if (this.nextLabel is null)
+            {
+                return;
+            }
+
+            var wasUntagged = this.nextLineUntagged;
             var (text, _, tooltip) = this.ComputeNextLine(this.nextLineBitIndex);
 
-            if (wasUntagged != this.nextLineIsUntaggedPin)
+            if (wasUntagged != this.nextLineUntagged)
             {
                 this.RebuildContent();
                 return;
@@ -1646,10 +1744,21 @@ namespace Wisp.UserInterface.Windows
                 Text = "Ticked by you",
                 Checked = state == ChipState.TickedByYou,
                 Width = (this.contentPanel.ContentRegion.Width - ContentScrollbarAllowance),
-                BasicTooltipText = "Wisp skips ticked steps and leads to the next closest one.",
+                BasicTooltipText = StepProgress.TickBoxTooltip(state == ChipState.TickedByYou, this.chipsHere),
             };
+            this.tickBox = (checkbox, state == ChipState.TickedByYou);
 
-            checkbox.CheckedChanged += (s, e) => this.ToggleAndRefresh(rowIndex);
+            // The same as a right-click on the step's tile.
+            checkbox.CheckedChanged += (s, e) =>
+            {
+                if (this.GetChipState(rowIndex) == ChipState.Confirmed)
+                {
+                    this.RebuildContent();
+                    return;
+                }
+
+                this.RightClickStep(rowIndex);
+            };
         }
 
         // 0.20.1: one button for the route's points and one for its paths, for whichever it has.
@@ -1763,7 +1872,7 @@ namespace Wisp.UserInterface.Windows
             // Own row, so the pin buttons appearing or going never moves Copy waypoint or Wiki.
             var pinRow = new FlowPanel
             {
-                Parent = this.dismissedPinService.Count(this.achievement.Id) > 0 || this.nextLineIsUntaggedPin ? this.contentPanel : null,
+                Parent = this.dismissedPinService.Count(this.achievement.Id) > 0 || this.nextLineUntagged != RouteKind.None ? this.contentPanel : null,
                 Width = (this.contentPanel.ContentRegion.Width - ContentScrollbarAllowance),
                 HeightSizingMode = SizingMode.AutoSize,
                 FlowDirection = ControlFlowDirection.LeftToRight,
@@ -1771,29 +1880,31 @@ namespace Wisp.UserInterface.Windows
             };
 
             // Untagged pack pins can never be marked done, so this is the manual way to stop the NEAREST
-            // line pointing at one the player already finished.
-            if (this.nextLineIsUntaggedPin && this.nearestObjectiveService.HasUndismissedUntaggedPin(this.achievement.Id, this.currentMapService.MapId))
+            // line pointing at one the player already finished. 0.33.2: a trail goes as a whole, or the line moves to its next point.
+            if (this.nextLineUntagged != RouteKind.None)
             {
+                var thing = this.nextLineUntagged == RouteKind.Trail ? "trail" : "pin";
                 var stopButton = new StandardButton
                 {
                     Parent = pinRow,
-                    Text = "Stop guiding to this pin",
-                    Width = 170,
+                    Text = $"Stop guiding to this {thing}",
+                    Width = 180,
                     Height = 26,
-                    BasicTooltipText = "Hides the pin the Next line is pointing at, for this achievement. Saved.",
+                    BasicTooltipText = $"Wisp no longer leads to the {thing} the Next line points at, for this achievement. Saved.",
                 };
 
                 stopButton.Click += (s, e) =>
                 {
                     var player = GameService.Gw2Mumble.PlayerCharacter.Position;
 
-                    if (this.nearestObjectiveService.DismissNearestUntaggedPin(this.achievement.Id, this.currentMapService.MapId, player))
+                    if (this.nearestObjectiveService.DropNearestUntagged(this.achievement.Id, this.currentMapService.MapId, player))
                     {
                         this.RebuildContent();
                     }
                 };
             }
 
+            // Also for what a right-click on a step dropped, and whatever is left here.
             var dismissedCount = this.dismissedPinService.Count(this.achievement.Id);
 
             if (dismissedCount > 0)
@@ -1804,7 +1915,7 @@ namespace Wisp.UserInterface.Windows
                     Text = $"Undo ({dismissedCount})",
                     Width = 80,
                     Height = 26,
-                    BasicTooltipText = "Brings back the pin you hid last for this achievement.",
+                    BasicTooltipText = "Brings back the last pin or trail you stopped, for this achievement.",
                 };
 
                 undoButton.Click += (s, e) =>
