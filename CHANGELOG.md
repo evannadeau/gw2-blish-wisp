@@ -2,6 +2,13 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.34.0: done on this map, off your map (2027-01-01)
+
+- **New:** once everything an achievement has on the map you're on is done, Wisp hides its points and paths there, for the routes Wisp shows.
+  Other maps keep theirs, and they come back when a step opens again, as with a daily. Pathing's own switches don't change.
+- **New:** to see them anyway, click *Show points* or *Show paths* in the Inspector. On a map that's done, that only changes that map, until
+  Blish closes.
+
 ## Wisp 0.33.3: switch a route off when you're done with it (2027-01-01)
 
 - **Fixed:** the Inspector's buttons that show or hide a route's points and paths were gone when nothing was left on the map you're on. Now they're

@@ -212,6 +212,12 @@ namespace Wisp.Services
                 : GuidanceInfo.None;
         }
 
+        public bool IsDoneOn(int achievementId, int mapId)
+            => this.markerPackIndexService.TryGet(achievementId, out var route)
+                && RouteShape.Of(route).On(mapId).Count > 0
+                && !(this.achievementService.PlayerAchievementsById.TryGetValue(achievementId, out var progress) && progress.Done)
+                && (this.achievementService.HasFinishedAchievement(achievementId) || this.GetGuidance(achievementId, mapId).Tier == GuidanceTier.None);
+
         // Phase 28 gave objectives a second source but left the Track window still asking the marker-pack
         // index directly, so a wiki-only achievement (Master of Ceremonies on Grothmar Valley) got the
         // guidance badge but no "Next:" line at all -- the panel simply never built one.

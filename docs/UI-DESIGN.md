@@ -439,6 +439,12 @@ and Here. They're no longer left when:
 A trail is what the marker index calls one (`TrailPaths`): a file's sections in a row, as long as each starts within 20 m of where the last
 one stopped. Packs cut one way into many sections. Distances to a trail, for what the player is at, go by the line between its points.
 
+**Done on this map (0.34.0).** When nothing of a shown route is left on the map the player is on (`NearestObjectiveService.IsDoneOn`: the
+same answer as no card in Here), `RoutePartsService` hides its points and paths there, marker by marker, without touching Pathing's
+categories. It's worked out again about once a second and at every map change. Another shown route that still wants the category keeps it.
+The Inspector's buttons and the Target List's menu then say Show; a click there only changes this map, until a step opens or Blish closes. An
+achievement the API says is done isn't affected: Wisp has let go of its route by then.
+
 **Where to lead (0.33.2).** `RouteAt.PinsFirst`: for each step, and for the unlabelled points together, to the nearest pin. To a trail only
 when no pin is left, since the wisp doesn't follow trails and would stop at the nearest bit of one. What counts as left doesn't change.
 

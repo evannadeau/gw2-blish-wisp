@@ -1322,6 +1322,7 @@ namespace Wisp.UserInterface.Windows
                         item.Enabled = has && this.huntService.CanPeek;
                         item.BasicTooltipText = !has
                             ? $"Your marker packs have no {name} for this."
+                            : (this.routeParts.HiddenAsDone(achievementId) & part) != 0 ? RoutePartsService.DoneText(name)
                             : this.huntService.CanPeek ? null : "Needs the Pathing module, and Pack items set to Off or Tracked.";
                     }
 
