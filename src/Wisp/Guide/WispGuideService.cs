@@ -97,6 +97,9 @@ namespace Wisp.Guide
         // 0.31.0: the achievement the wisp leads to right now, and whether it's the 3D one. Null while there's no wisp to follow.
         public (int AchievementId, bool World)? Guiding { get; private set; }
 
+        // 0.32.0: whether the 3D wisp can show: live positions, or a drop shorter than LiveHold's.
+        public bool Live { get; private set; }
+
         public int? ActiveAchievementId => this.activeAchievementId;
 
         public bool IsActive(int achievementId) => this.activeAchievementId == achievementId;
@@ -131,7 +134,7 @@ namespace Wisp.Guide
             }
 
             // Every frame, wisp or no wisp, so that how long live positions have been gone is always known.
-            var live = this.liveHold.Update(LiveCamera.IsLive, gameTime.ElapsedGameTime.TotalSeconds);
+            var live = this.Live = this.liveHold.Update(LiveCamera.IsLive, gameTime.ElapsedGameTime.TotalSeconds);
 
             var wanted = this.activeAchievementId != null || (this.followNearest != null && this.followNearest.Value);
             if (!wanted)

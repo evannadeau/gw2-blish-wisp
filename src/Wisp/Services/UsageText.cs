@@ -44,12 +44,12 @@ namespace Wisp.Services
         {
             switch (outcome)
             {
-                case UsageOutcome.Deleted: return "Deleted. Wisp has forgotten the random ID and doesn't count anything.";
+                case UsageOutcome.Deleted: return "Your usage stats have been removed from the server.";
                 case UsageOutcome.NoConnection: return "Wisp couldn't reach the server." + StillThere + "You can try again later.";
                 case UsageOutcome.TooFast: return "The server is busy." + StillThere + "You can try again in a minute.";
                 case UsageOutcome.TooManyToday: return "The server is at its limit for today." + StillThere + "You can try again after 00:00 UTC.";
                 case UsageOutcome.Stopped: return string.Empty;
-                default: return "The server couldn't delete it." + StillThere + "You can try again in an hour.";
+                default: return "The server couldn't delete it." + StillThere + "Please try again later. If it keeps failing, tell me with the form below.";
             }
         }
 

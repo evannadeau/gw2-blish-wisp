@@ -20,6 +20,7 @@
     <Compile Include="..\Wisp\Guide\TargetGlide.cs" Link="TargetGlide.cs" />
     <Compile Include="..\Wisp\Guide\GuideStyle.cs" Link="GuideStyle.cs" />
     <Compile Include="..\Wisp\Guide\LiveWispStatus.cs" Link="LiveWispStatus.cs" />
+    <Compile Include="..\Wisp\Guide\GuideOptions.cs" Link="GuideOptions.cs" />
     <Compile Include="..\Wisp\Guide\ScreenWispMath.cs" Link="ScreenWispMath.cs" />
     <Compile Include="..\Wisp\Services\WindowPlacement.cs" Link="WindowPlacement.cs" />
     <Compile Include="..\Wisp\Services\TextSize.cs" Link="TextSize.cs" />

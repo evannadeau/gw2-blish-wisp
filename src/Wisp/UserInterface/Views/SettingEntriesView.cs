@@ -7,6 +7,7 @@ using Microsoft.Xna.Framework;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Wisp.Guide;
 using Wisp.Services;
 using Wisp.UserInterface.Controls;
 
@@ -22,6 +23,9 @@ namespace Wisp.UserInterface.Views
     //
     // 0.30.2: the menu's last item is Support. Its page has the problem report form (docs/DIAGNOSTICS-DESIGN.md) and no
     // settings. 0.31.0: the usage stats (docs/USAGE-STATS.md) are above the form.
+    //
+    // 0.32.0: the Guide wisp page shows only the options of the wisp in use (GuideOptions). Every row is built; the others are
+    // hidden, so a change keeps the page, its scroll position and the focus.
     public class SettingEntriesView : View
     {
         // Room kept on the right for the scroll bar, so it never sits on top of a row's controls.
@@ -43,6 +47,8 @@ namespace Wisp.UserInterface.Views
         private readonly Func<string, int, Control> rowAfter;
         private readonly SupportForm supportForm;
         private readonly Func<int, Control> usagePanel;
+        private readonly GuideOptions guideOptions;
+        private WindowBase2 window;
         private Panel menuPanel;
         private Menu menu;
         private SettleFlowPanel flow;
@@ -57,8 +63,10 @@ namespace Wisp.UserInterface.Views
         // rowAfter (optional, 0.13.0): a control to show right under a setting's row (key, width), or null.
         // supportForm (optional, 0.30.2): the state of the problem report form; without it there's no Support page.
         // usagePanel (optional, 0.31.0): makes the usage stats for that page (width).
-        public SettingEntriesView(IEnumerable<SettingEntry> entries, Func<string, AsyncTexture2D> groupIcon = null, Func<string, int, Control> rowAfter = null, SupportForm supportForm = null, Func<int, Control> usagePanel = null)
+        // guideOptions (optional, 0.32.0): which wisp's options the Guide wisp page shows; without it, all.
+        public SettingEntriesView(IEnumerable<SettingEntry> entries, Func<string, AsyncTexture2D> groupIcon = null, Func<string, int, Control> rowAfter = null, SupportForm supportForm = null, Func<int, Control> usagePanel = null, GuideOptions guideOptions = null)
         {
+            this.guideOptions = guideOptions;
             this.usagePanel = usagePanel;
             this.supportForm = supportForm;
             this.rowAfter = rowAfter;
@@ -104,6 +112,18 @@ namespace Wisp.UserInterface.Views
             };
 
             this.LayoutRegions(buildPanel);
+
+            if (this.guideOptions != null)
+            {
+                this.flow.Updating = this.UpdateGuideOptions;
+
+                // The tab's view stays while the window is closed, so opening the window again opens the page again.
+                this.window = FindWindow(buildPanel);
+                if (this.window != null)
+                {
+                    this.window.Shown += this.Window_Shown;
+                }
+            }
 
             MenuItem toSelect = null;
             var selected = SettingGroups.ResolveSelected(lastGroup, groups);
@@ -185,7 +205,72 @@ namespace Wisp.UserInterface.Views
         private void ShowGroup(string group)
         {
             this.shownGroup = group;
+            this.guideOptions?.Look();
             this.Populate();
+        }
+
+        private static WindowBase2 FindWindow(Control control)
+        {
+            while (control != null && !(control is WindowBase2))
+            {
+                control = control.Parent;
+            }
+
+            return (WindowBase2)control;
+        }
+
+        private void Window_Shown(object sender, EventArgs e)
+        {
+            this.guideOptions.Look();
+            this.ApplyGuideOptions();
+        }
+
+        private void UpdateGuideOptions()
+        {
+            this.guideOptions.Update();
+            this.ApplyGuideOptions();
+        }
+
+        // Shows and hides rows so that the page is right before it's next drawn.
+        private void ApplyGuideOptions()
+        {
+            var children = this.flow.Children.ToArray();
+            var changed = children.OfType<SettingRow>().Where(r => r.Visible != this.guideOptions.Shows(r.Key)).ToList();
+            var dots = children.OfType<StatusDotsRow>().FirstOrDefault(d => d.NoteRoomChanged);
+            if (changed.Count == 0 && dots == null)
+            {
+                return;
+            }
+
+            var offset = this.flow.VerticalScrollOffset;
+
+            foreach (var row in changed)
+            {
+                row.Visible = !row.Visible;
+            }
+
+            dots?.Refresh();
+            this.flow.Invalidate();
+            this.RestoreScroll(offset);
+        }
+
+        // Blish's scroll bar goes to the top when the height of the rows changes. It has to do that first, or it does it after
+        // the offset is put back (as in StoryView).
+        private void RestoreScroll(int offset)
+        {
+            var bar = this.flow.Parent?.Children.ToArray().OfType<Scrollbar>().FirstOrDefault(b => b.AssociatedContainer == this.flow);
+            if (bar == null)
+            {
+                return;
+            }
+
+            bar.Invalidate();
+
+            var range = this.flow.Children.ToArray().Where(c => c.Visible).Select(c => c.Bottom).DefaultIfEmpty(0).Max() - this.flow.ContentRegion.Height;
+            if (offset > 0 && range > 0)
+            {
+                bar.ScrollDistance = MathHelper.Clamp((offset + 0.5f) / range, 0f, 1f);
+            }
         }
 
         private void Populate()
@@ -223,14 +308,16 @@ namespace Wisp.UserInterface.Views
                     continue;
                 }
 
-                var container = new ViewContainer
+                var container = new SettingRow(entry.EntryKey)
                 {
                     Parent = this.flow,
                     WidthSizingMode = SizingMode.Fill,
                     HeightSizingMode = SizingMode.AutoSize,
                 };
 
+                // Show also makes the row visible.
                 container.Show(settingView);
+                container.Visible = this.guideOptions?.Shows(entry.EntryKey) ?? true;
 
                 this.AddExtra(this.rowAfter, entry.EntryKey);
             }
@@ -248,6 +335,12 @@ namespace Wisp.UserInterface.Views
 
         protected override void Unload()
         {
+            if (this.window != null)
+            {
+                this.window.Shown -= this.Window_Shown;
+                this.window = null;
+            }
+
             this.CloseSupport();
             base.Unload();
         }
@@ -261,18 +354,32 @@ namespace Wisp.UserInterface.Views
             }
         }
 
-        // A FlowPanel that tells its owner once its size has stopped changing for a moment.
+        private sealed class SettingRow : ViewContainer
+        {
+            public SettingRow(string key)
+            {
+                this.Key = key;
+            }
+
+            public string Key { get; }
+        }
+
+        // A FlowPanel that tells its owner once its size has stopped changing for a moment, and each frame before its rows
+        // update.
         private sealed class SettleFlowPanel : FlowPanel
         {
             private double sinceResize = -1;
 
             public Action Settled;
 
+            public Action Updating;
+
             public void NoteResized() => this.sinceResize = 0;
 
             public override void UpdateContainer(GameTime gameTime)
             {
                 base.UpdateContainer(gameTime);
+                this.Updating?.Invoke();
 
                 if (this.sinceResize >= 0)
                 {

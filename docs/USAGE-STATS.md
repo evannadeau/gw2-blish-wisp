@@ -48,10 +48,11 @@ names or folders, your language, or anything about your PC. There's no free text
 
 ## If deleting doesn't work
 
-**Delete my data** first saves that sharing is off, then has the server delete your reports, then forgets the ID. If one of these fails, Wisp
-stops there, says which, and keeps the ID so you can try again. Nothing is counted or sent meanwhile. Only when Wisp can't write to its data
-folder at all, your old choice is back at the next start; it says that too, for a delete and for unticking. Without the ID, nobody can
-tell which reports are yours, me included. So click it before you remove Wisp or its files.
+**Delete my data** first saves that sharing is off, then has the server delete your reports, then forgets the ID. If one of these fails,
+Wisp stops there, says which, and keeps the ID so you can try again. If the server keeps refusing, tell me with the problem report form on
+the same page. Nothing is counted or sent meanwhile. Only when Wisp can't write to its data folder at all, your old choice is back at the
+next start; it says that too, for a delete and for unticking. Without the ID, nobody can tell which reports are yours, me included. So click
+it before you remove Wisp or its files.
 
 ## How it's built
 

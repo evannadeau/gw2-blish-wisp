@@ -29,6 +29,18 @@ namespace Wisp.Tests
         }
 
         [Fact]
+        public void ADeleteSaysHowItWent()
+        {
+            Assert.Equal("Your usage stats have been removed from the server.", UsageText.DeleteResult(UsageOutcome.Deleted));
+
+            var refused = UsageText.DeleteResult(UsageOutcome.Refused);
+            Assert.Equal("The server couldn't delete it. What you shared is still there. Please try again later. If it keeps failing, tell me with the form below.", refused);
+
+            // The line under the buttons has room for the longest text, so this one fits too.
+            Assert.True(refused.Length < UsageText.DeleteNotSaved.Length);
+        }
+
+        [Fact]
         public void BeforeAYesItShowsAnExample()
         {
             var text = UsageText.WhatsSent(false, null, 0, null);
