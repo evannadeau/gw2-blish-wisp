@@ -384,7 +384,7 @@ namespace Wisp.UserInterface.Controls
             button.Lit = (lit & part) != 0;
 
             var name = part == RouteParts.PointsOnly ? "points" : "paths";
-            var state = (this.routeParts.HiddenAsDone(this.achievement.Id) & part) != 0 ? RoutePartsService.DoneText(name)
+            var state = (this.routeParts.DoneHere(this.achievement.Id) & part) != 0 ? RoutePartsService.DoneText(name, button.Lit)
                 : button.Lit ? $"This route's {name} are on in Pathing. Click to hide them." : $"Click to show this route's {name} in Pathing.";
             button.BasicTooltipText = state + "\n" + ((here & part) == 0 ? $"It has no {name} on this map." : this.guidance.DescribeMarkers(part == RouteParts.PathsOnly));
         }

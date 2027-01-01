@@ -72,8 +72,9 @@ namespace Wisp.Services
 
         public event Action Changed;
 
-        // For the buttons: name is "points" or "paths".
-        public static string DoneText(string name) => $"Everything here is done, so its {name} are hidden on this map. Click to show them here.";
+        // For the buttons of a part in DoneHere: name is "points" or "paths".
+        public static string DoneText(string name, bool lit)
+            => lit ? $"Nothing is left here. Click to hide its {name} on this map again." : $"Nothing is left here, so its {name} are hidden on this map. Click to show them here.";
 
         // 0.31.0: a click showed a route, or turned its points on (UsageStats).
         public event Action<UsageAction> Used;
@@ -136,24 +137,27 @@ namespace Wisp.Services
         public RouteParts Lit(int achievementId)
         {
             var on = this.On(achievementId);
-            return on & ~this.HiddenHere(achievementId, on);
+            return on == Nothing ? Nothing : this.ShowsHere(achievementId, on);
         }
 
-        public RouteParts HiddenAsDone(int achievementId) => this.HiddenHere(achievementId, this.On(achievementId));
+        public RouteParts DoneHere(int achievementId)
+            => this.On(achievementId) == Nothing ? Nothing : this.DonePartsHere(achievementId);
 
-        // What of `on` is hidden on this map because it's done here.
-        private RouteParts HiddenHere(int achievementId, RouteParts on)
+        // Of a route that's on: on this map a part that's done shows only if the player asked for it here.
+        private RouteParts ShowsHere(int achievementId, RouteParts on)
         {
-            if (on == Nothing)
+            var done = this.DonePartsHere(achievementId);
+
+            if (done == Nothing)
             {
-                return Nothing;
+                return on;
             }
 
-            var done = this.DoneHere(achievementId);
-            return done != Nothing && this.shownAgain.TryGetValue((achievementId, this.doneMap), out var again) ? on & done & ~again.Parts : on & done;
+            var again = this.shownAgain.TryGetValue((achievementId, this.doneMap), out var shown) ? shown.Parts : Nothing;
+            return (on & ~done) | (again & done);
         }
 
-        private RouteParts DoneHere(int achievementId)
+        private RouteParts DonePartsHere(int achievementId)
         {
             if (this.isDoneOn is null || this.currentMapId is null)
             {
@@ -199,12 +203,18 @@ namespace Wisp.Services
                 return;
             }
 
-            if ((this.DoneHere(achievementId) & part) != Nothing)
+            if ((this.DonePartsHere(achievementId) & part) != Nothing)
             {
-                this.SwitchHere(achievementId, part);
+                this.SwitchHere(achievementId, part, kinds);
             }
             else
             {
+                // The player's own switch for all maps from here on, not a click's on a map that's done.
+                foreach (var shown in this.shownAgain.Where(s => s.Key.AchievementId == achievementId))
+                {
+                    shown.Value.SwitchedOn = false;
+                }
+
                 this.Switch(achievementId, part, kinds);
             }
 
@@ -212,47 +222,44 @@ namespace Wisp.Services
             this.Update();
         }
 
-        // Done on this map: only what shows here changes, unless the part was off for all maps.
-        private void SwitchHere(int achievementId, RouteParts part)
+        // Done on this map: only what shows here changes. A route that isn't on at all has to be switched on, which is for all maps; that
+        // goes again with the last part hidden here.
+        private void SwitchHere(int achievementId, RouteParts part, RouteParts kinds)
         {
             var key = (achievementId, this.doneMap);
 
             if ((this.Lit(achievementId) & part) == Nothing)
             {
-                if (!this.shownAgain.TryGetValue(key, out var shown))
+                var wasOn = this.On(achievementId) != Nothing;
+
+                if (!wasOn || !this.shownAgain.TryGetValue(key, out var shown))
                 {
-                    this.shownAgain[key] = shown = new ShownAgain();
+                    this.shownAgain[key] = shown = new ShownAgain { SwitchedOn = !wasOn };
                 }
 
                 shown.Parts |= part;
 
-                if ((this.On(achievementId) & part) == Nothing)
+                if (!wasOn)
                 {
-                    shown.TurnedOn |= part;
-                    this.Switch(achievementId, part, this.Kinds(achievementId));
+                    this.Switch(achievementId, part, kinds);
                 }
-
-                return;
             }
-
-            if (!this.shownAgain.TryGetValue(key, out var again))
+            else if (this.shownAgain.TryGetValue(key, out var again))
             {
-                return;
+                again.Parts &= ~part;
+
+                if (again.Parts == Nothing)
+                {
+                    _ = this.shownAgain.Remove(key);
+
+                    if (again.SwitchedOn)
+                    {
+                        this.Switch(achievementId, this.On(achievementId), kinds);
+                    }
+                }
             }
 
-            var takeBack = (again.TurnedOn & part) != Nothing && (this.On(achievementId) & part) != Nothing;
-            again.Parts &= ~part;
-            again.TurnedOn &= ~part;
-
-            if (again.Parts == Nothing)
-            {
-                _ = this.shownAgain.Remove(key);
-            }
-
-            if (takeBack)
-            {
-                this.Switch(achievementId, part, this.Kinds(achievementId));
-            }
+            this.Changed?.Invoke();
         }
 
         private void Switch(int achievementId, RouteParts part, RouteParts kinds)
@@ -363,8 +370,8 @@ namespace Wisp.Services
                 .Select(id => (Id: id, Route: this.CategoriesOf(id)))
                 .Where(r => r.Route != null)
                 .Select(r => (r.Id, r.Route, Parts: this.Wanted(r.Id)))
-                .Select(r => (r.Id, r.Route, r.Parts, Done: this.HiddenHere(r.Id, r.Parts & r.Route.Kinds)))
-                .Select(r => (r.Id, r.Route, Parts: r.Parts & ~r.Done, r.Done))
+                .Select(r => (r.Id, r.Route, r.Parts, Here: this.ShowsHere(r.Id, r.Parts)))
+                .Select(r => (r.Id, r.Route, Parts: r.Here, Done: r.Parts & r.Route.Kinds & ~r.Here))
                 .OrderBy(r => r.Id)
                 .ToList();
 
@@ -473,8 +480,8 @@ namespace Wisp.Services
         {
             public RouteParts Parts { get; set; }
 
-            // Off for all maps before the click, so the next one turns it off for all again.
-            public RouteParts TurnedOn { get; set; }
+            // The route wasn't on at all before the click.
+            public bool SwitchedOn { get; set; }
         }
 
         private sealed class RouteCategories

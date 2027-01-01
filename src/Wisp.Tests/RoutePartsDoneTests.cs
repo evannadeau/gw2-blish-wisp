@@ -93,12 +93,12 @@ namespace Wisp.Tests
             this.done.Add((Dives, Arch));
             this.AWhile();
             this.AssertShows(Nothing);
-            Assert.Equal(RouteParts.PointsAndPaths, this.service.HiddenAsDone(Dives));
+            Assert.Equal(RouteParts.PointsAndPaths, this.service.DoneHere(Dives));
 
             this.LoadMap(Lake);
             this.service.Update();
             this.AssertShows(RouteParts.PointsAndPaths);
-            Assert.Equal(Nothing, this.service.HiddenAsDone(Dives));
+            Assert.Equal(Nothing, this.service.DoneHere(Dives));
 
             // Back: at the first look, not after a while.
             this.LoadMap(Arch);
@@ -133,7 +133,6 @@ namespace Wisp.Tests
 
             this.service.Toggle(Dives, RouteParts.PointsOnly);
             this.AssertShows(RouteParts.PointsOnly);
-            Assert.Equal(Nothing, this.service.HiddenAsDone(Dives));
             Assert.Empty(this.service.Choices);
 
             this.AWhile();
@@ -153,9 +152,9 @@ namespace Wisp.Tests
             Assert.True(this.hunt.IsTrackedRoute(Dives));
         }
 
-        // Paths are off for tracked routes, so the click has to switch them on too; the second click takes that back.
+        // Paths are off for tracked routes: here they show anyway, and no other map changes.
         [Fact]
-        public void AClickOnAPartThatIsOffEverywhereShowsItAndTakesItBack()
+        public void AClickOnAPartThatIsOffForTrackedRoutesShowsItHereOnly()
         {
             this.tracked = RouteParts.PointsOnly;
             this.done.Add((Dives, Arch));
@@ -164,13 +163,19 @@ namespace Wisp.Tests
 
             this.service.Toggle(Dives, RouteParts.PathsOnly);
             this.AssertShows(RouteParts.PathsOnly);
-
-            this.service.Toggle(Dives, RouteParts.PathsOnly);
-            this.AssertShows(Nothing);
+            Assert.Empty(this.service.Choices);
 
             this.LoadMap(Lake);
             this.service.Update();
             this.AssertShows(RouteParts.PointsOnly);
+
+            this.LoadMap(Arch);
+            this.service.Update();
+            this.AssertShows(RouteParts.PathsOnly);
+
+            this.service.Toggle(Dives, RouteParts.PathsOnly);
+            this.AssertShows(Nothing);
+            Assert.Empty(this.service.Choices);
         }
 
         [Fact]
@@ -185,10 +190,39 @@ namespace Wisp.Tests
             Assert.True(this.hunt.IsRevealed(Dives));
             this.AssertShows(RouteParts.PointsOnly);
 
+            // The other part too, and then only the first off: the route stays on for the other.
+            this.service.Toggle(Dives, RouteParts.PathsOnly);
+            this.AssertShows(RouteParts.PointsAndPaths);
             this.service.Toggle(Dives, RouteParts.PointsOnly);
+            this.AssertShows(RouteParts.PathsOnly);
+
+            this.service.Toggle(Dives, RouteParts.PathsOnly);
             Assert.False(this.hunt.IsRevealed(Dives));
             Assert.Equal(Nothing, this.service.Lit(Dives));
             Assert.Empty(this.service.Choices);
+        }
+
+        // Once it's switched on or off where it isn't done, it's no longer the first click's to take back.
+        [Fact]
+        public void ARouteSwitchedOnForAllMapsSinceStaysOn()
+        {
+            this.mode = PackItemsMode.Off;
+            this.done.Add((Dives, Arch));
+            this.service.Toggle(Dives, RouteParts.PointsOnly);
+
+            this.LoadMap(Lake);
+            this.service.Update();
+            this.service.Toggle(Dives, RouteParts.PointsOnly);
+            Assert.False(this.hunt.IsRevealed(Dives));
+            this.service.Toggle(Dives, RouteParts.PointsOnly);
+            this.AssertShows(RouteParts.PointsOnly);
+
+            this.LoadMap(Arch);
+            this.service.Update();
+            this.AssertShows(RouteParts.PointsOnly);
+            this.service.Toggle(Dives, RouteParts.PointsOnly);
+            this.AssertShows(Nothing);
+            Assert.True(this.hunt.IsRevealed(Dives));
         }
 
         [Fact]

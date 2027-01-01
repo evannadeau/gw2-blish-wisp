@@ -1794,9 +1794,10 @@ namespace Wisp.UserInterface.Windows
                 void Sync()
                 {
                     var here = this.routeParts.Kinds(achievementId, this.currentMapService.MapId);
-                    button.Text = ((this.routeParts.Lit(achievementId) & part) != 0 ? "Hide " : "Show ") + name;
-                    button.BasicTooltipText = (this.routeParts.HiddenAsDone(achievementId) & part) != 0
-                        ? RoutePartsService.DoneText(name)
+                    var lit = (this.routeParts.Lit(achievementId) & part) != 0;
+                    button.Text = (lit ? "Hide " : "Show ") + name;
+                    button.BasicTooltipText = (this.routeParts.DoneHere(achievementId) & part) != 0
+                        ? RoutePartsService.DoneText(name, lit)
                         : $"Shows or hides this route's {name} in Pathing." + ((here & part) == 0 ? $"\nIt has no {name} on this map." : string.Empty);
                 }
 

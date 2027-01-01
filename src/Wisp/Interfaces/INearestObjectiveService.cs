@@ -20,8 +20,7 @@ namespace Wisp.Interfaces
         // GetRemaining, which is why it lives on the same service.
         GuidanceInfo GetGuidance(int achievementId, int mapId);
 
-        // The route has something on this map and none of it is left, nor anything the wiki knows of. No once the API says the whole
-        // achievement is done: Wisp let go of its route then, so one that's on was switched on for its own sake.
+        // The route has something on this map and none of it is left, nor anything the wiki knows of (DoneOnMapRule).
         bool IsDoneOn(int achievementId, int mapId);
 
         // Whether this achievement can produce objectives from ANY source -- a marker pack or wiki

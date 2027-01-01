@@ -21,11 +21,12 @@ namespace Wisp.Interfaces
         // What shows on this map now, or would if the route has it here. 0 when nothing is on.
         RouteParts Lit(int achievementId);
 
-        // What's on, but hidden on this map because nothing of the achievement is left here (0.34.0).
-        RouteParts HiddenAsDone(int achievementId);
+        // What the route has on this map, if it's on and nothing of the achievement is left here (0.34.0). A switch for one of these only
+        // changes this map.
+        RouteParts DoneHere(int achievementId);
 
         // Switches the points or the paths. The first one on shows the route, the last one off hides it. A route that's on
-        // because it's tracked stays Wisp's until it's untracked, with nothing drawn. On a map where it's done, only that map changes.
+        // because it's tracked stays Wisp's until it's untracked, with nothing drawn.
         void Toggle(int achievementId, RouteParts part);
 
         // 0.21.0: makes these all the choices there are.
