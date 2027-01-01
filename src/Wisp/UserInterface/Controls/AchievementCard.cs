@@ -22,9 +22,9 @@ namespace Wisp.UserInterface.Controls
     {
         private const int IconSize = 56;
         private const int Pad = UiStyle.CardPadding;
-        private const int TierEdgeHeight = 2;
+        private const int TierEdgeHeight = IconStyle.LineHeight;
         private const int HideGlyphSize = 16;
-        private const int EyeSize = 22;
+        private const int EyeSize = IconStyle.EyeSize;
         private const int EyeGap = 4;
         private const int RoutePartGap = 4;
         private const int PipHeight = 4;
@@ -282,21 +282,21 @@ namespace Wisp.UserInterface.Controls
                         this.badgeLabel.BasicTooltipText = baseDescription;
                     }
 
-                    // 0.20.1: a route that can be switched shows its switches instead of the word; the word's meaning is in
-                    // their tooltips.
+                    // 0.20.1: a route that can be switched shows its switches instead of the word; their tooltips say what
+                    // kind of markers they are (0.33.0: in a few words).
                     this.shownState = this.ReadShownState();
                     var here = kinds == 0 ? 0 : this.routeParts.Kinds(this.achievement.Id, this.currentMapService.MapId);
                     this.badgeLabel.Visible = kinds == 0;
-                    this.SyncRoutePartButton(this.pointsButton, RouteParts.PointsOnly, kinds, here, this.shownState.Lit, baseDescription);
-                    this.SyncRoutePartButton(this.pathsButton, RouteParts.PathsOnly, kinds, here, this.shownState.Lit, baseDescription);
+                    this.SyncRoutePartButton(this.pointsButton, RouteParts.PointsOnly, kinds, here, this.shownState.Lit);
+                    this.SyncRoutePartButton(this.pathsButton, RouteParts.PathsOnly, kinds, here, this.shownState.Lit);
                     this.PlaceBadge();
                 }
 
                 if (packBacked)
                 {
                     this.refreshBadge = RefreshBadge;
-                    this.pointsButton = this.BuildRoutePartButton("route_points.png", RouteParts.PointsOnly, RefreshBadge);
-                    this.pathsButton = this.BuildRoutePartButton("route_paths.png", RouteParts.PathsOnly, RefreshBadge);
+                    this.pointsButton = this.BuildRoutePartButton(IconStyle.RoutePointsFile, RouteParts.PointsOnly, RefreshBadge);
+                    this.pathsButton = this.BuildRoutePartButton(IconStyle.RoutePathsFile, RouteParts.PathsOnly, RefreshBadge);
                 }
 
                 RefreshBadge();
@@ -331,8 +331,8 @@ namespace Wisp.UserInterface.Controls
 
             if (!this.isComplete)
             {
-                this.eye = this.BuildEye("track_enabled.png", "track_disabled.png");
-                this.allEye = this.BuildEye("track_all_enabled.png", "track_all_disabled.png");
+                this.eye = this.BuildEye(IconStyle.EyeOnFile, IconStyle.EyeOffFile);
+                this.allEye = this.BuildEye(IconStyle.AllEyeOnFile, IconStyle.AllEyeOffFile);
                 this.SyncEye();
             }
         }
@@ -357,7 +357,7 @@ namespace Wisp.UserInterface.Controls
 
         private RoutePartButton BuildRoutePartButton(string iconFile, RouteParts part, Action refresh)
         {
-            var button = new RoutePartButton(this.textureService.GetRefTexture(iconFile), this.guidance.Color)
+            var button = new RoutePartButton(this.textureService.GetRefTexture(iconFile))
             {
                 Parent = this,
                 Visible = false,
@@ -373,7 +373,7 @@ namespace Wisp.UserInterface.Controls
             return button;
         }
 
-        private void SyncRoutePartButton(RoutePartButton button, RouteParts part, RouteParts kinds, RouteParts here, RouteParts lit, string description)
+        private void SyncRoutePartButton(RoutePartButton button, RouteParts part, RouteParts kinds, RouteParts here, RouteParts lit)
         {
             if (button == null)
             {
@@ -385,7 +385,7 @@ namespace Wisp.UserInterface.Controls
 
             var name = part == RouteParts.PointsOnly ? "points" : "paths";
             var state = button.Lit ? $"This route's {name} are on in Pathing. Click to hide them." : $"Click to show this route's {name} in Pathing.";
-            button.BasicTooltipText = state + ((here & part) == 0 ? $"\nIt has no {name} on this map." : string.Empty) + "\n\n" + description;
+            button.BasicTooltipText = state + "\n" + ((here & part) == 0 ? $"It has no {name} on this map." : this.guidance.DescribeMarkers(part == RouteParts.PathsOnly));
         }
 
         private void BuildHereCardActions()
@@ -425,7 +425,7 @@ namespace Wisp.UserInterface.Controls
             this.hideLabel = new Label
             {
                 Parent = this,
-                Text = isHidden ? "+" : "x",
+                Text = isHidden ? IconStyle.UnhideGlyph : IconStyle.HideGlyph,
                 Font = UiStyle.BodyFont,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Width = HideGlyphSize,
@@ -608,7 +608,7 @@ namespace Wisp.UserInterface.Controls
 
             // The 2px tier-colour top edge, or a hairline card border when there's no guidance to show --
             // colour is never the only carrier of the tier (the word badge always shows too).
-            var edgeColor = this.guidance.Tier != GuidanceTier.None ? this.guidance.Color : UiStyle.CardBorder;
+            var edgeColor = IconStyle.LineColor(this.guidance);
             spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(0, 0, bounds.Width, TierEdgeHeight), edgeColor);
             spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(0, TierEdgeHeight, 1, bounds.Height - TierEdgeHeight), UiStyle.CardBorder);
             spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(bounds.Width - 1, TierEdgeHeight, 1, bounds.Height - TierEdgeHeight), UiStyle.CardBorder);

@@ -881,7 +881,8 @@ namespace Wisp
                 this.guideWorldFrontMetres,
                 this.guideWorldBackMetres);
 
-            Wisp.Services.AchievementLock.Icon = this.dependencyInjectionContainer.TextureService.GetRefTexture("lock.png");
+            Wisp.Services.AchievementLock.Icon = this.dependencyInjectionContainer.TextureService.GetRefTexture(Wisp.Models.IconStyle.LockFile);
+            HelpWindow.Textures = this.dependencyInjectionContainer.TextureService;
             Wisp.Services.AchievementLock.GameIcon = Blish_HUD.Content.AsyncTexture2D.FromAssetId(Wisp.Services.AchievementLock.GameAssetId);
 
             this.supportSender = new SupportSender();
@@ -1121,6 +1122,8 @@ namespace Wisp
             this.usageServer?.Dispose();
             UsageReportWindow.CloseCurrent();
             PackHintWindow.CloseCurrent();
+            HelpWindow.CloseCurrent();
+            HelpWindow.Textures = null;
 
             this.dependencyInjectionContainer.HuntService?.Dispose();
             this.dependencyInjectionContainer.RoutePartsService?.RestoreAll();

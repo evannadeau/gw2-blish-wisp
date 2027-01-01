@@ -45,12 +45,29 @@ namespace Wisp.UserInterface
 
         public static Rectangle InspectorButtonRect(int windowWidth) => new Rectangle(TitleBarLayout.InspectorX(windowWidth), TitleBarLayout.ButtonY, OpenButtonSize, OpenButtonSize);
 
+        // 0.33.0: the "?" that explains the window, the size of the icons next to it.
+        public static Rectangle WispHelpRect(int windowWidth) => new Rectangle(TitleBarLayout.WispHelpX(windowWidth), TitleBarLayout.ButtonY, OpenButtonSize, OpenButtonSize);
+
+        public static Rectangle TargetListHelpRect(int windowWidth) => new Rectangle(TitleBarLayout.TargetListHelpX(windowWidth), TitleBarLayout.HelpIconY, TitleBarLayout.HelpIconSize, TitleBarLayout.HelpIconSize);
+
+        public static Rectangle InspectorHelpRect(int windowWidth) => new Rectangle(TitleBarLayout.InspectorHelpX(windowWidth), TitleBarLayout.HelpIconY, TitleBarLayout.HelpIconSize, TitleBarLayout.HelpIconSize);
+
+        // A title-bar button that is a letter, where no stock icon says it.
+        public static void DrawLetter(SpriteBatch spriteBatch, Control window, string letter, Rectangle rect, bool over)
+            => spriteBatch.DrawStringOnCtrl(window, letter, GameService.Content.DefaultFont18, rect, over ? Color.White : Wisp.Models.IconStyle.TitleGold, false, true, 1, HorizontalAlignment.Center, VerticalAlignment.Middle);
+
         // Draws the title at the font for the step, trimmed with an ellipsis (measured with that same font) so it
-        // never runs under the title-bar buttons. rightReserve is the width kept free on the right.
-        public static void DrawTitle(SpriteBatch spriteBatch, Control window, string title, TextSizeStep step, int rightReserve)
+        // never runs under the title-bar buttons. shortTitle goes in its place when the title doesn't fit. rightReserve is the width kept free on the right.
+        public static void DrawTitle(SpriteBatch spriteBatch, Control window, string title, TextSizeStep step, int rightReserve, string shortTitle = null)
         {
             var font = UiStyle.TitleFontFor(step);
             var width = System.Math.Max(window.Width - TitleX - rightReserve, 20);
+
+            if (shortTitle != null && font.MeasureString(title).Width > width)
+            {
+                title = shortTitle;
+            }
+
             var text = StringUtils.TrimNameToWidth(title, width, font);
             spriteBatch.DrawStringOnCtrl(window, text, font, new Rectangle(TitleX, 0, width, TitleBarHeight - 2), UiStyle.TextPrimary, false, false, 0, HorizontalAlignment.Left, VerticalAlignment.Middle);
         }

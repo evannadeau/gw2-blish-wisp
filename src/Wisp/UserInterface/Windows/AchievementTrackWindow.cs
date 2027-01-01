@@ -39,7 +39,7 @@ namespace Wisp.UserInterface.Windows
         private int CurrentRowHeight => this.SingleLineRows ? this.OneLineRowHeight : this.RowHeight;
         // 0.10.0: the row's wisp icon (click to have the in-world wisp guide to this item), at the row's right
         // edge on the Next line; the Next label leaves room for it.
-        private const int GuideIconSize = 16;
+        private const int GuideIconSize = IconStyle.GuideIconSize;
         private const int GuideIconReserve = GuideIconSize + 4;
         private int SummaryRowHeight => this.S(18);
         private int SectionHeadingHeight => this.S(20);
@@ -49,8 +49,8 @@ namespace Wisp.UserInterface.Windows
         // doesn't produce a tooltip taller than the screen.
         private const int SessionSummaryTooltipLines = 15;
         private const int DefaultWindowWidth = 300;
-        private const int DropEyeSize = 14;
-        private const int WaypointIconSize = 20;
+        private const int DropEyeSize = IconStyle.ListEyeSize;
+        private const int WaypointIconSize = IconStyle.TitleIconSize;
         // Refresh cadence of the Next lines and the nearest-waypoint icon: four times a second while the player
         // is moving (more than half a metre since the last refresh), every two seconds while standing still.
         private const double NearestRefreshMovingSeconds = 0.25;
@@ -832,12 +832,14 @@ namespace Wisp.UserInterface.Windows
             this.nearbyIds = ids;
         }
 
+        private static Rectangle WaypointRect(int windowWidth) => new Rectangle(TitleBarLayout.TargetListWaypointX(windowWidth), 12, WaypointIconSize, WaypointIconSize);
+
         private IEnumerable<(Blish_HUD.Content.AsyncTexture2D Icon, Rectangle Rect, Color Tint)> TitleBarIcons()
         {
             var w = this.Width;
             if (this.nearestWaypointIcon.Visible)
             {
-                yield return (this.nearestWaypointIcon.Texture, new Rectangle(w - 130, 12, WaypointIconSize, WaypointIconSize), Color.White);
+                yield return (this.nearestWaypointIcon.Texture, WaypointRect(w), Color.White);
             }
 
             yield return (this.openWispIcon.Texture, new Rectangle(w - 108, 12, WaypointIconSize, WaypointIconSize), Microsoft.Xna.Framework.Color.White);
@@ -855,13 +857,17 @@ namespace Wisp.UserInterface.Windows
 
             if (m.Y >= 0 && m.Y < WindowTitleBarHeight)
             {
-                if (this.nearestWaypointIcon.Visible && new Rectangle(w - 130, 12, WaypointIconSize, WaypointIconSize).Contains(m))
+                if (this.nearestWaypointIcon.Visible && WaypointRect(w).Contains(m))
                 {
                     tip = this.nearestWaypointIcon.BasicTooltipText;
                 }
                 else if (new Rectangle(w - 108, 12, WaypointIconSize, WaypointIconSize).Contains(m))
                 {
                     tip = this.openWispIcon.BasicTooltipText;
+                }
+                else if (WindowChrome.TargetListHelpRect(w).Contains(m))
+                {
+                    tip = HelpText.For(HelpTopic.TargetList).Tooltip;
                 }
                 else if (WindowChrome.OverlayGlyphRect(w).Contains(m))
                 {
@@ -888,7 +894,7 @@ namespace Wisp.UserInterface.Windows
 
             var m = this.RelativeMousePosition;
             var w = this.Width;
-            if (this.nearestWaypointIcon.Visible && new Rectangle(w - 130, 12, WaypointIconSize, WaypointIconSize).Contains(m))
+            if (this.nearestWaypointIcon.Visible && WaypointRect(w).Contains(m))
             {
                 this.currentNearestWaypointHandler?.Invoke(this, e);
             }
@@ -899,6 +905,10 @@ namespace Wisp.UserInterface.Windows
             else if (this.nearbyCount > 0 && new Rectangle(w - 88, 10, 24, 24).Contains(m))
             {
                 (this.OpenNearby ?? this.openOverview)();
+            }
+            else if (WindowChrome.TargetListHelpRect(w).Contains(m))
+            {
+                HelpWindow.Toggle(HelpTopic.TargetList, this);
             }
             else if (WindowChrome.OverlayGlyphRect(w).Contains(m) && this.overlayMode != null)
             {
@@ -920,22 +930,13 @@ namespace Wisp.UserInterface.Windows
                 }
             }
 
+            var help = WindowChrome.TargetListHelpRect(this.Width);
+            WindowChrome.DrawLetter(spriteBatch, this, HelpText.ButtonText, help, this.MouseOver && help.Contains(this.RelativeMousePosition));
+
             if (this.nearbyCount > 0)
             {
                 var pulsing = DateTime.UtcNow < this.nearbyPulseUntilUtc;
-                var gold = new Color(255, 214, 110);
-                var cx = this.Width - 76;
-                var cy = 22;
-                var t = (float)(DateTime.UtcNow - DateTime.UtcNow.Date).TotalSeconds;
-                var beat = pulsing ? 0.55f + 0.45f * (float)Math.Sin(t * 9) : 0.18f;
-                var rayLen = pulsing ? 26 : 20;
-                for (var i = 0; i < 8; i++)
-                {
-                    var ang = i * (float)Math.PI / 4f + (pulsing ? t * 0.8f : 0f);
-                    spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(cx, cy, rayLen, i % 2 == 0 ? 3 : 2), null, gold * beat, ang, new Vector2(0.5f, 0.5f));
-                }
-
-                spriteBatch.DrawStringOnCtrl(this, this.nearbyCount.ToString(), GameService.Content.DefaultFont18, new Rectangle(cx - 12, cy - 12, 24, 24), pulsing ? Color.White : gold, false, true, 2, HorizontalAlignment.Center, VerticalAlignment.Middle);
+                DrawNearby(spriteBatch, this, new Point(this.Width - 76, 22), this.nearbyCount.ToString(), pulsing);
                 if (pulsing)
                 {
                     this.Invalidate();
@@ -944,7 +945,24 @@ namespace Wisp.UserInterface.Windows
 
             // Smaller than the native 32px title so it stays inside the title bar; kept in overlay mode too.
             // 0.12.6: sized from the Target List text size (body + 4), trimmed to leave the title-bar icons free.
-            WindowChrome.DrawTitle(spriteBatch, this, "Target List", this.textStep, 140);
+            // 0.33.0: while the waypoint icon shows there's less room, and a narrow window says "Targets".
+            WindowChrome.DrawTitle(spriteBatch, this, "Target List", this.textStep, TitleBarLayout.TargetListTitleReserve(this.nearestWaypointIcon.Visible), "Targets");
+        }
+
+        // The count of Here cards in its rays. Also for the help window.
+        public static void DrawNearby(SpriteBatch spriteBatch, Control control, Point centre, string count, bool pulsing)
+        {
+            var gold = IconStyle.TitleGold;
+            var t = (float)(DateTime.UtcNow - DateTime.UtcNow.Date).TotalSeconds;
+            var beat = pulsing ? 0.55f + 0.45f * (float)Math.Sin(t * 9) : 0.18f;
+            var rayLen = pulsing ? 26 : 20;
+            for (var i = 0; i < 8; i++)
+            {
+                var ang = i * (float)Math.PI / 4f + (pulsing ? t * 0.8f : 0f);
+                spriteBatch.DrawOnCtrl(control, ContentService.Textures.Pixel, new Rectangle(centre.X, centre.Y, rayLen, i % 2 == 0 ? 3 : 2), null, gold * beat, ang, new Vector2(0.5f, 0.5f));
+            }
+
+            spriteBatch.DrawStringOnCtrl(control, count, GameService.Content.DefaultFont18, new Rectangle(centre.X - 12, centre.Y - 12, 24, 24), pulsing ? Color.White : gold, false, true, 2, HorizontalAlignment.Center, VerticalAlignment.Middle);
         }
 
         public override void PaintBeforeChildren(SpriteBatch spriteBatch, Rectangle bounds)
@@ -1129,7 +1147,7 @@ namespace Wisp.UserInterface.Windows
                 Width = DropEyeSize,
                 Height = DropEyeSize,
                 Location = new Point(row.Width - DropEyeSize, 2),
-                Texture = this.contentsManager.GetTexture("track_enabled.png"),
+                Texture = this.contentsManager.GetTexture(IconStyle.EyeOnFile),
                 BasicTooltipText = this.DropText(achievementId, "Drop this"),
             };
 
@@ -1199,7 +1217,7 @@ namespace Wisp.UserInterface.Windows
                 Width = GuideIconSize,
                 Height = GuideIconSize,
                 Location = new Point(row.Width - GuideIconSize - 2, 2),
-                Texture = this.contentsManager.GetTexture("wisp_icon.png"),
+                Texture = this.contentsManager.GetTexture(IconStyle.GuideFile),
                 Visible = false,
             };
 
@@ -1663,7 +1681,7 @@ namespace Wisp.UserInterface.Windows
             var addLabel = new Label()
             {
                 Parent = row,
-                Text = "+",
+                Text = IconStyle.AddGlyph,
                 Width = HereAddButtonWidth,
                 Height = HereRowHeight,
                 Location = new Point(row.Width - HereAddButtonWidth, 0),
@@ -2118,7 +2136,7 @@ namespace Wisp.UserInterface.Windows
 
             var active = this.guideService.IsActive(achievementId);
             icon.Visible = guidable || active;
-            icon.Tint = active ? Color.White : new Color(110, 110, 110);
+            icon.Tint = active ? Color.White : IconStyle.GuideOff;
             icon.BasicTooltipText = active
                 ? "The wisp is guiding you here. Click to stop."
                 : "Click to have the wisp guide you to the nearest objective";
@@ -2273,7 +2291,7 @@ namespace Wisp.UserInterface.Windows
                 Width = WaypointIconSize,
                 Height = WaypointIconSize,
                 Location = ParkedChildLocation,
-                Texture = this.contentsManager.GetTexture("link.png"),
+                Texture = this.contentsManager.GetTexture(IconStyle.WaypointFile),
                 Visible = false,
                 BasicTooltipText = "Copy the waypoint nearest the closest objective",
             };
@@ -2289,7 +2307,7 @@ namespace Wisp.UserInterface.Windows
                 Width = WaypointIconSize,
                 Height = WaypointIconSize,
                 Location = ParkedChildLocation,
-                Texture = this.contentsManager.GetTexture("achievement_icon.png"),
+                Texture = this.contentsManager.GetTexture(IconStyle.OpenWispFile),
                 Tint = Microsoft.Xna.Framework.Color.White,
                 BasicTooltipText = "Open Wisp",
             };
@@ -2375,7 +2393,7 @@ namespace Wisp.UserInterface.Windows
                 Parent = this,
                 Width = WaypointIconSize,
                 Height = WaypointIconSize,
-                Texture = this.contentsManager.GetTexture("overlay_icon.png"),
+                Texture = this.contentsManager.GetTexture(IconStyle.OverlayFile),
                 BasicTooltipText = "Switch between the solid window and the transparent overlay",
             };
 
@@ -2448,7 +2466,7 @@ namespace Wisp.UserInterface.Windows
             {
                 Parent = this,
                 Height = this.HeadingHeight,
-                BackgroundColor = UiStyle.ProgressFill * 0.28f,
+                BackgroundColor = UiStyle.GuideStrip,
                 Visible = false,
             };
 

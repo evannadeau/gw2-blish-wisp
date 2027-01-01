@@ -546,3 +546,19 @@ fades into the cap.
 **Support (0.30.2; a sixth tab in 0.30.0 and 0.30.1).** The last item of the Settings menu (`SettingGroups.MenuItems`), with the
 speech bubble the tab had (`tools/make_support_icon.py`; 0.30.2 and 0.31.0 had none). Its page has no settings, only `ReportForm` (since 0.31.0 with the usage stats, `UsagePanel`, above it): labels 160 px wide with the boxes
 next to them, at most 620 px. The boxes (`WrappingTextBox`) wrap and grow with their text, since Blish's neither wraps nor scrolls. The words are in `SupportText`; the design is in `docs/DIAGNOSTICS-DESIGN.md`.
+
+**Help, and route icons with one meaning (0.33.0).** Too much was only in tooltips, and the route icons took the guidance color when off,
+which looked like a third state. Now:
+
+- **Route icons** (`RoutePartButton`): off is `UiStyle.RouteOff`, one gray for every tier (about 4.5:1 on the card), lighter on hover; on
+  is `RouteShowing` in a lit box, as before. So on and off differ in brightness and shape, not only in color. The tooltip says what the
+  markers do when a step is done (`GuidanceInfo.DescribeMarkers`) and names no color. The line on top of the card keeps the guidance color.
+- **The "?"** is a painted, hit-tested title-bar button like the others (`TitleBarLayout`), with a tooltip. Wisp: 24 px at right edge -134, left
+  of the eye; what it opens goes with the tab, and the Settings tab has none. Target List: 20 px at -128. The waypoint icon, which only shows
+  at times, moved from -130 to -148, and the title gives way: "Targets" when "Target List" doesn't fit, as at the default 300 px. Inspector: 20 px
+  at -120, left of Clear, inside the title reserve it already had.
+- **The window** (`HelpWindow`): one for all. The same "?" closes it, another one switches it, Esc closes it. It opens beside the window it's
+  about, never scrolls (at most 680 px, the smallest Wisp window) and remembers nothing.
+- **The words** are all in `HelpText`, one page per window (cards, Story, Target List, Inspector), compiled into the tests. Files, sizes and colors
+  come from `IconStyle` and `GuidanceStyle`, which the windows use too, and the marks are drawn by the same code. Add an icon file to
+  `IconStyle` and the tests fail until a page explains it. Keep a text on one line; leave out what explains itself.
