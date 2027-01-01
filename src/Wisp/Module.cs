@@ -401,7 +401,6 @@ namespace Wisp
                 };
 
                 this.window.PathingHideService = this.dependencyInjectionContainer.PathingHideService;
-                this.window.OpenAll = () => { this.OpenOverview(); this.overviewWindow?.ShowAchievementsTab(); };
                 this.window.OpenNearby = () => { this.OpenOverview(); this.overviewWindow?.ShowHereTab(); };
                 this.window.ConfigureLook(this.targetListOverlay, this.targetListOverlayOpacity, this.hereInTargetList, this.targetListTextSize, this.targetListBackground, this.targetListHeightMode, this.showDistance, this.targetListGuideHeading, this.guideToNearest, this.targetListRowLayout, this.showArrowOnListItems, this.showArrowOnGuideHeading, this.showDistanceOnGuideHeading);
 

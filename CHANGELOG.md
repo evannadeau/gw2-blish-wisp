@@ -2,6 +2,10 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.34.1: the Target List opens Wisp where you left it (2027-01-01)
+
+- **Changed:** the Target List's *Open Wisp* icon opens the tab you used last, like the corner icon. It always opened All achievements.
+
 ## Wisp 0.34.0: done on this map, off your map (2027-01-01)
 
 - **New:** once nothing of an achievement is left on the map you're on, Wisp hides its points and paths there, for the routes Wisp shows.

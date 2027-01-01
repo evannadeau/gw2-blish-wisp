@@ -813,8 +813,6 @@ namespace Wisp.UserInterface.Windows
         // Nearby badge on the Wisp title-bar icon: count of Here candidates for this map; click opens the Nearby tab.
         public Action OpenNearby { get; set; }
 
-        public Action OpenAll { get; set; }
-
         private int nearbyCount;
         private string nearbyIds = null;
         private DateTime nearbyPulseUntilUtc = DateTime.MinValue;
@@ -900,7 +898,8 @@ namespace Wisp.UserInterface.Windows
             }
             else if (new Rectangle(w - 108, 12, WaypointIconSize, WaypointIconSize).Contains(m))
             {
-                (this.OpenAll ?? this.openOverview)();
+                // 0.34.1: on the last tab used, as the corner icon does.
+                this.openOverview();
             }
             else if (this.nearbyCount > 0 && new Rectangle(w - 88, 10, 24, 24).Contains(m))
             {
