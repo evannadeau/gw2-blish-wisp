@@ -180,6 +180,7 @@ namespace Wisp.UserInterface.Windows
             PathingProfileService pathingProfileService = null,
             CharacterSwitchService characterSwitchService = null,
             Func<(IReadOnlyList<Wisp.Guide.StatusItem> Items, string Note)> liveWispStatus = null,
+            Wisp.Guide.GuideOptions guideOptions = null,
             SupportForm supportForm = null,
             UsageStats usage = null)
             : base(
@@ -269,11 +270,12 @@ namespace Wisp.UserInterface.Windows
                 this.WithNote(() => new SettingEntriesView(
                     moduleSettings.OrderBy(e => SettingGroups.SortKey(e.EntryKey)),
                     g => g != null && groupIcons.TryGetValue(g, out var icon) ? icon : null,
-                    (key, width) => key == "GuideStyle" && liveWispStatus != null ? new StatusDotsRow(textureService.GetRefTexture("status_dot.png"), liveWispStatus, width)
+                    (key, width) => key == "GuideStyle" && liveWispStatus != null && guideOptions != null ? new StatusDotsRow(textureService.GetRefTexture("status_dot.png"), liveWispStatus, () => guideOptions.HasNoteRoom, width)
                         : key == "TargetListPerCharacter" ? ProfilesRows(characterSwitchService, achievementTrackerService, achievementService, pathingHideService, pathingProfileService, width)
                         : (Control)null,
                     supportForm,
-                    width => usage is null ? null : new UsagePanel(usage, this.seeWhatsSent, width))),
+                    width => usage is null ? null : new UsagePanel(usage, this.seeWhatsSent, width),
+                    guideOptions)),
                 MainWindowTabs.Tooltip(MainWindowTabs.Settings));
 
             this.Tabs.Add(storyTab);

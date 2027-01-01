@@ -308,7 +308,8 @@ the two places.
 - **In-world wisp (0.10.0, rigid offset 0.11.1):** camera-facing quads in Blish's world (`WispGuideEntity`,
   drawn with `AlphaTestEffect` through `GameService.Graphics.World.AddEntity`). Since 0.17.5 it shows only with live
   positions (`LiveCamera`: BhudLens passes RTAPI's into Blish); after 2 s without them the 2D wisp takes over, and a note
-  under the style setting's status dots says why. Each frame it is the live character position plus an offset: along the ground bearing toward the target (how far: next point) and 3 m up (4 m while
+  under the style setting's status dots says why (0.32.0: from the next time the page is opened, see "Only the options of the wisp in
+  use"). Each frame it is the live character position plus an offset: along the ground bearing toward the target (how far: next point) and 3 m up (4 m while
   `CurrentMount` is not `None`), plus the 0.10.0 bob, unchanged, plus the trailing
   (0.18.4, `TrailSpring`, setting **3D wisp trailing**): speeding up or turning leaves the wisp behind, up to 5 m along the ground and
   2.5 m in height, and it eases back; running steadily straight ahead and slowing down add nothing. It fades out over
@@ -480,6 +481,15 @@ a Blish `Menu` of the six groups (Guide wisp, Target List, Inspector, General, H
 textures and the cog/map assets), and a scrolling page on the right with only the selected group's settings
 (`SettingGroups.KeysIn`; every key is on exactly one page). The menu is a quarter of the tab, 120 to 220 px
 (`SettingGroups.MenuWidth`). The group picked last is remembered for the session.
+
+**Only the options of the wisp in use (0.32.0).** The Guide wisp page shows the 3D options with World, the 2D ones with Screen, and both
+with World but no live positions, when the 2D wisp stands in (`GuideOptions`, lists in `GuideSettingKeys`). The style, the status dots
+and the shared settings always show, and hidden settings keep their values. Live positions come and go, so the page is only decided anew
+when it's opened (the tab, the group or the window) and when the style changes. In between it can only gain the 2D options: they're last,
+so no row moves. A drop under 2 s doesn't count (`LiveHold`, the same answer the wisp itself uses). The note under the dots is above the
+options, so its room follows the same moments: after a drop on an open page only the dots and their tooltips say so, and when live
+positions return the note goes but its room stays. All rows are built and the others hidden, so the page isn't rebuilt: the scroll
+position and the focus stay (Blish's scroll bar goes to the top when the height changes; the view puts it back).
 
 **Padding like Blish's own windows (0.12.17).** After 0.12.16 in game ("add back just a little padding at the top") and a
 screenshot of Blish's own Settings window, whose menu sits about 21-24 logical px from both the title bar and the sidebar:
