@@ -46,9 +46,6 @@ namespace Wisp.Services
         // Pathing's boxes are looked at once in LooksPerCheck, or at the next look when due.
         private bool due;
 
-        // Pathing loaded its packs since they were last looked at.
-        private bool packsReloaded;
-
         // Routes switched by a click, until HuntService has followed.
         private readonly HashSet<int> clicked = new HashSet<int>();
 
@@ -139,7 +136,6 @@ namespace Wisp.Services
                     if (entry.Value?.Count > 0)
                     {
                         this.doneMaps[entry.Key] = new HashSet<int>(entry.Value);
-                        this.NeedsChanged(entry.Key);
                     }
                 }
 
@@ -270,7 +266,6 @@ namespace Wisp.Services
             this.doneMap = mapId;
             this.looks = 0;
             this.checksHere = 0;
-            this.packsReloaded = true;
             return true;
         }
 
@@ -334,7 +329,6 @@ namespace Wisp.Services
                     }
 
                     shown.Parts |= part;
-                    this.NoteDone(achievementId, this.doneMap, true);
                     this.NeedsChanged(achievementId);
                 }
 
@@ -550,13 +544,13 @@ namespace Wisp.Services
             if (check)
             {
                 changed |= this.ForgetWhatIsNotShown();
-                this.LookAtPacks(shown);
             }
 
             // Not right on a new map: Pathing is about to load, and can lose what's changed just before.
             if (check || this.due)
             {
                 this.due = false;
+                this.LookAtPacks(shown);
                 changed |= this.ReconcileBoxes(shown);
             }
 
@@ -724,10 +718,10 @@ namespace Wisp.Services
         // Caller holds choicesLock. While Pathing's categories can't be read, every pack counts.
         private PackChoice ChoiceOf(int achievementId, RouteState state)
         {
-            if (state.Choice is null || (state.IsGuess && this.pathingBridge.IsTreeReady))
+            if (state.Choice is null)
             {
-                state.IsGuess = !this.pathingBridge.IsTreeReady;
-                state.KnownNamespaces = new HashSet<string>(state.Packs.Namespaces.Where(ns => state.IsGuess || this.IsInPathing(ns)), StringComparer.OrdinalIgnoreCase);
+                var isReady = this.pathingBridge.IsTreeReady;
+                state.KnownNamespaces = new HashSet<string>(state.Packs.Namespaces.Where(ns => !isReady || this.IsInPathing(ns)), StringComparer.OrdinalIgnoreCase);
                 _ = this.passedOver.TryGetValue(achievementId, out var without);
                 state.Choice = state.Packs.Choose(state.KnownNamespaces.Contains, without);
                 state.Version++;
@@ -747,9 +741,6 @@ namespace Wisp.Services
         }
 
         private bool IsInPathing(string categoryNamespace) => this.pathingBridge.TryGetRawInactive(categoryNamespace, out _);
-
-        // Its own box, whatever its parents'.
-        private bool IsOnInPathing(string categoryNamespace) => this.pathingBridge.TryGetRawInactive(categoryNamespace, out var inactive) && !inactive;
 
         // Whether the map the player is on is done. True when that's news.
         private bool RememberHere(int achievementId)
@@ -782,28 +773,16 @@ namespace Wisp.Services
             return gone.Count > 0;
         }
 
-        // A pack can be loaded or unloaded in Pathing at any time. One category per pack tells, but for a reload, when its files can be new.
+        // A pack can be loaded or unloaded in Pathing at any time. One category per pack tells.
         private void LookAtPacks(IEnumerable<int> shown)
         {
             if (!this.pathingBridge.IsTreeReady)
             {
-                this.packsReloaded = true;
                 return;
             }
 
             lock (this.choicesLock)
             {
-                if (this.packsReloaded)
-                {
-                    foreach (var state in this.routes.Values)
-                    {
-                        state.Choice = null;
-                    }
-
-                    this.packsReloaded = false;
-                    return;
-                }
-
                 foreach (var state in shown.Select(this.StateOf).Where(s => s?.Choice != null))
                 {
                     if (state.Packs.OnePerPack.Any(ns => this.IsInPathing(ns) != state.KnownNamespaces.Contains(ns)))
@@ -869,35 +848,33 @@ namespace Wisp.Services
         private void PassOverWhatIsOff(int achievementId)
         {
             var on = this.Wanted(achievementId);
-            var asDone = new HashSet<string>(this.huntService.UntickedAsDone.Values.SelectMany(v => v), StringComparer.OrdinalIgnoreCase);
+            var packs = this.RouteOf(achievementId).Packs;
 
-            lock (this.choicesLock)
+            if (packs is null)
             {
-                var state = this.StateOf(achievementId);
+                return;
+            }
 
-                if (state is null)
-                {
-                    return;
-                }
+            var off = packs.OffBesideAnother(on, this.IsInPathing, ns => !this.huntService.IsOffByPlayer(ns));
 
-                var off = state.Packs.OffBesideAnother(on, this.IsInPathing, ns => RouteNeeds.WithParents(ns).All(p => asDone.Contains(p) || this.IsOnInPathing(p)));
+            // Only what would be chosen: another one may be needed once this one is gone.
+            var without = new HashSet<(string Pack, RouteParts Kind)>();
+            List<(string Pack, RouteParts Kind)> next;
 
-                // Only what would be chosen: another one may be needed once this one is gone.
-                var without = new HashSet<(string Pack, RouteParts Kind)>();
-                List<(string Pack, RouteParts Kind)> next;
+            do
+            {
+                var choice = packs.Choose(this.IsInPathing, without);
+                next = off.Where(p => choice.Takes(p.Pack, p.Kind)).ToList();
+                without.UnionWith(next);
+            }
+            while (next.Count > 0);
 
-                do
-                {
-                    var choice = state.Packs.Choose(this.IsInPathing, without);
-                    next = off.Where(p => choice.Takes(p.Pack, p.Kind)).ToList();
-                    without.UnionWith(next);
-                }
-                while (next.Count > 0);
-
-                if (without.Count > 0)
+            if (without.Count > 0)
+            {
+                lock (this.choicesLock)
                 {
                     this.passedOver[achievementId] = without;
-                    state.Choice = null;
+                    this.routes[achievementId].Choice = null;
                 }
             }
         }
@@ -959,9 +936,6 @@ namespace Wisp.Services
 
             // Null when it has to be made again, with Needs.
             public PackChoice Choice { get; set; }
-
-            // Made while Pathing's categories couldn't be read.
-            public bool IsGuess { get; set; }
 
             public HashSet<string> KnownNamespaces { get; set; }
 

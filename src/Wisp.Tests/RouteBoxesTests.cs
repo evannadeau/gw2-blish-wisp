@@ -318,6 +318,23 @@ namespace Wisp.Tests
             Assert.True(this.pathing.IsOn("legs.arch"));
         }
 
+        // Wisp unticked its parent too, and turns that on for it.
+        [Fact]
+        public void TickedAgainUnderAParentThatWispUnticked_ItShows()
+        {
+            this.tracker.TrackAchievement(Single);
+            this.done.Add((Single, Arch));
+            this.AWhile();
+            this.AssertOn();
+
+            this.Tick("legs.single");
+            this.AWhile();
+            Assert.Equal(new[] { "legs.single" }, this.Drawn());
+
+            this.tracker.RemoveAchievement(Single);
+            this.AssertOn("legs.single");
+        }
+
         [Fact]
         public void WhatThePlayerUntickedStaysOff_WhenItsMapOpensAgain()
         {
@@ -337,6 +354,52 @@ namespace Wisp.Tests
             this.done.Clear();
             this.AWhile();
             this.AssertOn("legs", "legs.lake");
+        }
+
+        [Fact]
+        public void WhatThePlayerUntickedStaysOff_WhenItsPackWasAwayMeanwhile()
+        {
+            this.tracker.TrackAchievement(Dives);
+            this.Untick("legs.arch");
+            this.AWhile();
+            this.done.Add((Dives, Arch));
+            this.AWhile();
+            this.Restart();
+
+            this.pathing.Unloaded.Add("legs");
+            this.AWhile();
+            this.pathing.Unloaded.Clear();
+            this.AWhile();
+            this.done.Clear();
+            this.AWhile();
+            Assert.False(this.pathing.IsOn("legs.arch"));
+        }
+
+        [Fact]
+        public void WhatThePlayerUntickedStaysOff_WhenItsMapWasDoneWhileThePartWasOff()
+        {
+            this.tracker.TrackAchievement(Dives);
+            this.Untick("legs.arch");
+            this.setting = RouteParts.PathsOnly;
+            this.AWhile();
+            this.done.Add((Dives, Arch));
+            this.AWhile();
+            this.setting = RouteParts.PointsOnly;
+            this.AWhile();
+            this.Restart();
+            this.done.Clear();
+            this.AWhile();
+            this.AssertOn("legs", "legs.lake");
+        }
+
+        // Nothing it needs is known then: that isn't the same as needing nothing.
+        [Fact]
+        public void WithoutItsPackATrackedRouteIsNotShown()
+        {
+            this.tracker.TrackAchievement(Single);
+            this.pathing.Unloaded.Add("legs");
+            this.AWhile();
+            Assert.False(this.hunt.IsShownByTracking(Single));
         }
 
         [Fact]

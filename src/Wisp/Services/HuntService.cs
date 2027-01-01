@@ -1022,7 +1022,7 @@ namespace Wisp.Services
                 // of writes (a hide pass) by up to 100 ms, and it reads a leaf as off when only its parent is, which
                 // made Wisp record (and later turn off) a leaf the player had on. Every inactive ancestor is walked
                 // anyway, so the raw state is enough to make the leaf visible.
-                if (!this.pathingBridge.TryGetRawInactive(ns, out var inactive) || (failed.Count > 0 && RouteNeeds.WithParents(ns).Any(failed.Contains)))
+                if (!this.pathingBridge.TryGetRawInactive(ns, out var inactive))
                 {
                     _ = failed.Add(ns);
                 }
@@ -1133,7 +1133,6 @@ namespace Wisp.Services
             }
 
             var shown = this.ShownIds(this.mode() == PackItemsMode.Tracked);
-            shown.UnionWith(this.revealsOwed);
 
             foreach (var id in this.lastNeeds.Keys.Concat(this.unticked.Keys).Where(id => !shown.Contains(id)).ToList())
             {
@@ -1162,6 +1161,15 @@ namespace Wisp.Services
             lock (this.stateLock)
             {
                 return !this.lastNeeds.ContainsKey(achievementId) && this.RecordsToReconcile(achievementId) != null;
+            }
+        }
+
+        public bool IsOffByPlayer(string categoryNamespace)
+        {
+            lock (this.stateLock)
+            {
+                return RouteNeeds.WithParents(categoryNamespace).Any(ns => this.pathingBridge.TryGetRawInactive(ns, out var inactive) && inactive
+                    && !this.turnedOff.Contains(ns) && !this.unticked.Values.Any(own => own.Contains(ns)));
             }
         }
 
@@ -1292,12 +1300,6 @@ namespace Wisp.Services
             {
                 if (needs.RestingLeaves.Contains(ns))
                 {
-                    // Under a parent that's off it shows nothing yet.
-                    if (!this.IsOnInPathing(ns))
-                    {
-                        continue;
-                    }
-
                     found.Add(ns);
                 }
 

@@ -111,7 +111,7 @@ A category with both kinds from a pack that's only chosen for its paths has its 
 
 **Packs the player had switched off.** In 0.34.0 the way to see a path once was to untick the other pack. Choosing that pack and leaving it off
 would show nothing. So at the first look after a start, a pack that would be chosen but is off as a whole is passed over if another pack of
-the route is on (off because its maps are done counts as on). That also keeps the pack that's on when a better one was added between two
+the route is on (what Wisp itself turned off counts as on). That also keeps the pack that's on when a better one was added between two
 sessions. Every route is checked before the first box is switched, since packs share parents. It's forgotten when the achievement is untracked
 or hidden.
 
@@ -133,7 +133,7 @@ second, and right after a click, `RoutePartsService` has it look at every shown 
 
 **A box the player ticked** before Wisp needed it isn't Wisp's to untick: on a finished map its points and paths are hidden one by one. A box Wisp
 unticked because its map was done, and the player ticked again in Pathing, shows: that's the player asking for it. It's the player's from then
-on. To tell the two apart, and what the player had unticked from what goes back on with its map, `Storage.UntickedAsDone` has by achievement
+on; a parent Wisp had unticked too goes back on for it. To tell the two apart, and what the player had unticked from what goes back on with its map, `Storage.UntickedAsDone` has by achievement
 the categories that are off only because their maps are done. Not by map: a category's box is the same on all of them. A Pathing profile swap
 and a Restore start that list again: what's on then is the profile's or the player's.
 

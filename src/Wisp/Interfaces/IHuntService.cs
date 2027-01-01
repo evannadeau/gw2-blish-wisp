@@ -66,6 +66,9 @@ namespace Wisp.Interfaces
         // The route was on before this start, and Reconcile would look at it for the first time.
         bool IsFirstLook(int achievementId);
 
+        // The category or a parent is off in Pathing, and not because Wisp turned it off.
+        bool IsOffByPlayer(string categoryNamespace);
+
         // By achievement, what's off in Pathing only because its maps are done -- Storage.UntickedAsDone.
         IReadOnlyDictionary<int, List<string>> UntickedAsDone { get; }
 

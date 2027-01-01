@@ -202,14 +202,15 @@ namespace Wisp.Tests
             this.untickedSome = false;
         }
 
-        // Changed the services? Try a few hundred seeds once.
+        // Each of these found something. Changed the services? Try a few hundred others once.
         [Theory]
         [InlineData(1, true)]
-        [InlineData(2, false)]
-        [InlineData(4, false)]
         [InlineData(8, false)]
+        [InlineData(11, false)]
+        [InlineData(15, false)]
         [InlineData(109, false)]
         [InlineData(137, false)]
+        [InlineData(1254, false)]
         public void WhateverThePlayerDoes(int seed, bool unticks)
         {
             var random = new Random(seed);
