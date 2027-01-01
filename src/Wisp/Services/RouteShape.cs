@@ -20,7 +20,7 @@ namespace Wisp.Services
         private RouteShape(AchievementRoute route)
         {
             var seen = new HashSet<(int, int)>();
-            var lastTrails = new Dictionary<(int, string), RoutePiece>();
+            RoutePiece trail = null;
 
             foreach (var objective in route.Objectives)
             {
@@ -46,8 +46,8 @@ namespace Wisp.Services
                     this.untagged[objective.MapId] = pieces = new List<RoutePiece>();
                 }
 
-                // A trail's points come in a row, one trail of a category after the other.
-                if (objective.IsTrail && lastTrails.TryGetValue((objective.MapId, objective.Namespace), out var trail) && trail.Continues(objective))
+                // A trail's points come in a row.
+                if (objective.IsTrail && trail != null && trail.Points[0].TrailId == objective.TrailId)
                 {
                     trail.Add(objective);
                     continue;
@@ -58,7 +58,7 @@ namespace Wisp.Services
 
                 if (objective.IsTrail)
                 {
-                    lastTrails[(objective.MapId, objective.Namespace)] = piece;
+                    trail = piece;
                 }
             }
         }

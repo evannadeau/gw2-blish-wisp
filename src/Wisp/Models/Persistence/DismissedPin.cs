@@ -10,10 +10,19 @@ namespace Wisp.Models.Persistence
 
         public float Z { get; set; }
 
-        // 0.33.2, for a trail: this is one of its points, and the whole connected trail goes with it. Y is that point's third field.
+        // 0.33.2, for a trail, which goes as a whole: X, Y and Z are its first point, then its last one and its length. Trails often share
+        // a point, or both ends.
         public bool Trail { get; set; }
 
         public float Y { get; set; }
+
+        public float EndX { get; set; }
+
+        public float EndY { get; set; }
+
+        public float EndZ { get; set; }
+
+        public float Metres { get; set; }
 
         // 0.33.2: the step (API bit) it was dropped for with a right-click in the Inspector. Null: the Stop guiding button.
         public int? Step { get; set; }

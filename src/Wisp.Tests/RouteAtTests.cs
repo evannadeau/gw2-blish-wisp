@@ -27,7 +27,7 @@ namespace Wisp.Tests
         private static IEnumerable<(RoutePiece, IReadOnlyList<AchievementObjective>)> Left(params RoutePiece[] pieces) => pieces.Select(p => (p, p.Points));
 
         private static IEnumerable<RoutePiece> Here(float x, float y, params RoutePiece[] pieces)
-            => RouteAt.Here(new Vector3(x, y, 9), Left(pieces)).Select(p => p.Piece);
+            => RouteAt.Here(new Vector3(x, y, 9), Left(pieces));
 
         [Fact]
         public void TheClosestTrailIsTheOneThePlayerIsAt()
@@ -70,11 +70,57 @@ namespace Wisp.Tests
         public void TheClosestOfAllHasNoLimit()
         {
             var (trail, pin) = (Trail("a.x", 0), Pin("b.y", 900, 0));
-            var nearest = RouteAt.Nearest(new Vector3(260, 0, 9), Left(pin, trail)).Value;
+            var farTrail = Trail("a.x", 3000);
 
-            Assert.Same(trail, nearest.Piece);
-            Assert.Equal(200, nearest.Point.X);
+            Assert.Same(trail, RouteAt.Nearest(new Vector3(260, 0, 9), Left(farTrail, trail)));
             Assert.Null(RouteAt.Nearest(default, Left()));
+
+            // As the Next line does: the pin, while there is one.
+            Assert.Same(pin, RouteAt.Nearest(new Vector3(260, 0, 9), Left(farTrail, pin, trail)));
+        }
+
+        // A long section has its points further apart than the reach is wide.
+        [Theory]
+        [InlineData(200, 24, 1)]
+        [InlineData(200, 26, 0)]
+        [InlineData(-10, 0, 1)]
+        [InlineData(-30, 0, 0)]
+        [InlineData(425, 0, 1)]
+        public void TheReachIsToTheLineBetweenTwoPoints(float x, float y, int pieces)
+        {
+            var trail = new RoutePiece(new AchievementObjective { Bit = -1, IsTrail = true, Z = 9 });
+            trail.Add(new AchievementObjective { Bit = -1, IsTrail = true, X = 400, Z = 9 });
+
+            Assert.Equal(pieces, Here(x, y, trail).Count());
+            Assert.Equal(pieces == 1, RouteAt.IsAt(new Vector3(x, y, 9), trail));
+        }
+
+        private static AchievementObjective Point(int bit, bool trail, float x) => new AchievementObjective { Bit = bit, IsTrail = trail, X = x };
+
+        // Dive Master in Lion's Arch: the trail begins at the waypoint, the goggles are 460 m on.
+        [Fact]
+        public void TheWayLeadsToTheGogglesNotToTheTrailNearby()
+        {
+            var left = Enumerable.Range(0, 20).Select(i => Point(-1, true, i * 24)).Append(Point(-1, false, 458)).ToList();
+
+            Assert.Equal(new[] { 458f }, RouteAt.PinsFirst(left).Select(p => p.X));
+        }
+
+        [Fact]
+        public void WithoutAPinTheTrailCounts()
+        {
+            var left = new List<AchievementObjective> { Point(-1, true, 1), Point(-1, true, 2) };
+
+            Assert.Equal(left, RouteAt.PinsFirst(left));
+        }
+
+        // Step 2's pin doesn't take away step 1's trail.
+        [Fact]
+        public void EachStepGoesByItsOwnPins()
+        {
+            var left = new List<AchievementObjective> { Point(1, true, 1), Point(2, true, 2), Point(2, false, 3), Point(-1, true, 4), Point(0, false, 5) };
+
+            Assert.Equal(new[] { 1f, 3f, 4f, 5f }, RouteAt.PinsFirst(left).Select(p => p.X));
         }
 
         [Fact]

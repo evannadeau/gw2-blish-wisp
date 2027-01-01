@@ -87,6 +87,14 @@ namespace Wisp.Tests
             Assert.Equal(StepProgress.Click.Untick, StepProgress.RightClick(false, 6, confirmed: false, ticked: true, here));
         }
 
+        // A second click in one spot doesn't take the next trail there; at another one it does. A gray step has nothing dropped that counts.
+        [Theory]
+        [InlineData(true, true, RouteKind.None)]
+        [InlineData(true, false, RouteKind.Trail)]
+        [InlineData(false, true, RouteKind.Trail)]
+        public void WhereAStepHasItsTrailDroppedNothingMoreGoes(bool confirmed, bool atDropped, RouteKind reach)
+            => Assert.Equal(reach, StepProgress.Reach(confirmed, RouteKind.Trail, atDropped));
+
         [Theory]
         [InlineData(false, RouteKind.None, "")]
         [InlineData(false, RouteKind.Trail, "\nTicking also stops the guiding to the trail you're at.")]

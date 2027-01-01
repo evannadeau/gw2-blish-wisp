@@ -420,10 +420,11 @@ Right-click (`StepProgress.RightClick`, 0.33.2), where "here" is an unlabelled t
 |---|---|---|
 | Not done | ticks it and drops what's here | ticks it |
 | Ticked by you | unticks it and brings back what was dropped for it | the same |
-| Confirmed | drops what's here, a second one too; never brings back | nothing |
+| Confirmed | drops what's here; never brings back. Nothing while at something already dropped for this step: what else is there can be the way to an open one | nothing |
 | No match in the API, or the achievement is done | nothing | nothing |
 
-What's dropped is saved with the step (`DismissedPin.Step`), so it outlives the confirmation by the API. It's the closest trail and the
+What's dropped is saved with the step (`DismissedPin.Step`) and counts while that step is done, ticked or confirmed: not after a reset, for
+an account that hasn't done it, or once unticked. Until progress is loaded it counts. It's the closest trail and the
 closest pin of each pack (`RouteAt.Here`): packs mark the same spots, and the wisp would lead back to the next one. The Undo button takes
 back the last click, and is the only way back for a confirmed step. "Stop guiding to this trail / pin" uses the same list, without a step.
 
@@ -433,6 +434,12 @@ and Here. They're no longer left when:
 - every step the wiki's table puts on this map is done (`StepPlaces`; only if the rows match the steps one to one and each has a public map),
 - a pin is in an area whose steps are all done, or a whole connected trail touches such an area and none of an unfinished step (`StepAreas`),
 - the player dropped them.
+
+A trail is what the marker index calls one (`TrailPaths`): a file's sections in a row, as long as each starts within 20 m of where the last
+one stopped. Packs cut one way into many sections. Distances to a trail, for what the player is at, go by the line between its points.
+
+**Where to lead (0.33.2).** `RouteAt.PinsFirst`: for each step, and for the unlabelled points together, to the nearest pin. To a trail only
+when no pin is left, since the wisp doesn't follow trails and would stop at the nearest bit of one. What counts as left doesn't change.
 
 **Pin (dormant since 0.12.12).** The "Pin" label is off in the UI (`InspectorWindow.PinLabelEnabled`); the code below is kept, compiling and tested, until the BACKLOG review decides whether to delete it. With it off, selecting another target replaces what the single Inspector shows. Originally: a pin in the title bar (native `WindowBase2` chrome; the pin is a 16 px glyph left of the close
 button). A pinned Inspector freezes its content, and the next click opens a fresh Inspector. This is

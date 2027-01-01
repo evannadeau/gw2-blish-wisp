@@ -120,6 +120,7 @@ namespace Wisp.UserInterface.Windows
         // 0.33.2: the steps' tiles, and what the player was at when their tooltips were written: it changes as they move.
         private readonly List<(int Index, Panel Chip, Label Number)> chips = new List<(int, Panel, Label)>();
         private RouteKind chipsHere;
+        private string chipsDroppedHere = string.Empty;
         private (Checkbox Box, bool Ticked) tickBox;
         private Label nextLabel;
         private int? nextLineBitIndex;
@@ -1250,7 +1251,7 @@ namespace Wisp.UserInterface.Windows
                 numberLabel.RightMouseButtonReleased += (s, e) => this.RightClickStep(index);
             }
 
-            this.WriteChipTooltips(this.RouteHere());
+            this.WriteChipTooltips(this.RouteHere(), this.DroppedHere());
         }
 
         // The unlabelled trail or pin the player is at, for what a right-click on a step does.
@@ -1265,9 +1266,17 @@ namespace Wisp.UserInterface.Windows
         private bool HasBar(int rowIndex)
             => StepProgress.HasBar(this.GetChipState(rowIndex) == ChipState.Confirmed, this.HasDropped(rowIndex));
 
-        private void WriteChipTooltips(RouteKind here)
+        // The steps with something dropped for them where the player is.
+        private string DroppedHere()
+            => string.Join(",", Enumerable.Range(0, this.GetEntries().Count).Where(this.IsAtDropped));
+
+        private bool IsAtDropped(int rowIndex)
+            => this.nearestObjectiveService.IsAtDropped(this.achievement.Id, this.currentMapService.MapId, GameService.Gw2Mumble.PlayerCharacter.Position, this.bitAlignmentService.MapRowToBit(this.achievement.Id, rowIndex));
+
+        private void WriteChipTooltips(RouteKind here, string droppedHere)
         {
             this.chipsHere = here;
+            this.chipsDroppedHere = droppedHere;
             var done = this.IsAchievementDone();
 
             foreach (var (index, chip, number) in this.chips)
@@ -1278,7 +1287,7 @@ namespace Wisp.UserInterface.Windows
                     this.bitAlignmentService.MapRowToBit(this.achievement.Id, index),
                     state == ChipState.Confirmed,
                     state == ChipState.TickedByYou,
-                    here,
+                    StepProgress.Reach(state == ChipState.Confirmed, here, this.IsAtDropped(index)),
                     this.HasDropped(index));
                 chip.BasicTooltipText = tooltip;
                 number.BasicTooltipText = tooltip;
@@ -1354,7 +1363,9 @@ namespace Wisp.UserInterface.Windows
             var bit = this.bitAlignmentService.MapRowToBit(id, index);
             var state = this.GetChipState(index);
 
-            switch (StepProgress.RightClick(this.IsAchievementDone(), bit, state == ChipState.Confirmed, state == ChipState.TickedByYou, this.RouteHere()))
+            var here = StepProgress.Reach(state == ChipState.Confirmed, this.RouteHere(), this.IsAtDropped(index));
+
+            switch (StepProgress.RightClick(this.IsAchievementDone(), bit, state == ChipState.Confirmed, state == ChipState.TickedByYou, here))
             {
                 case StepProgress.Click.Nothing:
                     return;
@@ -1362,6 +1373,9 @@ namespace Wisp.UserInterface.Windows
                     _ = this.nearestObjectiveService.DropUntaggedHere(id, mapId, player, bit);
                     break;
                 case StepProgress.Click.TickAndDrop:
+                    // Something from before the step was open again (a daily's last time) would otherwise be there twice.
+                    _ = this.dismissedPinService.UndoStep(id, bit);
+
                     // First the trail: once the step is done it may not count as left any more, and then there'd be nothing to remember.
                     _ = this.nearestObjectiveService.DropUntaggedHere(id, mapId, player, bit);
                     this.achievementService.ToggleManualCompleteStatus(id, index);
@@ -1580,11 +1594,11 @@ namespace Wisp.UserInterface.Windows
 
             if (this.chips.Count > 0)
             {
-                var here = this.RouteHere();
+                var (here, droppedHere) = (this.RouteHere(), this.DroppedHere());
 
-                if (here != this.chipsHere)
+                if (here != this.chipsHere || droppedHere != this.chipsDroppedHere)
                 {
-                    this.WriteChipTooltips(here);
+                    this.WriteChipTooltips(here, droppedHere);
                 }
             }
 

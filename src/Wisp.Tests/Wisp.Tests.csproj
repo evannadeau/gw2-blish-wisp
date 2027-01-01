@@ -49,6 +49,7 @@
     <Compile Include="..\Wisp\Services\RouteTally.cs" Link="RouteTally.cs" />
     <Compile Include="..\Wisp\Services\RouteShape.cs" Link="RouteShape.cs" />
     <Compile Include="..\Wisp\Services\RoutePiece.cs" Link="RoutePiece.cs" />
+    <Compile Include="..\Wisp\Services\TrailPaths.cs" Link="TrailPaths.cs" />
     <Compile Include="..\Wisp\Services\RouteAt.cs" Link="RouteAt.cs" />
     <Compile Include="..\Wisp\Services\UntaggedRule.cs" Link="UntaggedRule.cs" />
     <Compile Include="..\Wisp\Services\StepAreas.cs" Link="StepAreas.cs" />

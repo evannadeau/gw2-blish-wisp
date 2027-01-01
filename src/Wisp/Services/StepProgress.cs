@@ -38,6 +38,10 @@ namespace Wisp.Services
                 : GrayTooltip(achievementDone, bit);
         }
 
+        // What a right-click reaches. On a finished step nothing more where something was dropped for it already: what else is there can be
+        // the way to an open step.
+        public static RouteKind Reach(bool confirmed, RouteKind here, bool atDropped) => confirmed && atDropped ? RouteKind.None : here;
+
         // The same click in a selected step's tick box.
         public static string TickBoxTooltip(bool ticked, RouteKind here)
             => "Wisp skips ticked steps and leads to the next closest one."

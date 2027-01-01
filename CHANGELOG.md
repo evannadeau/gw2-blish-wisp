@@ -8,10 +8,15 @@ Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
   or pin is for (Dive Master in Lion's Arch). Where the wiki lists a map for every step, Wisp now skips the trails and pins on a map once
   all its steps are done. Where it lists areas, a trail goes as a whole once it only leads to finished steps.
 - **Fixed:** Wisp read the points of trails with north and height swapped, so distances, arrows and the wisp were off for every trail.
+- **Fixed:** the far end of trails over 1.6 km was missing.
+- **Changed:** Wisp leads to the closest pin, and to a trail only where no pin is left. Cards and Here still count both.
 - **Added:** still led to a finished step? Go there and right-click the step in the Inspector: Wisp stops guiding to the trail or pin you're
-  at. The step gets a blue bar. On a step that isn't done, the same click also ticks it, and unticking brings the trail or pin back.
+  at. The step gets a blue bar. On a step that isn't done, the same click also ticks it. If the step is open again, because you untick it or
+  a daily resets, so are its trail and pin.
 - **Changed:** **Stop guiding to this trail** now drops the whole trail, not only its closest point. **Undo** shows as long as there's
   something to bring back, also after a right-click on a step.
+- **Changed:** on the first start, Wisp reads your marker packs again in the background. Until it's done, cards have no distances or routes.
+- **Fixed:** a pack that was in use while Wisp read it could stay missing until a pack changed. Wisp now tries again on the next start.
 
 ## Wisp 0.33.1: steps you tick yourself (2027-01-01)
 

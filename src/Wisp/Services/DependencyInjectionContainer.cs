@@ -139,7 +139,11 @@ namespace Wisp.Services
             var mapCatalogService = new MapCatalogService(this.gw2ApiManager, this.logger);
             var stepPlacesService = new StepPlacesService(this.AchievementService, mapCatalogService, this.logger);
             this.WikiLocationService = new WikiLocationService(this.AchievementService, this.WikiSubpageDataService, this.BitAlignmentService, this.CurrentMapService, stepPlacesService, this.logger);
-            var dismissedPinService = new DismissedPinService(m => this.logger.Debug(m), m => this.logger.Info(m));
+            var dismissedPinService = new DismissedPinService(
+                m => this.logger.Debug(m),
+                m => this.logger.Info(m),
+                // Until the progress is in, as if done: otherwise what was dropped would show until then.
+                (achievementId, step) => !this.AchievementService.HasProgress || this.AchievementService.HasFinishedBitIndex(achievementId, step));
             this.DismissedPinService = dismissedPinService;
             this.GatheredPinService = new GatheredPinService(this.directoriesManager, this.logger);
             this.NearestObjectiveService = new NearestObjectiveService(this.MarkerPackIndexService, this.AchievementService, this.BitAlignmentService, this.WikiLocationService, this.CurrentMapService, this.DismissedPinService, this.GatheredPinService, stepPlacesService, mapCatalogService, this.logger);

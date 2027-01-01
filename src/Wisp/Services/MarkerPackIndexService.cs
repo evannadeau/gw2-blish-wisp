@@ -8,6 +8,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -40,20 +41,11 @@ namespace Wisp.Services
         // rather than trust namespaces the 2.x parser wrote, since hunt mode hands them to Pathing.
         // Schema 7: routes record the pack's friendly name, so the pack-not-enabled hint can name it.
         // Schema 8: objectives carry the POI's GUID, so the gathered-pin filter can match Pathing's saved state.
-        private const int CacheSchema = 8;
+        // Schema 9 (0.33.2): a trail's points say which path they're on (TrailId), and long trails are covered to their end.
+        private const int CacheSchema = 9;
 
-        // A trail is a path, not a point, so "how far away is it" means "how far to the nearest point on
-        // it" -- which needs samples along it, not one position. Sample by *distance* rather than by
-        // count: a fixed count per section wastes two dozen points on a 10 m segment while leaving a
-        // 500 m one coarse. Measured on four installed packs, a fixed 24 produced 113k objectives
-        // and a 21 MB cache; spacing bounds the worst-case error instead, at a fraction of the size.
-        //
-        // 25 m means the reported distance to a trail is never wrong by more than ~12 m, which is well
-        // inside "walk that way" precision for a line you can see drawn in the world anyway.
-        private const float TrailSampleSpacingMetres = 25f;
-
-        // Bounds pathological data (a section that wanders the whole map) rather than trusting the pack.
-        private const int TrailMaxSamplesPerSection = 64;
+        // What a point doesn't have isn't written: the file has more than 80,000 of them.
+        private static readonly JsonSerializerOptions CacheOptions = new JsonSerializerOptions { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault };
 
         // Matches a Blish chat link, e.g. [&BOoAAAA=], the shape a pack's copy/copy-message attribute
         // uses for a waypoint code.
@@ -151,24 +143,33 @@ namespace Wisp.Services
             }
 
             var achievementsById = new Dictionary<int, AchievementRoute>();
+            var trailCount = 0;
+            var anyLocked = false;
             // TmfLib 3's defaults already strip the "bh-" vendor prefix the 2.x settings had to add.
             var options = new PackLoadOptions();
 
             foreach (var file in packFiles)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                this.IndexPack(() => Pack.FromArchive(file, options), Path.GetFileName(file), achievementsById, cancellationToken);
+                anyLocked |= !this.IndexPack(() => Pack.FromArchive(file, options), Path.GetFileName(file), achievementsById, ref trailCount, cancellationToken);
             }
 
-            this.IndexPack(() => Pack.FromDirectory(markersDir, options), $"{markersDir} (unpacked)", achievementsById, cancellationToken, quietIfEmpty: true);
+            _ = this.IndexPack(() => Pack.FromDirectory(markersDir, options), $"{markersDir} (unpacked)", achievementsById, ref trailCount, cancellationToken, quietIfEmpty: true);
 
             this.ApplyIndex(achievementsById, packFiles.Count > 0);
+
+            // 0.33.2: saved without it, that pack would be missing until it or another one changes.
+            if (anyLocked)
+            {
+                this.logger.Info($"MarkerPackIndexService: indexed {achievementsById.Count} achievement(s) without a pack that couldn't be opened, {stopwatch.ElapsedMilliseconds} ms; not saved, so the next start tries again.");
+                return;
+            }
 
             try
             {
                 var cacheFile = new MarkerPackIndexCacheFile { Schema = CacheSchema, Packs = packCacheEntries, AchievementsById = achievementsById };
                 _ = Directory.CreateDirectory(Path.GetDirectoryName(cacheFilePath));
-                File.WriteAllText(cacheFilePath, JsonSerializer.Serialize(cacheFile));
+                File.WriteAllText(cacheFilePath, JsonSerializer.Serialize(cacheFile, CacheOptions));
             }
             catch (UnauthorizedAccessException ex)
             {
@@ -228,7 +229,8 @@ namespace Wisp.Services
         // pack is a factory rather than an instance so a directory pack with nothing in it (the normal
         // case for anyone without an unpacked dev pack) can fail inside Pack.FromDirectory itself
         // without that being treated as a load error.
-        private void IndexPack(Func<Pack> packFactory, string displayName, Dictionary<int, AchievementRoute> achievementsById, CancellationToken cancellationToken, bool quietIfEmpty = false)
+        // False when the pack's file couldn't be opened for now (Pathing has it, say); a broken one is no better next time.
+        private bool IndexPack(Func<Pack> packFactory, string displayName, Dictionary<int, AchievementRoute> achievementsById, ref int trailCount, CancellationToken cancellationToken, bool quietIfEmpty = false)
         {
             var stopwatch = Stopwatch.StartNew();
             Pack pack;
@@ -244,7 +246,7 @@ namespace Wisp.Services
                     this.logger.Warn(ex, $"MarkerPackIndexService: failed to open pack '{displayName}'; skipping it this run.");
                 }
 
-                return;
+                return !IsLocked(ex);
             }
 
             MapSlice slice;
@@ -265,7 +267,7 @@ namespace Wisp.Services
                         this.logger.Warn(pack.Error, $"MarkerPackIndexService: failed to load pack '{displayName}'; skipping it this run. If it's locked by another process (Pathing mid-load), it'll be retried next start.");
                     }
 
-                    return;
+                    return !IsLocked(pack.Error);
                 }
 
                 friendlyName = FriendlyPackName(pack, displayName);
@@ -274,7 +276,7 @@ namespace Wisp.Services
             catch (Exception ex)
             {
                 this.logger.Warn(ex, $"MarkerPackIndexService: failed to load pack '{displayName}'; skipping it this run. If it's locked by another process (Pathing mid-load), it'll be retried next start.");
-                return;
+                return !IsLocked(ex);
             }
             finally
             {
@@ -346,7 +348,7 @@ namespace Wisp.Services
 
                 if (record.Kind == PathableKind.Trail)
                 {
-                    added = AddTrailObjectives(record.TrailData, record.MapId, route, categoryNamespace, bit, objectiveWaypoint, ref trailMapZeroCount);
+                    added = AddTrailObjectives(record.TrailData, record.MapId, route, categoryNamespace, bit, objectiveWaypoint, ref trailCount, ref trailMapZeroCount);
                 }
                 else
                 {
@@ -397,11 +399,14 @@ namespace Wisp.Services
 
             if (objectiveCount == 0 && quietIfEmpty)
             {
-                return;
+                return true;
             }
 
             this.logger.Info($"Pack index: {displayName} — {achievementIdsInPack.Count} achievements, {objectiveCount} objectives, {stopwatch.ElapsedMilliseconds} ms (untagged POIs: {untaggedCount}, trail MapId=0: {trailMapZeroCount}).");
+            return true;
         }
+
+        private static bool IsLocked(Exception error) => error is IOException || error is UnauthorizedAccessException;
 
         // A trail has no xpos/ypos/zpos attributes at all -- its geometry lives in its .trl data: one map
         // id from the file header and the points split into sections, as System.Numerics.Vector3 in the
@@ -413,7 +418,7 @@ namespace Wisp.Services
         // rule was written for: an untagged pack's trail kept winning "nearest" with a made-up
         // distance. Sampling the points (rather than keeping one per objective) is what lets the
         // existing "nearest objective" code answer "how far to this trail" with no changes of its own.
-        private static int AddTrailObjectives(TrailData trailData, int recordMapId, AchievementRoute route, string categoryNamespace, int bit, string waypoint, ref int trailMapZeroCount)
+        private static int AddTrailObjectives(TrailData trailData, int recordMapId, AchievementRoute route, string categoryNamespace, int bit, string waypoint, ref int trailCount, ref int trailMapZeroCount)
         {
             if (trailData is null)
             {
@@ -432,9 +437,11 @@ namespace Wisp.Services
 
             var added = 0;
 
-            for (var section = 0; section < trailData.SectionCount; section++)
+            foreach (var path in TrailPaths.Of(Enumerable.Range(0, trailData.SectionCount).Select(section => trailData.GetSection(section).ToArray())))
             {
-                foreach (var point in SampleTrailPoints(trailData.GetSection(section).ToArray()))
+                trailCount++;
+
+                foreach (var point in path)
                 {
                     _ = route.MapIds.Add(mapId);
                     route.Objectives.Add(new AchievementObjective
@@ -446,6 +453,7 @@ namespace Wisp.Services
                         Y = point.Y,
                         Z = point.Z,
                         IsTrail = true,
+                        TrailId = trailCount,
                         Waypoint = waypoint,
                     });
 
@@ -454,45 +462,6 @@ namespace Wisp.Services
             }
 
             return added;
-        }
-
-        // Keeps the first point, then one roughly every TrailSampleSpacingMetres along the path, then the
-        // last -- so a section's ends stay exact and its middle is covered to a known tolerance.
-        private static IEnumerable<System.Numerics.Vector3> SampleTrailPoints(IEnumerable<System.Numerics.Vector3> points)
-        {
-            var all = points?.ToList();
-
-            if (all is null || all.Count == 0)
-            {
-                yield break;
-            }
-
-            var kept = 1;
-            var last = all[0];
-            yield return last;
-
-            var sinceKept = 0f;
-
-            for (var i = 1; i < all.Count; i++)
-            {
-                sinceKept += System.Numerics.Vector3.Distance(last, all[i]);
-                last = all[i];
-
-                if (sinceKept < TrailSampleSpacingMetres || kept >= TrailMaxSamplesPerSection)
-                {
-                    continue;
-                }
-
-                sinceKept = 0f;
-                kept++;
-                yield return all[i];
-            }
-
-            // The final point only matters if the walk above didn't just emit it.
-            if (all.Count > 1 && sinceKept > 0f && kept < TrailMaxSamplesPerSection)
-            {
-                yield return all[all.Count - 1];
-            }
         }
 
         private string GetCacheFilePath()

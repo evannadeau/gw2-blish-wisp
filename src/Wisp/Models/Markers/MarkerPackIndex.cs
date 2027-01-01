@@ -55,6 +55,10 @@ namespace Wisp.Models.Markers
 
         public bool IsTrail { get; set; }
 
+        // 0.33.2: which path of the packs a trail's point is on (TrailPaths); its points come in a row. Counted through the whole index,
+        // so it changes when the index is rebuilt and is nothing to save. 0 for a marker.
+        public int TrailId { get; set; }
+
         // This objective's own copy/copy-message waypoint code, if the POI had one -- lets a consumer
         // copy the waypoint tied to a *specific* objective rather than an arbitrary one from
         // AchievementRoute.Waypoints (Phase 17 fix: the copy icon was always copying the same code

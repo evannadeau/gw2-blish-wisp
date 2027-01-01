@@ -37,6 +37,9 @@ namespace Wisp.Interfaces
         // Stops the guiding to it, and keeps that with the step (API bit). False when there is none.
         bool DropUntaggedHere(int achievementId, int mapId, Vector3 player, int step);
 
+        // The player is at something that was dropped for this step.
+        bool IsAtDropped(int achievementId, int mapId, Vector3 player, int step);
+
         // Something that's in the packs was dropped for this step.
         bool HasDropped(int achievementId, int step);
 

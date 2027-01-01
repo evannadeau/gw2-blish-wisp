@@ -49,12 +49,15 @@ namespace Wisp.Tests
         private static AchievementRoute Goggles()
         {
             var route = new AchievementRoute();
+            var trails = 0;
 
             void Trail(int map, float x, float y, int points)
             {
+                trails++;
+
                 for (var i = 0; i < points; i++)
                 {
-                    route.Objectives.Add(new AchievementObjective { MapId = map, Bit = -1, IsTrail = true, Namespace = "pack.goggles.map" + map, X = x + (i * 24), Y = y, Z = 9 });
+                    route.Objectives.Add(new AchievementObjective { MapId = map, Bit = -1, IsTrail = true, TrailId = trails, Namespace = "pack.goggles.map" + map, X = x + (i * 24), Y = y, Z = 9 });
                 }
             }
 
@@ -76,7 +79,7 @@ namespace Wisp.Tests
             => RouteShape.Of(route).UntaggedLeft(map, rule).SelectMany(p => p.Left).ToList();
 
         [Fact]
-        public void ACategorysTrailsAreSplitWhereTheGapIsTooWide()
+        public void EveryTrailOfTheIndexIsOnePiece()
         {
             var pieces = RouteShape.Of(Goggles()).UntaggedLeft(24, Rule()).Select(p => p.Piece).ToList();
 
@@ -84,28 +87,20 @@ namespace Wisp.Tests
             Assert.Equal(3, pieces.Count(p => !p.IsTrail));
         }
 
-        [Theory]
-        [InlineData(50, 1)]
-        [InlineData(51, 2)]
-        public void AGapOfTwiceTheSpacingStillConnects(float gap, int pieces)
-        {
-            var route = new AchievementRoute();
-            route.Objectives.Add(new AchievementObjective { MapId = 1, Bit = -1, IsTrail = true });
-            route.Objectives.Add(new AchievementObjective { MapId = 1, Bit = -1, IsTrail = true, X = gap });
-
-            Assert.Equal(pieces, RouteShape.Of(route).UntaggedLeft(1, Rule()).Count());
-        }
-
+        // The index says what belongs together, however far apart or close the points are.
         [Fact]
-        public void TwoCategoriesAreNeverOneTrailNorAreTwoMarkers()
+        public void PointsFarApartOnOneTrailStayTogetherAndCloseOnesOfTwoDoNot()
         {
             var route = new AchievementRoute();
-            route.Objectives.Add(new AchievementObjective { MapId = 1, Bit = -1, IsTrail = true, Namespace = "a" });
-            route.Objectives.Add(new AchievementObjective { MapId = 1, Bit = -1, IsTrail = true, Namespace = "b" });
-            route.Objectives.Add(new AchievementObjective { MapId = 1, Bit = -1, Namespace = "b" });
-            route.Objectives.Add(new AchievementObjective { MapId = 1, Bit = -1, Namespace = "b" });
+            route.Objectives.Add(new AchievementObjective { MapId = 1, Bit = -1, IsTrail = true, TrailId = 7 });
+            route.Objectives.Add(new AchievementObjective { MapId = 1, Bit = -1, IsTrail = true, TrailId = 7, X = 90 });
+            route.Objectives.Add(new AchievementObjective { MapId = 1, Bit = -1, IsTrail = true, TrailId = 8, X = 90 });
+            route.Objectives.Add(new AchievementObjective { MapId = 1, Bit = -1 });
+            route.Objectives.Add(new AchievementObjective { MapId = 1, Bit = -1 });
+            var pieces = RouteShape.Of(route).UntaggedLeft(1, Rule()).Select(p => p.Piece).ToList();
 
-            Assert.Equal(4, RouteShape.Of(route).UntaggedLeft(1, Rule()).Count());
+            Assert.Equal(new[] { 2, 1, 1, 1 }, pieces.Select(p => p.Points.Count));
+            Assert.Equal(90, pieces[0].Metres);
         }
 
         [Fact]

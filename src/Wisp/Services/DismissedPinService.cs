@@ -17,33 +17,57 @@ namespace Wisp.Services
 
         private readonly Action<string> debug;
         private readonly Action<string> info;
+        private readonly Func<int, int, bool> stepCounts;
         private readonly object stateLock = new object();
         private readonly Dictionary<int, List<DismissedPin>> pinsByAchievement = new Dictionary<int, List<DismissedPin>>();
 
         public event Action Changed;
 
-        public DismissedPinService(Action<string> debug, Action<string> info)
+        // stepCounts (achievement, API bit): what was dropped for this step stays dropped. So not while the step is open: after a reset, on
+        // another account, or unticked.
+        public DismissedPinService(Action<string> debug, Action<string> info, Func<int, int, bool> stepCounts)
         {
+            this.stepCounts = stepCounts;
             this.debug = debug;
             this.info = info;
         }
 
-        // What to save for what one click drops: each piece with one of its points.
-        public static IReadOnlyList<DismissedPin> Entries(IEnumerable<(RoutePiece Piece, AchievementObjective Point)> pieces, int? step)
+        // What to save for what one click drops.
+        public static IReadOnlyList<DismissedPin> Entries(IEnumerable<RoutePiece> pieces, int? step)
             => pieces.Select((p, i) => new DismissedPin
             {
-                MapId = p.Point.MapId,
-                X = p.Point.X,
-                Y = p.Piece.IsTrail ? p.Point.Y : 0f,
-                Z = p.Point.Z,
-                Trail = p.Piece.IsTrail,
+                MapId = p.Points[0].MapId,
+                X = p.Points[0].X,
+                Z = p.Points[0].Z,
+                Trail = p.IsTrail,
+                Y = p.IsTrail ? p.Points[0].Y : 0f,
+                EndX = p.IsTrail ? p.Points[p.Points.Count - 1].X : 0f,
+                EndY = p.IsTrail ? p.Points[p.Points.Count - 1].Y : 0f,
+                EndZ = p.IsTrail ? p.Points[p.Points.Count - 1].Z : 0f,
+                Metres = p.Metres,
                 Step = step,
                 WithPrevious = i > 0,
             }).ToList();
 
-        public static bool Matches(DismissedPin dropped, AchievementObjective point)
-            => dropped.MapId == point.MapId && Math.Abs(dropped.X - point.X) <= MatchTolerance && Math.Abs(dropped.Z - point.Z) <= MatchTolerance
-                && (!dropped.Trail || (point.IsTrail && Math.Abs(dropped.Y - point.Y) <= MatchTolerance));
+        public static bool Matches(DismissedPin dropped, RoutePiece piece)
+        {
+            if (!dropped.Trail || !piece.IsTrail)
+            {
+                return !dropped.Trail && !piece.IsTrail && Matches(dropped, piece.Points[0]);
+            }
+
+            var (first, last) = (piece.Points[0], piece.Points[piece.Points.Count - 1]);
+            return dropped.MapId == first.MapId && Near(dropped.Metres, piece.Metres)
+                && Near(dropped.X, first.X) && Near(dropped.Y, first.Y) && Near(dropped.Z, first.Z)
+                && Near(dropped.EndX, last.X) && Near(dropped.EndY, last.Y) && Near(dropped.EndZ, last.Z);
+        }
+
+        private static bool Matches(DismissedPin dropped, AchievementObjective point)
+            => dropped.MapId == point.MapId && Near(dropped.X, point.X) && Near(dropped.Z, point.Z);
+
+        private static bool Near(float a, float b) => Math.Abs(a - b) <= MatchTolerance;
+
+        private bool Counts(int achievementId, DismissedPin pin) => pin.Step is null || this.stepCounts(achievementId, pin.Step.Value);
 
         public void Dismiss(int achievementId, IReadOnlyList<DismissedPin> together)
         {
@@ -79,7 +103,7 @@ namespace Wisp.Services
 
                 foreach (var p in pins)
                 {
-                    if (!p.Trail && Matches(p, pin))
+                    if (!p.Trail && Matches(p, pin) && this.Counts(achievementId, p))
                     {
                         return true;
                     }
@@ -94,11 +118,11 @@ namespace Wisp.Services
             lock (this.stateLock)
             {
                 return this.pinsByAchievement.TryGetValue(achievementId, out var pins)
-                    && pins.Any(p => p.Trail && p.MapId == trail.Points[0].MapId && trail.Points.Any(point => Matches(p, point)));
+                    && pins.Any(p => p.Trail && Matches(p, trail) && this.Counts(achievementId, p));
             }
         }
 
-        public IReadOnlyList<DismissedPin> ForStep(int achievementId, int step)
+        public IReadOnlyList<DismissedPin> ForStep(int achievementId, int? step)
         {
             lock (this.stateLock)
             {
@@ -112,19 +136,27 @@ namespace Wisp.Services
         {
             lock (this.stateLock)
             {
-                if (!this.pinsByAchievement.TryGetValue(achievementId, out var pins) || pins.Count == 0)
+                // A click's pins are all for one step, so they count or don't count together.
+                if (!this.pinsByAchievement.TryGetValue(achievementId, out var pins))
                 {
                     return false;
                 }
 
-                bool withPrevious;
+                var last = pins.FindLastIndex(p => this.Counts(achievementId, p));
 
-                do
+                if (last < 0)
                 {
-                    withPrevious = pins[pins.Count - 1].WithPrevious;
-                    pins.RemoveAt(pins.Count - 1);
+                    return false;
                 }
-                while (withPrevious && pins.Count > 0);
+
+                var first = last;
+
+                while (first > 0 && pins[first].WithPrevious)
+                {
+                    first--;
+                }
+
+                pins.RemoveRange(first, last - first + 1);
 
                 if (pins.Count == 0)
                 {
@@ -160,7 +192,7 @@ namespace Wisp.Services
         {
             lock (this.stateLock)
             {
-                return this.pinsByAchievement.TryGetValue(achievementId, out var pins) ? pins.Count(p => !p.WithPrevious) : 0;
+                return this.pinsByAchievement.TryGetValue(achievementId, out var pins) ? pins.Count(p => !p.WithPrevious && this.Counts(achievementId, p)) : 0;
             }
         }
 

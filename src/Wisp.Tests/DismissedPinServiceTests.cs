@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
@@ -29,15 +30,15 @@ namespace Wisp.Tests
             return piece;
         }
 
-        private static DismissedPinService Service(Dictionary<int, List<DismissedPin>> saved = null)
+        private static DismissedPinService Service(Dictionary<int, List<DismissedPin>> saved = null, Func<int, bool> stepCounts = null)
         {
-            var service = new DismissedPinService(_ => { }, _ => { });
+            var service = new DismissedPinService(_ => { }, _ => { }, (_, step) => stepCounts?.Invoke(step) ?? true);
             service.Load(saved);
             return service;
         }
 
         private static void Drop(DismissedPinService service, int? step, params RoutePiece[] pieces)
-            => service.Dismiss(Id, DismissedPinService.Entries(pieces.Select(p => (p, p.Points[p.Points.Count / 2])), step));
+            => service.Dismiss(Id, DismissedPinService.Entries(pieces, step));
 
         private static bool IsGone(DismissedPinService service, RoutePiece piece)
             => piece.IsTrail ? service.IsTrailDropped(Id, piece) : service.IsDismissed(Id, piece.Points[0]);
@@ -111,9 +112,64 @@ namespace Wisp.Tests
         {
             var service = Service();
             Drop(service, null, Trail);
-            var point = Trail.Points[20];
+            var point = Trail.Points[0];
 
             Assert.False(service.IsDismissed(Id, new AchievementObjective { MapId = 50, Bit = -1, X = point.X, Y = 300, Z = point.Z }));
+        }
+
+        private static RoutePiece Line(params float[] at)
+        {
+            var points = at.Select((x, i) => new AchievementObjective { MapId = 50, Bit = -1, IsTrail = true, X = x, Y = i == 1 ? 40 : 0, Z = 9 }).ToList();
+            var piece = new RoutePiece(points[0]);
+            points.Skip(1).ToList().ForEach(piece.Add);
+            return piece;
+        }
+
+        // Trails that start at one spot, cross, or go another way to the same end. In a real install 370 pairs share a start.
+        [Fact]
+        public void ATrailThatSharesAPointStays()
+        {
+            var service = Service();
+            var trail = Line(0, 50, 100);
+            Drop(service, null, trail);
+
+            Assert.True(IsGone(service, Line(0, 50, 100)));
+            Assert.False(IsGone(service, Line(0, 50, 200)));
+            Assert.False(IsGone(service, Line(-100, 0, 100)));
+            Assert.False(IsGone(service, Line(0, 400, 100)));
+            Assert.Equal(new[] { true, false }, new[] { trail, Line(0, 50, 200) }.Select(t => DismissedPinService.Matches(service.ForStep(Id, null).Single(), t)));
+        }
+
+        // A daily after the reset, another account, a step unticked: open again, so led to again. Once it's done the mark counts again.
+        [Fact]
+        public void WhatWasDroppedForAStepCountsOnlyWhileTheStepIsDone()
+        {
+            var done = new HashSet<int> { 6 };
+            var service = Service(stepCounts: done.Contains);
+            Drop(service, null, OtherTrail);
+            Drop(service, 6, Trail, Pin);
+            Assert.Equal((true, true, 2), (IsGone(service, Trail), IsGone(service, Pin), service.Count(Id)));
+
+            done.Clear();
+            Assert.Equal((false, false, 1), (IsGone(service, Trail), IsGone(service, Pin), service.Count(Id)));
+            Assert.True(IsGone(service, OtherTrail));
+
+            done.Add(6);
+            Assert.Equal((true, true, 2), (IsGone(service, Trail), IsGone(service, Pin), service.Count(Id)));
+        }
+
+        // Undo does what can be seen.
+        [Fact]
+        public void UndoPassesOverWhatDoesNotCount()
+        {
+            var service = Service(stepCounts: _ => false);
+            Drop(service, null, OtherTrail);
+            Drop(service, 6, Trail, Pin);
+
+            Assert.True(service.UndoLast(Id));
+            Assert.False(IsGone(service, OtherTrail));
+            Assert.False(service.UndoLast(Id));
+            Assert.Equal(2, service.ForStep(Id, 6).Count);
         }
 
         [Fact]
@@ -181,7 +237,7 @@ namespace Wisp.Tests
             var service = Service();
             Drop(service, 6, Trail, Pin);
             var old = JsonSerializer.Deserialize<OldStorage>(JsonSerializer.Serialize(new Storage { DismissedPins = service.Snapshot() })).DismissedPins[Id];
-            var point = Trail.Points[20];
+            var point = Trail.Points[0];
 
             Assert.Equal(new[] { (50, point.X, point.Z), (50, 9000f, 7f) }, old.Select(p => (p.MapId, p.X, p.Z)));
         }

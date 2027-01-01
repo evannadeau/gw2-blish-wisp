@@ -12,8 +12,8 @@ namespace Wisp.Services
     public static class ObjectiveGeometry
     {
         // 0.33.2: a trail's points are in world space already. TmfLib swaps y and z when it reads a .trl, and the index keeps what it
-        // gets. In a real install 1,617 categories of trails come within 10 m of a marker of their own achievement, all of them read this
-        // way and none read as a marker. Until then every trail was led to with its height and its north swapped.
+        // gets. In a real install 4,252 of 8,186 trail sections come within 10 m of a marker of their own achievement and map read this
+        // way, 108 read as a marker is. Until then every trail was led to with its height and its north swapped.
         public static Vector3 ToWorld(AchievementObjective objective)
             => objective.IsTrail
                 ? new Vector3(objective.X, objective.Y, objective.Z)
@@ -31,6 +31,17 @@ namespace Wisp.Services
             => objective.SectorName != null
                 ? ObjectivePrecision.Area
                 : objective.HeightUnknown ? ObjectivePrecision.GroundOnly : ObjectivePrecision.Exact;
+
+        // To the line between two points of a trail.
+        public static float DistanceMetres(Vector3 player, AchievementObjective from, AchievementObjective to)
+        {
+            var (a, b) = (ToWorld(from), ToWorld(to));
+            var (dx, dy, dz) = (b.X - a.X, b.Y - a.Y, b.Z - a.Z);
+            var squared = (dx * dx) + (dy * dy) + (dz * dz);
+            var along = squared == 0f ? 0f : (((player.X - a.X) * dx) + ((player.Y - a.Y) * dy) + ((player.Z - a.Z) * dz)) / squared;
+            along = System.Math.Max(0f, System.Math.Min(1f, along));
+            return Vector3.Distance(player, new Vector3(a.X + (dx * along), a.Y + (dy * along), a.Z + (dz * along)));
+        }
 
         public static float DistanceMetres(Vector3 player, AchievementObjective objective)
         {

@@ -58,6 +58,14 @@ namespace Wisp.Tests
             Assert.False(new StepAreas(new[] { (West, false), (East, false) }, false).Covers(Trail(50, 90)));
         }
 
+        // Its points are further apart than the area is wide: still the way to that one.
+        [Fact]
+        public void ATrailComesByAnAreaBetweenItsPointsToo()
+        {
+            Assert.False(new StepAreas(new[] { (West, true), (Middle, false) }, false).Covers(Trail(50, 250)));
+            Assert.True(new StepAreas(new[] { (Middle, true) }, false).Covers(Trail(50, 250)));
+        }
+
         [Fact]
         public void ATrailThroughNoStepsAreaStays()
             => Assert.False(new StepAreas(new[] { (West, true) }, false).Covers(Trail(140, 190)));

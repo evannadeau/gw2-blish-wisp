@@ -27,10 +27,11 @@ namespace Wisp.Interfaces
 
         bool IsTrailDropped(int achievementId, RoutePiece trail);
 
-        // What was dropped for one step (API bit).
-        IReadOnlyList<DismissedPin> ForStep(int achievementId, int step);
+        // What was dropped for one step (API bit), whether or not that step is done now. Null: with the button.
+        IReadOnlyList<DismissedPin> ForStep(int achievementId, int? step);
 
-        // Brings back what the last click dropped for this achievement; false when there is nothing.
+        // Brings back what the last click dropped for this achievement; false when there is nothing. Like Count, IsDismissed and
+        // IsTrailDropped it passes over what was dropped for a step that's open now.
         bool UndoLast(int achievementId);
 
         // Brings back everything dropped for one step, when the player unticks it.

@@ -228,7 +228,7 @@ namespace Wisp.Services
                 return false;
             }
 
-            this.dismissedPinService.Dismiss(achievementId, DismissedPinService.Entries(new[] { nearest.Value }, step: null));
+            this.dismissedPinService.Dismiss(achievementId, DismissedPinService.Entries(new[] { nearest }, step: null));
             return true;
         }
 
@@ -248,10 +248,19 @@ namespace Wisp.Services
 
             return dropped.Count > 0
                 && this.markerPackIndexService.TryGet(achievementId, out var route)
-                && RouteShape.Of(route).Untagged.Any(piece => piece.Points.Any(point => dropped.Any(d => DismissedPinService.Matches(d, point))));
+                && RouteShape.Of(route).Untagged.Any(piece => dropped.Any(d => DismissedPinService.Matches(d, piece)));
         }
 
-        private IReadOnlyList<(RoutePiece Piece, AchievementObjective Point)> PiecesHere(int achievementId, int mapId, Vector3 player)
+        public bool IsAtDropped(int achievementId, int mapId, Vector3 player, int step)
+        {
+            var dropped = this.dismissedPinService.ForStep(achievementId, step);
+
+            return dropped.Count > 0
+                && this.markerPackIndexService.TryGet(achievementId, out var route)
+                && RouteShape.Of(route).Untagged.Any(piece => piece.Points[0].MapId == mapId && dropped.Any(d => DismissedPinService.Matches(d, piece)) && RouteAt.IsAt(player, piece));
+        }
+
+        private IReadOnlyList<RoutePiece> PiecesHere(int achievementId, int mapId, Vector3 player)
         {
             _ = this.markerPackIndexService.TryGet(achievementId, out var route);
             return RouteAt.Here(player, this.UntaggedLeft(route, achievementId, mapId));
@@ -394,8 +403,9 @@ namespace Wisp.Services
             return (float)System.Math.Sqrt((dx * dx) + (dy * dy));
         }
 
-        // The objectives on this map that still count as "left to do", under one rule shared by the
-        // Next line, the waypoint anchor and the guidance badge so they can never disagree.
+        // Where to lead on this map: the objectives that still count as "left to do", under one rule shared by the
+        // Next line, the waypoint anchor and the guidance badge so they can never disagree. Of those, a step's trail only if it has
+        // no marker left (RouteAt.PinsFirst, 0.33.2); the cards and Here count the trail all the same.
         //
         // Precedence, best evidence first (DECISIONS 2026-09-09, extended in Phase 28):
         //   1. bit-tagged pack markers  -- a real position AND completion data
@@ -469,7 +479,7 @@ namespace Wisp.Services
                 }
             }
 
-            return remaining;
+            return RouteAt.PinsFirst(remaining);
         }
 
         // Measurement, not a gate (direction-guidance design, "Precision plan" step 2): where a bit has both a

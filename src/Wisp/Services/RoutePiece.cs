@@ -1,21 +1,21 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using Wisp.Models;
 using Wisp.Models.Markers;
 
 namespace Wisp.Services
 {
-    // 0.33.2: what belongs together among a route's unlabelled points on a map: one marker, or one connected trail. Made once by
+    // 0.33.2: what belongs together among a route's unlabelled points on a map: one marker, or one path of a trail (TrailPaths). Made once by
     // RouteShape.
     public sealed class RoutePiece
     {
-        // The pack index keeps a trail's points 25 m apart, or further where the pack's own points are, and not where one trail ends and
-        // the next begins. Measured on four packs (57,000 gaps within a trail, 7,500 between two): 93 % of the gaps within one are at most
-        // 50 m. With it, every map of Dive Master gets a trail for each of its diving points.
-        public const float TrailGapMetres = 50f;
-
-        // Half of that: whoever stands on a trail is this close to one of its points.
+        // Who stands on a trail is this close to the line between its points: in a real install the line is at most 23 m off the way the
+        // pack draws.
         public const float ReachMetres = 25f;
+
+        private const float AlongMetres = 10f;
 
         private readonly List<AchievementObjective> points = new List<AchievementObjective>();
 
@@ -42,11 +42,14 @@ namespace Wisp.Services
 
         public IReadOnlyList<AchievementObjective> Points => this.points;
 
-        // next: the one after this piece's last in the pack's own order, of the same category and map.
-        public bool Continues(AchievementObjective next)
-            => this.IsTrail && next.IsTrail && Vector3.Distance(ObjectiveGeometry.ToWorld(this.points[this.points.Count - 1]), ObjectiveGeometry.ToWorld(next)) <= TrailGapMetres;
+        // How long the trail is.
+        public float Metres { get; private set; }
 
-        public void Add(AchievementObjective point) => this.points.Add(point);
+        public void Add(AchievementObjective point)
+        {
+            this.Metres += Vector3.Distance(ObjectiveGeometry.ToWorld(this.points[this.points.Count - 1]), ObjectiveGeometry.ToWorld(point));
+            this.points.Add(point);
+        }
 
         // Worked out once for each area: a trail can have hundreds of points, and this is asked several times a second.
         public bool Touches(MapSector area)
@@ -55,10 +58,32 @@ namespace Wisp.Services
             {
                 if (!this.touches.TryGetValue(area, out var touches))
                 {
-                    this.touches[area] = touches = this.points.Exists(p => area.Contains(ObjectiveGeometry.Ground(p)));
+                    this.touches[area] = touches = this.Along().Any(area.Contains);
                 }
 
                 return touches;
+            }
+        }
+
+        // The ground it covers, also between its points: an area can be narrower than the way from one to the next.
+        private IEnumerable<Vector2> Along()
+        {
+            var last = ObjectiveGeometry.Ground(this.points[0]);
+            yield return last;
+
+            for (var i = 1; i < this.points.Count; i++)
+            {
+                var next = ObjectiveGeometry.Ground(this.points[i]);
+                var (dx, dy) = (next.X - last.X, next.Y - last.Y);
+                var steps = (int)Math.Ceiling(Math.Sqrt((dx * dx) + (dy * dy)) / AlongMetres);
+
+                for (var step = 1; step < steps; step++)
+                {
+                    yield return new Vector2(last.X + (dx * step / steps), last.Y + (dy * step / steps));
+                }
+
+                yield return next;
+                last = next;
             }
         }
     }
