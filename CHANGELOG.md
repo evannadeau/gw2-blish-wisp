@@ -2,12 +2,19 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.32.1: one set of options (2027-01-01)
+
+- **Changed:** in Settings, **Guide wisp** always shows one set of options: those of the wisp you really get. With **World (3D)** but no
+  live positions that's the 2D wisp, so you see only the 2D options, and the note under the dots says why.
+- **Changed:** if live positions come or go while the page is open, its options stay as they are until you open it again or change the style.
+- **Changed:** `docs/USAGE-STATS.md` says what "removed from the server" means after **Delete my data**.
+
 ## Wisp 0.32.0: only the options of the wisp you use (2027-01-01)
 
 - **Changed:** in Settings, under **Guide wisp**, you now see only the options of the wisp in use: the 3D ones with **World (3D)**, the 2D
   ones with **Screen (2D)**. With World but no live positions you get the 2D wisp, so both show. Hidden options keep their values.
 - **Changed:** nothing on that page moves by itself any more. If live positions drop out while it's open, the 2D options are added at the
-  end and stay until you open the page again or change the style. The note under the dots no longer comes and goes either.
+  end and stay until you open the page again or change the style. The room for the note under the dots stays the same too.
 - **Changed:** after **Delete my data**, Wisp says that your usage stats have been removed from the server. If the server couldn't delete
   them, it says to try again later, and to tell me with the form below if it keeps failing.
 

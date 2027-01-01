@@ -482,14 +482,15 @@ textures and the cog/map assets), and a scrolling page on the right with only th
 (`SettingGroups.KeysIn`; every key is on exactly one page). The menu is a quarter of the tab, 120 to 220 px
 (`SettingGroups.MenuWidth`). The group picked last is remembered for the session.
 
-**Only the options of the wisp in use (0.32.0).** The Guide wisp page shows the 3D options with World, the 2D ones with Screen, and both
-with World but no live positions, when the 2D wisp stands in (`GuideOptions`, lists in `GuideSettingKeys`). The style, the status dots
-and the shared settings always show, and hidden settings keep their values. Live positions come and go, so the page is only decided anew
-when it's opened (the tab, the group or the window) and when the style changes. In between it can only gain the 2D options: they're last,
-so no row moves. A drop under 2 s doesn't count (`LiveHold`, the same answer the wisp itself uses). The note under the dots is above the
-options, so its room follows the same moments: after a drop on an open page only the dots and their tooltips say so, and when live
-positions return the note goes but its room stays. All rows are built and the others hidden, so the page isn't rebuilt: the scroll
-position and the focus stay (Blish's scroll bar goes to the top when the height changes; the view puts it back).
+**Only the options of the wisp in use (0.32.0; one set since 0.32.1).** The Guide wisp page shows the 3D options with World and live
+positions, and the 2D ones with Screen or with World but no live positions, when the 2D wisp stands in; never both (`GuideOptions`, lists
+in `GuideSettingKeys`). The style, the status dots and the shared settings always show, and hidden settings keep their values. Live
+positions come and go, so the page is only decided when it's opened (the tab, the group or the window) and when the style changes. In
+between no row comes, goes or moves. A drop under 2 s doesn't count (`LiveHold`, the same answer the wisp itself uses). The note under
+the dots says why the 2D options show under World. Its room follows the same moments; if live positions come on while the page is open,
+its text says to open the page again for the 3D options. After a drop on an open page only the dots and their tooltips say so. All rows
+are built and the others hidden, so the page isn't rebuilt: the scroll position and the focus stay (Blish's scroll bar goes to the top
+when the height changes; the view puts it back).
 
 **Padding like Blish's own windows (0.12.17).** After 0.12.16 in game ("add back just a little padding at the top") and a
 screenshot of Blish's own Settings window, whose menu sits about 21-24 logical px from both the title bar and the sidebar:
