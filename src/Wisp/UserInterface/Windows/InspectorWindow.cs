@@ -1816,12 +1816,10 @@ namespace Wisp.UserInterface.Windows
                 ControlPadding = new Vector2(4, 4),
             };
 
-            var guidance = this.nearestObjectiveService.GetGuidance(this.achievement.Id, this.currentMapService.MapId);
-            var packBacked = guidance.Tier == GuidanceTier.Tagged || guidance.Tier == GuidanceTier.Route;
-
             this.syncRouteParts = null;
 
-            if (packBacked && this.huntService.CanPeek)
+            // 0.33.3: also with nothing left on this map. Here has no card for it then, and the route may still show in Pathing.
+            if (this.huntService.CanPeek)
             {
                 this.BuildRoutePartButtons(actionsPanel);
             }
@@ -1853,9 +1851,9 @@ namespace Wisp.UserInterface.Windows
                 };
             }
 
-            var wikiLink = entryLink ?? this.achievement.Link;
+            var wikiUrl = WikiLink.Url(entryLink ?? this.achievement.Link);
 
-            if (!string.IsNullOrEmpty(wikiLink))
+            if (wikiUrl != null)
             {
                 var wikiButton = new StandardButton
                 {
@@ -1865,7 +1863,7 @@ namespace Wisp.UserInterface.Windows
                     Height = 26,
                 };
 
-                wikiButton.Click += (s, e) => _ = System.Diagnostics.Process.Start("https://wiki.guildwars2.com" + wikiLink);
+                wikiButton.Click += (s, e) => _ = System.Diagnostics.Process.Start(wikiUrl);
             }
 
             var copyNameButton = new StandardButton

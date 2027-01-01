@@ -160,11 +160,12 @@ namespace Wisp.Services
                             // Phase 48, ArranPell's call: every wiki link opens in the browser now --
                             // SubPageInformationWindow retired with the 70 MB subPages.json it needed to
                             // decide "is this an in-app page".
-                            var link = childNode.GetAttributeValue("href", "");
+                            var link = WikiLink.Url(childNode.GetAttributeValue("href", ""));
 
-                            if (link.StartsWith("/"))
+                            if (link is null)
                             {
-                                link = "https://wiki.guildwars2.com" + link;
+                                yield return part;
+                                continue;
                             }
 
                             var hyperlinkPart = part.SetHyperLink(link).MakeUnderlined();
