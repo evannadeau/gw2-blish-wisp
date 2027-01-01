@@ -142,6 +142,22 @@ namespace Wisp.Tests
             Assert.DoesNotContain(texts, t => t.Contains("cream"));
         }
 
+        // 0.33.2.
+        [Fact]
+        public void TheInspectorPageSaysHowToStopTheGuiding()
+        {
+            var entries = Entries(HelpTopic.Inspector).ToList();
+
+            Assert.Contains("Led back to a finished step? Go there and right-click it.", entries.Select(e => e.Text));
+            Assert.Contains("Stop guiding to this pin or trail: Undo brings it back.", entries.Select(e => e.Text));
+            Assert.Equal("Confirmed, and you stopped the guiding to it.", entries.Single(e => e.Marks.Any(m => m.Kind == HelpText.MarkKind.StepDoneAndStopped)).Text);
+        }
+
+        // The bar at the bottom of a step leaves its number free: 10 px of digits in the middle of 24.
+        [Fact]
+        public void TheBarLeavesTheNumberReadable()
+            => Assert.InRange(IconStyle.StepBarHeight, 3, (24 - 10) / 2);
+
         [Theory]
         [MemberData(nameof(Topics))]
         public void EveryTextFitsOnItsLine(HelpTopic topic)

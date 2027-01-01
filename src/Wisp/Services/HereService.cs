@@ -74,7 +74,7 @@ namespace Wisp.Services
             }
         }
 
-        public HereService(IAchievementService achievementService, ICurrentMapService currentMapService, Gw2ApiManager gw2ApiManager, IBitAlignmentService bitAlignmentService, IMarkerPackIndexService markerPackIndexService, INearestObjectiveService nearestObjectiveService, IHereExclusionService hereExclusionService, SettingEntry<HereGuidanceFilter> guidanceFilter, Logger logger, ContentsManager contentsManager)
+        public HereService(IAchievementService achievementService, ICurrentMapService currentMapService, Gw2ApiManager gw2ApiManager, IBitAlignmentService bitAlignmentService, IMarkerPackIndexService markerPackIndexService, INearestObjectiveService nearestObjectiveService, IHereExclusionService hereExclusionService, IDismissedPinService dismissedPinService, IStepPlacesService stepPlacesService, SettingEntry<HereGuidanceFilter> guidanceFilter, Logger logger, ContentsManager contentsManager)
         {
             this.achievementService = achievementService;
             this.currentMapService = currentMapService;
@@ -99,6 +99,12 @@ namespace Wisp.Services
             this.currentMapService.Changed += this.InvalidateCache;
             this.markerPackIndexService.Changed += this.InvalidateCacheAndNotify;
             this.hereExclusionService.Changed += this.InvalidateCache;
+
+            // 0.33.2: both change which unlabelled points are left.
+            dismissedPinService.Changed += this.InvalidateCacheAndNotify;
+            stepPlacesService.Loaded += this.InvalidateCacheAndNotify;
+            dismissedPinService.Changed += this.InvalidateAnywhereAndWarm;
+            stepPlacesService.Loaded += this.InvalidateAnywhereAndWarm;
 
             this.achievementService.PlayerAchievementsLoaded += this.InvalidateAnywhereAndWarm;
             this.achievementService.ApiAchievementsLoaded += this.InvalidateAnywhereAndWarm;

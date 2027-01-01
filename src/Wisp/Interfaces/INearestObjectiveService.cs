@@ -27,11 +27,21 @@ namespace Wisp.Interfaces
 
         IReadOnlyList<string> Waypoints(int achievementId);
 
-        // Unlabelled marker-pack pins the player can still dismiss on this map (see IDismissedPinService).
-        bool HasUndismissedUntaggedPin(int achievementId, int mapId);
+        // Stops the guiding to the unlabelled pin nearest the player, or to the whole connected trail it's on (see
+        // IDismissedPinService); false when none is left on this map.
+        bool DropNearestUntagged(int achievementId, int mapId, Vector3 player);
 
-        // Dismisses the undismissed unlabelled pin nearest the player; false when there is none.
-        bool DismissNearestUntaggedPin(int achievementId, int mapId, Vector3 player);
+        // The unlabelled trail or pin the player is at (RouteAt.Here), if it's still left.
+        RouteKind UntaggedHere(int achievementId, int mapId, Vector3 player);
+
+        // Stops the guiding to it, and keeps that with the step (API bit). False when there is none.
+        bool DropUntaggedHere(int achievementId, int mapId, Vector3 player, int step);
+
+        // The player is at something that was dropped for this step.
+        bool IsAtDropped(int achievementId, int mapId, Vector3 player, int step);
+
+        // Something that's in the packs was dropped for this step.
+        bool HasDropped(int achievementId, int step);
 
         // The waypoint to take to reach whatever is left nearest on this map -- measured from that
         // objective, not from the player, and chosen from the map's REAL waypoints (the API knows where

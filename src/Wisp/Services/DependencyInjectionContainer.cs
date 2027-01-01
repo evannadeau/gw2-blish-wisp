@@ -136,13 +136,18 @@ namespace Wisp.Services
             this.BitAlignmentService = new BitAlignmentService(this.AchievementService, this.gw2ApiManager, this.logger);
             this.MarkerPackIndexService = new MarkerPackIndexService(this.directoriesManager, this.logger);
             this.WikiSubpageDataService = new WikiSubpageDataService(this.contentsManager, this.logger);
-            this.WikiLocationService = new WikiLocationService(this.AchievementService, this.WikiSubpageDataService, this.BitAlignmentService, this.CurrentMapService, this.logger);
-            var dismissedPinService = new DismissedPinService(this.logger);
+            var mapCatalogService = new MapCatalogService(this.gw2ApiManager, this.logger);
+            var stepPlacesService = new StepPlacesService(this.AchievementService, mapCatalogService, this.logger);
+            this.WikiLocationService = new WikiLocationService(this.AchievementService, this.WikiSubpageDataService, this.BitAlignmentService, this.CurrentMapService, stepPlacesService, this.logger);
+            var dismissedPinService = new DismissedPinService(
+                m => this.logger.Debug(m),
+                m => this.logger.Info(m),
+                // Until the progress is in, as if done: otherwise what was dropped would show until then.
+                (achievementId, step) => !this.AchievementService.HasProgress || this.AchievementService.HasFinishedBitIndex(achievementId, step));
             this.DismissedPinService = dismissedPinService;
             this.GatheredPinService = new GatheredPinService(this.directoriesManager, this.logger);
-            this.NearestObjectiveService = new NearestObjectiveService(this.MarkerPackIndexService, this.AchievementService, this.BitAlignmentService, this.WikiLocationService, this.CurrentMapService, this.DismissedPinService, this.GatheredPinService, this.logger);
+            this.NearestObjectiveService = new NearestObjectiveService(this.MarkerPackIndexService, this.AchievementService, this.BitAlignmentService, this.WikiLocationService, this.CurrentMapService, this.DismissedPinService, this.GatheredPinService, stepPlacesService, mapCatalogService, this.logger);
 
-            var mapCatalogService = new MapCatalogService(this.gw2ApiManager, this.logger);
             // Before ObjectiveHintService, which reads its story instances.
             this.StoryService = new StoryService(this.gw2ApiManager, this.directoriesManager, this.logger);
             this.ObjectiveHintService = new ObjectiveHintService(this.AchievementService, this.BitAlignmentService, this.NearestObjectiveService, this.WikiLocationService, this.WikiSubpageDataService, this.MarkerPackIndexService, this.CurrentMapService, mapCatalogService, this.StoryService);
@@ -151,7 +156,7 @@ namespace Wisp.Services
             var hereExclusionService = new HereExclusionService(this.logger);
             this.HereExclusionService = hereExclusionService;
 
-            this.HereService = new HereService(this.AchievementService, this.CurrentMapService, this.gw2ApiManager, this.BitAlignmentService, this.MarkerPackIndexService, this.NearestObjectiveService, this.HereExclusionService, hereGuidanceFilter, this.logger, this.contentsManager);
+            this.HereService = new HereService(this.AchievementService, this.CurrentMapService, this.gw2ApiManager, this.BitAlignmentService, this.MarkerPackIndexService, this.NearestObjectiveService, this.HereExclusionService, this.DismissedPinService, stepPlacesService, hereGuidanceFilter, this.logger, this.contentsManager);
             this.HereCap = hereCap;
             this.PathingBridge = new PathingBridge(this.logger);
 
@@ -216,7 +221,7 @@ namespace Wisp.Services
             this.CharacterSwitchService.Load(this.PersistenceService.Get().LiveCharacter, this.PersistenceService.Get().Characters, this.RevertRoutesFromLastSession, this.PersistenceService.Get().ForAll, this.PersistenceService.Get().TurnedOffOn);
             this.PathingProfileService.Load();
             hereExclusionService.Load(this.PersistenceService);
-            dismissedPinService.Load(this.PersistenceService);
+            dismissedPinService.Load(this.PersistenceService.Get().DismissedPins);
             persistenceService.MarkRestored();
         }
 

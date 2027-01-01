@@ -32,6 +32,9 @@ namespace Wisp.Interfaces
         // the AlignmentLoaded event, not this task's return value.
         Task PrefetchAsync(int achievementId, AchievementTableEntry achievement, CancellationToken cancellationToken = default);
 
+        // The whole row->bit map, once it has been computed. False until then, where MapRowToBit guesses that the two are the same.
+        bool TryGetRowToBit(int achievementId, out IReadOnlyList<int> rowToBit);
+
         // Translates a wiki row index into the API's bit index for this achievement. Returns the row
         // index unchanged (identity) if no alignment has been computed yet -- same as today's pre-Phase-23
         // behaviour -- or -1 if alignment was computed but this row couldn't be resolved to any bit.

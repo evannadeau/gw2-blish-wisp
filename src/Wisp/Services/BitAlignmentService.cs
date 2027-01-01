@@ -79,6 +79,16 @@ namespace Wisp.Services
             this.logger = logger;
         }
 
+        public bool TryGetRowToBit(int achievementId, out IReadOnlyList<int> rowToBit)
+        {
+            lock (this.alignmentLock)
+            {
+                var found = this.rowToBitByAchievementId.TryGetValue(achievementId, out var map);
+                rowToBit = map;
+                return found;
+            }
+        }
+
         public int MapRowToBit(int achievementId, int rowIndex)
         {
             lock (this.alignmentLock)

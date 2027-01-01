@@ -13,7 +13,12 @@ namespace Wisp.Tests
             => new AchievementObjective { Bit = bit, MapId = map, IsTrail = trail, Guid = guid };
 
         private static RouteTally.Result Tally(IEnumerable<AchievementObjective> objectives, System.Func<AchievementObjective, bool> pinDone, params int[] finishedBits)
-            => RouteTally.Count(objectives, Map, bit => System.Array.IndexOf(finishedBits, bit) >= 0, pinDone);
+        {
+            var route = new AchievementRoute();
+            route.Objectives.AddRange(objectives);
+            var rule = new UntaggedRule { MapFinished = _ => false, Areas = _ => StepAreas.None, AnyDismissed = true, PinDone = pinDone, TrailDropped = _ => false };
+            return RouteTally.Count(objectives, Map, bit => System.Array.IndexOf(finishedBits, bit) >= 0, RouteShape.Of(route).UntaggedLeft(Map, rule));
+        }
 
         [Fact]
         public void AnOpenUntaggedPinIsARoute()

@@ -36,6 +36,9 @@ namespace Wisp.Models
         public const int ClearIconSize = 24;
         public const int StepSize = 28;
 
+        // The ticked blue at the bottom of a confirmed step.
+        public const int StepBarHeight = 4;
+
         // The 2 px line on top of a card.
         public const int LineHeight = 2;
 

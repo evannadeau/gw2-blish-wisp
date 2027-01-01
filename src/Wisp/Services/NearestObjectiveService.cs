@@ -23,16 +23,20 @@ namespace Wisp.Services
         private readonly ICurrentMapService currentMapService;
         private readonly IDismissedPinService dismissedPinService;
         private readonly IGatheredPinService gatheredPinService;
+        private readonly IStepPlacesService stepPlacesService;
+        private readonly MapCatalogService mapCatalogService;
         private readonly Logger logger;
 
         // For the map list last asked about; that list is fetched once a session.
         private volatile MapLookup mapLookup;
 
-        public NearestObjectiveService(IMarkerPackIndexService markerPackIndexService, IAchievementService achievementService, IBitAlignmentService bitAlignmentService, IWikiLocationService wikiLocationService, ICurrentMapService currentMapService, IDismissedPinService dismissedPinService, IGatheredPinService gatheredPinService, Logger logger)
+        public NearestObjectiveService(IMarkerPackIndexService markerPackIndexService, IAchievementService achievementService, IBitAlignmentService bitAlignmentService, IWikiLocationService wikiLocationService, ICurrentMapService currentMapService, IDismissedPinService dismissedPinService, IGatheredPinService gatheredPinService, IStepPlacesService stepPlacesService, MapCatalogService mapCatalogService, Logger logger)
         {
             this.dismissedPinService = dismissedPinService;
             this.currentMapService = currentMapService;
             this.gatheredPinService = gatheredPinService;
+            this.stepPlacesService = stepPlacesService;
+            this.mapCatalogService = mapCatalogService;
             this.logger = logger;
             this.markerPackIndexService = markerPackIndexService;
             this.achievementService = achievementService;
@@ -128,10 +132,7 @@ namespace Wisp.Services
 
             if (this.markerPackIndexService.TryGet(achievementId, out var route))
             {
-                result.AddRange(RouteShape.Of(route).Left(
-                    this.FinishedBits(achievementId),
-                    this.dismissedPinService.Count(achievementId) > 0,
-                    pin => this.IsPinDone(achievementId, pin)));
+                result.AddRange(RouteShape.Of(route).Left(this.FinishedBits(achievementId), this.UntaggedRuleFor(achievementId)));
             }
 
             foreach (var row in this.wikiLocationService.GetRemainingEverywhere(achievementId))
@@ -169,14 +170,15 @@ namespace Wisp.Services
             var hasRoute = false;
             var hasTrail = false;
 
-            // A dismissed or gathered untagged pin is not left, so a fully cleaned trail is no route (0.12.26).
+            // An untagged pin that's done (UntaggedRuleFor) is not left, so a fully cleaned trail is no route (0.12.26).
             if (this.markerPackIndexService.TryGet(achievementId, out var route))
             {
+                var shape = RouteShape.Of(route);
                 var tally = RouteTally.Count(
-                    RouteShape.Of(route).On(mapId),
+                    shape.On(mapId),
                     mapId,
                     this.FinishedBits(achievementId),
-                    pin => this.IsPinDone(achievementId, pin));
+                    shape.UntaggedLeft(mapId, this.UntaggedRuleFor(achievementId)));
                 remainingTagged = tally.RemainingTagged;
                 hasRoute = tally.HasRoute;
                 hasTrail = tally.HasTrail;
@@ -216,35 +218,92 @@ namespace Wisp.Services
         public bool HasAnyObjectives(int achievementId)
             => this.markerPackIndexService.TryGet(achievementId, out _) || this.wikiLocationService.HasAnyLocations(achievementId);
 
-        // The unlabelled pin the NEAREST line would point at, ignoring the tagged/wiki precedence: the
-        // Inspector's "Stop guiding" button dismisses exactly this one.
-        private AchievementObjective NearestUntaggedPin(int achievementId, int mapId, Vector3 player)
+        public bool DropNearestUntagged(int achievementId, int mapId, Vector3 player)
         {
-            if (!this.markerPackIndexService.TryGet(achievementId, out var route))
-            {
-                return null;
-            }
+            _ = this.markerPackIndexService.TryGet(achievementId, out var route);
+            var nearest = RouteAt.Nearest(player, this.UntaggedLeft(route, achievementId, mapId));
 
-            return route.Objectives
-                .Where(o => o.MapId == mapId && o.Bit < 0 && !this.dismissedPinService.IsDismissed(achievementId, o) && !this.gatheredPinService.IsGathered(o.Guid))
-                .OrderBy(o => ObjectiveGeometry.DistanceMetres(player, o))
-                .FirstOrDefault();
-        }
-
-        public bool HasUndismissedUntaggedPin(int achievementId, int mapId)
-            => this.NearestUntaggedPin(achievementId, mapId, Vector3.Zero) != null;
-
-        public bool DismissNearestUntaggedPin(int achievementId, int mapId, Vector3 player)
-        {
-            var pin = this.NearestUntaggedPin(achievementId, mapId, player);
-
-            if (pin is null)
+            if (nearest is null)
             {
                 return false;
             }
 
-            this.dismissedPinService.Dismiss(achievementId, pin.MapId, pin.X, pin.Z);
+            this.dismissedPinService.Dismiss(achievementId, DismissedPinService.Entries(new[] { nearest }, step: null));
             return true;
+        }
+
+        public RouteKind UntaggedHere(int achievementId, int mapId, Vector3 player)
+            => RouteAt.KindOf(this.PiecesHere(achievementId, mapId, player));
+
+        public bool DropUntaggedHere(int achievementId, int mapId, Vector3 player, int step)
+        {
+            var here = this.PiecesHere(achievementId, mapId, player);
+            this.dismissedPinService.Dismiss(achievementId, DismissedPinService.Entries(here, step));
+            return here.Count > 0;
+        }
+
+        public bool HasDropped(int achievementId, int step)
+        {
+            var dropped = this.dismissedPinService.ForStep(achievementId, step);
+
+            return dropped.Count > 0
+                && this.markerPackIndexService.TryGet(achievementId, out var route)
+                && RouteShape.Of(route).Untagged.Any(piece => dropped.Any(d => DismissedPinService.Matches(d, piece)));
+        }
+
+        public bool IsAtDropped(int achievementId, int mapId, Vector3 player, int step)
+        {
+            var dropped = this.dismissedPinService.ForStep(achievementId, step);
+
+            return dropped.Count > 0
+                && this.markerPackIndexService.TryGet(achievementId, out var route)
+                && RouteShape.Of(route).Untagged.Any(piece => piece.Points[0].MapId == mapId && dropped.Any(d => DismissedPinService.Matches(d, piece)) && RouteAt.IsAt(player, piece));
+        }
+
+        private IReadOnlyList<RoutePiece> PiecesHere(int achievementId, int mapId, Vector3 player)
+        {
+            _ = this.markerPackIndexService.TryGet(achievementId, out var route);
+            return RouteAt.Here(player, this.UntaggedLeft(route, achievementId, mapId));
+        }
+
+        // What's left of the unlabelled points on a map, whether or not something better outranks them there.
+        private IEnumerable<(RoutePiece Piece, IReadOnlyList<AchievementObjective> Left)> UntaggedLeft(AchievementRoute route, int achievementId, int mapId)
+            => route is null || this.achievementService.HasFinishedAchievement(achievementId)
+                ? Enumerable.Empty<(RoutePiece, IReadOnlyList<AchievementObjective>)>()
+                : RouteShape.Of(route).UntaggedLeft(mapId, this.UntaggedRuleFor(achievementId));
+
+        // The one answer to "is this unlabelled point done", for everything in here. For one pass, not to keep.
+        private UntaggedRule UntaggedRuleFor(int achievementId)
+            => new UntaggedRule
+            {
+                MapFinished = mapId => this.IsMapFinished(achievementId, mapId),
+                Areas = mapId => this.wikiLocationService.GetStepAreas(achievementId, mapId),
+                AnyDismissed = this.dismissedPinService.Count(achievementId) > 0,
+                PinDone = pin => this.IsPinDone(achievementId, pin),
+                TrailDropped = trail => this.dismissedPinService.IsTrailDropped(achievementId, trail),
+            };
+
+        // By the wiki's table, where it gives every step a public map. No for anything that isn't known (yet).
+        private bool IsMapFinished(int achievementId, int mapId)
+        {
+            var places = this.stepPlacesService.For(achievementId);
+
+            if (places is null || !places.HasMaps || this.mapCatalogService.ById is null || !this.mapCatalogService.ById.TryGetValue(mapId, out var map) || !map.IsPublic)
+            {
+                return false;
+            }
+
+            if (!this.bitAlignmentService.TryGetRowToBit(achievementId, out var rowToBit))
+            {
+                if (this.achievementService.AchievementsById.TryGetValue(achievementId, out var achievement))
+                {
+                    _ = this.bitAlignmentService.PrefetchAsync(achievementId, achievement);
+                }
+
+                return false;
+            }
+
+            return places.IsFinished(map.Name, rowToBit, this.FinishedBits(achievementId));
         }
 
         public IReadOnlyList<string> Waypoints(int achievementId)
@@ -344,8 +403,9 @@ namespace Wisp.Services
             return (float)System.Math.Sqrt((dx * dx) + (dy * dy));
         }
 
-        // The objectives on this map that still count as "left to do", under one rule shared by the
-        // Next line, the waypoint anchor and the guidance badge so they can never disagree.
+        // Where to lead on this map: the objectives that still count as "left to do", under one rule shared by the
+        // Next line, the waypoint anchor and the guidance badge so they can never disagree. Of those, a step's trail only if it has
+        // no marker left (RouteAt.PinsFirst, 0.33.2); the cards and Here count the trail all the same.
         //
         // Precedence, best evidence first (DECISIONS 2026-09-09, extended in Phase 28):
         //   1. bit-tagged pack markers  -- a real position AND completion data
@@ -369,7 +429,6 @@ namespace Wisp.Services
             }
 
             var tagged = new List<AchievementObjective>();
-            var untagged = new List<AchievementObjective>();
 
             if (route != null)
             {
@@ -377,14 +436,7 @@ namespace Wisp.Services
 
                 foreach (var objective in RouteShape.Of(route).On(mapId))
                 {
-                    if (objective.Bit < 0)
-                    {
-                        if (!this.IsPinDone(achievementId, objective))
-                        {
-                            untagged.Add(objective);
-                        }
-                    }
-                    else if (!finished(objective.Bit))
+                    if (objective.Bit >= 0 && !finished(objective.Bit))
                     {
                         tagged.Add(objective);
                     }
@@ -412,33 +464,22 @@ namespace Wisp.Services
             // Last resort only. Note this is per *remaining* work, not per map: once everything tagged
             // here is finished, an untagged route on the same map is worth showing again, because it may
             // well cover steps the pack never tagged.
-            if (remaining.Count == 0 && untagged.Count == 0)
+            if (remaining.Count == 0)
             {
-                // Nothing on this map at all, the usual case for most of the list. The alignment is still asked for (as the call
-                // below would), so that it's there by the time the player gets to a map that has something.
+                // Asked for even with nothing on this map at all, the usual case for most of the list, so that it's there by the time the
+                // player gets to a map that has something.
                 if (this.achievementService.AchievementsById.TryGetValue(achievementId, out var achievement))
                 {
                     _ = this.bitAlignmentService.PrefetchAsync(achievementId, achievement);
                 }
-            }
-            else if (remaining.Count == 0)
-            {
-                // An untagged pin can't be ticked off itself, but if it lies inside the area of a step that
-                // is finished, it belonged to that step -- so it stops counting.
-                var finishedSectors = this.wikiLocationService.GetFinishedSectorsOnMap(achievementId, mapId);
 
-                foreach (var pin in untagged)
+                foreach (var (_, left) in this.UntaggedLeft(route, achievementId, mapId))
                 {
-                    var point = new Vector2(pin.X, pin.Z);
-
-                    if (!finishedSectors.Any(sector => sector.Contains(point)))
-                    {
-                        remaining.Add(pin);
-                    }
+                    remaining.AddRange(left);
                 }
             }
 
-            return remaining;
+            return RouteAt.PinsFirst(remaining);
         }
 
         // Measurement, not a gate (direction-guidance design, "Precision plan" step 2): where a bit has both a

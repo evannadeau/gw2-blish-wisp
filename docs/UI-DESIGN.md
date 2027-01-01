@@ -388,7 +388,8 @@ three actions.
 **Chips** are the objective tiles, redrawn. They have three states, never shown by colour alone (the
 Phase 26 rule):
 
-- Confirmed by the API: solid `StepDone` green, can't be changed. The API doesn't list the steps any more once the whole achievement is
+- Confirmed by the API: solid `StepDone` green, can't be unticked. With a `StepTicked` bar of `IconStyle.StepBarHeight` (4 px) along the
+  bottom once the player stopped the guiding to it (0.33.2), as long as what was dropped is in the packs. The API doesn't list the steps any more once the whole achievement is
   done, so then they're all green if it needs them all. Where it needs fewer, they stay gray and the tooltip says why (`StepProgress`).
 - Ticked by you: solid `StepTicked` blue with a white number, can be reverted (0.33.1; the tint and Blish's panel border it had covered
   the number at this size).
@@ -410,8 +411,35 @@ always lands on the achievement view, never on a remembered objective. The selec
 `NearDone` gold ring. That ring is the only "you are here" marker; the breadcrumb stays quiet.
 
 **Click rules.** These replace any earlier "click to tick". Left-click always inspects. Ticking takes a
-separate action: the Ticked by you toggle in the objective view, or right-click a chip and choose Mark done
-/ Unmark. Hovering a chip shows its name only.
+separate action: the Ticked by you toggle in the objective view, or a right-click on the chip, which does the same. Hovering a chip says
+what a right-click does now.
+
+Right-click (`StepProgress.RightClick`, 0.33.2), where "here" is an unlabelled trail or pin within 25 m that's still left:
+
+| Chip | Something here | Nothing here |
+|---|---|---|
+| Not done | ticks it and drops what's here | ticks it |
+| Ticked by you | unticks it and brings back what was dropped for it | the same |
+| Confirmed | drops what's here; never brings back. Nothing while at something already dropped for this step: what else is there can be the way to an open one | nothing |
+| No match in the API, or the achievement is done | nothing | nothing |
+
+What's dropped is saved with the step (`DismissedPin.Step`) and counts while that step is done, ticked or confirmed: not after a reset, for
+an account that hasn't done it, or once unticked. Until progress is loaded it counts. It's the closest trail and the
+closest pin of each pack (`RouteAt.Here`): packs mark the same spots, and the wisp would lead back to the next one. The Undo button takes
+back the last click, and is the only way back for a confirmed step. "Stop guiding to this trail / pin" uses the same list, without a step.
+
+**What's left (0.33.2).** Unlabelled pack points (no step) have one rule, `UntaggedRule`, for the Next line, arrows, wisp, waypoint, cards
+and Here. They're no longer left when:
+
+- every step the wiki's table puts on this map is done (`StepPlaces`; only if the rows match the steps one to one and each has a public map),
+- a pin is in an area whose steps are all done, or a whole connected trail touches such an area and none of an unfinished step (`StepAreas`),
+- the player dropped them.
+
+A trail is what the marker index calls one (`TrailPaths`): a file's sections in a row, as long as each starts within 20 m of where the last
+one stopped. Packs cut one way into many sections. Distances to a trail, for what the player is at, go by the line between its points.
+
+**Where to lead (0.33.2).** `RouteAt.PinsFirst`: for each step, and for the unlabelled points together, to the nearest pin. To a trail only
+when no pin is left, since the wisp doesn't follow trails and would stop at the nearest bit of one. What counts as left doesn't change.
 
 **Pin (dormant since 0.12.12).** The "Pin" label is off in the UI (`InspectorWindow.PinLabelEnabled`); the code below is kept, compiling and tested, until the BACKLOG review decides whether to delete it. With it off, selecting another target replaces what the single Inspector shows. Originally: a pin in the title bar (native `WindowBase2` chrome; the pin is a 16 px glyph left of the close
 button). A pinned Inspector freezes its content, and the next click opens a fresh Inspector. This is

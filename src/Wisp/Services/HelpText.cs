@@ -136,8 +136,10 @@ namespace Wisp.Services
                 "Numbered steps",
                 Row("Done, confirmed by the game.", Mark.Of(MarkKind.StepDone, "1")),
                 Row("Ticked by you. Green once the game confirms it.", Mark.Of(MarkKind.StepTicked, "2")),
-                Row("Selected. Click again to go back.", Mark.Of(MarkKind.StepSelected, "3")),
+                Row("Confirmed, and you stopped the guiding to it.", Mark.Of(MarkKind.StepDoneAndStopped, "3")),
+                Row("Selected. Click again to go back.", Mark.Of(MarkKind.StepSelected, "4")),
                 Tip("Right-click to tick or untick, if the tooltip offers it."),
+                Tip("Led back to a finished step? Go there and right-click it."),
                 Tip("Wisp skips ticked steps and leads to the next closest one.")),
             new Group(
                 "Lists and buttons",
@@ -146,7 +148,7 @@ namespace Wisp.Services
                     Mark.Icon(IconStyle.EyeOffFile, IconStyle.StoryEyeSize),
                     Mark.Icon(IconStyle.EyeOnFile, IconStyle.StoryEyeSize)),
                 Tip("Copy waypoint: one for the spots left on this map."),
-                Tip("Stop guiding to this pin: for pins without a step. Undo restores it.")),
+                Tip("Stop guiding to this pin or trail: Undo brings it back.")),
             new Group(
                 "Height",
                 Tip("Fits the content or is fixed. Pick one in Settings, under Inspector.")));
@@ -190,6 +192,7 @@ namespace Wisp.Services
             SquareDone,
             SquareStarted,
             StepDone,
+            StepDoneAndStopped,
             StepTicked,
             StepSelected,
         }
@@ -303,6 +306,7 @@ namespace Wisp.Services
                     case MarkKind.SquareStarted:
                         return 9;
                     case MarkKind.StepDone:
+                    case MarkKind.StepDoneAndStopped:
                     case MarkKind.StepTicked:
                     case MarkKind.StepSelected:
                         return IconStyle.StepSize;

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Microsoft.Xna.Framework;
+using Wisp.Models;
 using Wisp.Models.Markers;
 using Wisp.Services;
 using Xunit;
@@ -32,6 +34,113 @@ namespace Wisp.Tests
             }
         }
 
+        private static UntaggedRule Rule(Func<AchievementObjective, bool> pinDone = null, bool anyDismissed = false, Func<RoutePiece, bool> trailDropped = null, StepAreas areas = null, int finishedMap = -1)
+            => new UntaggedRule
+            {
+                MapFinished = map => map == finishedMap,
+                Areas = _ => areas ?? StepAreas.None,
+                AnyDismissed = anyDismissed || trailDropped != null,
+                PinDone = pinDone ?? (_ => false),
+                TrailDropped = trailDropped ?? (_ => false),
+            };
+
+        // Dive Master's shape: on map 50 a trail of 40 points and another pack's marker at its end, on map 24 three trails, one after
+        // the other in the list, and a marker at the end of each.
+        private static AchievementRoute Goggles()
+        {
+            var route = new AchievementRoute();
+            var trails = 0;
+
+            void Trail(int map, float x, float y, int points)
+            {
+                trails++;
+
+                for (var i = 0; i < points; i++)
+                {
+                    route.Objectives.Add(new AchievementObjective { MapId = map, Bit = -1, IsTrail = true, TrailId = trails, Namespace = "pack.goggles.map" + map, X = x + (i * 24), Y = y, Z = 9 });
+                }
+            }
+
+            void Pin(int map, float x, float y)
+                => route.Objectives.Add(new AchievementObjective { MapId = map, Bit = -1, Namespace = "other.dive", X = x, Y = 9, Z = y, Guid = $"{map}/{x}/{y}" });
+
+            Trail(50, 0, 0, 40);
+            Trail(24, 0, 0, 7);
+            Trail(24, 400, 0, 17);
+            Trail(24, 0, 700, 64);
+            Pin(50, 940, 3);
+            Pin(24, 150, 3);
+            Pin(24, 790, 3);
+            Pin(24, 1520, 703);
+            return route;
+        }
+
+        private static List<AchievementObjective> Left(AchievementRoute route, int map, UntaggedRule rule)
+            => RouteShape.Of(route).UntaggedLeft(map, rule).SelectMany(p => p.Left).ToList();
+
+        [Fact]
+        public void EveryTrailOfTheIndexIsOnePiece()
+        {
+            var pieces = RouteShape.Of(Goggles()).UntaggedLeft(24, Rule()).Select(p => p.Piece).ToList();
+
+            Assert.Equal(new[] { 7, 17, 64 }, pieces.Where(p => p.IsTrail).Select(p => p.Points.Count));
+            Assert.Equal(3, pieces.Count(p => !p.IsTrail));
+        }
+
+        // The index says what belongs together, however far apart or close the points are.
+        [Fact]
+        public void PointsFarApartOnOneTrailStayTogetherAndCloseOnesOfTwoDoNot()
+        {
+            var route = new AchievementRoute();
+            route.Objectives.Add(new AchievementObjective { MapId = 1, Bit = -1, IsTrail = true, TrailId = 7 });
+            route.Objectives.Add(new AchievementObjective { MapId = 1, Bit = -1, IsTrail = true, TrailId = 7, X = 90 });
+            route.Objectives.Add(new AchievementObjective { MapId = 1, Bit = -1, IsTrail = true, TrailId = 8, X = 90 });
+            route.Objectives.Add(new AchievementObjective { MapId = 1, Bit = -1 });
+            route.Objectives.Add(new AchievementObjective { MapId = 1, Bit = -1 });
+            var pieces = RouteShape.Of(route).UntaggedLeft(1, Rule()).Select(p => p.Piece).ToList();
+
+            Assert.Equal(new[] { 2, 1, 1, 1 }, pieces.Select(p => p.Points.Count));
+            Assert.Equal(90, pieces[0].Metres);
+        }
+
+        [Fact]
+        public void NothingUnlabelledIsLeftOnAFinishedMap()
+        {
+            var route = Goggles();
+
+            Assert.Equal(41, Left(route, 50, Rule()).Count);
+            Assert.Empty(Left(route, 50, Rule(finishedMap: 50)));
+            Assert.Equal(91, Left(route, 24, Rule(finishedMap: 50)).Count);
+        }
+
+        [Fact]
+        public void ADroppedTrailGoesWithAllItsPoints()
+        {
+            var route = Goggles();
+            var second = RouteShape.Of(route).UntaggedLeft(24, Rule()).ElementAt(1).Piece;
+
+            Assert.Equal(91 - 17, Left(route, 24, Rule(trailDropped: p => p == second)).Count);
+        }
+
+        // Dismissed by an older version: that one point of the trail.
+        [Fact]
+        public void APointDismissedByItselfLeavesTheRestOfTheTrail()
+        {
+            var route = Goggles();
+
+            Assert.Equal(40, Left(route, 50, Rule(p => p.IsTrail && p.X == 0, anyDismissed: true)).Count);
+        }
+
+        [Fact]
+        public void ATrailToAFinishedStepsAreaIsNotLeft()
+        {
+            var route = Goggles();
+            var around = new MapSector { Outline = new[] { new Vector2(700, -50), new Vector2(900, -50), new Vector2(900, 50), new Vector2(700, 50) } };
+            var areas = new StepAreas(new[] { (around, true) }, false);
+
+            Assert.Equal(91 - 17 - 1, Left(route, 24, Rule(areas: areas)).Count);
+        }
+
         [Theory]
         [InlineData(true)]
         [InlineData(false)]
@@ -45,7 +154,7 @@ namespace Wisp.Tests
                 Func<int, bool> finished = bit => bit % 2 == round % 2;
                 // Without a dismissed pin, only a pin with a guid can be done.
                 Func<AchievementObjective, bool> done = pin => (int)pin.X % 3 == 0 && (anyDismissed || pin.Guid != null);
-                var left = RouteShape.Of(route).Left(finished, anyDismissed, done).ToList();
+                var left = RouteShape.Of(route).Left(finished, Rule(done, anyDismissed)).ToList();
 
                 Assert.Equal(
                     route.Objectives.Where(o => o.Bit >= 0 && !finished(o.Bit)).Select(o => (o.MapId, o.Bit)).Distinct(),
@@ -53,6 +162,33 @@ namespace Wisp.Tests
                 Assert.Equal(
                     route.Objectives.Where(o => o.Bit < 0 && !done(o)).GroupBy(o => o.MapId).Select(g => (g.Key, g.Count())).OrderBy(g => g.Key),
                     left.Where(l => !l.Strong).Select(l => (l.MapId, l.Count)).OrderBy(l => l.MapId));
+            }
+        }
+
+        // Here's count, a card's line and the Next line go by one answer.
+        [Fact]
+        public void EverythingThatAsksWhatIsLeftGetsOneAnswer()
+        {
+            var route = Goggles();
+            var shape = RouteShape.Of(route);
+            var all = shape.UntaggedLeft(24, Rule()).Select(p => p.Piece).ToList();
+            var rules = new[]
+            {
+                Rule(),
+                Rule(finishedMap: 24),
+                Rule(trailDropped: p => p == all[0]),
+                Rule(p => p.Guid != null),
+                Rule(p => p.Guid != null, trailDropped: p => p.IsTrail),
+            };
+
+            foreach (var rule in rules)
+            {
+                var left = Left(route, 24, rule);
+                var tally = RouteTally.Count(shape.On(24), 24, _ => false, shape.UntaggedLeft(24, rule));
+
+                Assert.Equal(left.Count, shape.Left(_ => false, rule).Where(l => l.MapId == 24).Sum(l => l.Count));
+                Assert.Equal(left.Count > 0, tally.HasRoute);
+                Assert.Equal(left.Any(p => p.IsTrail), tally.HasTrail);
             }
         }
     }

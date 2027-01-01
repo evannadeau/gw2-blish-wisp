@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using Wisp.Models.Markers;
 
@@ -14,11 +15,12 @@ namespace Wisp.Services
 
         private readonly Dictionary<int, List<AchievementObjective>> byMap = new Dictionary<int, List<AchievementObjective>>();
         private readonly List<(int MapId, int Bit)> steps = new List<(int, int)>();
-        private readonly Dictionary<int, UntaggedPins> untagged = new Dictionary<int, UntaggedPins>();
+        private readonly Dictionary<int, List<RoutePiece>> untagged = new Dictionary<int, List<RoutePiece>>();
 
         private RouteShape(AchievementRoute route)
         {
             var seen = new HashSet<(int, int)>();
+            RoutePiece trail = null;
 
             foreach (var objective in route.Objectives)
             {
@@ -39,16 +41,24 @@ namespace Wisp.Services
                     continue;
                 }
 
-                if (!this.untagged.TryGetValue(objective.MapId, out var pins))
+                if (!this.untagged.TryGetValue(objective.MapId, out var pieces))
                 {
-                    this.untagged[objective.MapId] = pins = new UntaggedPins();
+                    this.untagged[objective.MapId] = pieces = new List<RoutePiece>();
                 }
 
-                pins.All.Add(objective);
-
-                if (!string.IsNullOrEmpty(objective.Guid))
+                // A trail's points come in a row.
+                if (objective.IsTrail && trail != null && trail.Points[0].TrailId == objective.TrailId)
                 {
-                    pins.WithGuid.Add(objective);
+                    trail.Add(objective);
+                    continue;
+                }
+
+                var piece = new RoutePiece(objective);
+                pieces.Add(piece);
+
+                if (objective.IsTrail)
+                {
+                    trail = piece;
                 }
             }
         }
@@ -59,9 +69,66 @@ namespace Wisp.Services
         public IReadOnlyList<AchievementObjective> On(int mapId)
             => this.byMap.TryGetValue(mapId, out var here) ? here : (IReadOnlyList<AchievementObjective>)Array.Empty<AchievementObjective>();
 
-        // What's left on every map: a step once for each map it's on, and a map's unlabelled pins together with how many they are.
-        // anyDismissed: this achievement has dismissed pins. Without any, a pin with no guid (every point of a trail) can't be done.
-        public IEnumerable<(int MapId, int Bit, bool Strong, int Count)> Left(Func<int, bool> bitFinished, bool anyDismissed, Func<AchievementObjective, bool> pinDone)
+        // This map's unlabelled points that still count as left, piece by piece: the one rule for the Next line, the arrows, the wisp,
+        // the waypoint, a card's line and Here.
+        public IEnumerable<(RoutePiece Piece, IReadOnlyList<AchievementObjective> Left)> UntaggedLeft(int mapId, UntaggedRule rule)
+        {
+            if (!this.untagged.TryGetValue(mapId, out var pieces) || rule.MapFinished(mapId))
+            {
+                yield break;
+            }
+
+            var areas = rule.Areas(mapId);
+
+            foreach (var piece in pieces)
+            {
+                if (areas.Covers(piece) || (piece.IsTrail && rule.AnyDismissed && rule.TrailDropped(piece)))
+                {
+                    continue;
+                }
+
+                var left = LeftOf(piece, rule);
+
+                if (left.Count > 0)
+                {
+                    yield return (piece, left);
+                }
+            }
+        }
+
+        // The piece's own list unless some of its points are done.
+        private static IReadOnlyList<AchievementObjective> LeftOf(RoutePiece piece, UntaggedRule rule)
+        {
+            List<AchievementObjective> left = null;
+
+            // A trail's points have no guid.
+            if (piece.IsTrail && !rule.AnyDismissed)
+            {
+                return piece.Points;
+            }
+
+            for (var i = 0; i < piece.Points.Count; i++)
+            {
+                var point = piece.Points[i];
+
+                if ((rule.AnyDismissed || !string.IsNullOrEmpty(point.Guid)) && rule.PinDone(point))
+                {
+                    left = left ?? piece.Points.Take(i).ToList();
+                }
+                else
+                {
+                    left?.Add(point);
+                }
+            }
+
+            return left ?? piece.Points;
+        }
+
+        // Every unlabelled piece, left or not.
+        public IEnumerable<RoutePiece> Untagged => this.untagged.Values.SelectMany(p => p);
+
+        // What's left on every map: a step once for each map it's on, and a map's unlabelled points together with how many they are.
+        public IEnumerable<(int MapId, int Bit, bool Strong, int Count)> Left(Func<int, bool> bitFinished, UntaggedRule rule)
         {
             foreach (var (mapId, bit) in this.steps)
             {
@@ -71,28 +138,20 @@ namespace Wisp.Services
                 }
             }
 
-            foreach (var pair in this.untagged)
+            foreach (var mapId in this.untagged.Keys)
             {
-                var ask = anyDismissed ? pair.Value.All : pair.Value.WithGuid;
-                var count = pair.Value.All.Count;
+                var count = 0;
 
-                foreach (var pin in ask)
+                foreach (var (_, left) in this.UntaggedLeft(mapId, rule))
                 {
-                    count -= pinDone(pin) ? 1 : 0;
+                    count += left.Count;
                 }
 
                 if (count > 0)
                 {
-                    yield return (pair.Key, -1, false, count);
+                    yield return (mapId, -1, false, count);
                 }
             }
-        }
-
-        private sealed class UntaggedPins
-        {
-            public List<AchievementObjective> All { get; } = new List<AchievementObjective>();
-
-            public List<AchievementObjective> WithGuid { get; } = new List<AchievementObjective>();
         }
     }
 }
