@@ -88,10 +88,14 @@ namespace Wisp.Tests
         }
 
         // A daily that stays tracked, with a category that was on before Wisp: completing it leaves the category on.
-        [Fact]
-        public void AFinishedRouteThatStillShowsCanBeSwitchedOffAndOn()
+        [Theory]
+        [InlineData(RouteParts.PointsAndPaths)]
+        [InlineData(RouteParts.PointsOnly)]
+        [InlineData(RouteParts.PathsOnly)]
+        public void AFinishedRouteThatStillShowsCanBeSwitchedOffAndOn(RouteParts setting)
         {
             this.mode = PackItemsMode.Tracked;
+            this.tracked = setting;
             _ = this.pathing.TrySetInactive("r", false);
             _ = this.pathing.TrySetInactive("r.mixed", false);
             this.tracker.TrackAchievement(Mixed);
@@ -124,7 +128,14 @@ namespace Wisp.Tests
             this.hunt.RevertForCompletion(Mixed);
             this.service.Update();
 
-            Assert.False(this.path.Hidden);
+            Assert.False(this.path.Hidden || this.point.Hidden);
+            Assert.Equal(RouteParts.PointsAndPaths, this.service.Lit(Mixed));
+
+            // A daily that starts again follows the setting again.
+            this.hunt.StartAgain(Mixed);
+            this.service.Update();
+            Assert.True(this.path.Hidden);
+            Assert.Equal(RouteParts.PointsOnly, this.service.Lit(Mixed));
         }
 
         [Fact]

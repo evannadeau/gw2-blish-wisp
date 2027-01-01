@@ -74,6 +74,9 @@ namespace Wisp.Interfaces
         // Pack items is Tracked and it's tracked, whether or not its route is on right now.
         bool IsTrackedRoute(int achievementId);
 
+        // Done but still on the list: Wisp has let go of its route, which only shows if its categories were on before.
+        bool IsFinished(int achievementId);
+
         // Whether achievementId's route can actually be shown in Pathing. packName is the display name of
         // the pack(s) the route comes from, set when the status is PackNotLoaded.
         RouteStatus GetRouteStatus(int achievementId, out string packName);

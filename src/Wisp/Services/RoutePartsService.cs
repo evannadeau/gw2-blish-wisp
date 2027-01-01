@@ -163,7 +163,8 @@ namespace Wisp.Services
                 }
             }
 
-            if (!this.huntService.IsTrackedRoute(achievementId))
+            // The setting isn't applied to a finished one (Update leaves it alone), so both parts show.
+            if (!this.huntService.IsTrackedRoute(achievementId) || this.huntService.IsFinished(achievementId))
             {
                 return RouteParts.PointsAndPaths;
             }

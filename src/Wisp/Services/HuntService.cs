@@ -155,6 +155,14 @@ namespace Wisp.Services
         public bool IsTrackedRoute(int achievementId)
             => this.mode() == PackItemsMode.Tracked && this.achievementTrackerService.IsBeingTracked(achievementId);
 
+        public bool IsFinished(int achievementId)
+        {
+            lock (this.stateLock)
+            {
+                return this.finished.Contains(achievementId);
+            }
+        }
+
         public bool IsRevealed(int achievementId)
         {
             lock (this.stateLock)
