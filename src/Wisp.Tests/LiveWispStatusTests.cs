@@ -34,11 +34,16 @@ namespace Wisp.Tests
         }
 
         [Fact]
-        public void Note_OnlyWhenWorldIsPickedAndCannotShow()
+        public void Note_SaysWhyThe2DOptionsShowUnderWorld()
         {
             Assert.Equal(LiveWispStatus.NoLivePositions, LiveWispStatus.Note(GuideStyle.World, false));
-            Assert.Null(LiveWispStatus.Note(GuideStyle.World, true));
+            Assert.Contains("2D wisp and its options", LiveWispStatus.NoLivePositions);
             Assert.Null(LiveWispStatus.Note(GuideStyle.Screen, false));
+            Assert.Null(LiveWispStatus.Note(GuideStyle.Screen, true));
+
+            // Only seen on a page that was opened without live positions. Its room is made for the other text.
+            Assert.Equal(LiveWispStatus.LiveNow, LiveWispStatus.Note(GuideStyle.World, true));
+            Assert.True(LiveWispStatus.LiveNow.Length < LiveWispStatus.NoLivePositions.Length);
         }
     }
 }

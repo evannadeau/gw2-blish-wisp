@@ -23,7 +23,10 @@ namespace Wisp.Guide
     {
         public const string BhudLensNamespace = "obiwancantobi.bhudlens";
 
-        public const string NoLivePositions = "No live positions, so you're seeing the 2D wisp. For the 3D one, turn on BhudLens and add RTAPI in Nexus.";
+        public const string NoLivePositions = "No live positions, so you're seeing the 2D wisp and its options. For the 3D wisp, turn on BhudLens and add RTAPI in Nexus.";
+
+        // 0.32.1: the page was opened without them, so it still has the 2D options (GuideOptions).
+        public const string LiveNow = "Live positions are on now. Open this page again for the 3D wisp's options.";
 
         // Blish's own Mumble client lives in Gw2Sharp, next to its interface. A module that hands Blish the game's live
         // camera (BhudLens, from RTAPI) does it by putting its own client in that one's place, and takes it out again when
@@ -47,7 +50,8 @@ namespace Wisp.Guide
             };
         }
 
-        // The line under the dots: only when World is picked and can't show.
-        public static string Note(GuideStyle style, bool live) => style == GuideStyle.World && !live ? NoLivePositions : null;
+        // The line under the dots. It only has room on a page that was opened (or the style changed) with World picked and no
+        // live positions (GuideOptions.HasNoteRoom).
+        public static string Note(GuideStyle style, bool live) => style != GuideStyle.World ? null : live ? LiveNow : NoLivePositions;
     }
 }

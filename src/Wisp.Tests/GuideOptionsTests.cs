@@ -25,7 +25,7 @@ namespace Wisp.Tests
 
         [Theory]
         [InlineData(GuideStyle.World, true, true, false)]
-        [InlineData(GuideStyle.World, false, true, true)]
+        [InlineData(GuideStyle.World, false, false, true)]
         [InlineData(GuideStyle.Screen, true, false, true)]
         [InlineData(GuideStyle.Screen, false, false, true)]
         public void Opening_ShowsTheOptionsOfTheWispInUse(GuideStyle style, bool live, bool world, bool screen)
@@ -47,49 +47,42 @@ namespace Wisp.Tests
             Assert.All(new[] { "GuideToNearest", "GuideHideInCombat", "GuideStyle", "HereCap", "SomethingNew", null }, k => Assert.True(options.Shows(k)));
         }
 
-        [Fact]
-        public void LosingLivePositionsWhileOpen_AddsThe2DOptions_AndTheyStay()
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void LivePositionsComingOrGoingWhileOpen_ChangeNothingUntilTheNextLook(bool liveAtFirst)
         {
+            this.live = liveAtFirst;
             var options = this.Open();
 
-            this.live = false;
+            this.live = !liveAtFirst;
             options.Update();
-            AssertShows(options, true, true);
-
-            this.live = true;
-            options.Update();
-            AssertShows(options, true, true);
+            AssertShows(options, liveAtFirst, !liveAtFirst);
 
             options.Look();
-            AssertShows(options, true, false);
-        }
-
-        [Fact]
-        public void LivePositionsReturningWhileOpen_HidesNothing()
-        {
-            this.live = false;
-            var options = this.Open();
-            this.live = true;
-            options.Update();
-            AssertShows(options, true, true);
-            Assert.True(options.HasNoteRoom);
+            AssertShows(options, !liveAtFirst, liveAtFirst);
         }
 
         [Fact]
         public void ChangingTheStyleWhileOpen_LooksAgain()
         {
             var options = this.Open();
-            this.live = false;
-            options.Update();
 
             this.style = GuideStyle.Screen;
             options.Update();
             AssertShows(options, false, true);
 
-            this.live = true;
             this.style = GuideStyle.World;
             options.Update();
             AssertShows(options, true, false);
+
+            this.style = GuideStyle.Screen;
+            options.Update();
+            this.live = false;
+            this.style = GuideStyle.World;
+            options.Update();
+            AssertShows(options, false, true);
+            Assert.True(options.HasNoteRoom);
         }
 
         [Fact]

@@ -25,8 +25,7 @@ namespace Wisp.Services
             "GuideScreenOffsetY",
         };
 
-        // 0.32.0: the options of one wisp only; the Settings tab shows the ones of the wisp in use (GuideOptions). The 2D ones
-        // are last in All, so they can be added to an open page without moving another row.
+        // 0.32.0: the options of one wisp only; the Settings tab shows the ones of the wisp in use (GuideOptions).
         public static readonly string[] World =
         {
             "GuideLayer",

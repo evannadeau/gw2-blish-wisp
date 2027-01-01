@@ -14,6 +14,8 @@ worth working on.
 - **Stop:** untick **Share usage stats** there. Wisp stops and deletes what it had counted on your PC.
 - **Delete:** click **Delete my data** there. Every usage stats report under your ID is deleted from the server, and Wisp forgets
   the ID. Totals have no ID, so they stay. Problem reports are separate and aren't deleted.
+- **What "removed from the server" means:** when Wisp says that, your reports are gone from the database. A copy can stay in the database's
+  backup for up to 7 more days, then that's gone too.
 
 ## What's in a report
 
