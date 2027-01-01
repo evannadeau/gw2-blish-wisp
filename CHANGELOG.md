@@ -9,6 +9,7 @@ Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
   don't have to wait for the game's progress to update.
 - **Changed:** a step that can't be ticked says so in its tooltip, and why: it has no match in the game's own list.
 - **Fixed:** when the game marked a whole achievement as done, the Inspector showed its steps as not done. They're green now.
+  Where it needed only some of its steps, they stay gray and the tooltip says that the game doesn't tell which ones counted.
 
 ## Wisp 0.33.0: what the icons mean (2027-01-01)
 

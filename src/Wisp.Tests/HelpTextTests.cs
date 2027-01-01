@@ -138,7 +138,8 @@ namespace Wisp.Tests
 
             Assert.Contains("Wisp skips ticked steps and leads to the next closest one.", texts);
             Assert.Contains("Ticked by you. Green once the game confirms it.", texts);
-            Assert.DoesNotContain(texts, t => t.Contains("cream") || t.Contains("Some can't"));
+            Assert.Contains("Right-click to tick or untick, if the tooltip offers it.", texts);
+            Assert.DoesNotContain(texts, t => t.Contains("cream"));
         }
 
         [Theory]

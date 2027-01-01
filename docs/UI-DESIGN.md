@@ -388,8 +388,8 @@ three actions.
 **Chips** are the objective tiles, redrawn. They have three states, never shown by colour alone (the
 Phase 26 rule):
 
-- Confirmed by the API: solid `StepDone` green, can't be changed. So is every step once the whole achievement is done (`StepProgress`):
-  the API doesn't list the steps any more then.
+- Confirmed by the API: solid `StepDone` green, can't be changed. The API doesn't list the steps any more once the whole achievement is
+  done, so then they're all green if it needs them all. Where it needs fewer, they stay gray and the tooltip says why (`StepProgress`).
 - Ticked by you: solid `StepTicked` blue with a white number, can be reverted (0.33.1; the tint and Blish's panel border it had covered
   the number at this size).
 - Not done: `PipTodo` fill, with the number in `TextSecondary`.

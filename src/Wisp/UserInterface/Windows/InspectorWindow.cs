@@ -264,6 +264,7 @@ namespace Wisp.UserInterface.Windows
 
             this.achievementService.PlayerAchievementsLoaded += this.AchievementService_DataOrStatusChanged;
             this.achievementService.ApiStatusChanged += this.AchievementService_DataOrStatusChanged;
+            this.bitAlignmentService.RecordsFetched += this.AchievementService_DataOrStatusChanged;
             this.achievementTrackerService.AchievementTracked += this.Tracker_Changed;
             this.achievementTrackerService.AchievementUntracked += this.Tracker_Changed;
         }
@@ -656,7 +657,8 @@ namespace Wisp.UserInterface.Windows
         // and the status line are only built when the content is, so without this a step the API just
         // confirmed stayed "ticked by you" until the next click. Rebuild only when a chip's state or the
         // API status actually changed, so the scroll position isn't reset by every poll. One handler for
-        // both events, so a poll that changes both rebuilds once.
+        // both events, so a poll that changes both rebuilds once. Also for achievement records that come in later: they say how
+        // many steps a finished achievement needed.
         private void AchievementService_DataOrStatusChanged()
         {
             GameService.Overlay.QueueMainThreadUpdate(gameTime =>
@@ -716,7 +718,8 @@ namespace Wisp.UserInterface.Windows
                 return string.Empty;
             }
 
-            return string.Concat(Enumerable.Range(0, this.GetEntries().Count).Select(i => (int)this.GetChipState(i)));
+            // Done too: it changes what a gray step's tooltip and the tick box offer.
+            return string.Concat(Enumerable.Range(0, this.GetEntries().Count).Select(i => (int)this.GetChipState(i))) + (this.IsAchievementDone() ? "d" : string.Empty);
         }
 
         protected override void DisposeControl()
@@ -754,6 +757,7 @@ namespace Wisp.UserInterface.Windows
 
             this.achievementService.PlayerAchievementsLoaded -= this.AchievementService_DataOrStatusChanged;
             this.achievementService.ApiStatusChanged -= this.AchievementService_DataOrStatusChanged;
+            this.bitAlignmentService.RecordsFetched -= this.AchievementService_DataOrStatusChanged;
             this.achievementTrackerService.AchievementTracked -= this.Tracker_Changed;
             this.achievementTrackerService.AchievementUntracked -= this.Tracker_Changed;
             this.trackMenu.Dispose();
@@ -1213,7 +1217,7 @@ namespace Wisp.UserInterface.Windows
 
                 var tooltip = state == ChipState.Confirmed ? "Confirmed by the API"
                     : state == ChipState.TickedByYou ? "Ticked by you. Wisp skips it. Right-click to undo."
-                    : StepProgress.OpenTooltip(this.bitAlignmentService.MapRowToBit(this.achievement.Id, index));
+                    : StepProgress.GrayTooltip(this.IsAchievementDone(), this.bitAlignmentService.MapRowToBit(this.achievement.Id, index));
 
                 chip.BasicTooltipText = tooltip;
                 numberLabel.BasicTooltipText = tooltip;
@@ -1302,8 +1306,17 @@ namespace Wisp.UserInterface.Windows
         {
             var bitIndex = this.bitAlignmentService.MapRowToBit(this.achievement.Id, rowIndex);
 
+            var needed = 0;
+            var listed = 0;
+
+            if (this.bitAlignmentService.TryGetCachedAchievement(this.achievement.Id, out var apiAchievement))
+            {
+                needed = apiAchievement.Tiers?.LastOrDefault()?.Count ?? 0;
+                listed = apiAchievement.Bits?.Count ?? 0;
+            }
+
             if (this.achievementService.PlayerAchievementsById.TryGetValue(this.achievement.Id, out var playerAchievement)
-                && StepProgress.IsConfirmed(playerAchievement.Done, playerAchievement.Bits, bitIndex))
+                && StepProgress.IsConfirmed(playerAchievement.Done, playerAchievement.Bits, bitIndex, needed, listed))
             {
                 return ChipState.Confirmed;
             }
@@ -1320,6 +1333,10 @@ namespace Wisp.UserInterface.Windows
                 ? ChipState.TickedByYou
                 : ChipState.NotDone;
         }
+
+        // The game's word only, without the player's own ticks.
+        private bool IsAchievementDone()
+            => this.achievementService.PlayerAchievementsById.TryGetValue(this.achievement.Id, out var playerAchievement) && playerAchievement.Done;
 
         private IReadOnlyList<(string DisplayName, string Link)> GetEntries()
         {
@@ -1618,8 +1635,7 @@ namespace Wisp.UserInterface.Windows
         {
             var state = this.GetChipState(rowIndex);
 
-            // Without a match in the API's list a tick does nothing (StepProgress.OpenTooltip).
-            if (state == ChipState.Confirmed || bitIndex < 0)
+            if (state == ChipState.Confirmed || !StepProgress.CanTick(this.IsAchievementDone(), bitIndex))
             {
                 return;
             }

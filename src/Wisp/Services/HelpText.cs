@@ -137,7 +137,7 @@ namespace Wisp.Services
                 Row("Done, confirmed by the game.", Mark.Of(MarkKind.StepDone, "1")),
                 Row("Ticked by you. Green once the game confirms it.", Mark.Of(MarkKind.StepTicked, "2")),
                 Row("Selected. Click again to go back.", Mark.Of(MarkKind.StepSelected, "3")),
-                Tip("Right-click to tick or untick a gray or blue one."),
+                Tip("Right-click to tick or untick, if the tooltip offers it."),
                 Tip("Wisp skips ticked steps and leads to the next closest one.")),
             new Group(
                 "Lists and buttons",
@@ -146,7 +146,7 @@ namespace Wisp.Services
                     Mark.Icon(IconStyle.EyeOffFile, IconStyle.StoryEyeSize),
                     Mark.Icon(IconStyle.EyeOnFile, IconStyle.StoryEyeSize)),
                 Tip("Copy waypoint: one for the spots left on this map."),
-                Tip("Stop guiding to this pin: Wisp skips it. Undo restores the last one.")),
+                Tip("Stop guiding to this pin: for pins without a step. Undo restores it.")),
             new Group(
                 "Height",
                 Tip("Fits the content or is fixed. Pick one in Settings, under Inspector.")));
