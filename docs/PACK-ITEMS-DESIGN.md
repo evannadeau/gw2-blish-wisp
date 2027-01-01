@@ -89,6 +89,39 @@ the Inspector and the Target List's menu. This replaces the reveal badge and but
 - **Limits:** a hidden point can still show its interact prompt. Pathing's list still shows the category as on. Pathing's "Always"
   map settings win over the switches.
 
+## One pack per achievement, and finished maps unticked (0.35.0)
+
+**Why.** Wisp turned on every category of every pack that has the achievement. With the four packs used for testing, 725 of 1,750 achievements
+are in two or three packs; for 707 of those, one pack has every map and step. And since 0.34.0 a finished map's points and paths were hidden
+one by one while its checkbox in Pathing stayed ticked, so Pathing showed something else than the screen did.
+
+**What a route needs** is now a set of leaf categories, not all of them:
+
+1. *By kind.* Points and paths are chosen separately, and only for the kinds that are on (`RoutePartsService.On`, or shown again on a finished
+   map). With *Points only*, a category that only has paths stays off.
+2. *By pack.* A pack is the first segment of a category's name. Per kind, each pack covers the maps it has objectives on and the steps (`Bit`
+   0 and up) it labels. Take the pack that covers the most, then add packs only while they cover something the ones before don't. Equal:
+   Lady Elyssa (`leag`, `legs`), Tekkit (`tw_guides`), others by name, ReActif (`reactif`) last. A category Pathing doesn't know (its pack
+   isn't loaded) doesn't count; if Pathing's tree can't be read, all do. All of a chosen pack's categories with that kind are needed.
+3. *By map.* A needed category goes when, on every map it has objectives on, nothing of it should show: the map is finished for this
+   achievement and the player didn't ask for its points or paths there again. So a category for one map goes when that map is done; one for
+   23 maps stays until all are, and its points are hidden one by one as in 0.34.0.
+
+**Finished maps are remembered** (`Storage`), because what's done is only known for the map the player is on. Without that, every start would tick them all
+again. A map is checked again each time the player is on it; once it isn't done any more (a daily, an undone tick), it's forgotten and its
+category goes back on. Untracking or hiding the route forgets them all.
+
+**Ticking and unticking** stays with `HuntService`, by its old rule: Wisp only turns off what it turned on. When what a route needs changes:
+
+- what's no longer needed and in Wisp's record goes off (parents too, once nothing needs them), unless another shown route needs it;
+- what's newly needed goes on and into the record. What was needed before and is off now was unticked by the player in Pathing: it stays off.
+- After an update from 0.34.0 the first rule takes the extra packs off.
+
+**A box the player ticked** before Wisp needed it isn't Wisp's to untick: on a finished map its points and paths are hidden one by one. A box Wisp
+unticked because its map was done, and the player ticked again in Pathing, shows: that's the player asking for it.
+
+The wisp, the arrows, cards and Here read the pack index, not Pathing, so they still use every pack.
+
 ## Edge cases
 
 - **Pathing missing or not ready.** `CanPeek` is false, so the badge falls back to the "Pathing isn't
