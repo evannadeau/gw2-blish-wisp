@@ -37,7 +37,7 @@ namespace Wisp.UserInterface.Windows
         // 44 px narrower than before.
         private static readonly Rectangle ContentRegionOnBackground = WindowChrome.ContentRect(WindowTopLayout.InspectorContentLeft, WindowTopLayout.InspectorContentRight);
         private const int ChipSize = 24;
-        private const int ChipRingSize = 28;
+        private const int ChipRingSize = IconStyle.StepSize;
         // Load-test 2026-09-13: text set to the full ContentRegion.Width sat right against (sometimes
         // under) the scrollbar CanScroll adds -- same "the panel doesn't know about its own scrollbar"
         // gap CardGrid.ScrollbarAllowance already covers on the card grids.
@@ -231,8 +231,8 @@ namespace Wisp.UserInterface.Windows
                 this.overlayOpacity.SettingChanged += this.Overlay_SettingChanged;
             }
 
-            this.overlayGlyphTexture = contentsManager.GetTexture("overlay_icon.png");
-            this.clearIconTexture = contentsManager.GetTexture("eraser_icon.png");
+            this.overlayGlyphTexture = contentsManager.GetTexture(IconStyle.OverlayFile);
+            this.clearIconTexture = contentsManager.GetTexture(IconStyle.ClearFile);
             this.Emblem = contentsManager.GetTexture("achievement_icon.png");
             // Load-test 2026-09-13: the achievement/objective name here as well as directly under the
             // title bar was redundant, and at the native title font (32px, confirmed against Blish v1.3.0
@@ -440,6 +440,9 @@ namespace Wisp.UserInterface.Windows
                 spriteBatch.DrawOnCtrl(this, this.overlayGlyphTexture, WindowChrome.OverlayGlyphRect(this.Width), this.IsOverlay ? Color.White : Color.White * 0.8f);
             }
 
+            var help = WindowChrome.InspectorHelpRect(this.Width);
+            WindowChrome.DrawLetter(spriteBatch, this, HelpText.ButtonText, help, this.MouseOver && help.Contains(this.RelativeMousePosition));
+
             if (this.clearVisible)
             {
                 var rect = WindowChrome.InspectorClearRect(this.Width);
@@ -463,7 +466,7 @@ namespace Wisp.UserInterface.Windows
 
             this.BasicTooltipText = this.clearVisible && WindowChrome.InspectorClearRect(this.Width).Contains(this.RelativeMousePosition)
                 ? ClearTooltip
-                : null;
+                : WindowChrome.InspectorHelpRect(this.Width).Contains(this.RelativeMousePosition) ? HelpText.For(HelpTopic.Inspector).Tooltip : null;
         }
 
         protected override void OnMouseLeft(Blish_HUD.Input.MouseEventArgs e)
@@ -485,6 +488,10 @@ namespace Wisp.UserInterface.Windows
             else if (this.clearVisible && WindowChrome.InspectorClearRect(this.Width).Contains(this.RelativeMousePosition))
             {
                 this.manager.ClearDefault(this);
+            }
+            else if (WindowChrome.InspectorHelpRect(this.Width).Contains(this.RelativeMousePosition))
+            {
+                HelpWindow.Toggle(HelpTopic.Inspector, this);
             }
         }
 
@@ -679,7 +686,7 @@ namespace Wisp.UserInterface.Windows
             }
 
             var where = this.characterSwitchService.Where(achievementId);
-            eye.Texture = this.textureService.GetRefTexture(where == TrackedOn.Nothing ? "track_disabled.png" : "track_enabled.png");
+            eye.Texture = this.textureService.GetRefTexture(where == TrackedOn.Nothing ? IconStyle.EyeOffFile : IconStyle.EyeOnFile);
             eye.BasicTooltipText = where == TrackedOn.AllCharacters ? "Drop this for all characters" : where == TrackedOn.ThisCharacter ? "Drop this" : "Target this";
         }
 
@@ -1202,47 +1209,7 @@ namespace Wisp.UserInterface.Windows
                 var state = this.GetChipState(index);
                 var selected = selectedIndex == index;
 
-                var ring = new Panel
-                {
-                    Parent = chipsPanel,
-                    Width = ChipRingSize,
-                    Height = ChipRingSize,
-                    BackgroundColor = selected ? UiStyle.NearDone : Color.Transparent,
-                };
-
-                // Load-test 2026-09-13: (120, 200, 120) at full opacity read as neon against the window
-                // body -- darkened to sit closer to the muted palette everything else here uses. The
-                // ticked-by-you fill was fully transparent, relying only on ShowBorder's default (dark,
-                // subtle) outline to read as "different" -- too dark to tell apart from not-done at a
-                // glance. A first attempt at a "cream tint" used UiStyle.ManualDone * 0.30f, which is
-                // still too dark: Color * float scales R/G/B down *and* alpha down together, so a light
-                // colour darkens before it even gets translucent. FromNonPremultiplied keeps ManualDone's
-                // real RGB and only touches alpha, so the tint actually reads as cream.
-                var fill = state == ChipState.Confirmed ? new Color(60, 110, 65)
-                    : state == ChipState.TickedByYou ? Color.FromNonPremultiplied(UiStyle.ManualDone.R, UiStyle.ManualDone.G, UiStyle.ManualDone.B, 90)
-                    : (Color)UiStyle.PipTodo;
-
-                var chip = new Panel
-                {
-                    Parent = ring,
-                    Width = ChipSize,
-                    Height = ChipSize,
-                    Location = new Point((ChipRingSize - ChipSize) / 2, (ChipRingSize - ChipSize) / 2),
-                    BackgroundColor = fill,
-                    ShowBorder = state == ChipState.TickedByYou,
-                };
-
-                var numberLabel = new Label
-                {
-                    Parent = chip,
-                    Text = (index + 1).ToString(),
-                    Font = this.BodyFont,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Middle,
-                    Width = ChipSize,
-                    Height = ChipSize,
-                    TextColor = state == ChipState.TickedByYou ? UiStyle.ManualDone : UiStyle.TextSecondary,
-                };
+                var (chip, numberLabel) = BuildChip(chipsPanel, index + 1, state, selected, this.BodyFont);
 
                 var tooltip = state == ChipState.Confirmed ? "Confirmed by the API"
                     : state == ChipState.TickedByYou ? "Ticked by you -- right-click to unmark"
@@ -1276,13 +1243,62 @@ namespace Wisp.UserInterface.Windows
             }
         }
 
+        // Also for the help window.
+        public static (Panel Chip, Label Number) BuildChip(Container parent, int number, ChipState state, bool selected, BitmapFont font, Point location = default)
+        {
+            var ring = new Panel
+            {
+                Parent = parent,
+                Location = location,
+                Width = ChipRingSize,
+                Height = ChipRingSize,
+                BackgroundColor = selected ? UiStyle.NearDone : Color.Transparent,
+            };
+
+            // Load-test 2026-09-13: (120, 200, 120) at full opacity read as neon against the window
+            // body -- darkened to sit closer to the muted palette everything else here uses. The
+            // ticked-by-you fill was fully transparent, relying only on ShowBorder's default (dark,
+            // subtle) outline to read as "different" -- too dark to tell apart from not-done at a
+            // glance. A first attempt at a "cream tint" used UiStyle.ManualDone * 0.30f, which is
+            // still too dark: Color * float scales R/G/B down *and* alpha down together, so a light
+            // colour darkens before it even gets translucent. FromNonPremultiplied keeps ManualDone's
+            // real RGB and only touches alpha, so the tint actually reads as cream.
+            var fill = state == ChipState.Confirmed ? new Color(60, 110, 65)
+                : state == ChipState.TickedByYou ? Color.FromNonPremultiplied(UiStyle.ManualDone.R, UiStyle.ManualDone.G, UiStyle.ManualDone.B, 90)
+                : (Color)UiStyle.PipTodo;
+
+            var chip = new Panel
+            {
+                Parent = ring,
+                Width = ChipSize,
+                Height = ChipSize,
+                Location = new Point((ChipRingSize - ChipSize) / 2, (ChipRingSize - ChipSize) / 2),
+                BackgroundColor = fill,
+                ShowBorder = state == ChipState.TickedByYou,
+            };
+
+            var numberLabel = new Label
+            {
+                Parent = chip,
+                Text = number.ToString(),
+                Font = font,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Middle,
+                Width = ChipSize,
+                Height = ChipSize,
+                TextColor = state == ChipState.TickedByYou ? UiStyle.ManualDone : UiStyle.TextSecondary,
+            };
+
+            return (chip, numberLabel);
+        }
+
         private void ToggleAndRefresh(int index)
         {
             this.achievementService.ToggleManualCompleteStatus(this.achievement.Id, index);
             this.RebuildContent();
         }
 
-        private enum ChipState
+        public enum ChipState
         {
             NotDone,
             TickedByYou,
@@ -1508,7 +1524,7 @@ namespace Wisp.UserInterface.Windows
 
             foreach (var (child, done) in meta.Children)
             {
-                const int eyeSize = 18;
+                const int eyeSize = IconStyle.StoryEyeSize;
                 var progressText = this.ChildProgressText(child, done);
                 var progressWidth = RowLayout.ProgressColumnWidth((int)this.BodyFont.MeasureString(progressText).Width, this.S(24), this.S(80));
                 var name = child.Name.Trim();

@@ -17,10 +17,13 @@ namespace Wisp.UserInterface.Controls
     // allocates, and the angle is never quantised.
     public class BearingArrow : Control
     {
-        public const int Side = 14;
+        public const int Side = Wisp.Models.IconStyle.ArrowSize;
 
         private const float Thickness = 2f;
         private const float HeadAngle = 0.55f;
+
+        // The spot isn't exact.
+        public const float FaintStrength = 0.6f;
 
         private static readonly Color Ink = UiStyle.Accent;
         private static readonly Color Shadow = Color.Black * 0.7f;
@@ -40,7 +43,7 @@ namespace Wisp.UserInterface.Controls
         {
             this.target = position;
             this.heightKnown = heightKnown;
-            this.strength = dim ? 0.6f : 1f;
+            this.strength = dim ? FaintStrength : 1f;
             this.hasTarget = true;
         }
 
@@ -59,22 +62,26 @@ namespace Wisp.UserInterface.Controls
             var facing = GameService.Gw2Mumble.PlayerCamera.Forward;
             var bearing = DirectionMath.Compute(player.X, player.Y, player.Z, facing.X, facing.Y, this.target.X, this.target.Y, this.target.Z, this.heightKnown);
 
-            var abs = this.AbsoluteBounds;
+            Draw(spriteBatch, this.AbsoluteBounds, bearing.Arrived ? (float?)null : bearing.RelativeRadians, this.AbsoluteOpacity() * this.strength);
+        }
+
+        // Also for the help window. abs: on the screen. radians: 0 = up, positive = clockwise; null draws the dot for "you're there".
+        public static void Draw(SpriteBatch spriteBatch, Rectangle abs, float? radians, float opacity)
+        {
             var centre = new Vector2(abs.X + (abs.Width * 0.5f), abs.Y + (abs.Height * 0.5f));
             var radius = (Math.Min(abs.Width, abs.Height) * 0.5f) - 1f;
-            var opacity = this.AbsoluteOpacity() * this.strength;
             var ink = Ink * opacity;
             var shadow = Shadow * opacity;
 
-            if (bearing.Arrived)
+            if (radians is null)
             {
                 Line(spriteBatch, centre + Vector2.One - new Vector2(2.5f, 0f), centre + Vector2.One + new Vector2(2.5f, 0f), shadow, 5f);
                 Line(spriteBatch, centre - new Vector2(2.5f, 0f), centre + new Vector2(2.5f, 0f), ink, 5f);
                 return;
             }
 
-            DrawArrow(spriteBatch, centre + Vector2.One, radius, bearing.RelativeRadians, shadow);
-            DrawArrow(spriteBatch, centre, radius, bearing.RelativeRadians, ink);
+            DrawArrow(spriteBatch, centre + Vector2.One, radius, radians.Value, shadow);
+            DrawArrow(spriteBatch, centre, radius, radians.Value, ink);
         }
 
         // theta: 0 = up, positive = clockwise on screen.

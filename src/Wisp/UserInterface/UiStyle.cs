@@ -65,21 +65,27 @@ namespace Wisp.UserInterface
 
         public static readonly Color TextSecondary = new Color(200, 200, 200);
 
-        public static readonly Color TextMuted = new Color(150, 150, 150);
+        public static readonly Color TextMuted = IconStyle.TextMuted;
 
         public static readonly Color Accent = ContentService.Colors.ColonialWhite;
 
-        public static readonly Color ProgressFill = new Color(120, 170, 220);
+        public static readonly Color ProgressFill = IconStyle.ProgressFill;
 
-        public static readonly Color NearDone = new Color(212, 175, 55);
+        public static readonly Color NearDone = IconStyle.NearDone;
+
+        // The Target List's guide heading.
+        public static readonly Color GuideStrip = ProgressFill * 0.28f;
 
         // 0.3.2: the Story tab's story in effect (pin, detected or guess). Bright cyan, unused elsewhere in
         // the tab, so the row stands apart from white/grey story rows and the gold of other tabs.
-        public static readonly Color InEffect = new Color(90, 215, 235);
+        public static readonly Color InEffect = IconStyle.RouteOn;
 
         // 0.20.1: a card's points or paths switch while it's on. The same bright cyan as
         // InEffect, which none of the guidance tier colors use.
         public static readonly Color RouteShowing = InEffect;
+
+        // 0.33.0: while it's off, one gray whatever the kind of markers.
+        public static readonly Color RouteOff = IconStyle.RouteOff;
 
         public static readonly Color Complete = new Color(120, 200, 120) * 0.35f;
 
@@ -87,11 +93,11 @@ namespace Wisp.UserInterface
 
         public static readonly Color CardBackgroundHover = Color.Black * 0.28f;
 
-        public static readonly Color CardBorder = new Color(238, 233, 217) * 0.12f;
+        public static readonly Color CardBorder = IconStyle.Border;
 
         public static readonly Color WindowBody = new Color(12, 11, 9) * 0.84f;
 
-        public static readonly Color Rank = new Color(143, 138, 124);
+        public static readonly Color Rank = IconStyle.Rank;
 
         public static readonly Color PipTodo = new Color(238, 233, 217) * 0.16f;
 

@@ -46,14 +46,15 @@ in DECISIONS.md under its date. The milestone sections below say what each RC co
 ## 1.0.0: what the first public release needs
 
 Decided by the operator on 2026-12-29: the Profiles page (0.24, then its Pathing half), the two items below, and **nothing else
-is added before 1.0.0**. Bug fixes still go in. New ideas go to BACKLOG.md. Each item ships as a 0.x build and is tested before
+is added before 1.0.0**. On 2027-01-01 the operator agreed to two exceptions: Settings shows only the options of the wisp in use (0.32), and
+the "?" that explains the icons (0.33.0). Bug fixes still go in. New ideas go to BACKLOG.md. Each item ships as a 0.x build and is tested before
 1.0.0. The two below come after the profile work, each with its own design first.
 
 - **Diagnostics package** (0.29.0, `docs/DIAGNOSTICS-DESIGN.md`): one file with the log, settings, versions and which features are on, with
   the names of characters and accounts replaced. Since 0.30.0 a form sends it (0.30.2: on the Settings tab, under **Support**) with what the player wrote, when they click
   **Submit report**, and a copy stays on the PC. The server that takes the reports is running.
 - **Usage stats, with a dashboard** (0.31.0, `docs/USAGE-STATS.md`): Wisp asks once, and sends nothing without a yes. It's on the Settings
-  tab under Support, above the problem report. The server is running; the dashboard is still to come.
+  tab under Support, above the problem report. The server is running and the dashboard is done.
 
 ## RC1 — The hunter exists ✅ (Phases 15, 16, 17 — all in COMPLETED.md)
 

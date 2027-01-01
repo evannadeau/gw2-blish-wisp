@@ -86,7 +86,13 @@ namespace Wisp.UserInterface.Windows
             }
 
             // No stock icon reads as "inspect", so the Inspector button is an "i".
-            spriteBatch.DrawStringOnCtrl(this, "i", Blish_HUD.GameService.Content.DefaultFont18, inspectorRect, inspectorOver ? Color.White : new Color(255, 214, 110), false, true, 1, Blish_HUD.Controls.HorizontalAlignment.Center, Blish_HUD.Controls.VerticalAlignment.Middle);
+            WindowChrome.DrawLetter(spriteBatch, this, "i", inspectorRect, inspectorOver);
+
+            if (this.Help != null)
+            {
+                var helpRect = WindowChrome.WispHelpRect(this.Width);
+                WindowChrome.DrawLetter(spriteBatch, this, HelpText.ButtonText, helpRect, this.MouseOver && helpRect.Contains(m));
+            }
         }
 
         protected override void OnMouseMoved(Blish_HUD.Input.MouseEventArgs e)
@@ -96,7 +102,8 @@ namespace Wisp.UserInterface.Windows
             var m = this.RelativeMousePosition;
             this.BasicTooltipText = WindowChrome.TargetListButtonRect(this.Width).Contains(m)
                 ? "Target List"
-                : WindowChrome.InspectorButtonRect(this.Width).Contains(m) ? "Inspector" : null;
+                : WindowChrome.InspectorButtonRect(this.Width).Contains(m) ? "Inspector"
+                : this.Help is HelpTopic help && WindowChrome.WispHelpRect(this.Width).Contains(m) ? HelpText.For(help).Tooltip : null;
         }
 
         protected override void OnMouseLeft(Blish_HUD.Input.MouseEventArgs e)
@@ -117,6 +124,10 @@ namespace Wisp.UserInterface.Windows
             else if (WindowChrome.InspectorButtonRect(this.Width).Contains(m))
             {
                 InspectorOpener.Open(this.inspectorManager);
+            }
+            else if (this.Help is HelpTopic help && WindowChrome.WispHelpRect(this.Width).Contains(m))
+            {
+                HelpWindow.Toggle(help, this);
             }
         }
 
@@ -142,6 +153,9 @@ namespace Wisp.UserInterface.Windows
                 : this.SelectedTab == this.achievementsTabRef ? MainWindowTabs.AllAchievements
                 : this.SelectedTab == this.settingsTab ? MainWindowTabs.Settings
                 : null;
+
+        // 0.33.0: what the "?" in the title bar explains, by tab; null on a tab without one.
+        private HelpTopic? Help => HelpText.ForTab(this.ShownTab);
 
         // ShowSettingsTab, ShowStoryTab and ShowHereTab back Blish's Module Settings panel (ModuleSettingsButtons).
         public void ShowAchievementsTab() { this.SelectedTab = this.achievementsTabRef; this.Show(); this.BringWindowToFront(); }

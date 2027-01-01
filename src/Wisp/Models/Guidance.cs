@@ -77,6 +77,17 @@ namespace Wisp.Models
             }
         }
 
+        // 0.33.0: what the markers behind a card's route icon do when a step is done, for its tooltip. Only pack-backed tiers have
+        // these icons. With HasRoute some of what's here belongs to no step, and stays.
+        public string DescribeMarkers(bool paths)
+        {
+            var name = paths ? "paths" : "markers";
+
+            return this.Tier != GuidanceTier.Tagged ? $"These {name} stay when you finish a step."
+                : this.HasRoute ? $"Some of these {name} may stay when you finish a step."
+                : $"These {name} disappear as you finish them.";
+        }
+
         // Says what the tier actually means for hunting, since the label alone can't. Deliberately
         // qualitative about route markers: after Phase 24 a trail is stored as sampled points, so any
         // count we quoted for it would be a number about our sampling, not about the world.

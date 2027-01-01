@@ -113,8 +113,8 @@ namespace Wisp.UserInterface.Views
             this.inspectorWindowManager = inspectorWindowManager;
             this.achievementTrackerService = achievementTrackerService;
             this.context.AchievementService = achievementService;
-            this.context.TrackedIcon = textureService.GetRefTexture("track_enabled.png");
-            this.context.UntrackedIcon = textureService.GetRefTexture("track_disabled.png");
+            this.context.TrackedIcon = textureService.GetRefTexture(IconStyle.EyeOnFile);
+            this.context.UntrackedIcon = textureService.GetRefTexture(IconStyle.EyeOffFile);
             this.context.IsFinishOnly = this.IsFinishOnly;
             this.context.TargetOf = id => this.bitAlignmentService.TryGetCachedAchievement(id, out var api) ? api.Tiers?.LastOrDefault()?.Count ?? 0 : 0;
         }

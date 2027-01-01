@@ -4,6 +4,22 @@ namespace Wisp.Services
     // starts about 48 px in from the right edge). Pure numbers so they are testable; WindowChrome turns them into rectangles.
     public static class TitleBarLayout
     {
+        // 0.33.0: the "?" (HelpText). Left of the two open buttons in the Wisp window and of Clear in the Inspector; in the Target
+        // List where the waypoint icon was, which only shows at times and moved left of it.
+        public const int HelpIconSize = 20;
+        public const int HelpIconY = 12;
+
+        public static int WispHelpX(int windowWidth) => windowWidth - 134;
+
+        public static int TargetListHelpX(int windowWidth) => windowWidth - 128;
+
+        public static int TargetListWaypointX(int windowWidth) => windowWidth - 148;
+
+        public static int InspectorHelpX(int windowWidth) => windowWidth - 120;
+
+        // What the Target List's title leaves free on the right.
+        public static int TargetListTitleReserve(bool waypointShows) => waypointShows ? 148 : 140;
+
         public const int ButtonSize = 24;
         public const int ButtonY = 8;
 

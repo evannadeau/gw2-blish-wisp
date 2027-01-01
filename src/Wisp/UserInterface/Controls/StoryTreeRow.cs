@@ -31,13 +31,13 @@ namespace Wisp.UserInterface.Controls
         private const int CountWidth = 150;
         private const int PinWidth = 74;
         private const int BarHeight = 4;
-        private const int EyeSize = 18;
+        private const int EyeSize = IconStyle.StoryEyeSize;
         private const int EyeSlot = EyeSize + 8;
         private const int TrackButtonWidth = 118;
         private const int QuestSideWidth = 170;
         private const int QuestButtonTop = 19;
 
-        private static readonly Color DoneColor = new Color(120, 200, 120);
+        private static readonly Color DoneColor = IconStyle.Done;
 
         // 0.3.2: seasons and stories of an expansion the account doesn't own.
         private static readonly Color NotOwnedColor = new Color(110, 110, 110);
@@ -221,9 +221,7 @@ namespace Wisp.UserInterface.Controls
             if (this.IsEffective)
             {
                 // 0.3.2: a cyan-tinted band and a wider edge, so the row reads apart at a glance.
-                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(x, 0, bounds.Width - x, bounds.Height), UiStyle.CardBackground);
-                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(x, 0, bounds.Width - x, bounds.Height), UiStyle.InEffect * 0.14f);
-                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(x, 0, 3, bounds.Height), UiStyle.InEffect);
+                DrawInEffect(spriteBatch, this, new Rectangle(x, 0, bounds.Width - x, bounds.Height));
             }
             else if (this.hovering && (this.CanExpand || this.Kind == StoryTreeRowKind.Story || this.Kind == StoryTreeRowKind.Achievement || this.Kind == StoryTreeRowKind.AchievementItem))
             {
@@ -316,7 +314,7 @@ namespace Wisp.UserInterface.Controls
             if (pinned || this.hovering)
             {
                 var inArea = this.hovering && this.MouseInPinArea;
-                var pinText = pinned ? (inArea ? "Unpin" : "Pinned") : "I'm here";
+                var pinText = pinned ? (inArea ? "Unpin" : IconStyle.PinnedText) : IconStyle.PinText;
                 var pinColor = pinned ? UiStyle.InEffect : inArea ? UiStyle.TextPrimary : UiStyle.TextMuted;
                 this.DrawShadowed(spriteBatch, pinText, UiStyle.BodyFont, new Rectangle(bounds.Width - PinWidth, 2, PinWidth - 6, 20), pinColor, HorizontalAlignment.Right);
             }
@@ -421,23 +419,7 @@ namespace Wisp.UserInterface.Controls
             const int size = 9;
             if (progressKnown)
             {
-                if (done)
-                {
-                    spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX, markerY, size, size), DoneColor);
-                }
-                else
-                {
-                    var outline = partial ? UiStyle.Accent : UiStyle.TextMuted;
-                    spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX, markerY, size, 1), outline);
-                    spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX, markerY + size - 1, size, 1), outline);
-                    spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX, markerY, 1, size), outline);
-                    spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX + size - 1, markerY, 1, size), outline);
-                    if (partial)
-                    {
-                        // Partial: the lower half filled.
-                        spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX, markerY + (size / 2), size, size - (size / 2)), UiStyle.Accent);
-                    }
-                }
+                DrawSquare(spriteBatch, this, new Rectangle(markerX, markerY, size, size), done, partial);
             }
 
             var progressText = this.IsMeta && progressKnown ? this.MetaProgress(done)
@@ -487,16 +469,9 @@ namespace Wisp.UserInterface.Controls
             const int size = 7;
             var markerX = x + 5;
             var markerY = (bounds.Height - size) / 2;
-            if (done)
+            if (progressKnown)
             {
-                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX, markerY, size, size), DoneColor);
-            }
-            else if (progressKnown)
-            {
-                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX, markerY, size, 1), UiStyle.TextMuted);
-                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX, markerY + size - 1, size, 1), UiStyle.TextMuted);
-                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX, markerY, 1, size), UiStyle.TextMuted);
-                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX + size - 1, markerY, 1, size), UiStyle.TextMuted);
+                DrawSquare(spriteBatch, this, new Rectangle(markerX, markerY, size, size), done);
             }
 
             var textX = x + ChevronSlot + 4;
@@ -523,18 +498,7 @@ namespace Wisp.UserInterface.Controls
             var markerX = x + 4;
             var markerY = 6;
             const int size = 9;
-            if (quest.Done)
-            {
-                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX, markerY, size, size), DoneColor);
-            }
-            else
-            {
-                var outline = UiStyle.TextMuted * dim;
-                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX, markerY, size, 1), outline);
-                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX, markerY + size - 1, size, 1), outline);
-                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX, markerY, 1, size), outline);
-                spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(markerX + size - 1, markerY, 1, size), outline);
-            }
+            DrawSquare(spriteBatch, this, new Rectangle(markerX, markerY, size, size), quest.Done, dim: dim);
 
             var textX = x + ChevronSlot + 4;
             var sideWidth = this.HasQuestAchievements ? QuestSideWidth : 0;
@@ -600,6 +564,35 @@ namespace Wisp.UserInterface.Controls
                 {
                     spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(x + 2, y + r, 5 - Math.Abs(r - 4), 1), color);
                 }
+            }
+        }
+
+        // The band of the story in effect. Also for the help window, as is DrawSquare.
+        public static void DrawInEffect(SpriteBatch spriteBatch, Control control, Rectangle band)
+        {
+            spriteBatch.DrawOnCtrl(control, ContentService.Textures.Pixel, band, UiStyle.CardBackground);
+            spriteBatch.DrawOnCtrl(control, ContentService.Textures.Pixel, band, UiStyle.InEffect * 0.14f);
+            spriteBatch.DrawOnCtrl(control, ContentService.Textures.Pixel, new Rectangle(band.X, band.Y, 3, band.Height), UiStyle.InEffect);
+        }
+
+        // Filled when done, the lower half filled when started, an outline when not.
+        public static void DrawSquare(SpriteBatch spriteBatch, Control control, Rectangle box, bool done, bool partial = false, float dim = 1f)
+        {
+            if (done)
+            {
+                spriteBatch.DrawOnCtrl(control, ContentService.Textures.Pixel, box, DoneColor);
+                return;
+            }
+
+            var outline = (partial ? UiStyle.Accent : UiStyle.TextMuted) * dim;
+            spriteBatch.DrawOnCtrl(control, ContentService.Textures.Pixel, new Rectangle(box.X, box.Y, box.Width, 1), outline);
+            spriteBatch.DrawOnCtrl(control, ContentService.Textures.Pixel, new Rectangle(box.X, box.Bottom - 1, box.Width, 1), outline);
+            spriteBatch.DrawOnCtrl(control, ContentService.Textures.Pixel, new Rectangle(box.X, box.Y, 1, box.Height), outline);
+            spriteBatch.DrawOnCtrl(control, ContentService.Textures.Pixel, new Rectangle(box.Right - 1, box.Y, 1, box.Height), outline);
+
+            if (partial)
+            {
+                spriteBatch.DrawOnCtrl(control, ContentService.Textures.Pixel, new Rectangle(box.X, box.Y + (box.Height / 2), box.Width, box.Height - (box.Height / 2)), UiStyle.Accent);
             }
         }
 
