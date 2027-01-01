@@ -116,6 +116,24 @@ namespace Wisp.Tests
             Assert.True(this.point.Hidden);
         }
 
+        // The labels are read again on this event.
+        [Fact]
+        public void FinishingAndStartingAgainSayWhatShowsMayHaveChanged()
+        {
+            this.mode = PackItemsMode.Tracked;
+            this.tracker.TrackAchievement(Mixed);
+            var raised = 0;
+            this.hunt.RevealsChanged += () => raised++;
+
+            this.hunt.RevertForCompletion(Mixed);
+            Assert.Equal(1, raised);
+            this.hunt.RevertForCompletion(Mixed);
+            Assert.Equal(1, raised);
+
+            this.hunt.StartAgain(Mixed);
+            Assert.Equal(2, raised);
+        }
+
         // Without a choice of its own it's left as the player had it, whatever the setting for tracked routes says.
         [Fact]
         public void AFinishedRouteWithoutAChoiceIsLeftAlone()
