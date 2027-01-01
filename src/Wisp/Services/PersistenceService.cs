@@ -120,6 +120,10 @@ namespace Wisp.Services
                     // After the records: a route hidden or shown in between then loads as just that (HuntService.Load).
                     storage.HandShown = this.huntService.RevealedIds.ToList();
 
+                    // After the records too: a category unticked in between is then in both, and HuntService sorts that out.
+                    storage.UntickedAsDone = this.huntService.UntickedAsDone.ToDictionary(kv => kv.Key, kv => kv.Value);
+                    storage.DoneMaps = this.routePartsService.DoneMaps.ToDictionary(kv => kv.Key, kv => kv.Value);
+
                     storage.RouteParts = this.routePartsService.Choices.ToDictionary(kv => kv.Key, kv => kv.Value);
 
                     storage.LiveCharacter = this.characterSwitchService.LiveCharacter;

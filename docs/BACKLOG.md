@@ -226,11 +226,10 @@ unchecked.
 Nothing on screen says it's there, and a left click opens the Inspector. Either a line in the row's hover text ("Click for details,
 right-click for points, paths and drop"), or the points and paths icons on each row, which makes the list busier.
 
-### Preferred marker pack (added 2026-12-23, operator)
+### An order of marker packs set by the player (added 2026-12-23, operator)
 
-Today a route is every pack's categories for that achievement, so the same path can show two or three times (725 of 1,750
-achievements are in more than one of the operator's packs). The player sets an order, and Wisp shows the first pack that covers
-the achievement. Look at it together with the points and paths switches (0.20.1): the first pack may only have points, and another the paths.
+Since 0.35.0 Wisp shows an achievement from the pack that covers the most, and goes by a fixed order when packs cover the same
+(PACK-ITEMS-DESIGN.md). What's left is letting the player set that order.
 
 ### Waypoint link for a target (added 2026-12-17)
 

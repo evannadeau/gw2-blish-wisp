@@ -216,8 +216,10 @@ namespace Wisp.Services
             _ = Task.Run(() => this.StoryService.LoadAsync(cancellationToken), cancellationToken);
 
             achievementTrackerService.Load(this.PersistenceService);
-            huntService.Load(this.PersistenceService.Get().HuntEnabledNamespaces, this.PersistenceService.Get().PackItemsRevealed, this.RevertRoutesFromLastSession, this.PersistenceService.Get().HandShown);
-            this.RoutePartsService.Load(this.PersistenceService.Get().RouteParts);
+
+            // The maps that are done before the records, which are compared with what the routes need.
+            this.RoutePartsService.Load(this.PersistenceService.Get().RouteParts, this.PersistenceService.Get().DoneMaps);
+            huntService.Load(this.PersistenceService.Get().HuntEnabledNamespaces, this.PersistenceService.Get().PackItemsRevealed, this.RevertRoutesFromLastSession, this.PersistenceService.Get().HandShown, this.PersistenceService.Get().UntickedAsDone);
             this.CharacterSwitchService.Load(this.PersistenceService.Get().LiveCharacter, this.PersistenceService.Get().Characters, this.RevertRoutesFromLastSession, this.PersistenceService.Get().ForAll, this.PersistenceService.Get().TurnedOffOn);
             this.PathingProfileService.Load();
             hereExclusionService.Load(this.PersistenceService);

@@ -440,16 +440,17 @@ A trail is what the marker index calls one (`TrailPaths`): a file's sections in 
 one stopped. Packs cut one way into many sections. Distances to a trail, for what the player is at, go by the line between its points.
 
 **Done on this map (0.34.0).** When nothing of a shown route is left on the map the player is on (`DoneOnMapRule`), `RoutePartsService`
-hides its points and paths there, marker by marker, without touching Pathing's categories. Nothing left means nothing for the Next line or
-the wisp, so what the player stopped the guiding to counts as done. Until the map's data and the order of the steps are in, it isn't done if
-the wiki places any of its steps. It's worked out again about once a second and at every map change. Another shown route that still wants the
+hides its points and paths there, marker by marker. Since 0.35.0 the categories Wisp turned on go off in Pathing too, once all their maps are
+done (PACK-ITEMS-DESIGN.md). Nothing left means nothing for the Next line or the wisp, so what the player stopped the guiding to counts as
+done. Until the map's data and the order of the steps are in, it isn't done if the wiki places any of its steps, unless it was done when the
+player was last there (0.35.0). It's worked out again about once a second and at every map change. Another shown route that still wants the
 category keeps it. An achievement the API says is done isn't affected: Wisp has let go of its route by then.
 
 There the Inspector's buttons and the Target List's menu say Show. For a route Wisp shows, a click only changes this map, until a step
 opens, Blish closes or Target List per character swaps the list. There is no switch for the other maps: that's on a map with something left.
 A part the route doesn't have on this map is still switched for all maps.
-A route whose categories are off is switched on for all maps, as always. Hiding its last part on that map again switches it off, unless it
-was switched for all maps or tracked since, or what was shown here is forgotten.
+A route that isn't shown, or that the player turned off in Pathing, is switched on for all maps, as always. Hiding its last part on that map
+again switches it off, unless it was switched for all maps or tracked since, or what was shown here is forgotten.
 
 **Where to lead (0.33.2).** `RouteAt.PinsFirst`: for each step, and for the unlabelled points together, to the nearest pin. To a trail only
 when no pin is left, since the wisp doesn't follow trails and would stop at the nearest bit of one. What counts as left doesn't change.

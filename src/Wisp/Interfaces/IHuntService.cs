@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Wisp.Services;
 
 namespace Wisp.Interfaces
 {
@@ -53,6 +54,21 @@ namespace Wisp.Interfaces
 
         void ReleaseRoutes();
 
+        // 0.35.0: what a route needs on now, null without a route. Set by RoutePartsService; while it isn't, a route needs all its
+        // categories. Called on any thread with the service's lock held, so it mustn't wait for a thread that calls this service.
+        Func<int, RouteNeeds> Needs { get; set; }
+
+        // 0.35.0: makes Pathing fit what a shown route needs now: what Wisp turned on and isn't needed any more goes off, what's newly needed
+        // goes on. What the player switched in Pathing stays, except that a click turns on everything that's newly needed. Nothing happens
+        // while Pathing is loading, or when needs is still the same object and nothing is left to do.
+        RouteChange Reconcile(int achievementId, bool clicked = false);
+
+        // The route was on before this start, and Reconcile would look at it for the first time.
+        bool IsFirstLook(int achievementId);
+
+        // By achievement, what's off in Pathing only because its maps are done -- Storage.UntickedAsDone.
+        IReadOnlyDictionary<int, List<string>> UntickedAsDone { get; }
+
         // Raised (outside the service's lock, on whatever thread made the change) when a reveal starts or ends, or the
         // mode changes, so the module saves soon after and the cards' badges catch up.
         event Action RevealsChanged;
@@ -68,7 +84,8 @@ namespace Wisp.Interfaces
         bool IsRevealed(int achievementId);
 
         // 0.15.1: true while achievementId is tracked in Tracked mode and Pathing shows at least part of its route. Tracking
-        // alone isn't enough: Pathing may have been away, or the player turned the route off there.
+        // alone isn't enough: Pathing may have been away, or the player turned the route off there. 0.35.0: also when it's off only
+        // because Wisp has nothing to show: its maps are done, or its parts are switched off.
         bool IsShownByTracking(int achievementId);
 
         // Pack items is Tracked and it's tracked, whether or not its route is on right now.

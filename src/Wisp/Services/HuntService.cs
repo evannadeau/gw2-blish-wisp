@@ -13,6 +13,8 @@ namespace Wisp.Services
     // peekNamespacesByAchievementId for reveals, the "show me this one" click (Storage.PackItemsRevealed). A record
     // holds only what Wisp turned on, so whatever the user had on is never turned off. A reveal lasts until it's
     // hidden, the achievement is untracked or done, or the mode goes to Leave alone; map changes and restarts keep it.
+    //
+    // 0.35.0: a route needs some of its categories (Needs), and which ones changes. Reconcile follows that, by the same rule.
     public class HuntService : IHuntService
     {
         private readonly IPathingBridge pathingBridge;
@@ -60,6 +62,17 @@ namespace Wisp.Services
 
         // 0.22.0: a Pathing profile is being swapped (PathingProfileService). Until ReleaseRoutes nothing is turned on; it's owed.
         private bool held;
+
+        // 0.35.0: what each route needed when it was last turned on or looked at in this session. A category that was needed then and is off
+        // now was unticked by the player.
+        private readonly Dictionary<int, LastNeeds> lastNeeds = new Dictionary<int, LastNeeds>();
+
+        // By achievement, what's off in Pathing only because its maps are done: it goes back on when one of them opens again. The player's
+        // own are never in it, on or off. Saved (Storage.UntickedAsDone).
+        private readonly Dictionary<int, HashSet<string>> unticked = new Dictionary<int, HashSet<string>>();
+
+        // What Wisp turned off in this session, and not on again.
+        private readonly HashSet<string> turnedOff = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         // Which routes a revert leaves alone when they need the same category.
         private enum Keep
@@ -142,15 +155,44 @@ namespace Wisp.Services
         public bool CanReveal(int achievementId)
             => this.CanPeek && !this.IsTrackedRoute(achievementId);
 
+        public Func<int, RouteNeeds> Needs { get; set; }
+
+        // Null without a route. Caller holds stateLock.
+        private RouteNeeds NeedsOf(int achievementId)
+            => !this.markerPackIndexService.TryGet(achievementId, out AchievementRoute route) ? null
+                : this.Needs is null ? RouteNeeds.All(route)
+                : this.Needs(achievementId);
+
         public bool IsShownByTracking(int achievementId)
             => this.CanPeek
                 && this.IsTrackedRoute(achievementId)
                 && this.markerPackIndexService.TryGet(achievementId, out AchievementRoute route)
-                && route.Objectives.Select(o => o.Namespace).Where(ns => !string.IsNullOrEmpty(ns)).Distinct(StringComparer.OrdinalIgnoreCase).Any(this.IsOnInPathing);
+                && (this.IsOffByWisp(achievementId)
+                    || route.Objectives.Select(o => o.Namespace).Where(ns => !string.IsNullOrEmpty(ns)).Distinct(StringComparer.OrdinalIgnoreCase).Any(this.IsOnInPathing));
+
+        // Nothing of a route has to be on for it to be Wisp's to show: its maps are done, or its parts are switched off.
+        private bool IsOffByWisp(int achievementId)
+        {
+            lock (this.stateLock)
+            {
+                if (this.unticked.ContainsKey(achievementId))
+                {
+                    return true;
+                }
+
+                if (this.finished.Contains(achievementId) || !(this.lastNeeds.ContainsKey(achievementId) || this.enabledNamespacesByAchievementId.ContainsKey(achievementId)))
+                {
+                    return false;
+                }
+
+                var needs = this.NeedsOf(achievementId);
+                return needs != null && needs.Known && needs.IsSwitchedOff;
+            }
+        }
 
         // The category and every parent on, by their own state (the evaluated view lags a burst of writes by up to 100 ms).
         private bool IsOnInPathing(string categoryNamespace)
-            => WalkAncestors(categoryNamespace).All(ns => this.pathingBridge.TryGetRawInactive(ns, out var inactive) && !inactive);
+            => RouteNeeds.WithParents(categoryNamespace).All(ns => this.pathingBridge.TryGetRawInactive(ns, out var inactive) && !inactive);
 
         public bool IsTrackedRoute(int achievementId)
             => this.mode() == PackItemsMode.Tracked && this.achievementTrackerService.IsBeingTracked(achievementId);
@@ -195,10 +237,18 @@ namespace Wisp.Services
         // the records still hold: Pathing doesn't save what's changed while Blish closes, so it can't be done then.
         // handShown (0.21.0) is RevealedIds as it was saved: a record that isn't in it was being hidden, and one in it without a
         // record was still to be shown. Null in older files: every record is a reveal.
-        public void Load(IReadOnlyDictionary<int, List<string>> huntEnabledNamespaces, IReadOnlyDictionary<int, List<string>> packItemsRevealed, bool revertFirst = false, IReadOnlyCollection<int> handShown = null)
+        public void Load(IReadOnlyDictionary<int, List<string>> huntEnabledNamespaces, IReadOnlyDictionary<int, List<string>> packItemsRevealed, bool revertFirst = false, IReadOnlyCollection<int> handShown = null, IReadOnlyDictionary<int, List<string>> untickedAsDone = null)
         {
             lock (this.stateLock)
             {
+                foreach (var entry in untickedAsDone ?? new Dictionary<int, List<string>>())
+                {
+                    if (entry.Value?.Count > 0)
+                    {
+                        this.unticked[entry.Key] = new HashSet<string>(entry.Value, StringComparer.OrdinalIgnoreCase);
+                    }
+                }
+
                 foreach (var entry in huntEnabledNamespaces ?? new Dictionary<int, List<string>>())
                 {
                     this.enabledNamespacesByAchievementId[entry.Key] = new List<string>(entry.Value ?? new List<string>());
@@ -331,9 +381,9 @@ namespace Wisp.Services
                 var stillOn = new HashSet<string>(this.lastSessionOwed ? Enumerable.Empty<string>() : turningOff.Where(held.Contains), StringComparer.OrdinalIgnoreCase);
                 var records = new Dictionary<int, List<string>>();
 
-                foreach (var shown in this.CategoriesOfShownRoutes(this.ShownIds(this.mode() == PackItemsMode.Tracked)))
+                foreach (var shown in this.NeedsOfShownRoutes(this.ShownIds(this.mode() == PackItemsMode.Tracked)))
                 {
-                    var kept = shown.Value.Where(stillOn.Contains).ToList();
+                    var kept = shown.Value.Categories.Where(stillOn.Contains).ToList();
                     if (kept.Count > 0)
                     {
                         records[shown.Key] = kept;
@@ -354,6 +404,10 @@ namespace Wisp.Services
                 this.peekNamespacesByAchievementId.Clear();
                 this.pendingHides.Clear();
                 this.handedOver.Clear();
+
+                // What's on for a map that's done is the profile's choice from here on.
+                this.lastNeeds.Clear();
+                this.unticked.Clear();
                 this.lastSessionOwed = false;
                 this.revertDeferred = false;
                 this.initialApplyDone = true;
@@ -422,6 +476,7 @@ namespace Wisp.Services
             lock (this.stateLock)
             {
                 body();
+                this.ForgetHiddenRoutes();
                 raise = this.revealsDirty;
                 this.revealsDirty = false;
             }
@@ -778,6 +833,12 @@ namespace Wisp.Services
                         dict[id] = dict[id].Where(ns => !drop.Contains(ns)).ToList();
                     }
                 }
+
+                foreach (var id in this.unticked.Keys.ToList())
+                {
+                    this.unticked[id].ExceptWith(drop);
+                    this.DropIfEmpty(id);
+                }
             });
         }
 
@@ -913,47 +974,338 @@ namespace Wisp.Services
 
         // Caller holds stateLock. Every category the route needs is on, by its own state.
         private bool IsWholeRouteOn(int achievementId)
-            => this.markerPackIndexService.TryGet(achievementId, out AchievementRoute route)
-                && route.Objectives.Select(o => o.Namespace).Where(ns => !string.IsNullOrEmpty(ns)).Distinct(StringComparer.OrdinalIgnoreCase).All(this.IsOnInPathing);
+        {
+            var needs = this.NeedsOf(achievementId);
+            return needs != null && needs.Known && needs.Categories.All(ns => this.pathingBridge.TryGetRawInactive(ns, out var inactive) && !inactive);
+        }
 
-        // Turns on every inactive ancestor, top down, then the route's leaves; returns what Wisp actually flipped.
+        // Turns on all the route needs, parents first, also what the player unticked before; returns what Wisp actually flipped.
         private List<string> EnableRoute(int achievementId)
         {
-            var flipped = new List<string>();
+            var needs = this.NeedsOf(achievementId);
 
-            if (!this.markerPackIndexService.TryGet(achievementId, out AchievementRoute route))
+            if (needs is null)
             {
-                return flipped;
+                return new List<string>();
             }
 
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-            foreach (var leafNamespace in route.Objectives.Select(o => o.Namespace).Where(ns => !string.IsNullOrEmpty(ns)).Distinct(StringComparer.OrdinalIgnoreCase))
-            {
-                foreach (var ns in WalkAncestors(leafNamespace))
-                {
-                    if (!seen.Add(ns))
-                    {
-                        continue;
-                    }
-
-                    // 0.13.0: the category's own state, not Pathing's evaluated view. The evaluated view lags a burst
-                    // of writes (a hide pass) by up to 100 ms, and it reads a leaf as off when only its parent is, which
-                    // made Wisp record (and later turn off) a leaf the player had on. Every inactive ancestor is walked
-                    // anyway, so the raw state is enough to make the leaf visible.
-                    if (this.pathingBridge.TryGetRawInactive(ns, out var inactive) && inactive && this.pathingBridge.TrySetInactive(ns, false))
-                    {
-                        flipped.Add(ns);
-                    }
-                }
-            }
+            var last = new LastNeeds();
+            var flipped = this.TurnOn(achievementId, needs, last, all: true, out var failed);
 
             if (flipped.Count > 0)
             {
                 this.logDebug($"Pack items: on {achievementId} — enabled {flipped.Count} categories ({string.Join(", ", flipped.Take(3))}{(flipped.Count > 3 ? "…" : "")}).");
             }
 
+            this.NoteResting(achievementId, needs, last, Array.Empty<string>());
+
+            // Not settled: what it already held may be more than it needs.
+            this.lastNeeds[achievementId] = new LastNeeds { Needs = null, Needed = Without(needs.Categories, failed), Resting = Without(needs.Resting.Where(this.IsInPathing), failed) };
             return flipped;
+        }
+
+        // Caller holds stateLock. What wasn't needed before goes on, parents first. What was, or rested without Wisp having unticked it, and is
+        // off now is the player's choice, unless all. failed is what couldn't be written or read.
+        private List<string> TurnOn(int achievementId, RouteNeeds needs, LastNeeds last, bool all, out HashSet<string> failed)
+        {
+            var flipped = new List<string>();
+            failed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var ns in needs.Categories)
+            {
+                if (last.Needed.Contains(ns))
+                {
+                    continue;
+                }
+
+                // 0.13.0: the category's own state, not Pathing's evaluated view. The evaluated view lags a burst
+                // of writes (a hide pass) by up to 100 ms, and it reads a leaf as off when only its parent is, which
+                // made Wisp record (and later turn off) a leaf the player had on. Every inactive ancestor is walked
+                // anyway, so the raw state is enough to make the leaf visible.
+                if (!this.pathingBridge.TryGetRawInactive(ns, out var inactive) || (failed.Count > 0 && RouteNeeds.WithParents(ns).Any(failed.Contains)))
+                {
+                    _ = failed.Add(ns);
+                }
+                else if (!inactive)
+                {
+                    _ = last.LeftOff.Remove(ns);
+                }
+                else if (all || !(last.LeftOff.Contains(ns) || (last.Resting.Contains(ns) && !this.IsUnticked(achievementId, ns))))
+                {
+                    if (this.pathingBridge.TrySetInactive(ns, false))
+                    {
+                        flipped.Add(ns);
+                        _ = this.turnedOff.Remove(ns);
+                        _ = last.LeftOff.Remove(ns);
+                    }
+                    else
+                    {
+                        _ = failed.Add(ns);
+                    }
+                }
+            }
+
+            return flipped;
+        }
+
+        // Caller holds stateLock. A route can have stopped needing it without having been looked at since: that it's off isn't the player's
+        // doing then.
+        private bool TurnOff(string ns)
+        {
+            if (!this.pathingBridge.TrySetInactive(ns, true))
+            {
+                return false;
+            }
+
+            _ = this.turnedOff.Add(ns);
+
+            foreach (var last in this.lastNeeds.Values)
+            {
+                if (last.Needed.Remove(ns))
+                {
+                    last.Needs = null;
+                }
+            }
+
+            return true;
+        }
+
+        private bool IsInPathing(string ns) => this.pathingBridge.TryGetRawInactive(ns, out _);
+
+        private static HashSet<string> Without(IEnumerable<string> categories, HashSet<string> left)
+            => new HashSet<string>(categories.Where(ns => !left.Contains(ns)), StringComparer.OrdinalIgnoreCase);
+
+        private bool IsUnticked(int achievementId, string ns) => this.unticked.TryGetValue(achievementId, out var own) && own.Contains(ns);
+
+        private bool IsHeld(string ns)
+            => this.enabledNamespacesByAchievementId.Values.Concat(this.peekNamespacesByAchievementId.Values).Any(r => r.Contains(ns, StringComparer.OrdinalIgnoreCase));
+
+        public IReadOnlyDictionary<int, List<string>> UntickedAsDone
+        {
+            get
+            {
+                lock (this.stateLock)
+                {
+                    return this.unticked.ToDictionary(kv => kv.Key, kv => kv.Value.ToList());
+                }
+            }
+        }
+
+        // Caller holds stateLock. Which of the categories whose maps are done go back on with the map: what Wisp turned off (or leaves to
+        // another route), and what was never on because the map was done already.
+        private void NoteResting(int achievementId, RouteNeeds needs, LastNeeds last, ICollection<string> wasWisps)
+        {
+            if (!this.unticked.TryGetValue(achievementId, out var own))
+            {
+                this.unticked[achievementId] = own = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            }
+
+            // What Pathing doesn't know right now is kept: its pack may come back.
+            _ = own.RemoveWhere(ns => !needs.Resting.Contains(ns) && this.IsInPathing(ns));
+            own.UnionWith(wasWisps.Where(needs.Resting.Contains));
+
+            foreach (var ns in needs.Resting.Where(ns => !last.Resting.Contains(ns)))
+            {
+                if (this.pathingBridge.TryGetRawInactive(ns, out var inactive)
+                    && (inactive ? !last.Needed.Contains(ns) && !last.LeftOff.Contains(ns) : this.IsHeld(ns)))
+                {
+                    _ = own.Add(ns);
+                }
+            }
+
+            this.DropIfEmpty(achievementId);
+        }
+
+        private void DropIfEmpty(int achievementId)
+        {
+            if (this.unticked.TryGetValue(achievementId, out var own) && own.Count == 0)
+            {
+                _ = this.unticked.Remove(achievementId);
+            }
+        }
+
+        // Caller holds stateLock. Shown again later, a route starts from scratch.
+        private void ForgetHiddenRoutes()
+        {
+            if (this.lastNeeds.Count == 0 && this.unticked.Count == 0)
+            {
+                return;
+            }
+
+            var shown = this.ShownIds(this.mode() == PackItemsMode.Tracked);
+            shown.UnionWith(this.revealsOwed);
+
+            foreach (var id in this.lastNeeds.Keys.Concat(this.unticked.Keys).Where(id => !shown.Contains(id)).ToList())
+            {
+                _ = this.lastNeeds.Remove(id);
+                _ = this.unticked.Remove(id);
+            }
+        }
+
+        // Caller holds stateLock. The records the route's is in, or null while it can't be changed or is still to be turned on.
+        private Dictionary<int, List<string>> RecordsToReconcile(int achievementId)
+        {
+            if (this.held || this.MustWaitToRevert() || !this.CanPeek || !this.CanShowRoutes)
+            {
+                return null;
+            }
+
+            var records = this.IsRevealedLocked(achievementId) ? this.peekNamespacesByAchievementId
+                : this.IsTrackedRoute(achievementId) && !this.finished.Contains(achievementId) && !this.trackedOwed.Contains(achievementId) ? this.enabledNamespacesByAchievementId
+                : null;
+
+            return records != null && (records.ContainsKey(achievementId) || this.lastNeeds.ContainsKey(achievementId)) ? records : null;
+        }
+
+        public bool IsFirstLook(int achievementId)
+        {
+            lock (this.stateLock)
+            {
+                return !this.lastNeeds.ContainsKey(achievementId) && this.RecordsToReconcile(achievementId) != null;
+            }
+        }
+
+        public RouteChange Reconcile(int achievementId, bool clicked = false)
+        {
+            var change = new RouteChange();
+
+            this.Locked(() =>
+            {
+                var records = this.RecordsToReconcile(achievementId);
+                var needs = records is null ? null : this.NeedsOf(achievementId);
+
+                if (needs is null)
+                {
+                    return;
+                }
+
+                change.Looked = true;
+
+                // After a start it's taken to be on as it should be: what isn't was unticked by the player. Not what Wisp turned off for
+                // another route since the start, or has on for one: what was shown again on a done map was shown until Blish closed.
+                if (!this.lastNeeds.TryGetValue(achievementId, out var last))
+                {
+                    // Nor what's from another pack than the ones it had on, when one of those is gone.
+                    var had = (records.TryGetValue(achievementId, out var saved) ? saved : Enumerable.Empty<string>())
+                        .Concat(this.unticked.TryGetValue(achievementId, out var off) ? off : Enumerable.Empty<string>())
+                        .ToList();
+                    var packs = had.All(this.IsInPathing) ? null : new HashSet<string>(had.Select(RoutePacks.PackOf), StringComparer.OrdinalIgnoreCase);
+                    bool WasThere(string ns) => packs is null || packs.Contains(RoutePacks.PackOf(ns));
+
+                    last = new LastNeeds
+                    {
+                        Needed = Without(needs.Categories.Where(WasThere), this.turnedOff),
+                        Resting = Without(needs.Resting.Where(ns => WasThere(ns) && !this.IsHeld(ns)), this.turnedOff),
+                    };
+                }
+
+                this.FindTickedAgain(achievementId, needs, change.TickedAgain);
+
+                if (ReferenceEquals(needs, last.Needs))
+                {
+                    return;
+                }
+
+                var hasRecord = records.TryGetValue(achievementId, out var record);
+                var before = this.unticked.TryGetValue(achievementId, out var own) ? own.ToList() : new List<string>();
+                var leftOff = last.Needed.Where(ns => !needs.Has(ns) && this.pathingBridge.TryGetRawInactive(ns, out var inactive) && inactive).ToList();
+                var flipped = this.TurnOn(achievementId, needs, last, clicked, out var failed);
+                last.LeftOff.UnionWith(leftOff);
+
+                var kept = (record ?? new List<string>()).Where(needs.Has).Concat(flipped).ToList();
+                var wasWisps = new List<string>();
+                var wentOff = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var pending = false;
+                var others = this.NeedsOfOtherShownRoutes(achievementId, Keep.Shown);
+
+                foreach (var ns in (record ?? new List<string>()).Where(ns => !needs.Has(ns)).ToList())
+                {
+                    if (!this.pathingBridge.TryGetRawInactive(ns, out var inactive))
+                    {
+                        // Its pack isn't loaded: nothing of it shows, and there's no box to untick.
+                        kept.Add(ns);
+                    }
+                    else if (inactive)
+                    {
+                        // The player unticked it.
+                    }
+                    else if (this.IsNamespaceStillNeeded(ns, achievementId, others))
+                    {
+                        wasWisps.Add(ns);
+                    }
+                    else if (this.TurnOff(ns))
+                    {
+                        wasWisps.Add(ns);
+                        _ = wentOff.Add(ns);
+                    }
+                    else
+                    {
+                        kept.Add(ns);
+                        pending = true;
+                    }
+                }
+
+                if (hasRecord || flipped.Count > 0 || this.IsWholeRouteOn(achievementId))
+                {
+                    records[achievementId] = kept.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                }
+
+                if (wentOff.Count > 0)
+                {
+                    this.DropEmptyRecords(wentOff);
+                }
+
+                this.NoteResting(achievementId, needs, last, wasWisps);
+
+                // What Pathing doesn't know right now stays as it was: its pack may come back.
+                var needed = Without(needs.Categories, failed);
+                needed.UnionWith(last.Needed.Where(ns => !needs.Has(ns) && !this.IsInPathing(ns)));
+                var resting = Without(needs.Resting.Where(this.IsInPathing), failed);
+                resting.UnionWith(last.Resting.Where(ns => !needs.Has(ns) && !this.IsInPathing(ns)));
+
+                // Without Needs the next look tries again.
+                this.lastNeeds[achievementId] = new LastNeeds { Needs = pending || failed.Count > 0 ? null : needs, Needed = needed, Resting = resting, LeftOff = last.LeftOff };
+                change.TurnedOn = flipped.Count;
+                change.TurnedOff = wentOff.Count;
+
+                // To be saved.
+                if (flipped.Count > 0 || wentOff.Count > 0
+                    || hasRecord != records.TryGetValue(achievementId, out var after) || after?.Count != record?.Count
+                    || !new HashSet<string>(before).SetEquals(this.unticked.TryGetValue(achievementId, out own) ? own : Enumerable.Empty<string>()))
+                {
+                    this.revealsDirty = true;
+                }
+            });
+
+            return change;
+        }
+
+        // Caller holds stateLock. On though Wisp turned it off and no route holds it: that's the player.
+        private void FindTickedAgain(int achievementId, RouteNeeds needs, List<string> found)
+        {
+            if (!this.unticked.TryGetValue(achievementId, out var own))
+            {
+                return;
+            }
+
+            foreach (var ns in own.Where(ns => this.pathingBridge.TryGetRawInactive(ns, out var inactive) && !inactive && !this.IsHeld(ns)).ToList())
+            {
+                if (needs.RestingLeaves.Contains(ns))
+                {
+                    // Under a parent that's off it shows nothing yet.
+                    if (!this.IsOnInPathing(ns))
+                    {
+                        continue;
+                    }
+
+                    found.Add(ns);
+                }
+
+                _ = own.Remove(ns);
+                this.revealsDirty = true;
+            }
+
+            this.DropIfEmpty(achievementId);
         }
 
         // Caller holds stateLock.
@@ -1000,7 +1352,7 @@ namespace Wisp.Services
 
             var stillPending = new List<string>();
             var wentOff = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var shownRoutes = this.CategoriesOfOtherShownRoutes(achievementId, keep);
+            var shownRoutes = this.NeedsOfOtherShownRoutes(achievementId, keep);
 
             foreach (var ns in namespaces)
             {
@@ -1009,7 +1361,7 @@ namespace Wisp.Services
                     continue;
                 }
 
-                if (this.pathingBridge.TrySetInactive(ns, true))
+                if (this.TurnOff(ns))
                 {
                     _ = wentOff.Add(ns);
                 }
@@ -1047,7 +1399,7 @@ namespace Wisp.Services
         {
             foreach (var id in this.enabledNamespacesByAchievementId.Where(kv => kv.Value.Count == 0).Select(kv => kv.Key).ToList())
             {
-                if (!this.markerPackIndexService.TryGet(id, out AchievementRoute route) || RouteCategories(route).Any(wentOff.Contains))
+                if (this.NeedsOf(id)?.Categories.Any(wentOff.Contains) ?? true)
                 {
                     _ = this.enabledNamespacesByAchievementId.Remove(id);
                 }
@@ -1059,26 +1411,15 @@ namespace Wisp.Services
 
         // Every category the other shown routes need, parents included, by achievement id. A record alone can't tell: a route
         // shown second finds a shared category already on and doesn't record it (0.19.10).
-        private Dictionary<int, HashSet<string>> CategoriesOfOtherShownRoutes(int excludingAchievementId, Keep keep)
+        private Dictionary<int, RouteNeeds> NeedsOfOtherShownRoutes(int excludingAchievementId, Keep keep)
         {
             var ids = keep == Keep.Nothing ? new HashSet<int>() : this.ShownIds(keep == Keep.Shown && this.mode() == PackItemsMode.Tracked);
             _ = ids.Remove(excludingAchievementId);
-            return this.CategoriesOfShownRoutes(ids);
+            return this.NeedsOfShownRoutes(ids);
         }
 
-        private Dictionary<int, HashSet<string>> CategoriesOfShownRoutes(IEnumerable<int> ids)
-        {
-            var routes = new Dictionary<int, HashSet<string>>();
-            foreach (var id in ids)
-            {
-                if (this.markerPackIndexService.TryGet(id, out AchievementRoute route))
-                {
-                    routes[id] = new HashSet<string>(RouteCategories(route), StringComparer.OrdinalIgnoreCase);
-                }
-            }
-
-            return routes;
-        }
+        private Dictionary<int, RouteNeeds> NeedsOfShownRoutes(IEnumerable<int> ids)
+            => ids.Select(id => (Id: id, Needs: this.NeedsOf(id))).Where(r => r.Needs != null).ToDictionary(r => r.Id, r => r.Needs);
 
         // Caller holds stateLock. A tracked record is a revert still owed when its id isn't tracked or the mode isn't
         // Tracked; a reveal is owed when it was hidden (pendingHides) or the mode is Leave alone.
@@ -1113,7 +1454,7 @@ namespace Wisp.Services
         // True when another record still needs ns. 0.12.25: that includes a record holding something under ns. A route
         // enabled later finds the shared ancestor already on and doesn't record it, so reverting the first route used to
         // hide the second. The ancestor is handed to that record instead, so it's turned off once nothing needs it.
-        private bool IsNamespaceStillNeeded(string ns, int excludingAchievementId, Dictionary<int, HashSet<string>> shownRoutes)
+        private bool IsNamespaceStillNeeded(string ns, int excludingAchievementId, Dictionary<int, RouteNeeds> shownRoutes)
         {
             bool Same(string x) => string.Equals(x, ns, StringComparison.OrdinalIgnoreCase);
             bool Under(string x) => x.StartsWith(ns + ".", StringComparison.OrdinalIgnoreCase);
@@ -1132,6 +1473,13 @@ namespace Wisp.Services
                     if (kv.Key != excludingAchievementId && kv.Value.Any(Under))
                     {
                         kv.Value.Add(ns);
+
+                        // It may not need it: then it has one more to turn off.
+                        if (this.lastNeeds.TryGetValue(kv.Key, out var last))
+                        {
+                            last.Needs = null;
+                        }
+
                         return true;
                     }
                 }
@@ -1139,7 +1487,7 @@ namespace Wisp.Services
 
             foreach (var shown in shownRoutes)
             {
-                if (shown.Value.Contains(ns))
+                if (shown.Value.Has(ns))
                 {
                     // A reveal always has a record; a tracked route that found everything on has none yet.
                     var dict = this.peekNamespacesByAchievementId.ContainsKey(shown.Key) ? this.peekNamespacesByAchievementId : this.enabledNamespacesByAchievementId;
@@ -1161,21 +1509,18 @@ namespace Wisp.Services
             return false;
         }
 
-        // What a route needs on, parents included. Can repeat.
-        private static IEnumerable<string> RouteCategories(AchievementRoute route)
-            => route.Objectives.Select(o => o.Namespace).Where(ns => !string.IsNullOrEmpty(ns)).SelectMany(WalkAncestors);
-
-        // Namespace segments, "a.b.c" -> "a.b.c", "a.b", "a" -- Pathing treats a category as inactive when
-        // it or any ancestor is inactive, so enabling a leaf under an unticked parent shows nothing.
-        // The root first, then each level down to the leaf itself (#105): a child is never turned on while a parent above
-        // it is still off.
-        private static IEnumerable<string> WalkAncestors(string ns)
+        private sealed class LastNeeds
         {
-            var parts = ns.Split('.');
-            for (var i = 1; i <= parts.Length; i++)
-            {
-                yield return string.Join(".", parts.Take(i));
-            }
+            // Null while something is left to do.
+            public RouteNeeds Needs { get; set; }
+
+            // Parents included, as in Resting.
+            public HashSet<string> Needed { get; set; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            public HashSet<string> Resting { get; set; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            // Off when it stopped being needed: the player unticked it.
+            public HashSet<string> LeftOff { get; set; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         }
 
         public void Dispose()

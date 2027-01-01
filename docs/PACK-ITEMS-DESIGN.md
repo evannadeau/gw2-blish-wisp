@@ -95,10 +95,10 @@ the Inspector and the Target List's menu. This replaces the reveal badge and but
 are in two or three packs; for 707 of those, one pack has every map and step. And since 0.34.0 a finished map's points and paths were hidden
 one by one while its checkbox in Pathing stayed ticked, so Pathing showed something else than the screen did.
 
-**What a route needs** is now a set of leaf categories, not all of them:
+**What a route needs** is now a set of leaf categories, not all of them (`RoutePacks`, `PackChoice`, `RouteNeeds`):
 
-1. *By kind.* Points and paths are chosen separately, and only for the kinds that are on (`RoutePartsService.On`, or shown again on a finished
-   map). With *Points only*, a category that only has paths stays off.
+1. *By kind.* Points and paths are chosen separately, and only for the kinds that are on (the achievement's own choice or the setting, or shown
+   again on a finished map). With *Points only*, a category that only has paths stays off.
 2. *By pack.* A pack is the first segment of a category's name. Per kind, each pack covers the maps it has objectives on and the steps (`Bit`
    0 and up) it labels. Take the pack that covers the most, then add packs only while they cover something the ones before don't. Equal:
    Lady Elyssa (`leag`, `legs`), Tekkit (`tw_guides`), others by name, ReActif (`reactif`) last. A category Pathing doesn't know (its pack
@@ -107,20 +107,44 @@ one by one while its checkbox in Pathing stayed ticked, so Pathing showed someth
    achievement and the player didn't ask for its points or paths there again. So a category for one map goes when that map is done; one for
    23 maps stays until all are, and its points are hidden one by one as in 0.34.0.
 
-**Finished maps are remembered** (`Storage`), because what's done is only known for the map the player is on. Without that, every start would tick them all
-again. A map is checked again each time the player is on it; once it isn't done any more (a daily, an undone tick), it's forgotten and its
-category goes back on. Untracking or hiding the route forgets them all.
+A category with both kinds from a pack that's only chosen for its paths has its points hidden one by one: another pack shows the same spots.
 
-**Ticking and unticking** stays with `HuntService`, by its old rule: Wisp only turns off what it turned on. When what a route needs changes:
+**Packs the player had switched off.** In 0.34.0 the way to see a path once was to untick the other pack. Choosing that pack and leaving it off
+would show nothing. So at the first look after a start, a pack that would be chosen but is off as a whole is passed over if another pack of
+the route is on (off because its maps are done counts as on). That also keeps the pack that's on when a better one was added between two
+sessions. Every route is checked before the first box is switched, since packs share parents. It's forgotten when the achievement is untracked
+or hidden.
+
+**Finished maps are remembered** (`Storage.DoneMaps`, by achievement), because what's done is only known for the map the player is on. Without
+that, every start would tick them all again. A map is checked again each time the player is on it; once it isn't done any more (a daily, an
+undone tick), it's forgotten and its category goes back on. While it can't be told yet (`DoneOnMapRule.Answer` is null: no progress or map
+data), what was remembered stands for a minute, or every start would tick and untick. Untracking, hiding or finishing the achievement forgets
+them. Target List per character keeps them with each character's list.
+
+**Ticking and unticking** stays with `HuntService` (`Reconcile`, for one route), by its old rule: Wisp only turns off what it turned on. Once a
+second, and right after a click, `RoutePartsService` has it look at every shown route. When what a route needs changes:
 
 - what's no longer needed and in Wisp's record goes off (parents too, once nothing needs them), unless another shown route needs it;
-- what's newly needed goes on and into the record. What was needed before and is off now was unticked by the player in Pathing: it stays off.
-- After an update from 0.34.0 the first rule takes the extra packs off.
+- what's newly needed goes on and into the record. What was needed before and is off now was unticked by the player in Pathing: it stays off,
+  also when it's needed again later. A click on Show turns on all that's newly needed;
+- at the first look after a start, what's needed then counts as needed before. After an update from 0.34.0 that takes the extra packs off.
+  Only when a pack Wisp had on is gone does the one that takes its place go on;
+- nothing is written while Pathing is loading, or right after a map change, when it's about to. What fails is tried again each second.
 
 **A box the player ticked** before Wisp needed it isn't Wisp's to untick: on a finished map its points and paths are hidden one by one. A box Wisp
-unticked because its map was done, and the player ticked again in Pathing, shows: that's the player asking for it.
+unticked because its map was done, and the player ticked again in Pathing, shows: that's the player asking for it. It's the player's from then
+on. To tell the two apart, and what the player had unticked from what goes back on with its map, `Storage.UntickedAsDone` has by achievement
+the categories that are off only because their maps are done. Not by map: a category's box is the same on all of them. A Pathing profile swap
+and a Restore start that list again: what's on then is the profile's or the player's.
+
+**Shown with nothing on.** Most achievements have one map, so a tracked route can have every box off and still be Wisp's to show
+(`IsShownByTracking`): when it's off because its maps are done, or because both parts are off or the route only has the other one.
 
 The wisp, the arrows, cards and Here read the pack index, not Pathing, so they still use every pack.
+
+**Limits.** A box of Wisp's that the player unticks and ticks again is still Wisp's (see Edge cases). Ticking a box for a part that's switched
+off in Wisp shows nothing, as before. A parent Wisp turned on goes off with the last category that needs it, which hides what the player
+ticked under it meanwhile.
 
 ## Edge cases
 
