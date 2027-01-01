@@ -225,6 +225,33 @@ namespace Wisp.Tests
             Assert.True(this.hunt.IsRevealed(Dives));
         }
 
+        // Two maps that are done: only the click that switched the route on can be taken back.
+        [Fact]
+        public void OnlyTheLastClickThatSwitchedItOnIsTakenBack()
+        {
+            this.tracker.TrackAchievement(Dives);
+            this.done.Add((Dives, Arch));
+            this.done.Add((Dives, Lake));
+            _ = this.pathing.TrySetInactive("r.dives", true);
+            this.service.Update();
+            this.service.Toggle(Dives, RouteParts.PointsOnly);
+
+            _ = this.pathing.TrySetInactive("r.dives", true);
+            this.LoadMap(Lake);
+            this.service.Update();
+            this.service.Toggle(Dives, RouteParts.PointsOnly);
+
+            this.LoadMap(Arch);
+            this.service.Update();
+            this.service.Toggle(Dives, RouteParts.PointsOnly);
+            this.AssertShows(Nothing);
+            Assert.Equal(RouteParts.PointsOnly, this.service.Choices[Dives]);
+
+            this.LoadMap(Lake);
+            this.service.Update();
+            this.AssertShows(RouteParts.PointsOnly);
+        }
+
         // Tracked since, or Pack items set to Tracked: then it's on because of that, and a click on this map can't end it for the others.
         [Theory]
         [InlineData(true)]

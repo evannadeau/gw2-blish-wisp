@@ -209,11 +209,7 @@ namespace Wisp.Services
             else
             {
                 // The player's own switch for all maps from here on, not a click's on a map that's done.
-                foreach (var shown in this.shownAgain.Where(s => s.Key.AchievementId == achievementId))
-                {
-                    shown.Value.SwitchedOn = false;
-                }
-
+                this.ForgetSwitchedOn(achievementId);
                 this.Switch(achievementId, part, kinds);
             }
 
@@ -230,6 +226,11 @@ namespace Wisp.Services
             if ((this.Lit(achievementId) & part) == Nothing)
             {
                 var wasOn = this.IsShown(achievementId);
+
+                if (!wasOn)
+                {
+                    this.ForgetSwitchedOn(achievementId);
+                }
 
                 if (!wasOn || !this.shownAgain.TryGetValue(key, out var shown))
                 {
@@ -260,6 +261,14 @@ namespace Wisp.Services
             }
 
             this.Changed?.Invoke();
+        }
+
+        private void ForgetSwitchedOn(int achievementId)
+        {
+            foreach (var shown in this.shownAgain.Where(s => s.Key.AchievementId == achievementId))
+            {
+                shown.Value.SwitchedOn = false;
+            }
         }
 
         private void Switch(int achievementId, RouteParts part, RouteParts kinds)

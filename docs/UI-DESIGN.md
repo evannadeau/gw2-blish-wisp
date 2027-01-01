@@ -447,6 +447,7 @@ category keeps it. An achievement the API says is done isn't affected: Wisp has 
 
 There the Inspector's buttons and the Target List's menu say Show. For a route Wisp shows, a click only changes this map, until a step
 opens, Blish closes or Target List per character swaps the list. There is no switch for the other maps: that's on a map with something left.
+A part the route doesn't have on this map is still switched for all maps.
 A route whose categories are off is switched on for all maps, as always. Hiding its last part on that map again switches it off, unless it
 was switched for all maps or tracked since, or what was shown here is forgotten.
 
