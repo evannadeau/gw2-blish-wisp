@@ -1184,7 +1184,7 @@ namespace Wisp.UserInterface.Windows
         }
 
         // Row-number chips -- UI-DESIGN §7's "chips row", shown in both views. Colour is never the only
-        // carrier of state: confirmed/not-done differ in fill, ticked-by-you differs in border style too.
+        // carrier of state: the tooltip says it, and a ticked step's number is brighter than a confirmed one's.
         private void BuildChipRow(int? selectedIndex)
         {
             var entries = this.GetEntries();
@@ -1212,8 +1212,8 @@ namespace Wisp.UserInterface.Windows
                 var (chip, numberLabel) = BuildChip(chipsPanel, index + 1, state, selected, this.BodyFont);
 
                 var tooltip = state == ChipState.Confirmed ? "Confirmed by the API"
-                    : state == ChipState.TickedByYou ? "Ticked by you -- right-click to unmark"
-                    : "Not done -- right-click to mark done";
+                    : state == ChipState.TickedByYou ? "Ticked by you. Wisp skips it. Right-click to undo."
+                    : StepProgress.OpenTooltip(this.bitAlignmentService.MapRowToBit(this.achievement.Id, index));
 
                 chip.BasicTooltipText = tooltip;
                 numberLabel.BasicTooltipText = tooltip;
@@ -1255,16 +1255,10 @@ namespace Wisp.UserInterface.Windows
                 BackgroundColor = selected ? UiStyle.NearDone : Color.Transparent,
             };
 
-            // Load-test 2026-09-13: (120, 200, 120) at full opacity read as neon against the window
-            // body -- darkened to sit closer to the muted palette everything else here uses. The
-            // ticked-by-you fill was fully transparent, relying only on ShowBorder's default (dark,
-            // subtle) outline to read as "different" -- too dark to tell apart from not-done at a
-            // glance. A first attempt at a "cream tint" used UiStyle.ManualDone * 0.30f, which is
-            // still too dark: Color * float scales R/G/B down *and* alpha down together, so a light
-            // colour darkens before it even gets translucent. FromNonPremultiplied keeps ManualDone's
-            // real RGB and only touches alpha, so the tint actually reads as cream.
-            var fill = state == ChipState.Confirmed ? new Color(60, 110, 65)
-                : state == ChipState.TickedByYou ? Color.FromNonPremultiplied(UiStyle.ManualDone.R, UiStyle.ManualDone.G, UiStyle.ManualDone.B, 90)
+            // 2026-09-13: full-strength green read as neon against the window body, so the fills are muted. 0.33.1: ticked is solid
+            // too; its tint came with Blish's panel border, which covers the number at this size.
+            var fill = state == ChipState.Confirmed ? UiStyle.StepDone
+                : state == ChipState.TickedByYou ? UiStyle.StepTicked
                 : (Color)UiStyle.PipTodo;
 
             var chip = new Panel
@@ -1274,7 +1268,6 @@ namespace Wisp.UserInterface.Windows
                 Height = ChipSize,
                 Location = new Point((ChipRingSize - ChipSize) / 2, (ChipRingSize - ChipSize) / 2),
                 BackgroundColor = fill,
-                ShowBorder = state == ChipState.TickedByYou,
             };
 
             var numberLabel = new Label
@@ -1286,7 +1279,7 @@ namespace Wisp.UserInterface.Windows
                 VerticalAlignment = VerticalAlignment.Middle,
                 Width = ChipSize,
                 Height = ChipSize,
-                TextColor = state == ChipState.TickedByYou ? UiStyle.ManualDone : UiStyle.TextSecondary,
+                TextColor = state == ChipState.TickedByYou ? UiStyle.StepTickedText : UiStyle.TextSecondary,
             };
 
             return (chip, numberLabel);
@@ -1309,15 +1302,15 @@ namespace Wisp.UserInterface.Windows
         {
             var bitIndex = this.bitAlignmentService.MapRowToBit(this.achievement.Id, rowIndex);
 
+            if (this.achievementService.PlayerAchievementsById.TryGetValue(this.achievement.Id, out var playerAchievement)
+                && StepProgress.IsConfirmed(playerAchievement.Done, playerAchievement.Bits, bitIndex))
+            {
+                return ChipState.Confirmed;
+            }
+
             if (bitIndex < 0)
             {
                 return ChipState.NotDone;
-            }
-
-            if (this.achievementService.PlayerAchievementsById.TryGetValue(this.achievement.Id, out var playerAchievement)
-                && (playerAchievement.Bits?.Contains(bitIndex) ?? false))
-            {
-                return ChipState.Confirmed;
             }
 
             // Not API-confirmed but HasFinishedAchievementBit says done -- the only other way that's true
@@ -1636,7 +1629,7 @@ namespace Wisp.UserInterface.Windows
                 Text = "Ticked by you",
                 Checked = state == ChipState.TickedByYou,
                 Width = (this.contentPanel.ContentRegion.Width - ContentScrollbarAllowance),
-                BasicTooltipText = "Marks this done for you only, until the API confirms it or you unmark it.",
+                BasicTooltipText = "Wisp skips ticked steps and leads to the next closest one.",
             };
 
             checkbox.CheckedChanged += (s, e) => this.ToggleAndRefresh(rowIndex);

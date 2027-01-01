@@ -118,6 +118,29 @@ namespace Wisp.Tests
             Assert.True(Contrast(IconStyle.RouteOn, IconStyle.RouteOff) >= 2);
         }
 
+        // 0.33.1: a step ticked by hand is solid blue with a readable number: not the green of a confirmed one, nor the route icons' blue.
+        [Fact]
+        public void ATickedStepIsBlueAndItsNumberReadable()
+        {
+            var (ticked, done) = (IconStyle.StepTicked, IconStyle.StepDone);
+
+            Assert.Equal(255, ticked.A);
+            Assert.True(ticked.B > ticked.G && ticked.G > ticked.R);
+            Assert.True(done.G > done.R && done.G > done.B);
+            Assert.True(Contrast(IconStyle.StepTickedText, ticked) >= 4.5);
+            Assert.True(Contrast(IconStyle.RouteOn, ticked) >= 2);
+        }
+
+        [Fact]
+        public void TheInspectorPageSaysWhatATickIsFor()
+        {
+            var texts = Entries(HelpTopic.Inspector).Select(e => e.Text).ToList();
+
+            Assert.Contains("Wisp skips ticked steps and leads to the next closest one.", texts);
+            Assert.Contains("Ticked by you. Green once the game confirms it.", texts);
+            Assert.DoesNotContain(texts, t => t.Contains("cream") || t.Contains("Some can't"));
+        }
+
         [Theory]
         [MemberData(nameof(Topics))]
         public void EveryTextFitsOnItsLine(HelpTopic topic)

@@ -135,9 +135,10 @@ namespace Wisp.Services
             new Group(
                 "Numbered steps",
                 Row("Done, confirmed by the game.", Mark.Of(MarkKind.StepDone, "1")),
-                Row("Ticked by you, not confirmed by the game.", Mark.Of(MarkKind.StepTicked, "2")),
+                Row("Ticked by you. Green once the game confirms it.", Mark.Of(MarkKind.StepTicked, "2")),
                 Row("Selected. Click again to go back.", Mark.Of(MarkKind.StepSelected, "3")),
-                Tip("Right-click to tick or untick a gray or cream one. Some can't be.")),
+                Tip("Right-click to tick or untick a gray or blue one."),
+                Tip("Wisp skips ticked steps and leads to the next closest one.")),
             new Group(
                 "Lists and buttons",
                 Row(

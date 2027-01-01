@@ -37,6 +37,7 @@
     <Compile Include="..\Wisp\Models\Guidance.cs" Link="Guidance.cs" />
     <Compile Include="..\Wisp\Models\IconStyle.cs" Link="IconStyle.cs" />
     <Compile Include="..\Wisp\Services\HelpText.cs" Link="HelpText.cs" />
+    <Compile Include="..\Wisp\Services\StepProgress.cs" Link="StepProgress.cs" />
     <Compile Include="..\Wisp\Services\WindowTopLayout.cs" Link="WindowTopLayout.cs" />
     <Compile Include="..\Wisp\Services\CardColumns.cs" Link="CardColumns.cs" />
     <Compile Include="..\Wisp\Services\HereStatusText.cs" Link="HereStatusText.cs" />

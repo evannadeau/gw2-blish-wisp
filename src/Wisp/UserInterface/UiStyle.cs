@@ -101,7 +101,12 @@ namespace Wisp.UserInterface
 
         public static readonly Color PipTodo = new Color(238, 233, 217) * 0.16f;
 
-        public static readonly Color ManualDone = new Color(238, 233, 217);
+        // 0.33.1: an Inspector step the player ticked. Solid, like a confirmed one.
+        public static readonly Color StepDone = IconStyle.StepDone;
+
+        public static readonly Color StepTicked = IconStyle.StepTicked;
+
+        public static readonly Color StepTickedText = IconStyle.StepTickedText;
 
         public const int Gutter = 8;
 

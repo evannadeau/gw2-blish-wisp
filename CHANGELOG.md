@@ -2,6 +2,14 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.33.1: steps you tick yourself (2027-01-01)
+
+- **Changed:** in the Inspector, a step you ticked is now solid blue with a readable number. It turns green when the game confirms it.
+- **Added:** the Inspector's **?** and the tooltips say what a tick does: Wisp skips that step and leads you to the next closest one, so you
+  don't have to wait for the game's progress to update.
+- **Changed:** a step that can't be ticked says so in its tooltip, and why: it has no match in the game's own list.
+- **Fixed:** when the game marked a whole achievement as done, the Inspector showed its steps as not done. They're green now.
+
 ## Wisp 0.33.0: what the icons mean (2027-01-01)
 
 - **Added:** a **?** at the top of Wisp, the Target List and the Inspector. It opens a small window that explains icons, colors and
