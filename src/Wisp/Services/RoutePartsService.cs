@@ -163,7 +163,8 @@ namespace Wisp.Services
                 }
             }
 
-            if (!this.huntService.IsTrackedRoute(achievementId))
+            // The setting isn't applied to a finished one (Update leaves it alone), so both parts show.
+            if (!this.huntService.IsTrackedRoute(achievementId) || this.huntService.IsFinished(achievementId))
             {
                 return RouteParts.PointsAndPaths;
             }
@@ -196,10 +197,25 @@ namespace Wisp.Services
             this.Changed?.Invoke();
         }
 
+        // A finished achievement that stays on the list isn't among the shown routes, but its categories stay on if they were before
+        // Wisp. Its own switches still have to work then (0.33.3).
+        private IEnumerable<int> ChosenAndStillOn()
+        {
+            List<int> chosen;
+
+            lock (this.choicesLock)
+            {
+                chosen = this.choices.Keys.ToList();
+            }
+
+            return chosen.Where(this.huntService.IsShownByTracking);
+        }
+
         // Called several times a second. Does nothing past the first check while every shown route shows all it has.
         public void Update()
         {
             var wanted = this.huntService.ShownRoutes
+                .Union(this.ChosenAndStillOn())
                 .Select(id => (Id: id, Route: this.CategoriesOf(id)))
                 .Where(r => r.Route != null)
                 .Select(r => (r.Id, r.Route, Parts: this.Wanted(r.Id)))

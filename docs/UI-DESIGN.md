@@ -376,8 +376,9 @@ expansion because a 300 px list can't hold a wiki image or three lines of notes 
 **Achievement view** (from a Target List row click, or the achievement name in the breadcrumb): the
 achievement name (`NumeralFont` size, i.e. 18 Bold), the chips row, the description and requirements
 (today's top-level text, through `FormattedLabel` with `BodyFont` as its base font), the Next line with
-bearing, distance and waypoint copy, and the actions: *Show route in Pathing* (peek, pack-backed tiers
-only), *Copy waypoint* and *Wiki*.
+bearing, distance and waypoint copy, and the actions: *Show/Hide points* and *paths* (for every
+achievement with a route in the packs, also with nothing left on this map, 0.33.3; they need Pathing, and Pack items
+not set to Leave alone), *Copy waypoint* and *Wiki*.
 
 **Objective view** (from a chip click): the breadcrumb `Lost Lore · objective 6 of 11` in `SectionFont`,
 the objective name (18 Bold), the chips row with the selected chip ringed, the wiki image if the subpage

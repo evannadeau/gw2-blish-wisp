@@ -74,7 +74,7 @@ namespace Wisp.Services
             Reveals,
         }
 
-        // Set under the lock when a reveal changes; RevealsChanged is raised after the lock is released.
+        // Set under the lock when a reveal changes, or a tracked achievement finishes or starts again; RevealsChanged is raised after the lock is released.
         private bool revealsDirty;
 
         // Packs already reported as not loaded in Pathing this session, so the log line fires once per pack.
@@ -154,6 +154,14 @@ namespace Wisp.Services
 
         public bool IsTrackedRoute(int achievementId)
             => this.mode() == PackItemsMode.Tracked && this.achievementTrackerService.IsBeingTracked(achievementId);
+
+        public bool IsFinished(int achievementId)
+        {
+            lock (this.stateLock)
+            {
+                return this.finished.Contains(achievementId);
+            }
+        }
 
         public bool IsRevealed(int achievementId)
         {
@@ -594,9 +602,9 @@ namespace Wisp.Services
         {
             this.Locked(() =>
             {
-                if (this.achievementTrackerService.IsBeingTracked(achievementId))
+                if (this.achievementTrackerService.IsBeingTracked(achievementId) && this.finished.Add(achievementId))
                 {
-                    _ = this.finished.Add(achievementId);
+                    this.revealsDirty = true;
                 }
 
                 _ = this.revealsOwed.Remove(achievementId);
@@ -613,6 +621,8 @@ namespace Wisp.Services
                 {
                     return;
                 }
+
+                this.revealsDirty = true;
 
                 // As ReleaseRoutes does: now, or once Pathing is ready.
                 _ = this.trackedOwed.Add(achievementId);

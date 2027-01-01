@@ -87,6 +87,75 @@ namespace Wisp.Tests
             Assert.Equal(0, this.path.Changes);
         }
 
+        // A daily that stays tracked, with a category that was on before Wisp: completing it leaves the category on.
+        [Theory]
+        [InlineData(RouteParts.PointsAndPaths)]
+        [InlineData(RouteParts.PointsOnly)]
+        [InlineData(RouteParts.PathsOnly)]
+        public void AFinishedRouteThatStillShowsCanBeSwitchedOffAndOn(RouteParts setting)
+        {
+            this.mode = PackItemsMode.Tracked;
+            this.tracked = setting;
+            _ = this.pathing.TrySetInactive("r", false);
+            _ = this.pathing.TrySetInactive("r.mixed", false);
+            this.tracker.TrackAchievement(Mixed);
+            this.hunt.RevertForCompletion(Mixed);
+            this.service.Update();
+            Assert.Equal(RouteParts.PointsAndPaths, this.service.Lit(Mixed));
+
+            this.service.Toggle(Mixed, RouteParts.PathsOnly);
+            Assert.True(this.path.Hidden);
+            Assert.False(this.point.Hidden);
+
+            this.service.Toggle(Mixed, RouteParts.PointsOnly);
+            Assert.Equal(Nothing, this.service.Lit(Mixed));
+            Assert.True(this.path.Hidden && this.point.Hidden);
+
+            this.service.Toggle(Mixed, RouteParts.PathsOnly);
+            Assert.False(this.path.Hidden);
+            Assert.True(this.point.Hidden);
+        }
+
+        // The labels are read again on this event.
+        [Fact]
+        public void FinishingAndStartingAgainSayWhatShowsMayHaveChanged()
+        {
+            this.mode = PackItemsMode.Tracked;
+            this.tracker.TrackAchievement(Mixed);
+            var raised = 0;
+            this.hunt.RevealsChanged += () => raised++;
+
+            this.hunt.RevertForCompletion(Mixed);
+            Assert.Equal(1, raised);
+            this.hunt.RevertForCompletion(Mixed);
+            Assert.Equal(1, raised);
+
+            this.hunt.StartAgain(Mixed);
+            Assert.Equal(2, raised);
+        }
+
+        // Without a choice of its own it's left as the player had it, whatever the setting for tracked routes says.
+        [Fact]
+        public void AFinishedRouteWithoutAChoiceIsLeftAlone()
+        {
+            this.mode = PackItemsMode.Tracked;
+            this.tracked = RouteParts.PointsOnly;
+            _ = this.pathing.TrySetInactive("r", false);
+            _ = this.pathing.TrySetInactive("r.mixed", false);
+            this.tracker.TrackAchievement(Mixed);
+            this.hunt.RevertForCompletion(Mixed);
+            this.service.Update();
+
+            Assert.False(this.path.Hidden || this.point.Hidden);
+            Assert.Equal(RouteParts.PointsAndPaths, this.service.Lit(Mixed));
+
+            // A daily that starts again follows the setting again.
+            this.hunt.StartAgain(Mixed);
+            this.service.Update();
+            Assert.True(this.path.Hidden);
+            Assert.Equal(RouteParts.PointsOnly, this.service.Lit(Mixed));
+        }
+
         [Fact]
         public void ARouteWithOneKindHasOneSwitch()
         {
