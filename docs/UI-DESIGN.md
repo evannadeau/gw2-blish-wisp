@@ -107,7 +107,7 @@ becomes a nested or adjacent member of the same static class, so every colour an
 | `Rank` | `Color(143, 138, 124)` | the rank numeral and "no route on this map" |
 | `PipDone` | `TextPrimary` (`NearDone` gold at 75 %+) | objective pips, §3 |
 | `PipTodo` | `Color(238, 233, 217) * 0.16` | |
-| `ManualDone` | `Color(238, 233, 217)` outline + tick glyph | chip ticked by the player, §7 |
+| `StepDone`, `StepTicked` | `Color(60, 110, 65)`, `Color(50, 95, 160)` with a white number | chip confirmed by the game, or ticked by the player, §7 |
 | `SectionFont` | Menomonia 14 Bold, `TextSecondary`, +1 letter-spacing | section labels; Menomonia has no small caps |
 | `Gutter` | 8 px | between cards and rows (unchanged) |
 | `CardPadding` | 8 px | inside the card |
@@ -118,8 +118,8 @@ Rules:
 - No `Color.Gray`/`Color.LightGray`/`Color.LightGreen` literals left in UI code after this batch. Every
   one becomes a token.
 - Guidance colours stay as Phase 26 settled them (glyph, word and colour; trail-only is neutral).
-- Colour is never the only carrier of a state. The tier is also a glyph and a word, and a manual tick is
-  also a hollow shape and a glyph.
+- Colour is never the only carrier of a state. The tier is also a glyph and a word, and a manual tick
+  also has a white number and its own tooltip.
 
 ---
 
@@ -388,8 +388,10 @@ three actions.
 **Chips** are the objective tiles, redrawn. They have three states, never shown by colour alone (the
 Phase 26 rule):
 
-- Confirmed by the API: solid `Complete`-green fill, no glyph, can't be changed.
-- Ticked by you: `ManualDone` hollow cream outline with a tick glyph, can be reverted.
+- Confirmed by the API: solid `StepDone` green, can't be changed. The API doesn't list the steps any more once the whole achievement is
+  done, so then they're all green if it needs them all. Where it needs fewer, they stay gray and the tooltip says why (`StepProgress`).
+- Ticked by you: solid `StepTicked` blue with a white number, can be reverted (0.33.1; the tint and Blish's panel border it had covered
+  the number at this size).
 - Not done: `PipTodo` fill, with the number in `TextSecondary`.
 
 They're 24 px tall with a 3 px gap, and they wrap. The row-number text stays, because the Next line and

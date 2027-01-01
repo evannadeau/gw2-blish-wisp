@@ -52,6 +52,11 @@ namespace Wisp.Models
         public static readonly Color RouteOnBox = new Color(10, 40, 48);
         public static readonly Color RouteOff = new Color(130, 130, 130);
 
+        // The Inspector's numbered steps: confirmed by the game, or ticked by the player.
+        public static readonly Color StepDone = new Color(60, 110, 65);
+        public static readonly Color StepTicked = new Color(50, 95, 160);
+        public static readonly Color StepTickedText = Color.White;
+
         // The wisp icon while the wisp isn't leading there. In its own colors when it is.
         public static readonly Color GuideOff = new Color(110, 110, 110);
 
