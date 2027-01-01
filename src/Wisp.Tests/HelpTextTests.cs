@@ -47,15 +47,19 @@ namespace Wisp.Tests
         public void TheSettingsTabHasNoHelp() => Assert.Null(HelpText.ForTab(MainWindowTabs.Settings));
 
         [Fact]
-        public void EveryGuidanceTierHasItsLine()
+        public void EveryGuidanceColorHasItsLine()
         {
-            foreach (var tier in Enum.GetValues(typeof(GuidanceTier)).Cast<GuidanceTier>())
+            foreach (var tier in Enum.GetValues(typeof(GuidanceTier)).Cast<GuidanceTier>().Where(t => t != GuidanceTier.None))
             {
                 var guidance = new GuidanceInfo { Tier = tier };
                 var mark = Assert.Single(Marks(HelpTopic.Cards), m => m.Kind == HelpText.MarkKind.Line && m.Tier == tier);
 
                 Assert.Equal(IconStyle.LineColor(guidance), mark.Color);
-                Assert.Equal(guidance.Label, mark.Text);
+
+                // A card shows its route icons there, and the word only where it has no route to switch.
+                var hasRoute = tier == GuidanceTier.Tagged || tier == GuidanceTier.Route;
+                Assert.Equal(hasRoute, mark.HasRouteIcons);
+                Assert.Equal(hasRoute ? null : guidance.Label, mark.Text);
             }
         }
 
@@ -69,9 +73,9 @@ namespace Wisp.Tests
             Assert.Equal(IconStyle.Border, IconStyle.LineColor(GuidanceInfo.None));
         }
 
-        // A new icon file or kind of mark without an explanation fails here.
+        // A new icon file without an explanation fails here, unless it says itself what it is. So does a kind of mark nothing uses.
         [Fact]
-        public void EveryIconAndMarkIsExplained()
+        public void EveryIconIsExplainedOrExplainsItself()
         {
             var files = typeof(IconStyle).GetFields(BindingFlags.Public | BindingFlags.Static)
                 .Where(f => f.Name.EndsWith("File", StringComparison.Ordinal))
@@ -79,15 +83,15 @@ namespace Wisp.Tests
                 .ToList();
 
             Assert.Equal(12, files.Count);
-            Assert.Empty(files.Except(AllMarks.Select(m => m.File)));
+            Assert.Equal(new[] { IconStyle.LockFile, IconStyle.OpenWispFile, IconStyle.ClearFile }, files.Except(AllMarks.Select(m => m.File)));
             Assert.Empty(Enum.GetValues(typeof(HelpText.MarkKind)).Cast<HelpText.MarkKind>().Except(AllMarks.Select(m => m.Kind)));
         }
 
         [Theory]
-        [InlineData(HelpTopic.Cards, IconStyle.EyeOffFile, IconStyle.EyeOnFile, IconStyle.AllEyeOffFile, IconStyle.AllEyeOnFile, IconStyle.RoutePointsFile, IconStyle.RoutePathsFile, IconStyle.LockFile)]
-        [InlineData(HelpTopic.Story, IconStyle.EyeOffFile, IconStyle.EyeOnFile, IconStyle.LockFile)]
-        [InlineData(HelpTopic.TargetList, IconStyle.WaypointFile, IconStyle.OpenWispFile, IconStyle.OverlayFile, IconStyle.GuideFile, IconStyle.EyeOnFile)]
-        [InlineData(HelpTopic.Inspector, IconStyle.ClearFile, IconStyle.OverlayFile, IconStyle.EyeOffFile, IconStyle.EyeOnFile)]
+        [InlineData(HelpTopic.Cards, IconStyle.EyeOffFile, IconStyle.EyeOnFile, IconStyle.AllEyeOffFile, IconStyle.AllEyeOnFile, IconStyle.RoutePointsFile, IconStyle.RoutePathsFile)]
+        [InlineData(HelpTopic.Story, IconStyle.EyeOffFile, IconStyle.EyeOnFile)]
+        [InlineData(HelpTopic.TargetList, IconStyle.WaypointFile, IconStyle.OverlayFile, IconStyle.GuideFile, IconStyle.EyeOnFile)]
+        [InlineData(HelpTopic.Inspector, IconStyle.OverlayFile, IconStyle.EyeOffFile, IconStyle.EyeOnFile)]
         public void EachWindowsIconsAreOnItsOwnPage(HelpTopic topic, params string[] files)
             => Assert.Equal(files.OrderBy(f => f), Marks(topic).Select(m => m.File).Where(f => f != null).Distinct().OrderBy(f => f));
 

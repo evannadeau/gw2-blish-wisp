@@ -561,4 +561,7 @@ which looked like a third state. Now:
   about, never scrolls (at most 680 px, the smallest Wisp window) and remembers nothing.
 - **The words** are all in `HelpText`, one page per window (cards, Story, Target List, Inspector), compiled into the tests. Files, sizes and colors
   come from `IconStyle` and `GuidanceStyle`, which the windows use too, and the marks are drawn by the same code. Add an icon file to
-  `IconStyle` and the tests fail until a page explains it. Keep a text on one line; leave out what explains itself.
+  `IconStyle` and the tests fail until a page explains it, or the test lists it as explaining itself (the lock, Open Wisp, Clear).
+- **What goes in:** only what a player would get wrong or never find: colors, right-clicks, double-clicks, what "on record" means. Not what
+  they expect or can see, and no samples of a state that's off by default (arrows on rows, the Here section in the Target List). A line has to
+  be true in every state, so check it against the code; if the truth doesn't fit on one line, say less. Words are direct and technical.

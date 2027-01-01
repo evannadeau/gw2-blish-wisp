@@ -189,27 +189,26 @@ namespace Wisp.UserInterface.Windows
                     case HelpText.MarkKind.Route:
                         RoutePartButton.Draw(spriteBatch, this, Textures?.GetRefTexture(mark.File), box, mark.On, false);
                         break;
-                    case HelpText.MarkKind.Lock:
-                        AchievementLock.Draw(spriteBatch, this, box);
-                        break;
                     case HelpText.MarkKind.Word:
                     case HelpText.MarkKind.Count:
                         this.DrawText(spriteBatch, mark.Text, FontOf(mark), row, mark.Color);
                         break;
                     case HelpText.MarkKind.Line:
-                        // The top of a card, with the word it shows.
+                        // The top of a card, with its route icons or its word.
                         spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, band, UiStyle.CardBackground);
                         spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(band.X, band.Y, band.Width, IconStyle.LineHeight), mark.Color);
+                        if (mark.HasRouteIcons)
+                        {
+                            var icons = new Rectangle(band.Center.X - IconStyle.RoutePartSize - 1, band.Y + IconStyle.LineHeight + 1, IconStyle.RoutePartSize, IconStyle.RoutePartSize);
+                            RoutePartButton.Draw(spriteBatch, this, Textures?.GetRefTexture(IconStyle.RoutePointsFile), icons, false, false);
+                            icons.X += IconStyle.RoutePartSize + 2;
+                            RoutePartButton.Draw(spriteBatch, this, Textures?.GetRefTexture(IconStyle.RoutePathsFile), icons, false, false);
+                        }
+
                         this.DrawText(spriteBatch, mark.Text, UiStyle.BodyFont, new Rectangle(band.X, band.Y + IconStyle.LineHeight, band.Width, band.Height - IconStyle.LineHeight), mark.Color, HorizontalAlignment.Center);
-                        break;
-                    case HelpText.MarkKind.Arrow:
-                        this.DrawArrow(spriteBatch, box, 0.8f, 1f);
                         break;
                     case HelpText.MarkKind.FaintArrow:
                         this.DrawArrow(spriteBatch, box, 0.8f, BearingArrow.FaintStrength);
-                        break;
-                    case HelpText.MarkKind.Arrived:
-                        this.DrawArrow(spriteBatch, box, null, 1f);
                         break;
                     case HelpText.MarkKind.Nearby:
                         AchievementTrackWindow.DrawNearby(spriteBatch, this, row.Center, mark.Text, false);
@@ -224,18 +223,12 @@ namespace Wisp.UserInterface.Windows
                         break;
                     case HelpText.MarkKind.SquareDone:
                     case HelpText.MarkKind.SquareStarted:
-                    case HelpText.MarkKind.SquareTodo:
                         StoryTreeRow.DrawSquare(spriteBatch, this, box, mark.Kind == HelpText.MarkKind.SquareDone, mark.Kind == HelpText.MarkKind.SquareStarted);
-                        break;
-                    case HelpText.MarkKind.Bar:
-                        var bar = new Rectangle(row.X, row.Y + (row.Height / 2) - 2, row.Width, 4);
-                        spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, bar, UiStyle.PipTodo);
-                        spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, new Rectangle(bar.X, bar.Y, bar.Width * 2 / 3, bar.Height), mark.Color);
                         break;
                 }
             }
 
-            private void DrawArrow(SpriteBatch spriteBatch, Rectangle box, float? radians, float strength)
+            private void DrawArrow(SpriteBatch spriteBatch, Rectangle box, float radians, float strength)
             {
                 var origin = this.AbsoluteBounds.Location;
                 BearingArrow.Draw(spriteBatch, new Rectangle(origin.X + box.X, origin.Y + box.Y, box.Width, box.Height), radians, this.AbsoluteOpacity() * strength);

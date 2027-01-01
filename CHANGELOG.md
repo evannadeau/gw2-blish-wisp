@@ -4,11 +4,12 @@ Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
 ## Wisp 0.33.0: what the icons mean (2027-01-01)
 
-- **Added:** a **?** at the top of Wisp, the Target List and the Inspector. It opens a small window that explains the icons and colors, and
-  how the window works. In Wisp it goes with the tab: the cards, or how the Story tab picks your story. Click it again to close it, or Esc.
+- **Added:** a **?** at the top of Wisp, the Target List and the Inspector. It opens a small window that explains icons, colors and
+  clicks that aren't obvious. In Wisp it goes with the tab: the cards, or how the Story tab picks your story. Click it again to close it, or Esc.
 - **Changed:** a card's route icons are now the same gray whenever they're off, and bright blue in a box when they're on, as before. They
   no longer take the color of the line on top of the card. Their tooltip says in a few words what the markers do when you finish a step.
 - **Changed:** a Target List too narrow for its title now says "Targets". The waypoint icon moved a little to the left, for the **?**.
+- **Changed:** if the list of Pathing profiles was lost and found again, the message now says "Your profiles are back".
 
 ## Wisp 0.32.1: one set of options (2027-01-01)
 

@@ -131,7 +131,7 @@ namespace Wisp.Services
 
             if (status == StoreRead.Unreadable)
             {
-                this.LastResult = $"The list of profiles was lost. Yours are here again; what's on now is \"{this.Loaded.Name}\"";
+                this.LastResult = $"The list of profiles was lost. Your profiles are back; what's on now is \"{this.Loaded.Name}\"";
             }
         }
 

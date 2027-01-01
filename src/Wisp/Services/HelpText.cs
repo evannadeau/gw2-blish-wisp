@@ -29,7 +29,7 @@ namespace Wisp.Services
         public const int TextWidth = 380;
         public const int TipWidth = MarkWidth + TextGap + TextWidth;
         public const int RowHeight = 25;
-        public const int StepRowHeight = 30;
+        public const int TallRowHeight = 30;
         public const int TipHeight = 21;
         public const int HeadingHeight = 26;
         public const int GroupGap = 6;
@@ -38,144 +38,117 @@ namespace Wisp.Services
 
         private const int ScreenGap = 8;
 
-        private const string LockedText = "Locked. You can't start it yet.";
+        private const string EyeText = "Lit: on your Target List. Click to switch.";
         private const string GoldText = "Gold count: 75% done or more.";
-        private const string OverlayText = "Turns the window's background off or on.";
+        private const string OverlayText = "Switches between window and floating text.";
 
+        // Only what a player wouldn't expect or find without it: what shows or says itself stays out.
         private static readonly Page Cards = new Page(
             "Help: Cards",
             "What the icons on the cards mean",
             new Group(
                 "On a card",
-                Row("Its place in the Here list. 1 comes first.", Mark.Word("1", IconStyle.Rank)),
                 Row(
-                    "Lit: on your Target List. Click the card to change it.",
+                    EyeText,
                     Mark.Icon(IconStyle.EyeOffFile, IconStyle.EyeSize),
                     Mark.Icon(IconStyle.EyeOnFile, IconStyle.EyeSize)),
                 Row(
-                    "The same, for all your characters.",
+                    "Lit: on the list for all characters. Click to switch.",
                     Mark.Icon(IconStyle.AllEyeOffFile, IconStyle.EyeSize),
                     Mark.Icon(IconStyle.AllEyeOnFile, IconStyle.EyeSize)),
+                Row(GoldText, Mark.Count("3 / 4", IconStyle.NearDone)),
+                Tip("The second eye needs Target List per character on, in Settings."),
+                Tip("Clicking an unfinished card adds it to your Target List."),
+                Tip("If it's on that list or the one for all characters, a click removes it.")),
+            new Group(
+                "On a card in Here",
+                Row("Rank in Here. 1 is the closest to done.", Mark.Word("1", IconStyle.Rank)),
                 Row(
-                    "Shows the route's points in Pathing. Blue box: on.",
+                    "Route points in Pathing. Blue box: on.",
                     Mark.Route(IconStyle.RoutePointsFile, false),
                     Mark.Route(IconStyle.RoutePointsFile, true)),
                 Row(
-                    "Shows the route's paths in Pathing. Blue box: on.",
+                    "Route paths in Pathing. Blue box: on.",
                     Mark.Route(IconStyle.RoutePathsFile, false),
-                    Mark.Route(IconStyle.RoutePathsFile, true)),
-                Row(LockedText, Mark.Lock(IconStyle.EyeSize)),
-                Row(GoldText, Mark.Count("3 / 4", IconStyle.NearDone)),
-                Row(
-                    "Hides the card, or brings it back.",
-                    Mark.Word(IconStyle.HideGlyph, IconStyle.Rank),
-                    Mark.Word(IconStyle.UnhideGlyph, IconStyle.Rank))),
+                    Mark.Route(IconStyle.RoutePathsFile, true))),
             new Group(
                 "Line on top of a card, in Here",
-                Row("The markers disappear as you finish them.", Mark.Line(GuidanceTier.Tagged)),
-                Row("A spot from the wiki. No marker in the world.", Mark.Line(GuidanceTier.Coordinate)),
-                Row("Markers or a path. They stay when you're done.", Mark.Line(GuidanceTier.Route)),
-                Row("Only the area is known, not the spot.", Mark.Line(GuidanceTier.Area)),
-                Row("No color: no place known on this map.", Mark.Line(GuidanceTier.None))));
+                Row("Markers disappear when done. Some may stay.", Mark.Line(GuidanceTier.Tagged)),
+                Row("Markers or paths stay when a step is done.", Mark.Line(GuidanceTier.Route)),
+                Row("Location from the wiki.", Mark.Line(GuidanceTier.Coordinate)),
+                Row("Only the area is known.", Mark.Line(GuidanceTier.Area))));
 
         private static readonly Page Story = new Page(
             "Help: Story",
             "How the Story tab works",
             new Group(
-                "Which story you're in",
-                Row("Your story now. A closed season turns blue for it too.", Mark.Of(MarkKind.InEffect, "Story", IconStyle.RouteOn)),
-                Tip("(you picked): you pinned it. (auto guess): Wisp worked it out."),
-                Tip("A new quest moves the guess to its story, or to the next one."),
-                Tip("Until then, it's the furthest story with quests on record."),
-                Tip("The line above the list says why it's this one.")),
-            new Group(
-                "Pin a story",
-                Row("Shows when you point at a story. Click to pin it.", Mark.Word(IconStyle.PinText, IconStyle.TextMuted)),
-                Row("You pinned it. Click to go back to the guess.", Mark.Word(IconStyle.PinnedText, IconStyle.RouteOn)),
-                Tip("The button Use auto guess does the same."),
-                Tip("A new quest clears the pin by itself.")),
+                "Current story",
+                Row("Your current story, pinned or guessed. Or its season.", Mark.Of(MarkKind.InEffect, "Story", IconStyle.RouteOn)),
+                Tip("The guess is the story of the last new quest Wisp found,"),
+                Tip("or the furthest story with quests on record."),
+                Tip("If all its quests are on record, it's the next story, if there is one."),
+                Row("Shown when you point at a story. Click to pin it.", Mark.Word(IconStyle.PinText, IconStyle.TextMuted)),
+                Tip("Wisp unpins it when it finds a new quest in one of these stories.")),
             new Group(
                 "In the list",
-                Row("Achievement done, or quest on record.", Mark.Of(MarkKind.SquareDone)),
+                Row("Done, or a quest on record.", Mark.Of(MarkKind.SquareDone)),
                 Row("Achievement started.", Mark.Of(MarkKind.SquareStarted)),
-                Row("Not yet.", Mark.Of(MarkKind.SquareTodo)),
-                Row("How many of the story's quests are on record.", Mark.Of(MarkKind.Bar, null, IconStyle.ProgressFill)),
                 Row(
-                    "Lit: on your Target List. Click it to change that.",
+                    EyeText,
                     Mark.Icon(IconStyle.EyeOffFile, IconStyle.StoryEyeSize),
                     Mark.Icon(IconStyle.EyeOnFile, IconStyle.StoryEyeSize)),
-                Row(LockedText, Mark.Lock(IconStyle.GuideIconSize)),
                 Tip("On record: started or done. The game doesn't say which."),
-                Tip("Click an achievement to see it in the Inspector."),
-                Tip("Track these, Track unfinished: adds the rest to the Target List."),
-                Tip("Just play it: you get it by playing the story."),
-                Tip("Dim quest: on a path you didn't take.")));
+                Tip("Just play it: done by playing the instance. Not tracked from here.")));
 
         private static readonly Page TargetList = new Page(
             "Help: Target List",
             "How the Target List works",
             new Group(
                 "At the top",
-                Row("Copies the waypoint nearest to your closest target.", Mark.Icon(IconStyle.WaypointFile, IconStyle.TitleIconSize)),
-                Row("Opens Wisp.", Mark.Icon(IconStyle.OpenWispFile, IconStyle.TitleIconSize)),
-                Row("How many cards Here has for this map. Opens Here.", Mark.Of(MarkKind.Nearby, "3", IconStyle.TitleGold)),
+                Row("Copies a waypoint for your closest target.", Mark.Icon(IconStyle.WaypointFile, IconStyle.TitleIconSize)),
+                Row("Number of ranked cards in Here. Click to open Here.", Mark.Of(MarkKind.Nearby, "3", IconStyle.TitleGold)),
                 Row(OverlayText, Mark.Icon(IconStyle.OverlayFile, IconStyle.TitleIconSize)),
-                Row("Where the wisp is leading you now.", Mark.Of(MarkKind.Strip, null, IconStyle.ProgressFill))),
+                Row("Where the wisp is leading you.", Mark.Of(MarkKind.Strip, null, IconStyle.ProgressFill)),
+                Row("Faint arrow: the location isn't exact.", Mark.Of(MarkKind.FaintArrow))),
             new Group(
                 "On a row",
-                Row("Which way to go, from where you're looking.", Mark.Of(MarkKind.Arrow)),
-                Row("The same, but the spot isn't exact.", Mark.Of(MarkKind.FaintArrow)),
-                Row("You're there.", Mark.Of(MarkKind.Arrived)),
                 Row(
-                    "Click and the wisp leads you there. In color: it's on.",
+                    "In color: set as the wisp's target. Click to switch.",
                     Mark.Icon(IconStyle.GuideFile, IconStyle.GuideIconSize, IconStyle.GuideOff),
                     Mark.Icon(IconStyle.GuideFile, IconStyle.GuideIconSize)),
-                Row("Takes it off the list.", Mark.Icon(IconStyle.EyeOnFile, IconStyle.ListEyeSize)),
+                Row("Removes it from the list.", Mark.Icon(IconStyle.EyeOnFile, IconStyle.ListEyeSize)),
                 Row(GoldText, Mark.Count("3 / 4", IconStyle.NearDone)),
-                Row("Under HERE: adds it to the list.", Mark.Count(IconStyle.AddGlyph, IconStyle.NearDone)),
-                Tip("Click a name to see it in the Inspector. Right-click for more.")),
+                Tip("Right-click a row for a menu.")),
             new Group(
-                "Move and resize",
-                Tip("Drag the top bar to move it, the bottom right corner to resize it."),
-                Tip("Fit to content: the corner sets the most rows it shows."),
-                Tip($"Double-click the corner to go back to {WindowFit.DefaultMaxRows} rows."),
-                Tip("Fixed: double-click the corner for the standard height."),
-                Tip("Pick one in Settings, under Target List. The width stays yours."),
-                Tip("All of this works with the background off, too.")));
+                "Height",
+                Tip("Fit to content: drag the corner to set the most rows it shows."),
+                Tip($"Fit to content: double-click the corner to reset that to {WindowFit.DefaultMaxRows}."),
+                Tip("Fixed: double-click the corner to reset the height."),
+                Tip("Pick one in Settings, under Target List.")));
 
         private static readonly Page Inspector = new Page(
             "Help: Inspector",
             "How the Inspector works",
             new Group(
                 "At the top",
-                Row("Stops showing this item.", Mark.Icon(IconStyle.ClearFile, IconStyle.ClearIconSize)),
                 Row(OverlayText, Mark.Icon(IconStyle.OverlayFile, IconStyle.TitleIconSize))),
             new Group(
-                "The numbered steps",
-                Row("Done. The game says so.", Mark.Of(MarkKind.StepDone, "1")),
-                Row("Ticked by you. Only Wisp knows.", Mark.Of(MarkKind.StepTicked, "2")),
-                Row("Not done.", Mark.Of(MarkKind.StepTodo, "3")),
-                Row("The step you're looking at. Click it again to go back.", Mark.Of(MarkKind.StepSelected, "4")),
-                Tip("Click a step to see it. Right-click to tick it, or to undo that.")),
+                "Numbered steps",
+                Row("Done, confirmed by the game.", Mark.Of(MarkKind.StepDone, "1")),
+                Row("Ticked by you, not confirmed by the game.", Mark.Of(MarkKind.StepTicked, "2")),
+                Row("Selected. Click again to go back.", Mark.Of(MarkKind.StepSelected, "3")),
+                Tip("Right-click to tick or untick a gray or cream one. Some can't be.")),
             new Group(
                 "Lists and buttons",
                 Row(
-                    "Lit: on your Target List. Click it to change that.",
+                    EyeText,
                     Mark.Icon(IconStyle.EyeOffFile, IconStyle.StoryEyeSize),
                     Mark.Icon(IconStyle.EyeOnFile, IconStyle.StoryEyeSize)),
-                Row("Your progress isn't up to date, and why.", Mark.Word("Gold line", IconStyle.NearDone)),
-                Tip("Click a name in a list to open it here, or a picture to enlarge it."),
-                Tip("Track unfinished: adds what's left to your Target List."),
-                Tip("Show or Hide points and paths: the route's markers in Pathing."),
-                Tip("Copy waypoint: the one nearest to the closest step."),
-                Tip("Copy name: to paste in the game's achievement search."),
-                Tip("Wiki: opens the page in your browser."),
-                Tip("Stop guiding to this pin: hides a pin you've done. Undo shows it.")),
+                Tip("Copy waypoint: one for the spots left on this map."),
+                Tip("Stop guiding to this pin: Wisp skips it. Undo restores the last one.")),
             new Group(
-                "Move and resize",
-                Tip("Drag the top bar to move it. You can't drag its size."),
-                Tip("Its height fits what it shows, or is fixed."),
-                Tip("Pick one in Settings, under Inspector.")));
+                "Height",
+                Tip("Fits the content or is fixed. Pick one in Settings, under Inspector.")));
 
         public static Page For(HelpTopic topic)
             => topic == HelpTopic.Story ? Story
@@ -206,23 +179,17 @@ namespace Wisp.Services
         {
             Icon,
             Route,
-            Lock,
             Word,
             Count,
             Line,
-            Arrow,
             FaintArrow,
-            Arrived,
             Nearby,
             Strip,
             InEffect,
             SquareDone,
             SquareStarted,
-            SquareTodo,
-            Bar,
             StepDone,
             StepTicked,
-            StepTodo,
             StepSelected,
         }
 
@@ -273,7 +240,7 @@ namespace Wisp.Services
 
             public IReadOnlyList<Mark> Marks { get; }
 
-            public int Height => this.Marks.Count == 0 ? TipHeight : this.Marks.Any(m => m.IsStep) ? StepRowHeight : RowHeight;
+            public int Height => this.Marks.Count == 0 ? TipHeight : this.Marks.Any(m => m.IsStep || m.HasRouteIcons) ? TallRowHeight : RowHeight;
 
             public int Width => this.Marks.Count == 0 ? TipWidth : TextWidth;
         }
@@ -296,6 +263,9 @@ namespace Wisp.Services
 
             public GuidanceTier Tier { get; private set; }
 
+            // The two route icons under the line.
+            public bool HasRouteIcons => this.Kind == MarkKind.Line && (this.Tier == GuidanceTier.Tagged || this.Tier == GuidanceTier.Route);
+
             public bool IsStep => this.Kind >= MarkKind.StepDone;
 
             public static Mark Icon(string file, int size) => Icon(file, size, Color.White);
@@ -305,17 +275,15 @@ namespace Wisp.Services
             public static Mark Route(string file, bool on)
                 => new Mark { Kind = MarkKind.Route, File = file, Size = IconStyle.RoutePartSize, On = on, Color = on ? IconStyle.RouteOn : IconStyle.RouteOff };
 
-            public static Mark Lock(int size) => new Mark { Kind = MarkKind.Lock, File = IconStyle.LockFile, Size = size };
-
             public static Mark Word(string text, Color color) => new Mark { Kind = MarkKind.Word, Text = text, Color = color };
 
             public static Mark Count(string text, Color color) => new Mark { Kind = MarkKind.Count, Text = text, Color = color };
 
-            // The line with the word the card shows for it.
+            // The line, with what the card shows for it: the route icons, or the word where the card has no route to switch.
             public static Mark Line(GuidanceTier tier)
             {
                 var guidance = new GuidanceInfo { Tier = tier };
-                return new Mark { Kind = MarkKind.Line, Tier = tier, Text = guidance.Label, Color = IconStyle.LineColor(guidance), Size = MarkWidth };
+                return new Mark { Kind = MarkKind.Line, Tier = tier, Text = tier == GuidanceTier.Tagged || tier == GuidanceTier.Route ? null : guidance.Label, Color = IconStyle.LineColor(guidance), Size = MarkWidth };
             }
 
             public static Mark Of(MarkKind kind, string text = null) => Of(kind, text, Color.White);
@@ -326,19 +294,15 @@ namespace Wisp.Services
             {
                 switch (kind)
                 {
-                    case MarkKind.Arrow:
                     case MarkKind.FaintArrow:
-                    case MarkKind.Arrived:
                         return IconStyle.ArrowSize;
                     case MarkKind.Nearby:
                         return IconStyle.TitleIconSize;
                     case MarkKind.SquareDone:
                     case MarkKind.SquareStarted:
-                    case MarkKind.SquareTodo:
                         return 9;
                     case MarkKind.StepDone:
                     case MarkKind.StepTicked:
-                    case MarkKind.StepTodo:
                     case MarkKind.StepSelected:
                         return IconStyle.StepSize;
                     default:
