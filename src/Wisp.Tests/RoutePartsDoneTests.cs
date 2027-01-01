@@ -260,6 +260,53 @@ namespace Wisp.Tests
         }
 
         [Fact]
+        public void ATrackedRouteWithBothPartsOffShowsHereOnly()
+        {
+            this.tracker.TrackAchievement(Dives);
+            this.LoadMap(Lake);
+            this.service.Toggle(Dives, RouteParts.PointsOnly);
+            this.service.Toggle(Dives, RouteParts.PathsOnly);
+            this.AssertShows(Nothing);
+            var choices = this.service.Choices.ToList();
+
+            this.done.Add((Dives, Arch));
+            this.LoadMap(Arch);
+            this.service.Update();
+            this.service.Toggle(Dives, RouteParts.PointsOnly);
+            this.AssertShows(RouteParts.PointsOnly);
+            Assert.Equal(choices, this.service.Choices);
+
+            this.LoadMap(Lake);
+            this.service.Update();
+            this.AssertShows(Nothing);
+
+            this.LoadMap(Arch);
+            this.service.Update();
+            this.service.Toggle(Dives, RouteParts.PointsOnly);
+            this.AssertShows(Nothing);
+            Assert.Equal(choices, this.service.Choices);
+        }
+
+        // Tracked, but turned off in Pathing by the player: the click has to switch it on, and the next takes that back.
+        [Fact]
+        public void ATrackedRouteThatIsOffInPathingGoesOffAgain()
+        {
+            this.tracker.TrackAchievement(Dives);
+            _ = this.pathing.TrySetInactive("r.dives", true);
+            this.done.Add((Dives, Arch));
+            this.service.Update();
+            Assert.Equal(Nothing, this.service.Lit(Dives));
+
+            this.service.Toggle(Dives, RouteParts.PointsOnly);
+            this.AssertShows(RouteParts.PointsOnly);
+            this.service.Toggle(Dives, RouteParts.PointsOnly);
+
+            this.LoadMap(Lake);
+            this.service.Update();
+            this.AssertShows(Nothing);
+        }
+
+        [Fact]
         public void WhatWasShownAgainIsForgottenWhenAStepOpensOrItsDropped()
         {
             this.done.Add((Dives, Arch));
@@ -358,6 +405,97 @@ namespace Wisp.Tests
             this.AWhile();
 
             Assert.Equal(2, this.asked);
+        }
+
+        private RouteParts VisibleOn(int mapId)
+        {
+            this.LoadMap(mapId);
+            this.service.Update();
+
+            if (!this.pathing.TryGetRawInactive("r.dives", out var off) || off)
+            {
+                return Nothing;
+            }
+
+            return (this.point.Hidden ? Nothing : RouteParts.PointsOnly) | (this.path.Hidden ? Nothing : RouteParts.PathsOnly);
+        }
+
+        // From whatever the player did before: Show and then Hide on a map that's done leaves the other map as it was, and the buttons say
+        // what's visible.
+        [Fact]
+        public void ShowThenHideOnADoneMapNeverChangesTheOtherMap()
+        {
+            var random = new System.Random(34);
+            this.done.Add((Dives, Arch));
+            _ = this.pathing.TrySetInactive("r.dives", true);
+            var pairs = 0;
+
+            for (var i = 0; i < 20000; i++)
+            {
+                var part = random.Next(2) == 0 ? RouteParts.PointsOnly : RouteParts.PathsOnly;
+
+                switch (random.Next(10))
+                {
+                    case 0:
+                        this.tracker.TrackAchievement(Dives);
+                        break;
+                    case 1:
+                        this.tracker.RemoveAchievement(Dives);
+                        break;
+                    case 2:
+                        var old = this.mode;
+                        this.mode = old == PackItemsMode.Off ? PackItemsMode.Tracked : PackItemsMode.Off;
+                        this.hunt.ModeChanged(old, this.mode);
+                        break;
+                    case 3:
+                        this.tracked = (RouteParts)random.Next(1, 4);
+                        break;
+                    case 4:
+                        _ = this.VisibleOn(Lake);
+                        this.service.Toggle(Dives, part);
+                        break;
+                    case 5:
+                        _ = this.VisibleOn(Arch);
+                        this.service.Toggle(Dives, part);
+                        break;
+                    case 6:
+                        // In Pathing's own list. A route revealed by hand still counts as on then, on every map.
+                        if (this.hunt.IsTrackedRoute(Dives) && !this.hunt.IsRevealed(Dives))
+                        {
+                            _ = this.pathing.TrySetInactive("r.dives", true);
+                        }
+
+                        break;
+                    case 7:
+                        // A step opens on the map and is done again.
+                        _ = this.done.Remove((Dives, Arch));
+                        this.LoadMap(Arch);
+                        this.AWhile();
+                        _ = this.done.Add((Dives, Arch));
+                        this.AWhile();
+                        break;
+                    default:
+                        var before = this.VisibleOn(Lake);
+                        Assert.True(this.service.Lit(Dives) == before, $"{i}: on the other map the buttons say {this.service.Lit(Dives)}, visible is {before}");
+                        var here = this.VisibleOn(Arch);
+                        Assert.True(this.service.Lit(Dives) == here, $"{i}: on the done map the buttons say {this.service.Lit(Dives)}, visible is {here}");
+
+                        if ((here & part) != Nothing)
+                        {
+                            break;
+                        }
+
+                        pairs++;
+                        this.service.Toggle(Dives, part);
+                        Assert.True(this.VisibleOn(Arch) == (here | part), $"{i}: {part} doesn't show after the click");
+                        this.service.Toggle(Dives, part);
+                        Assert.True(this.VisibleOn(Arch) == here, $"{i}: {part} doesn't go after the second click");
+                        Assert.True(this.VisibleOn(Lake) == before, $"{i}: the other map went from {before} to {this.VisibleOn(Lake)} ({this.mode}, tracked {this.tracker.IsBeingTracked(Dives)})");
+                        break;
+                }
+            }
+
+            Assert.True(pairs > 1000);
         }
 
         private sealed class Item : IPathable

@@ -445,10 +445,10 @@ the wisp, so what the player stopped the guiding to counts as done. Until the ma
 the wiki places any of its steps. It's worked out again about once a second and at every map change. Another shown route that still wants the
 category keeps it. An achievement the API says is done isn't affected: Wisp has let go of its route by then.
 
-There the Inspector's buttons and the Target List's menu say Show. For a route that's on, a click only changes this map, until a step
+There the Inspector's buttons and the Target List's menu say Show. For a route Wisp shows, a click only changes this map, until a step
 opens, Blish closes or Target List per character swaps the list. There is no switch for the other maps: that's on a map with something left.
-A route that isn't on at all is switched on for all maps, as always. Hiding its last part on that map again switches it off, unless it was
-switched for all maps or is on because it's tracked by then, or what was shown here is forgotten.
+A route whose categories are off is switched on for all maps, as always. Hiding its last part on that map again switches it off, unless it
+was switched for all maps or tracked since, or what was shown here is forgotten.
 
 **Where to lead (0.33.2).** `RouteAt.PinsFirst`: for each step, and for the unlabelled points together, to the nearest pin. To a trail only
 when no pin is left, since the wisp doesn't follow trails and would stop at the nearest bit of one. What counts as left doesn't change.

@@ -135,13 +135,10 @@ namespace Wisp.Services
         }
 
         public RouteParts Lit(int achievementId)
-        {
-            var on = this.On(achievementId);
-            return on == Nothing ? Nothing : this.ShowsHere(achievementId, on);
-        }
+            => this.IsShown(achievementId) ? this.ShowsHere(achievementId, this.On(achievementId)) : Nothing;
 
         public RouteParts DoneHere(int achievementId)
-            => this.On(achievementId) == Nothing ? Nothing : this.DonePartsHere(achievementId);
+            => this.IsShown(achievementId) ? this.DonePartsHere(achievementId) : Nothing;
 
         // Of a route that's on: on this map a part that's done shows only if the player asked for it here.
         private RouteParts ShowsHere(int achievementId, RouteParts on)
@@ -187,11 +184,13 @@ namespace Wisp.Services
             return parts;
         }
 
+        // Its categories are on and Wisp's to show, even if both parts are switched off.
+        private bool IsShown(int achievementId)
+            => (this.huntService.IsRevealed(achievementId) && this.huntService.CanPeek) || this.huntService.IsShownByTracking(achievementId);
+
         // What's on for all maps, whatever is done on this one.
         private RouteParts On(int achievementId)
-            => (this.huntService.IsRevealed(achievementId) && this.huntService.CanPeek) || this.huntService.IsShownByTracking(achievementId)
-                ? this.Wanted(achievementId) & this.Kinds(achievementId)
-                : Nothing;
+            => this.IsShown(achievementId) ? this.Wanted(achievementId) & this.Kinds(achievementId) : Nothing;
 
         public void Toggle(int achievementId, RouteParts part)
         {
@@ -230,11 +229,11 @@ namespace Wisp.Services
 
             if ((this.Lit(achievementId) & part) == Nothing)
             {
-                var wasOn = this.On(achievementId) != Nothing;
+                var wasOn = this.IsShown(achievementId);
 
                 if (!wasOn || !this.shownAgain.TryGetValue(key, out var shown))
                 {
-                    this.shownAgain[key] = shown = new ShownAgain { SwitchedOn = !wasOn };
+                    this.shownAgain[key] = shown = new ShownAgain { SwitchedOn = !wasOn, WasTracked = this.huntService.IsTrackedRoute(achievementId) };
                 }
 
                 shown.Parts |= part;
@@ -252,8 +251,8 @@ namespace Wisp.Services
                 {
                     _ = this.shownAgain.Remove(key);
 
-                    // Not when it's on because it's tracked: that's for all maps, whatever switched it on first.
-                    if (again.SwitchedOn && !this.huntService.IsTrackedRoute(achievementId))
+                    // Not when it was tracked since: then it's on for all maps because of that.
+                    if (again.SwitchedOn && this.huntService.IsTrackedRoute(achievementId) == again.WasTracked)
                     {
                         this.Switch(achievementId, this.On(achievementId), kinds);
                     }
@@ -483,6 +482,8 @@ namespace Wisp.Services
 
             // The route wasn't on at all before the click.
             public bool SwitchedOn { get; set; }
+
+            public bool WasTracked { get; set; }
         }
 
         private sealed class RouteCategories
