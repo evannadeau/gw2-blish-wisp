@@ -5,7 +5,8 @@ Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 ## Wisp 0.33.3: switch a route off when you're done with it (2027-01-01)
 
 - **Fixed:** the Inspector's buttons that show or hide a route's points and paths were gone when nothing was left on the map you're on. Now they're
-  there for every achievement with a route in your marker packs, so you can still hide it.
+  there for every achievement with a route in your marker packs, so you can still hide a route that Wisp shows.
+- **Fixed:** a finished achievement that stays on your Target List, such as a daily, can have its points and paths hidden too.
 - **Changed:** a link from the wiki's data only opens if it's a web address.
 
 ## Wisp 0.33.2: no more routes to finished steps (2027-01-01)

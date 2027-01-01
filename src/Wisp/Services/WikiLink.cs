@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace Wisp.Services
 {
@@ -10,7 +11,7 @@ namespace Wisp.Services
 
         public static string Url(string link)
         {
-            if (string.IsNullOrEmpty(link) || link.Contains("\\"))
+            if (string.IsNullOrEmpty(link) || link.Any(c => c == '\\' || c == '"' || char.IsWhiteSpace(c) || char.IsControl(c)))
             {
                 return null;
             }
@@ -19,7 +20,8 @@ namespace Wisp.Services
                 : link.StartsWith("/", StringComparison.Ordinal) ? Wiki + link
                 : link;
 
-            return Uri.TryCreate(full, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp) ? full : null;
+            return Uri.TryCreate(full, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
+                && uri.UserInfo.Length == 0 ? full : null;
         }
     }
 }

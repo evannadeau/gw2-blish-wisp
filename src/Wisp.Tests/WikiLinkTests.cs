@@ -24,6 +24,12 @@ namespace Wisp.Tests
         [InlineData("/\\server/share")]
         [InlineData("steam://run/1")]
         [InlineData("javascript:alert(1)")]
+        // More than an address: these could reach the browser as extra arguments, or look like another site.
+        [InlineData("/wiki/a\" --flag \"")]
+        [InlineData(" https://example.com")]
+        [InlineData("/wiki/a b")]
+        [InlineData("/wiki/a\tb")]
+        [InlineData("https://wiki.guildwars2.com@example.com/")]
         // Stuck on behind the wiki's name, these would open another site.
         [InlineData("@example.com/a")]
         [InlineData(".example.com/a")]

@@ -87,6 +87,46 @@ namespace Wisp.Tests
             Assert.Equal(0, this.path.Changes);
         }
 
+        // A daily that stays tracked, with a category that was on before Wisp: completing it leaves the category on.
+        [Fact]
+        public void AFinishedRouteThatStillShowsCanBeSwitchedOffAndOn()
+        {
+            this.mode = PackItemsMode.Tracked;
+            _ = this.pathing.TrySetInactive("r", false);
+            _ = this.pathing.TrySetInactive("r.mixed", false);
+            this.tracker.TrackAchievement(Mixed);
+            this.hunt.RevertForCompletion(Mixed);
+            this.service.Update();
+            Assert.Equal(RouteParts.PointsAndPaths, this.service.Lit(Mixed));
+
+            this.service.Toggle(Mixed, RouteParts.PathsOnly);
+            Assert.True(this.path.Hidden);
+            Assert.False(this.point.Hidden);
+
+            this.service.Toggle(Mixed, RouteParts.PointsOnly);
+            Assert.Equal(Nothing, this.service.Lit(Mixed));
+            Assert.True(this.path.Hidden && this.point.Hidden);
+
+            this.service.Toggle(Mixed, RouteParts.PathsOnly);
+            Assert.False(this.path.Hidden);
+            Assert.True(this.point.Hidden);
+        }
+
+        // Without a choice of its own it's left as the player had it, whatever the setting for tracked routes says.
+        [Fact]
+        public void AFinishedRouteWithoutAChoiceIsLeftAlone()
+        {
+            this.mode = PackItemsMode.Tracked;
+            this.tracked = RouteParts.PointsOnly;
+            _ = this.pathing.TrySetInactive("r", false);
+            _ = this.pathing.TrySetInactive("r.mixed", false);
+            this.tracker.TrackAchievement(Mixed);
+            this.hunt.RevertForCompletion(Mixed);
+            this.service.Update();
+
+            Assert.False(this.path.Hidden);
+        }
+
         [Fact]
         public void ARouteWithOneKindHasOneSwitch()
         {
