@@ -6,9 +6,9 @@ Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
 - **New:** once nothing of an achievement is left on the map you're on, Wisp hides its points and paths there, for the routes Wisp shows.
   Other maps keep theirs, and they come back when a step opens again, as with a daily. Pathing's own switches don't change.
-- **New:** to see them anyway, click *Show points* or *Show paths* in the Inspector or the Target List's menu. Where nothing is left, that only
-  changes the map you're on, until Blish closes. To switch a route off for all maps, do it on a map with something left, or drop it from
-  your Target List.
+- **New:** to see them anyway, click *Show points* or *Show paths* in the Inspector or the Target List's menu. Where nothing is left,
+  the buttons of a route that's on only change the map you're on, until Blish closes. To switch it off for all maps, do it on a map with
+  something left, or drop it from your Target List. A route that isn't on is switched on for all maps, as before.
 
 ## Wisp 0.33.3: switch a route off when you're done with it (2027-01-01)
 

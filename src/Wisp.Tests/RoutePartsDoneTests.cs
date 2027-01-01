@@ -225,6 +225,40 @@ namespace Wisp.Tests
             Assert.True(this.hunt.IsRevealed(Dives));
         }
 
+        // Tracked since, or Pack items set to Tracked: then it's on because of that, and a click on this map can't end it for the others.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ARouteThatIsTrackedSinceStaysOn(bool trackedFirst)
+        {
+            this.mode = PackItemsMode.Off;
+            this.done.Add((Dives, Arch));
+
+            if (trackedFirst)
+            {
+                this.tracker.TrackAchievement(Dives);
+            }
+
+            this.service.Toggle(Dives, RouteParts.PointsOnly);
+            this.AssertShows(RouteParts.PointsOnly);
+
+            this.mode = PackItemsMode.Tracked;
+            this.hunt.ModeChanged(PackItemsMode.Off, PackItemsMode.Tracked);
+
+            if (!trackedFirst)
+            {
+                this.tracker.TrackAchievement(Dives);
+            }
+
+            this.service.Update();
+            this.service.Toggle(Dives, RouteParts.PointsOnly);
+            this.AssertShows(Nothing);
+
+            this.LoadMap(Lake);
+            this.service.Update();
+            this.AssertShows(RouteParts.PointsOnly);
+        }
+
         [Fact]
         public void WhatWasShownAgainIsForgottenWhenAStepOpensOrItsDropped()
         {

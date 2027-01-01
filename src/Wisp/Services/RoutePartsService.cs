@@ -252,7 +252,8 @@ namespace Wisp.Services
                 {
                     _ = this.shownAgain.Remove(key);
 
-                    if (again.SwitchedOn)
+                    // Not when it's on because it's tracked: that's for all maps, whatever switched it on first.
+                    if (again.SwitchedOn && !this.huntService.IsTrackedRoute(achievementId))
                     {
                         this.Switch(achievementId, this.On(achievementId), kinds);
                     }
