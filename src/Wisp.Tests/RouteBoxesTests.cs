@@ -437,6 +437,35 @@ namespace Wisp.Tests
             this.AssertOn("legs", "legs.arch", "legs.lake");
         }
 
+        // A daily that reset while Blish was closed, on the map he logs in on.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AMapThatOpenedBeforeTheStartIsTickedAgain(bool revertFirst)
+        {
+            this.tracker.TrackAchievement(Dives);
+            this.done.Add((Dives, Arch));
+            this.AWhile();
+            this.AssertOn("legs", "legs.lake");
+
+            this.Restart(revertFirst, meanwhile: () => this.done.Clear());
+            this.AssertOn("legs", "legs.arch", "legs.lake");
+        }
+
+        // The same, but he had unticked it himself before the map was done.
+        [Fact]
+        public void AMapThatOpenedBeforeTheStartStaysOffIfThePlayerUntickedIt()
+        {
+            this.tracker.TrackAchievement(Dives);
+            this.AWhile();
+            this.Untick("legs.arch");
+            this.done.Add((Dives, Arch));
+            this.AWhile();
+
+            this.Restart(meanwhile: () => this.done.Clear());
+            this.AssertOn("legs", "legs.lake");
+        }
+
         // Until the progress and the map's data are in, a map isn't taken to be open again. But not for ever.
         [Fact]
         public void NotKnownYetKeepsAMapThatWasDone_ForAWhile()

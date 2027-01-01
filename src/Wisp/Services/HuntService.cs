@@ -1190,7 +1190,8 @@ namespace Wisp.Services
                 change.Looked = true;
 
                 // After a start it's taken to be on as it should be: what isn't was unticked by the player. Not what Wisp turned off for
-                // another route since the start, or has on for one: what was shown again on a done map was shown until Blish closed.
+                // another route since the start, or has on for one: what was shown again on a done map was shown until Blish closed. Nor what it had
+                // unticked because the maps were done, when one has opened since.
                 if (!this.lastNeeds.TryGetValue(achievementId, out var last))
                 {
                     // Nor what's from another pack than the ones it had on, when one of those is gone.
@@ -1202,7 +1203,7 @@ namespace Wisp.Services
 
                     last = new LastNeeds
                     {
-                        Needed = Without(needs.Categories.Where(WasThere), this.turnedOff),
+                        Needed = Without(needs.Categories.Where(ns => WasThere(ns) && !this.IsUnticked(achievementId, ns)), this.turnedOff),
                         Resting = Without(needs.Resting.Where(ns => WasThere(ns) && !this.IsHeld(ns)), this.turnedOff),
                     };
                 }

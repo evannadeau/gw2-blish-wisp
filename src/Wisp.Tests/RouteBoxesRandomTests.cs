@@ -76,11 +76,12 @@ namespace Wisp.Tests
             this.service = new RoutePartsService(this.pathing, this.hunt, this.index, this.tracker, () => this.setting, () => this.map, (id, m) => this.done.Contains((id, m)) && World.Any(o => o.Id == id && o.Map == m));
         }
 
-        private void Restart(bool revertFirst)
+        private void Restart(bool revertFirst, Action meanwhile)
         {
             var (records, reveals, hand) = (this.hunt.HuntEnabledNamespaces, this.hunt.PackItemsRevealed, this.hunt.RevealedIds);
             var (unticked, choices, doneMaps) = (this.hunt.UntickedAsDone, this.service.Choices, this.service.DoneMaps);
             var tracked = this.tracker.ActiveAchievements.ToList();
+            meanwhile();
             this.hunt.Dispose();
             this.tracker = new FakeTracker();
             tracked.ForEach(this.tracker.Restore);
@@ -214,6 +215,7 @@ namespace Wisp.Tests
         public void WhateverThePlayerDoes(int seed, bool unticks)
         {
             var random = new Random(seed);
+            var whileClosed = new Random(seed);
             this.pathing.Inactive.UnionWith(All);
 
             foreach (var id in World.Select(o => o.Id).Distinct())
@@ -334,7 +336,23 @@ namespace Wisp.Tests
                         var revert = random.Next(3) == 0;
                         did = $"restart{(revert ? " with the routes off" : string.Empty)}";
                         this.AWhile();
-                        this.Restart(revert);
+
+                        // Or a map opens or is done while Blish is closed, often the one he's on. Apart from random, so the seeds above
+                        // stay what they were.
+                        this.Restart(revert, () =>
+                        {
+                            var changed = (id, whileClosed.Next(2) == 0 ? this.map : Maps[whileClosed.Next(3)]);
+
+                            if (whileClosed.Next(2) == 0)
+                            {
+                                did += $", {changed} is {(this.done.Contains(changed) ? "open" : "done")} meanwhile";
+
+                                if (!this.done.Remove(changed))
+                                {
+                                    _ = this.done.Add(changed);
+                                }
+                            }
+                        });
                         break;
                     default:
                         if (random.Next(4) == 0)
