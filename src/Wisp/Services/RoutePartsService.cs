@@ -13,6 +13,9 @@ namespace Wisp.Services
     // Blish-free, so the test project can link it. Update and RestoreAll run on the main thread.
     public class RoutePartsService : IRoutePartsService
     {
+        // How many Updates go by before it's worked out again what's done: about a second.
+        public const int LooksPerCheck = 10;
+
         // Not a name in the enum: the settings page would offer it.
         private const RouteParts Nothing = 0;
 
@@ -32,18 +35,46 @@ namespace Wisp.Services
         private PathableSnapshot lastSnapshot;
         private string lastWanted;
 
-        public RoutePartsService(IPathingBridge pathingBridge, IHuntService huntService, IMarkerPackIndexService markerPackIndexService, IAchievementTrackerService achievementTrackerService, Func<RouteParts> trackedParts)
+        // 0.34.0: with nothing left of an achievement on the map the player is on, its points and paths are hidden there. By
+        // achievement, what the route has on doneMap if it's done there, else nothing.
+        private readonly Func<int> currentMapId;
+        private readonly Func<int, int, bool> isDoneOn;
+        private readonly Action<string> log;
+        private readonly Dictionary<int, RouteParts> doneHere = new Dictionary<int, RouteParts>();
+        private int doneMap;
+        private int looks;
+        private string lastDone = string.Empty;
+
+        // What the player switched on again on a map that's done. For that map, until a step opens there or Blish closes.
+        private readonly Dictionary<(int AchievementId, int MapId), ShownAgain> shownAgain = new Dictionary<(int, int), ShownAgain>();
+
+        public RoutePartsService(IPathingBridge pathingBridge, IHuntService huntService, IMarkerPackIndexService markerPackIndexService, IAchievementTrackerService achievementTrackerService, Func<RouteParts> trackedParts, Func<int> currentMapId = null, Func<int, int, bool> isDoneOn = null, Action<string> log = null)
         {
             this.pathingBridge = pathingBridge;
             this.huntService = huntService;
             this.markerPackIndexService = markerPackIndexService;
             this.trackedParts = trackedParts;
+            this.currentMapId = currentMapId;
+            this.isDoneOn = isDoneOn;
+            this.log = log;
 
             // Tracking it again starts from the setting.
-            achievementTrackerService.AchievementUntracked += id => this.Choose(id, null);
+            achievementTrackerService.AchievementUntracked += id =>
+            {
+                this.Choose(id, null);
+
+                foreach (var key in this.shownAgain.Keys.Where(k => k.AchievementId == id).ToList())
+                {
+                    _ = this.shownAgain.Remove(key);
+                }
+            };
         }
 
         public event Action Changed;
+
+        // For the buttons of a part in DoneHere: name is "points" or "paths".
+        public static string DoneText(string name, bool lit)
+            => lit ? $"Nothing is left here. Click to hide its {name} on this map again." : $"Nothing is left here, so its {name} are hidden on this map. Click to show them here.";
 
         // 0.31.0: a click showed a route, or turned its points on (UsageStats).
         public event Action<UsageAction> Used;
@@ -81,6 +112,8 @@ namespace Wisp.Services
                 this.Load(choices);
             }
 
+            this.shownAgain.Clear();
+
             this.Changed?.Invoke();
 
             // Now, not at the next look: a part that's off mustn't show first.
@@ -102,9 +135,62 @@ namespace Wisp.Services
         }
 
         public RouteParts Lit(int achievementId)
-            => (this.huntService.IsRevealed(achievementId) && this.huntService.CanPeek) || this.huntService.IsShownByTracking(achievementId)
-                ? this.Wanted(achievementId) & this.Kinds(achievementId)
-                : Nothing;
+            => this.IsShown(achievementId) ? this.ShowsHere(achievementId, this.On(achievementId)) : Nothing;
+
+        public RouteParts DoneHere(int achievementId)
+            => this.IsShown(achievementId) ? this.DonePartsHere(achievementId) : Nothing;
+
+        // Of a route that's on: on this map a part that's done shows only if the player asked for it here.
+        private RouteParts ShowsHere(int achievementId, RouteParts on)
+        {
+            var done = this.DonePartsHere(achievementId);
+
+            if (done == Nothing)
+            {
+                return on;
+            }
+
+            var again = this.shownAgain.TryGetValue((achievementId, this.doneMap), out var shown) ? shown.Parts : Nothing;
+            return (on & ~done) | (again & done);
+        }
+
+        private RouteParts DonePartsHere(int achievementId)
+        {
+            if (this.isDoneOn is null || this.currentMapId is null)
+            {
+                return Nothing;
+            }
+
+            var mapId = this.currentMapId();
+
+            if (mapId != this.doneMap)
+            {
+                this.doneHere.Clear();
+                this.doneMap = mapId;
+                this.looks = 0;
+            }
+
+            if (!this.doneHere.TryGetValue(achievementId, out var parts))
+            {
+                parts = this.isDoneOn(achievementId, mapId) ? this.Kinds(achievementId, mapId) : Nothing;
+                this.doneHere[achievementId] = parts;
+
+                if (parts == Nothing)
+                {
+                    _ = this.shownAgain.Remove((achievementId, mapId));
+                }
+            }
+
+            return parts;
+        }
+
+        // Its categories are on and Wisp's to show, even if both parts are switched off.
+        private bool IsShown(int achievementId)
+            => (this.huntService.IsRevealed(achievementId) && this.huntService.CanPeek) || this.huntService.IsShownByTracking(achievementId);
+
+        // What's on for all maps, whatever is done on this one.
+        private RouteParts On(int achievementId)
+            => this.IsShown(achievementId) ? this.Wanted(achievementId) & this.Kinds(achievementId) : Nothing;
 
         public void Toggle(int achievementId, RouteParts part)
         {
@@ -116,7 +202,78 @@ namespace Wisp.Services
                 return;
             }
 
-            var lit = this.Lit(achievementId);
+            if ((this.DonePartsHere(achievementId) & part) != Nothing)
+            {
+                this.SwitchHere(achievementId, part, kinds);
+            }
+            else
+            {
+                // The player's own switch for all maps from here on, not a click's on a map that's done.
+                this.ForgetSwitchedOn(achievementId);
+                this.Switch(achievementId, part, kinds);
+            }
+
+            // Now, not at the next look: the part that's off mustn't show first.
+            this.Update();
+        }
+
+        // Done on this map: only what shows here changes. A route that isn't on at all has to be switched on, which is for all maps; that
+        // goes again with the last part hidden here.
+        private void SwitchHere(int achievementId, RouteParts part, RouteParts kinds)
+        {
+            var key = (achievementId, this.doneMap);
+
+            if ((this.Lit(achievementId) & part) == Nothing)
+            {
+                var wasOn = this.IsShown(achievementId);
+
+                if (!wasOn)
+                {
+                    this.ForgetSwitchedOn(achievementId);
+                }
+
+                if (!wasOn || !this.shownAgain.TryGetValue(key, out var shown))
+                {
+                    this.shownAgain[key] = shown = new ShownAgain { SwitchedOn = !wasOn, WasTracked = this.huntService.IsTrackedRoute(achievementId) };
+                }
+
+                shown.Parts |= part;
+
+                if (!wasOn)
+                {
+                    this.Switch(achievementId, part, kinds);
+                }
+            }
+            else if (this.shownAgain.TryGetValue(key, out var again))
+            {
+                again.Parts &= ~part;
+
+                if (again.Parts == Nothing)
+                {
+                    _ = this.shownAgain.Remove(key);
+
+                    // Not when it was tracked since: then it's on for all maps because of that.
+                    if (again.SwitchedOn && this.huntService.IsTrackedRoute(achievementId) == again.WasTracked)
+                    {
+                        this.Switch(achievementId, this.On(achievementId), kinds);
+                    }
+                }
+            }
+
+            this.Changed?.Invoke();
+        }
+
+        private void ForgetSwitchedOn(int achievementId)
+        {
+            foreach (var shown in this.shownAgain.Where(s => s.Key.AchievementId == achievementId))
+            {
+                shown.Value.SwitchedOn = false;
+            }
+        }
+
+        private void Switch(int achievementId, RouteParts part, RouteParts kinds)
+        {
+            var lit = this.On(achievementId);
             var wanted = lit ^ part;
 
             if (wanted == Nothing && this.huntService.IsRevealed(achievementId))
@@ -144,9 +301,6 @@ namespace Wisp.Services
                     }
                 }
             }
-
-            // Now, not at the next look: the part that's off mustn't show first.
-            this.Update();
         }
 
         // The cards and the Inspector re-read what's lit.
@@ -214,13 +368,29 @@ namespace Wisp.Services
         // Called several times a second. Does nothing past the first check while every shown route shows all it has.
         public void Update()
         {
+            if (++this.looks >= LooksPerCheck)
+            {
+                this.looks = 0;
+                this.doneHere.Clear();
+            }
+
             var wanted = this.huntService.ShownRoutes
                 .Union(this.ChosenAndStillOn())
                 .Select(id => (Id: id, Route: this.CategoriesOf(id)))
                 .Where(r => r.Route != null)
                 .Select(r => (r.Id, r.Route, Parts: this.Wanted(r.Id)))
+                .Select(r => (r.Id, r.Route, r.Parts, Here: this.ShowsHere(r.Id, r.Parts)))
+                .Select(r => (r.Id, r.Route, Parts: r.Here, Done: r.Parts & r.Route.Kinds & ~r.Here))
                 .OrderBy(r => r.Id)
                 .ToList();
+
+            var done = string.Join(", ", wanted.Where(r => r.Done != Nothing).Select(r => $"{r.Id} ({r.Done})"));
+            if (done != this.lastDone)
+            {
+                this.lastDone = done;
+                this.log?.Invoke(done.Length == 0 ? "Nothing hidden as done on this map." : $"Done on map {this.doneMap}, hidden there: {done}");
+                this.Changed?.Invoke();
+            }
 
             if (wanted.All(r => (r.Route.Kinds & ~r.Parts) == Nothing))
             {
@@ -313,6 +483,16 @@ namespace Wisp.Services
             }
 
             return categories;
+        }
+
+        private sealed class ShownAgain
+        {
+            public RouteParts Parts { get; set; }
+
+            // The route wasn't on at all before the click.
+            public bool SwitchedOn { get; set; }
+
+            public bool WasTracked { get; set; }
         }
 
         private sealed class RouteCategories

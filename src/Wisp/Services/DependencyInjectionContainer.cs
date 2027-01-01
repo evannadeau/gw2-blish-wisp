@@ -174,7 +174,7 @@ namespace Wisp.Services
             var huntService = new HuntService(this.PathingBridge, this.MarkerPackIndexService, this.AchievementTrackerService, this.CurrentMapService, () => packItems.Value, m => this.logger.Debug(m), m => this.logger.Info(m));
             this.HuntService = huntService;
 
-            this.RoutePartsService = new RoutePartsService(this.PathingBridge, huntService, this.MarkerPackIndexService, this.AchievementTrackerService, () => this.RouteParts?.Value ?? Wisp.Models.RouteParts.PointsOnly);
+            this.RoutePartsService = new RoutePartsService(this.PathingBridge, huntService, this.MarkerPackIndexService, this.AchievementTrackerService, () => this.RouteParts?.Value ?? Wisp.Models.RouteParts.PointsOnly, () => this.CurrentMapService.MapId, this.NearestObjectiveService.IsDoneOn, m => this.logger.Info(m));
 
             this.CharacterSwitchService = new CharacterSwitchService(this.AchievementTrackerService, huntService, this.RoutePartsService, () => this.TargetListPerCharacter?.Value ?? false, () => GameService.Gw2Mumble.PlayerCharacter.Name, m => this.logger.Info(m));
 

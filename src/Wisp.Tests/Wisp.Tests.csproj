@@ -71,6 +71,7 @@
     <Compile Include="..\Wisp\Interfaces\IRoutePartsService.cs" Link="IRoutePartsService.cs" />
     <Compile Include="..\Wisp\Models\RouteParts.cs" Link="RouteParts.cs" />
     <Compile Include="..\Wisp\Services\RoutePartsService.cs" Link="RoutePartsService.cs" />
+    <Compile Include="..\Wisp\Services\DoneOnMapRule.cs" Link="DoneOnMapRule.cs" />
     <Compile Include="..\Wisp\Interfaces\IMarkerPackIndexService.cs" Link="IMarkerPackIndexService.cs" />
     <Compile Include="..\Wisp\Interfaces\IAchievementTrackerService.cs" Link="IAchievementTrackerService.cs" />
     <Compile Include="..\Wisp\Interfaces\IMapChangedSource.cs" Link="IMapChangedSource.cs" />

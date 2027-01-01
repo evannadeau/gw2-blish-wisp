@@ -1780,7 +1780,6 @@ namespace Wisp.UserInterface.Windows
         {
             var achievementId = this.achievement.Id;
             var kinds = this.routeParts.Kinds(achievementId);
-            var here = this.routeParts.Kinds(achievementId, this.currentMapService.MapId);
 
             foreach (var part in new[] { RouteParts.PointsOnly, RouteParts.PathsOnly }.Where(p => (kinds & p) != 0))
             {
@@ -1790,10 +1789,17 @@ namespace Wisp.UserInterface.Windows
                     Parent = parent,
                     Width = 95,
                     Height = 26,
-                    BasicTooltipText = $"Shows or hides this route's {name} in Pathing." + ((here & part) == 0 ? $"\nIt has no {name} on this map." : string.Empty),
                 };
 
-                void Sync() => button.Text = ((this.routeParts.Lit(achievementId) & part) != 0 ? "Hide " : "Show ") + name;
+                void Sync()
+                {
+                    var here = this.routeParts.Kinds(achievementId, this.currentMapService.MapId);
+                    var lit = (this.routeParts.Lit(achievementId) & part) != 0;
+                    button.Text = (lit ? "Hide " : "Show ") + name;
+                    button.BasicTooltipText = (this.routeParts.DoneHere(achievementId) & part) != 0
+                        ? RoutePartsService.DoneText(name, lit)
+                        : $"Shows or hides this route's {name} in Pathing." + ((here & part) == 0 ? $"\nIt has no {name} on this map." : string.Empty);
+                }
 
                 Sync();
                 this.syncRouteParts += Sync;

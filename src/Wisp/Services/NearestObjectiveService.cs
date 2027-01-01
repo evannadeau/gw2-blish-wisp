@@ -212,6 +212,32 @@ namespace Wisp.Services
                 : GuidanceInfo.None;
         }
 
+        public bool IsDoneOn(int achievementId, int mapId)
+        {
+            if (!this.markerPackIndexService.TryGet(achievementId, out var route))
+            {
+                return false;
+            }
+
+            var stepOrderKnown = this.bitAlignmentService.TryGetRowToBit(achievementId, out _);
+
+            if (!stepOrderKnown && this.achievementService.AchievementsById.TryGetValue(achievementId, out var achievement))
+            {
+                _ = this.bitAlignmentService.PrefetchAsync(achievementId, achievement);
+            }
+
+            return new DoneOnMapRule
+            {
+                HasRouteHere = RouteShape.Of(route).On(mapId).Count > 0,
+                AchievementDone = this.achievementService.PlayerAchievementsById.TryGetValue(achievementId, out var progress) && progress.Done,
+                EveryStepDone = this.achievementService.HasFinishedAchievement(achievementId),
+                HasWikiSteps = this.wikiLocationService.HasAnyLocations(achievementId),
+                StepOrderKnown = stepOrderKnown,
+                MapKnown = this.currentMapService.TryGetMapName(mapId, out _) && this.currentMapService.TryGetSectors(mapId, out _),
+                Guidance = () => this.GetGuidance(achievementId, mapId).Tier,
+            }.IsDone;
+        }
+
         // Phase 28 gave objectives a second source but left the Track window still asking the marker-pack
         // index directly, so a wiki-only achievement (Master of Ceremonies on Grothmar Valley) got the
         // guidance badge but no "Next:" line at all -- the panel simply never built one.
