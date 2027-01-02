@@ -38,7 +38,7 @@ namespace Wisp.Services
         private static bool IsKept(Item item)
         {
             var details = (item as ItemConsumable)?.Details;
-            return KeptItems.IsKept(item.Type.RawValue, details?.Type.RawValue, details?.UnlockType?.RawValue);
+            return KeptItems.IsKept(item.Id, item.Type.RawValue, details?.Type.RawValue, details?.UnlockType?.RawValue);
         }
 
         private static async Task<IReadOnlyDictionary<int, TFound>> FetchAsync<T, TFound>(IReadOnlyCollection<int> ids, Func<IEnumerable<int>, Task<IReadOnlyList<T>>> fetch, Func<T, int> getId, Func<T, TFound> read, Func<T, bool> isWanted)

@@ -31,14 +31,17 @@ namespace Wisp.Services
         public string Region { get; }
     }
 
-    // Keep the same as is_kept in tools/make_badges.py. All three as the API writes them.
+    // Keep the same as is_kept in tools/make_badges.py. The words as the API writes them.
     public static class KeptItems
     {
         private static readonly HashSet<string> Types = new HashSet<string> { "Weapon", "Armor", "Back", "MiniPet" };
         private static readonly HashSet<string> Unlocks = new HashSet<string> { "Ms", "GliderSkin", "Outfit", "Minipet", "JadeBotSkin", "MagicDoorSkin" };
 
-        public static bool IsKept(string type, string consumableType, string unlockType)
-            => Types.Contains(type) || (type == "Consumable" && (consumableType == "Transmutation" || (unlockType != null && Unlocks.Contains(unlockType))));
+        // Skins the API calls a plain consumable: Kryptis Skyscale.
+        private static readonly HashSet<int> Ids = new HashSet<int> { 100245 };
+
+        public static bool IsKept(int id, string type, string consumableType, string unlockType)
+            => Types.Contains(type) || Ids.Contains(id) || (type == "Consumable" && (consumableType == "Transmutation" || (unlockType != null && Unlocks.Contains(unlockType))));
     }
 
     public sealed class AchievementBadges

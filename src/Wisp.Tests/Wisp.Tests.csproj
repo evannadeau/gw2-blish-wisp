@@ -131,6 +131,7 @@
     <Compile Include="..\Wisp\Models\BadgePicture.cs" Link="BadgePicture.cs" />
     <Compile Include="..\Wisp\Models\Badges.cs" Link="Badges.cs" />
     <Compile Include="..\Wisp\Services\AchievementBadges.cs" Link="AchievementBadges.cs" />
+    <Compile Include="..\Wisp\Services\CategoryListPlace.cs" Link="CategoryListPlace.cs" />
     <Compile Include="..\Wisp\Services\BadgeFilterRule.cs" Link="BadgeFilterRule.cs" />
     <Compile Include="..\Wisp\Services\RetryBackoff.cs" Link="RetryBackoff.cs" />
     <None Include="..\Wisp\ref\achievement_badges.json" Link="achievement_badges.json" CopyToOutputDirectory="PreserveNewest" />

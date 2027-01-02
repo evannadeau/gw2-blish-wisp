@@ -95,10 +95,10 @@ namespace Wisp.Tests
         }
 
         [Theory]
-        [InlineData(0, 0, 0, "Bjora Marches: nothing with a title left here.")]
+        [InlineData(0, 0, 0, "Bjora Marches: nothing with a title to show here.")]
         [InlineData(2, 1, 1, "Bjora Marches: 2 with a title here, none guided well enough for your settings.")]
-        [InlineData(0, 1, 1, "Bjora Marches: no route known to anything with a title.")]
-        [InlineData(0, 0, 1, "Bjora Marches: nothing with a title that you can start yet.")]
+        [InlineData(0, 1, 1, "Bjora Marches: 1 with a title here, no route known.")]
+        [InlineData(0, 0, 1, "Bjora Marches: only locked ones with a title to show here.")]
         public void AnEmptyHereNamesTheFilterAndSaysWhy(int underGuidance, int withoutRoute, int locked, string expected)
             => Assert.Equal(expected, HereStatusText.NoMatch("Bjora Marches", BadgeFilter.Title, underGuidance, withoutRoute, locked));
 

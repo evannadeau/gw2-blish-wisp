@@ -34,6 +34,9 @@ namespace Wisp.UserInterface.Views
         // The list as it shows now; null before the first.
         private volatile CategoryList shown;
         private int listTicket;
+
+        // Also of groups the filter leaves out for now.
+        private readonly HashSet<Guid> openGroups = new HashSet<Guid>();
         private volatile bool closed;
 
         // The category on the right; null while that's a search, or nothing. isSearching: typed, and not shown yet.
@@ -263,6 +266,9 @@ namespace Wisp.UserInterface.Views
                             {
                                 before.CategoryItems[entry.Category.Id].Text = BadgeFilterRule.CategoryText(entry.Category.Name, filter, entry.Left);
                             }
+
+                            // Two filters can both have nothing left.
+                            this.SayNothingLeft(filter);
                         }
                         else
                         {
@@ -303,12 +309,14 @@ namespace Wisp.UserInterface.Views
         // Not on the window yet.
         private CategoryList MakeList(List<(AchievementGroup Group, List<(AchievementCategory Category, int Left)> Categories)> groups, BadgeFilter filter)
         {
-            var list = new CategoryList(new Menu()
-            {
-                Size = this.menuPanel.ContentRegion.Size,
-                MenuItemHeight = 40,
-                CanSelect = true,
-            });
+            var list = new CategoryList(
+                new Menu()
+                {
+                    Size = this.menuPanel.ContentRegion.Size,
+                    MenuItemHeight = MenuLineHeight,
+                    CanSelect = true,
+                },
+                groups.Select(g => (g.Group.Id, (IEnumerable<int>)g.Categories.Select(c => c.Category.Id).ToList())).ToList());
 
             foreach (var (group, entries) in groups)
             {
@@ -334,15 +342,18 @@ namespace Wisp.UserInterface.Views
         private void ShowList(CategoryList list, BadgeFilter filter)
         {
             var before = this.shown;
-            list.Menu.Parent = this.menuPanel;
+            var linesBefore = new List<(Guid, int?)>();
 
-            foreach (var group in list.GroupItems)
+            if (before != null)
             {
-                if (before != null && before.GroupItems.TryGetValue(group.Key, out var old) && !old.Collapsed)
-                {
-                    group.Value.Expand();
-                }
+                this.openGroups.ExceptWith(before.GroupItems.Keys);
+                this.openGroups.UnionWith(before.GroupItems.Where(g => !g.Value.Collapsed).Select(g => g.Key));
+                linesBefore = CategoryListPlace.Lines(before.Groups, this.openGroups.Contains);
             }
+
+            var lines = CategoryListPlace.Lines(list.Groups, this.openGroups.Contains);
+            var offset = CategoryListPlace.Offset(linesBefore, lines, this.menuPanel.VerticalScrollOffset, MenuLineHeight);
+            list.Menu.Parent = this.menuPanel;
 
             if (this.openCategory != null && list.CategoryItems.TryGetValue(this.openCategory.Id, out var open))
             {
@@ -352,10 +363,41 @@ namespace Wisp.UserInterface.Views
                 this.isPuttingUpList = false;
             }
 
+            // Last, because selecting a category opens its group, which the player may have closed.
+            foreach (var group in list.GroupItems)
+            {
+                group.Value.Collapsed = !this.openGroups.Contains(group.Key);
+                group.Value.Invalidate();
+            }
+
             before?.Menu.Dispose();
             this.shown = list;
-            this.nothingLeftLabel.Visible = list.GroupItems.Count == 0;
+            this.SayNothingLeft(filter);
+            this.ScrollTo(offset, lines.Count * MenuLineHeight);
+        }
+
+        private void SayNothingLeft(BadgeFilter filter)
+        {
+            this.nothingLeftLabel.Visible = this.shown.GroupItems.Count == 0;
             this.nothingLeftLabel.Text = BadgeFilterRule.NothingLeft(filter);
+        }
+
+        // Blish's scroll bar goes to the top when the height of the list changes. It has to do that first, or it does it after the offset
+        // is set (as in StoryView). The menu gets its height only with the next frame, so it's given here.
+        private void ScrollTo(int offset, int listHeight)
+        {
+            this.shown.Menu.Height = listHeight;
+            this.shown.Menu.Invalidate();
+
+            var bar = this.menuPanel.Parent?.Children.ToArray().OfType<Scrollbar>().FirstOrDefault(b => b.AssociatedContainer == this.menuPanel);
+            bar?.Invalidate();
+
+            var range = listHeight - this.menuPanel.ContentRegion.Height;
+
+            if (bar != null && offset > 0 && range > 0)
+            {
+                bar.ScrollDistance = MathHelper.Clamp((offset + 0.5f) / range, 0f, 1f);
+            }
         }
 
         private List<AchievementTableEntry> AchievementsOf(AchievementCategory category, BadgeFilter filter)
@@ -448,6 +490,7 @@ namespace Wisp.UserInterface.Views
             catch (OperationCanceledException) { }
         }
 
+        private const int MenuLineHeight = 40;
         private const int MinSearchLength = 3;
         private const int MaxSearchResults = 200;
 
@@ -523,10 +566,14 @@ namespace Wisp.UserInterface.Views
 
         private sealed class CategoryList
         {
-            public CategoryList(Menu menu)
+            public CategoryList(Menu menu, IReadOnlyList<(Guid Group, IEnumerable<int> Categories)> groups)
             {
                 this.Menu = menu;
+                this.Groups = groups;
             }
+
+            // In the order of the list.
+            public IReadOnlyList<(Guid Group, IEnumerable<int> Categories)> Groups { get; }
 
             public Menu Menu { get; }
 
