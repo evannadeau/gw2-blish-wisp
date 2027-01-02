@@ -16,7 +16,7 @@ namespace Wisp.Services
         {
             if (!indexReady)
             {
-                return $"{mapName}: Core Tyria not supported yet.";
+                return $"{mapName}: still reading your marker packs.";
             }
 
             return packsInstalled

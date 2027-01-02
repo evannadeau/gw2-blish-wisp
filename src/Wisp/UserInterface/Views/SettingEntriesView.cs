@@ -276,6 +276,7 @@ namespace Wisp.UserInterface.Views
         private void Populate()
         {
             this.CloseSupport();
+            this.CloseRows();
             this.flow.ClearChildren();
             this.builtWidth = this.flow.Width;
 
@@ -333,6 +334,15 @@ namespace Wisp.UserInterface.Views
             this.report = null;
         }
 
+        // The same for the rows: each listens to its setting, which outlives the window.
+        private void CloseRows()
+        {
+            foreach (var row in this.flow?.Children.OfType<SettingRow>().ToList() ?? new List<SettingRow>())
+            {
+                row.Dispose();
+            }
+        }
+
         protected override void Unload()
         {
             if (this.window != null)
@@ -342,6 +352,7 @@ namespace Wisp.UserInterface.Views
             }
 
             this.CloseSupport();
+            this.CloseRows();
             base.Unload();
         }
 

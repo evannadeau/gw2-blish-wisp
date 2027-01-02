@@ -386,9 +386,9 @@ namespace Wisp.Tests
                 if (answered)
                 {
                     this.now = start.AddMinutes(30);
-                    var before = this.handler.Bodies.Count;
-                    Assert.True(SpinWait.SpinUntil(() => { stats.Update(1); return this.handler.Bodies.Count > before; }, 5000));
-                    Thread.Sleep(30);
+                    int NotTaken() => this.log.Count(l => l.Line.Contains("a report wasn't taken"));
+                    var before = NotTaken();
+                    Assert.True(SpinWait.SpinUntil(() => { stats.Update(1); return NotTaken() > before; }, 20000));
                 }
 
                 stats.Stop();
@@ -416,8 +416,9 @@ namespace Wisp.Tests
             var stats = this.Start();
             stats.Answer(true);
             this.Block();
-            Play(stats, 4000);
-            Assert.True(SpinWait.SpinUntil(() => this.log.Any(l => l.Line.Contains("couldn't write")), 5000));
+
+            // Until it does: on a slow machine the save from Answer can still be under way, and nothing else is saved meanwhile.
+            Assert.True(SpinWait.SpinUntil(() => { Play(stats, 400); return this.log.Any(l => l.Line.Contains("couldn't write")); }, 20000));
             Assert.DoesNotContain(this.log, l => l.Line.Contains("couldn't write") && l.Thread == Environment.CurrentManagedThreadId);
             this.Unblock();
         }

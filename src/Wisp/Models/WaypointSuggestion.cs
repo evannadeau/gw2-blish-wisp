@@ -31,7 +31,7 @@ namespace Wisp.Models
                 return $"Copy {this.Name}\n{this.MetresFromObjective:F0} m from your next objective (you're {this.MetresOnFoot:F0} m away now)";
             }
 
-            return $"You're closer on foot ({this.MetresOnFoot:F0} m) than any waypoint\nCopy {this.Name} anyway — {this.MetresFromObjective:F0} m from it";
+            return $"You're closer on foot ({this.MetresOnFoot:F0} m) than any waypoint\nCopy {this.Name} anyway, {this.MetresFromObjective:F0} m from it";
         }
     }
 }

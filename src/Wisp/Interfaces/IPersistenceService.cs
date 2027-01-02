@@ -11,7 +11,5 @@ namespace Wisp.Interfaces
 
         // 0.12.4: kept in memory until the next Save(); windowId is one of WindowIds.
         void SetWindowPlacement(string windowId, Wisp.Services.PlacementFractions placement);
-
-        void Reload();
     }
 }

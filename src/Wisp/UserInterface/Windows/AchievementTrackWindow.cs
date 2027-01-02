@@ -22,13 +22,11 @@ namespace Wisp.UserInterface.Windows
     // Phase 43. UI-DESIGN.md §6: the compact window is now *the* window -- full mode's panels, the
     // compact/full toggle, "Collapse All" and "Close all Subpages" are gone. Every feature they carried
     // survives: wiki text/objectives/notes now live in the Inspector (Phase 45), reached by clicking a
-    // row; the wiki/link buttons moved there too. What's left of the old button stack is the "⋯" menu.
+    // row; the wiki/link buttons moved there too.
     public class AchievementTrackWindow : WindowBase2
     {
         private int RowHeight => this.S(40);
         // Phase 35: 22 -> 28, to give the now-20px icons (was 16) room to re-centre at y=4.
-        // 0.10.0: the NEAREST strip is gone; the menu glyph keeps its band, the list starts just under it.
-        private const int MenuGlyphHeight = 22;
         // 0.12.13: the list starts just under the title bar (2 px), or under the guide heading while it shows.
         private int StripHeight => this.headingPanel != null && this.headingPanel.Visible ? this.HeadingHeight + 3 : 0;
         private int HeadingHeight => TextSize.Scale(24, this.textStep) + 2;
@@ -173,7 +171,6 @@ namespace Wisp.UserInterface.Windows
         private string savedProgressText;
         private Image nearestWaypointIcon;
         private Image openWispIcon;
-        private Label menuGlyph;
         private Image overlayGlyph;
         private SettingEntry<bool> overlayMode;
         private SettingEntry<int> overlayOpacity;
@@ -183,10 +180,7 @@ namespace Wisp.UserInterface.Windows
         // The status text the strip is showing (NoPermission/ApiUnreachable), else null.
         private string hereStripStatusText;
         private string hereStripStatusPrefix = string.Empty;
-        private ContextMenuStrip windowMenu;
 
-        // 0.13.0: set by the module after construction; the window menu's No Spoilers items read it on open and click.
-        public IPathingHideService PathingHideService { get; set; }
         private Point windowSize;
         private EventHandler<Blish_HUD.Input.MouseEventArgs> currentNearestWaypointHandler;
 
@@ -329,6 +323,21 @@ namespace Wisp.UserInterface.Windows
             }
         }
 
+        // The settings outlive this window: Blish keeps them when Wisp is turned off and on again.
+        private readonly List<Action> settingsToLeave = new List<Action>();
+
+        private void On<T>(SettingEntry<T> setting, Action changed)
+        {
+            if (setting is null)
+            {
+                return;
+            }
+
+            EventHandler<ValueChangedEventArgs<T>> handler = (s, e) => changed();
+            setting.SettingChanged += handler;
+            this.settingsToLeave.Add(() => setting.SettingChanged -= handler);
+        }
+
         // Solid = today's black body. Overlay = no title bar or border, only an optional see-through
         // backdrop (opacity 0-100, default 0 = fully transparent) so the rows float over the game.
         public void ConfigureLook(SettingEntry<bool> overlay, SettingEntry<int> opacity, SettingEntry<bool> showHere, SettingEntry<TextSizeStep> textSize = null, SettingEntry<WindowBackgroundStyle> background = null, SettingEntry<WindowHeightMode> height = null, SettingEntry<bool> showDistance = null, SettingEntry<bool> guideHeading = null, SettingEntry<bool> guideToNearest = null, SettingEntry<TargetListRowLayout> rowLayout = null, SettingEntry<bool> showArrowOnListItems = null, SettingEntry<bool> showArrowOnHeading = null, SettingEntry<bool> showDistanceOnHeading = null)
@@ -355,75 +364,39 @@ namespace Wisp.UserInterface.Windows
                 this.ApplyTextSize();
             }
 
-            if (showArrowOnHeading != null)
+            this.On(showArrowOnHeading, this.RefreshNearestObjectives);
+            this.On(showDistanceOnHeading, this.RefreshNearestObjectives);
+            this.On(rowLayout, () =>
             {
-                showArrowOnHeading.SettingChanged += (s, e) => this.RefreshNearestObjectives();
-            }
-
-            if (showDistanceOnHeading != null)
+                this.RefreshNearestObjectives();
+                this.RelayoutChildren();
+            });
+            this.On(showArrowOnListItems, () =>
             {
-                showDistanceOnHeading.SettingChanged += (s, e) => this.RefreshNearestObjectives();
-            }
-
-            if (rowLayout != null)
-            {
-                rowLayout.SettingChanged += (s, e) =>
-                {
-                    this.RefreshNearestObjectives();
-                    this.RelayoutChildren();
-                };
-            }
-
-            if (showArrowOnListItems != null)
-            {
-                showArrowOnListItems.SettingChanged += (s, e) => { this.RefreshNearestObjectives(); this.RelayoutChildren(); };
-            }
-
-            if (showDistance != null)
-            {
-                showDistance.SettingChanged += (s, e) => this.RefreshNearestObjectives();
-            }
-
-            if (guideHeading != null)
-            {
-                guideHeading.SettingChanged += (s, e) => this.RefreshNearestObjectives();
-            }
-
-            if (guideToNearest != null)
-            {
-                guideToNearest.SettingChanged += (s, e) => this.RefreshNearestObjectives();
-            }
+                this.RefreshNearestObjectives();
+                this.RelayoutChildren();
+            });
+            this.On(showDistance, this.RefreshNearestObjectives);
+            this.On(guideHeading, this.RefreshNearestObjectives);
+            this.On(guideToNearest, this.RefreshNearestObjectives);
 
             this.showHereInList = showHere;
-            if (showHere != null)
-            {
-                showHere.SettingChanged += (s, e) => this.RefreshHereStrip();
-            }
+            this.On(showHere, this.RefreshHereStrip);
 
+            // The overlay has no body, but the frame the height is fitted around stays: re-fit when it flips.
             this.overlayMode = overlay;
             this.overlayOpacity = opacity;
-
-            if (overlay != null)
+            this.On(overlay, () =>
             {
-                // The overlay has no body, but the frame the height is fitted around stays: re-fit when it flips.
-                overlay.SettingChanged += (s, e) =>
-                {
-                    this.Invalidate();
-                    this.RelayoutChildren();
-                };
-            }
+                this.Invalidate();
+                this.RelayoutChildren();
+            });
 
             this.backgroundStyle = background;
-            if (background != null)
-            {
-                background.SettingChanged += (s, e) => this.ApplyBackgroundStyle();
-            }
+            this.On(background, this.ApplyBackgroundStyle);
 
             this.heightMode = height;
-            if (height != null)
-            {
-                height.SettingChanged += (s, e) => this.ApplyHeightMode();
-            }
+            this.On(height, this.ApplyHeightMode);
 
             this.ApplyBackgroundStyle();
             this.RefreshHereStrip();
@@ -863,6 +836,10 @@ namespace Wisp.UserInterface.Windows
                 {
                     tip = this.openWispIcon.BasicTooltipText;
                 }
+                else if (this.nearbyCount > 0 && new Rectangle(w - 88, 10, 24, 24).Contains(m))
+                {
+                    tip = $"{this.nearbyCount} achievement{(this.nearbyCount == 1 ? string.Empty : "s")} you can do on this map. Click for the Here tab.";
+                }
                 else if (WindowChrome.TargetListHelpRect(w).Contains(m))
                 {
                     tip = HelpText.For(HelpTopic.TargetList).Tooltip;
@@ -990,7 +967,7 @@ namespace Wisp.UserInterface.Windows
         }
 
         // Same clamp-on-drag approach as AchievementOverviewWindow (Phase 42) -- WindowBase2 has no
-        // MinSize of its own. A dragged size also becomes the one PersistWindowState saves, same as a
+        // MinSize of its own. A dragged size also becomes the one that is saved, same as a
         // row-count-driven resize already does.
         private const int MinWindowWidth = 280;
         private const int MinWindowHeight = 150;
@@ -1622,7 +1599,7 @@ namespace Wisp.UserInterface.Windows
 
             if (result is null)
             {
-                return "HERE  couldn't load — try again shortly";
+                return "HERE  couldn't load, try again shortly";
             }
 
             if (result.Reason == HereResultReason.NotLoaded)
@@ -2296,8 +2273,7 @@ namespace Wisp.UserInterface.Windows
                 BasicTooltipText = "Copy the waypoint nearest the closest objective",
             };
 
-            // ArranPell, 2026-09-13: the "⋯" menu's Open Wisp item wasn't discoverable enough on its own --
-            // a dedicated, always-visible icon for the single most-needed action, the same spot the
+            // ArranPell, 2026-09-13: a dedicated, always-visible icon for the single most-needed action, the same spot the
             // waypoint-copy icon already lives. ArranPell, 2026-09-14: tinted NearDone -- the one coloured
             // thing in an otherwise neutral band, so the escape hatch to the full list is findable
             // without a toggle telling anyone it's there.
@@ -2313,80 +2289,6 @@ namespace Wisp.UserInterface.Windows
             };
 
             this.openWispIcon.Click += (s, e) => this.openOverview();
-
-            this.menuGlyph = new Label()
-            {
-                Parent = this,
-                Text = "⋯",
-                Font = UiStyle.SectionFont,
-                Width = 20,
-                Height = MenuGlyphHeight,
-                Location = new Point(this.ContentRegion.Width - 20, 0),
-                HorizontalAlignment = HorizontalAlignment.Center,
-            };
-
-            UiStyle.ApplyShadow(this.menuGlyph, UiStyle.TextSecondary);
-
-            this.windowMenu = new ContextMenuStrip();
-            var openWisp = this.windowMenu.AddMenuItem("Open Wisp");
-            openWisp.Click += (s, e) => this.openOverview();
-
-            var reloadFromFile = this.windowMenu.AddMenuItem("Reload from file");
-            reloadFromFile.Click += (s, e) => this.persistenceService.Reload();
-
-            var saveNow = this.windowMenu.AddMenuItem("Save now");
-            saveNow.Click += (s, e) =>
-            {
-                this.PersistWindowState();
-                ScreenNotification.ShowNotification("Tracked achievements saved");
-            };
-
-            // 0.13.0 (docs/NO-SPOILERS-DESIGN.md): the No Spoilers buttons, the same three as on the Profiles
-            // settings page. Their state is read when the menu opens; the result shows as a notification.
-            var hideAll = this.windowMenu.AddMenuItem("Hide all pack items in Pathing");
-            var restorePathing = this.windowMenu.AddMenuItem("Restore Pathing");
-            var hideStory = this.windowMenu.AddMenuItem("Hide story items in Pathing");
-            var hideItems = new[]
-            {
-                (Item: hideAll, Tooltip: PathingHideRow.HideAllTooltip, Run: (Func<IPathingHideService, Task<string>>)(h => h.HideAllAsync())),
-                (Item: restorePathing, Tooltip: PathingHideRow.RestoreTooltip, Run: (Func<IPathingHideService, Task<string>>)(h => h.RestoreAsync())),
-                (Item: hideStory, Tooltip: PathingHideRow.HideStoryTooltip, Run: (Func<IPathingHideService, Task<string>>)(h => h.HideStoryAsync())),
-            };
-
-            this.windowMenu.Shown += (s, e) =>
-            {
-                var hide = this.PathingHideService;
-                var why = hide is null ? "Needs the Pathing module." : hide.Unavailable;
-
-                foreach (var entry in hideItems)
-                {
-                    entry.Item.Enabled = why is null;
-                    entry.Item.BasicTooltipText = why is null ? entry.Tooltip : $"{entry.Tooltip}\n{why}";
-                }
-
-                if (why is null && !hide.HasSnapshot)
-                {
-                    restorePathing.Enabled = false;
-                    restorePathing.BasicTooltipText = PathingHideRow.RestoreTooltip + "\nNothing to restore yet.";
-                }
-            };
-
-            foreach (var entry in hideItems)
-            {
-                var run = entry.Run;
-                entry.Item.Click += async (s, e) =>
-                {
-                    var hide = this.PathingHideService;
-                    if (hide is null || hide.Unavailable != null)
-                    {
-                        return;
-                    }
-
-                    ScreenNotification.ShowNotification(await run(hide));
-                };
-            }
-
-            this.menuGlyph.Click += (s, e) => this.windowMenu.Show(GameService.Input.Mouse.Position);
 
             this.overlayGlyph = new Image()
             {
@@ -2497,7 +2399,7 @@ namespace Wisp.UserInterface.Windows
                 // every cold install the instant this label was ever drawn (it's only visible while the
                 // tracked set is empty, which is why ArranPell's own persisted-state machine never hit it).
                 // A literal "\n" with WrapText off takes the safe path instead.
-                Text = "No targets yet — open Wisp\nand target something.",
+                Text = "No targets yet. Open Wisp\nand target something.",
                 Visible = true,
                 Location = this.flowPanel.Location,
                 Width = this.flowPanel.Width,
@@ -2575,7 +2477,6 @@ namespace Wisp.UserInterface.Windows
             // the window: at y -28 they would now cover the painted title-bar icons with the wrong click handlers.
             this.nearestWaypointIcon.Location = ParkedChildLocation;
             this.openWispIcon.Location = ParkedChildLocation;
-            this.menuGlyph.Location = new Point(this.ContentRegion.Width - 40, 0);
             this.overlayGlyph.Location = ParkedChildLocation;
 
             // Phase 35: everything below the top bar is now laid out bottom-up over what's actually
@@ -2747,9 +2648,6 @@ namespace Wisp.UserInterface.Windows
             this.RecreateEntries(this.TearDownAllEntries());
         }
 
-        private void PersistWindowState()
-            => this.persistenceService.Save(this.Location.X, this.Location.Y, this.IsOpenOrHeldHidden, this.windowSize.X, this.windowSize.Y, placement: this.PlacementIntent);
-
         // One line at any window width; the tooltip has the whole text.
         private string TrimmedSavedProgressText() => this.Trim(this.savedProgressText, this.ContentRegion.Width - 8, this.BodyFont);
 
@@ -2800,6 +2698,9 @@ namespace Wisp.UserInterface.Windows
                 this.textSizeSetting.SettingChanged -= this.TextSize_SettingChanged;
             }
 
+            this.settingsToLeave.ForEach(leave => leave());
+            this.settingsToLeave.Clear();
+
             if (this.screenResizeHooked)
             {
                 GameService.Graphics.SpriteScreen.Resized -= this.SpriteScreen_Resized;
@@ -2832,8 +2733,6 @@ namespace Wisp.UserInterface.Windows
             {
                 entry.Menu?.Dispose();
             }
-
-            this.windowMenu?.Dispose();
 
             foreach (var item in this.trackedAchievements)
             {

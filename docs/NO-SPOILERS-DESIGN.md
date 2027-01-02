@@ -52,7 +52,7 @@ measured in game yet: each pass logs its time and frame count. The file grows to
 ## The buttons
 
 Three one-shot action buttons at the top of the Hunt & Esc page, above the Pack items dropdown (`PathingHideRow`, added
-through `SettingEntriesView`'s row-before hook; under the dropdown until 0.20.2), and the same three in the Target List's window menu:
+through `SettingEntriesView`'s row-before hook; under the dropdown until 0.20.2):
 
 - **Hide all**: every category in Pathing's tree gets an explicit off.
 - **Restore**: turns back on what the snapshot says was on and is still off. Never turns anything off.
@@ -123,8 +123,7 @@ count ("Hid 2,638 story categories"), not reliable enough to promise.
 
 - **Settings:** the three buttons above with one-line tooltips (#99 asks for short ones) and a result line. Since 0.22.0 on
   the Profiles page, and Restore goes by the loaded profile (docs/PER-CHARACTER-DESIGN.md).
-- **Target List:** the window menu gets "Hide all pack items in Pathing", "Restore Pathing" and "Hide story items in
-  Pathing", enabled by the same rules when the menu opens.
+- **Target List:** the window menu had them too, until it was removed in 1.0.0.
 - **Reveal badge:** no change. After Hide all, every route reads "Click to show". After Hide story items, a non-story
   route may already be on; a reveal then records nothing and reads "Showing", as today.
 

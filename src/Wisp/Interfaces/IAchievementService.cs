@@ -45,7 +45,7 @@ namespace Wisp.Interfaces
         // (Loading may become NoPermission); a success raises PlayerAchievementsLoaded instead.
         event Action ApiStatusChanged;
 
-        // Called once Blish has delivered this module's API subtoken, or by Module after a 20 s wait
+        // Called once Blish has delivered this module's API subtoken, or by Module after a 2 minute wait
         // without one. Until then ApiStatus says Loading, not NoPermission: the permissions aren't known
         // yet, and a healthy key shouldn't flash a warning.
         void MarkSubtokenReceived();
@@ -95,5 +95,6 @@ namespace Wisp.Interfaces
 
         Task LoadPlayerAchievements(bool forceRefresh = false, CancellationToken cancellationToken = default);
         void ToggleManualCompleteStatus(int achievementId, int bit);
+        event Action ManualStepsChanged;
     }
 }

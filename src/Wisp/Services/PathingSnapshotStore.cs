@@ -77,13 +77,7 @@ namespace Wisp.Services
                 var temp = path + ".tmp";
                 var file = new SnapshotFile { version = 1, wasOn = new List<string>(snapshot.WasOn), wasOff = new List<string>(snapshot.WasOff) };
                 File.WriteAllText(temp, JsonSerializer.Serialize(file));
-
-                if (File.Exists(path))
-                {
-                    File.Delete(path);
-                }
-
-                File.Move(temp, path);
+                FileSwap.Into(temp, path);
                 return true;
             }
             catch (Exception ex)

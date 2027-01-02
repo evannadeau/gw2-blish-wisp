@@ -65,7 +65,7 @@ namespace Wisp.Interfaces
         // Module forwards Blish's SubtokenUpdated here.
         void OnSubtokenUpdated();
 
-        // Module's 20 s subtoken wait ran out without one.
+        // Module's subtoken wait ran out without one.
         void OnSubtokenWaitExpired();
 
         // The Story tab calls this when it opens: fetches the current character's quests unless a copy

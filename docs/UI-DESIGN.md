@@ -345,8 +345,7 @@ the two places.
 - **Nearest strip: removed in 0.10.0.** It used to show the closest objective across all targets. The
   waypoint-copy icon survives in the title bar and still copies the waypoint nearest that objective
   (`NearestObjectiveService.NearestWaypoint`), refreshed on the same accumulator as the Next lines.
-- **Menu (`⋯`):** at the right of the title bar, a `ContextMenuStrip` with *Open Wisp*, *Reload
-  from file* and *Save now*. That's what's left of the five buttons once panels and subpages are gone.
+- **Menu (`⋯`): removed in 1.0.0.** The rows had covered it, so it couldn't be clicked. Its Pathing buttons are in Settings, under Profiles.
 - **Row click:** left-click a row and the Inspector shows that achievement (§7). Right-click a row for the
   same menu the Here card has, where it applies (Drop, Show route in Pathing). The Inspector's pin
   replaces the old "detach into own window".

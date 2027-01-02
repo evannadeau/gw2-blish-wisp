@@ -98,6 +98,8 @@
     <Compile Include="..\Wisp\Services\RefreshTimer.cs" Link="RefreshTimer.cs" />
     <Compile Include="..\Wisp\Models\Persistence\CharacterList.cs" Link="CharacterList.cs" />
     <Compile Include="..\Wisp\Models\Persistence\Storage.cs" Link="Storage.cs" />
+    <Compile Include="..\Wisp\Services\SaveFile.cs" Link="SaveFile.cs" />
+    <Compile Include="..\Wisp\Services\FileSwap.cs" Link="FileSwap.cs" />
     <Compile Include="..\Wisp\Models\Persistence\DismissedPin.cs" Link="DismissedPin.cs" />
     <Compile Include="..\Wisp\Models\Persistence\StoryCharacterState.cs" Link="StoryCharacterState.cs" />
     <Compile Include="..\Wisp\Services\SnapshotFileGuard.cs" Link="SnapshotFileGuard.cs" />
