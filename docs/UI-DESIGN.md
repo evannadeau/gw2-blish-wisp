@@ -169,10 +169,12 @@ achievement's shape (its bits) are all on the card. Two columns.
 - **Target toggle:** the eye, 22 px, far right of the third row, with the same
   `track_enabled/disabled.png`, and `Checked` synced on `AchievementUntracked`. Clicking the card targets
   or drops it, with the 15-cap notification.
+- **Badges (1.1.0):** up to three of 16 px with 4 px between them, centered under the icon at y 68. Nothing else is there, so they take no room
+  from the title, place, numerals or switches at any width; three are as wide as the icon. See "Badges and their filter" in §9.
 - **Tooltip:** the remaining items (`AchievementProgress.RemainingText`) on the whole card, as today.
 - **Background:** `CardBackground` fill, `CardBackgroundHover` on hover, and the `Complete` tint when
-  complete. It's one `Control` that paints itself and owns at most three child controls (badge label,
-  hide label, eye).
+  complete. It's one `Control` that paints itself and owns at most nine child controls (guidance label,
+  hide label, two route switches, two eyes, three badges).
 
 Must keep (verified 2026-09-12 against the then-current `AchievementListItem.cs`, which became
 `AchievementCard.cs` in Phase 40; unchanged from PLAN's list): track/untrack on click and the 15-cap
@@ -608,3 +610,24 @@ which looked like a third state. Now:
 - **What goes in:** only what a player would get wrong or never find: colors, right-clicks, double-clicks, what "on record" means. Not what
   they expect or can see, and no samples of a state that's off by default (arrows on rows, the Here section in the Target List). A line has to
   be true in every state, so check it against the code; if the truth doesn't fit on one line, say less. Words are direct and technical.
+
+**Badges and their filter (1.1.0, issue #165).** What an achievement gives, where a player decides what to do next:
+
+- **Three badges** (`Badges`): mastery point, title, item to keep. To keep: a weapon, armor, a back item, a mini, or something that unlocks a
+  skin. Not containers, trinkets or food. One tooltip line each: "Mastery point: Heart of Thorns", "Title: Golden", "Item: Mini Llama".
+- **Pictures** (`BadgePicture`, the one place to change them): a mastery point has the game's icon for its region and an item has its own, both
+  by asset id through Blish, so nothing of the game's is in the repo. Blish only loads ids in its own index. It has none for the points of Central
+  Tyria, Heart of Thorns and Visions of Eternity, so those are the game's gray one (3691450) in the region's color. The title's crown is ours.
+  While a picture loads, or when it can't be had, `BadgePainter` draws our star or sword in its place (`tools/make_badge_icons.py`).
+- **On the card** under the icon (§3). **In the Inspector** at the right end of the name's first line, in the Inspector's text size; the name wraps
+  before them.
+- **Where it's from:** `ref/achievement_badges.json`, made by `tools/make_badges.py`, so they're there at once and the filter knows all of them.
+  Only an achievement newer than the file is looked up in the API, in the cards' own batches (`AchievementBadges`).
+- **The filter** (`BadgeFilterDropdown`, `BadgeFilterRule`): Everything, Mastery point, Title, Item to keep. Each tab has its own, kept while Wisp
+  runs (`BadgeFilterChoice`, whose `Picked` every pick goes through).
+- **All achievements:** left of the sort order. The list keeps the categories with a match still to do and says how many; without the account's
+  progress every match counts. A category shows its matches, finished ones too. It's worked out and made on a pool thread, and only put up on the
+  main thread; while the same categories stay, only the numbers change. Never a list of all matches at once: there are 909 mastery points.
+- **Here:** on a row of its own under the heading. It filters before the cap, so there are as many cards as without it if the map has
+  them, and an empty list says what it was looking for. It isn't there with "Show hidden" on. The Here part of the Target List and the note on a
+  map change don't follow it.
