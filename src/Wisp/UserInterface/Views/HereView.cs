@@ -42,6 +42,11 @@ namespace Wisp.UserInterface.Views
         private readonly IAchievementTrackerService achievementTrackerService;
         private readonly SettingEntry<int> hereCap;
 
+        // 1.1.0: the filter's row is between the heading and the cards, on Here only.
+        private readonly AchievementBadges badges;
+        private readonly BadgeFilterChoice filterChoice;
+        private BadgeFilterDropdown filterDropdown;
+
         private readonly CancellationTokenSource cts = new CancellationTokenSource();
         private int requestSequence;
 
@@ -66,8 +71,10 @@ namespace Wisp.UserInterface.Views
         // "Anywhere" block (the account-wide list, locked ones last) as a tab of its own.
         private readonly bool closestToDone;
 
-        public HereView(IHereService hereService, ICurrentMapService currentMapService, IAchievementCardFactory achievementCardFactory, IHereExclusionService hereExclusionService, IAchievementTrackerService achievementTrackerService, SettingEntry<int> hereCap, IObjectiveHintService objectiveHintService, bool closestToDone = false)
+        public HereView(IHereService hereService, ICurrentMapService currentMapService, IAchievementCardFactory achievementCardFactory, IHereExclusionService hereExclusionService, IAchievementTrackerService achievementTrackerService, SettingEntry<int> hereCap, IObjectiveHintService objectiveHintService, AchievementBadges badges, BadgeFilterChoice filterChoice, bool closestToDone = false)
         {
+            this.badges = badges;
+            this.filterChoice = filterChoice;
             this.closestToDone = closestToDone;
             this.hereService = hereService;
             this.currentMapService = currentMapService;
@@ -104,11 +111,22 @@ namespace Wisp.UserInterface.Views
             this.headerLabel.Text = this.closestToDone ? "Loading your closest-to-done achievements..." : $"Loading achievements for {this.currentMapService.MapName ?? "the current map"}...";
             this.headerLabel.WrapText = true;
 
+            if (!this.closestToDone)
+            {
+                this.filterDropdown = new BadgeFilterDropdown(this.filterChoice, BadgeFilterPlace.Here)
+                {
+                    Parent = buildPanel,
+                    Location = new Point(0, HeadingBarLayout.BodyTop),
+                };
+
+                this.filterDropdown.ValueChanged += (s, e) => this.StartLoadCandidates();
+            }
+
             this.flowPanel = new CardGrid()
             {
                 ShowBorder = true,
                 Parent = buildPanel,
-                Location = new Point(0, HeadingBarLayout.BodyTop),
+                Location = new Point(0, HeadingBarLayout.BodyTop + (this.closestToDone ? 0 : BadgeFilterDropdown.BoxHeight)),
                 // Phase 42: Fill instead of a fixed pixel Size, so the grid tracks the window's
                 // ContentRegion when the user drags the Wisp window's corner (CanResize, Phase 42).
                 WidthSizingMode = SizingMode.Fill,
@@ -156,6 +174,7 @@ namespace Wisp.UserInterface.Views
             // Safe from the Phase 11 leak because a View is unloaded (and this unsubscribed) when the
             // tab or window goes away -- unlike a service, which outlives nothing and would be pinned.
             this.hereCap.SettingChanged += this.HereCap_SettingChanged;
+            this.badges.Changed += this.Badges_Changed;
 
             // Blish runs Build on a pool thread, and the cards are only ever touched on the main thread: 0.12.10 drew a ready closest-to-done
             // list right here, where a refresh could cross it (0.27.0). A list that's ready still shows within a frame or two.
@@ -172,6 +191,7 @@ namespace Wisp.UserInterface.Views
             this.hereExclusionService.Changed -= this.HereExclusionService_Changed;
             this.hereService.CandidatesInvalidated -= this.HereService_CandidatesInvalidated;
             this.hereCap.SettingChanged -= this.HereCap_SettingChanged;
+            this.badges.Changed -= this.Badges_Changed;
             this.achievementTrackerService.AchievementTracked -= this.AchievementTracker_Changed;
             this.achievementTrackerService.AchievementUntracked -= this.AchievementTracker_Changed;
 
@@ -194,9 +214,26 @@ namespace Wisp.UserInterface.Views
             base.Unload();
         }
 
+        private BadgeFilter Filter => this.closestToDone ? BadgeFilter.Everything : this.filterChoice.Of(BadgeFilterPlace.Here);
+
+        private void Badges_Changed()
+        {
+            if (this.Filter != BadgeFilter.Everything)
+            {
+                this.StartLoadCandidates();
+            }
+        }
+
         private void ShowHiddenCheckbox_CheckedChanged(object sender, CheckChangedEvent e)
         {
             this.showHidden = e.Checked;
+
+            // What's hidden has to be found again, whatever it gives.
+            if (this.filterDropdown != null)
+            {
+                this.filterDropdown.Visible = !this.showHidden;
+            }
+
             this.StartLoadCandidates();
         }
 
@@ -310,6 +347,7 @@ namespace Wisp.UserInterface.Views
         private async Task LoadCandidatesAsync(int requestId, CancellationToken cancellationToken)
         {
             var mapIdAtRequest = this.currentMapService.MapId;
+            var filter = this.Filter;
             IReadOnlyList<HereCandidate> hidden;
             HereResult result;
             IReadOnlyList<HereCandidate> anywhere;
@@ -323,6 +361,12 @@ namespace Wisp.UserInterface.Views
                     : System.Array.Empty<HereCandidate>();
 
                 result = this.showHidden || this.closestToDone ? null : await this.hereService.GetCandidatesAsync(this.hereCap.Value);
+
+                if (result != null && filter != BadgeFilter.Everything)
+                {
+                    this.badges.LookUp(result.AllIds());
+                    result = result.Only(id => this.badges.Of(id).Matches(filter), this.hereCap.Value);
+                }
 
                 anywhere = this.showHidden || !this.closestToDone
                     ? System.Array.Empty<HereCandidate>()
@@ -385,7 +429,7 @@ namespace Wisp.UserInterface.Views
                     return;
                 }
 
-                this.RenderLiveList(result);
+                this.RenderLiveList(result, filter);
             });
         }
 
@@ -412,7 +456,7 @@ namespace Wisp.UserInterface.Views
             }
         }
 
-        private void RenderLiveList(HereResult result)
+        private void RenderLiveList(HereResult result, BadgeFilter filter)
         {
             var mapName = this.currentMapService.MapName ?? "This map";
             this.headerLabel.BasicTooltipText = null;
@@ -434,6 +478,10 @@ namespace Wisp.UserInterface.Views
             else if (result.Reason == HereResultReason.NotLoaded)
             {
                 this.headerLabel.Text = $"{mapName}: still loading achievement data, try again shortly.";
+            }
+            else if (result.Candidates.Count == 0 && filter != BadgeFilter.Everything && !result.Partial)
+            {
+                this.headerLabel.Text = HereStatusText.NoMatch(mapName, filter, result.FilteredByGuidance, result.Opportunistic.Count, result.Locked.Count);
             }
             else if (result.Candidates.Count == 0)
             {

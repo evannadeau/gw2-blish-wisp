@@ -638,7 +638,8 @@ namespace Wisp.Services
             // how many were withheld.
             var nowUtc = DateTime.UtcNow;
             var excludedCandidates = candidates.Where(c => this.hereExclusionService.IsExcluded(c.Achievement.Id, nowUtc)).ToList();
-            var excludedLockedCount = lockedCandidates.RemoveAll(c => this.hereExclusionService.IsExcluded(c.Achievement.Id, nowUtc));
+            var excludedLocked = lockedCandidates.Where(c => this.hereExclusionService.IsExcluded(c.Achievement.Id, nowUtc)).ToList();
+            lockedCandidates = lockedCandidates.Except(excludedLocked).ToList();
 
             if (excludedCandidates.Count > 0)
             {
@@ -659,10 +660,11 @@ namespace Wisp.Services
             // Phase 27: the threshold is applied *before* the cap, so filtering doesn't just blank slots
             // -- the list refills with things that clear it.
             var minimumTier = (GuidanceTier)this.guidanceFilter.Value;
-            var beforeFilter = candidates.Count;
+            var underGuidance = new List<HereCandidate>();
 
             if (minimumTier > GuidanceTier.None)
             {
+                underGuidance = candidates.Where(c => c.Guidance.Tier < minimumTier).ToList();
                 candidates = candidates.Where(c => c.Guidance.Tier >= minimumTier).ToList();
             }
 
@@ -673,6 +675,7 @@ namespace Wisp.Services
             // leave it at "· 0" while eligible untracked candidates remain.
             var rankedUncapped = Rank(candidates).ToList();
             var ranked = rankedUncapped.Take(max).ToList();
+            var rankedLocked = Rank(lockedCandidates).ToList();
 
             return new HereResult
             {
@@ -681,9 +684,10 @@ namespace Wisp.Services
                 RankedUncapped = rankedUncapped,
                 Partial = partial,
                 CategorySupported = categorySupported,
-                FilteredByGuidance = beforeFilter - candidates.Count,
-                HiddenCount = excludedCandidates.Count + excludedLockedCount,
-                Locked = Rank(lockedCandidates).Take(max).ToList(),
+                UnderGuidance = underGuidance,
+                Hidden = excludedCandidates.Concat(excludedLocked).ToList(),
+                Locked = rankedLocked.Take(max).ToList(),
+                LockedUncapped = rankedLocked,
                 Opportunistic = opportunistic.OrderByDescending(c => (double)c.Current / c.Max).ToList(),
             };
         }

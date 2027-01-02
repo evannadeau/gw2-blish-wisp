@@ -77,6 +77,7 @@
     <Compile Include="..\Wisp\Services\RouteNeeds.cs" Link="RouteNeeds.cs" />
     <Compile Include="..\Wisp\Interfaces\IMarkerPackIndexService.cs" Link="IMarkerPackIndexService.cs" />
     <Compile Include="..\Wisp\Interfaces\IAchievementTrackerService.cs" Link="IAchievementTrackerService.cs" />
+    <Compile Include="..\Wisp\Interfaces\IGameProgressSource.cs" Link="IGameProgressSource.cs" />
     <Compile Include="..\Wisp\Interfaces\IMapChangedSource.cs" Link="IMapChangedSource.cs" />
     <Compile Include="..\Wisp\Models\Markers\MarkerPackIndex.cs" Link="MarkerPackIndex.cs" />
     <Compile Include="..\Wisp\Models\PackItemsMode.cs" Link="PackItemsMode.cs" />
@@ -128,6 +129,13 @@
     <Compile Include="..\Wisp\Services\ReportSteps.cs" Link="ReportSteps.cs" />
     <Compile Include="..\Wisp\Services\SupportForm.cs" Link="SupportForm.cs" />
     <Compile Include="..\Wisp\Services\TextWrap.cs" Link="TextWrap.cs" />
+    <Compile Include="..\Wisp\Models\BadgePicture.cs" Link="BadgePicture.cs" />
+    <Compile Include="..\Wisp\Models\Badges.cs" Link="Badges.cs" />
+    <Compile Include="..\Wisp\Services\AchievementBadges.cs" Link="AchievementBadges.cs" />
+    <Compile Include="..\Wisp\Services\CategoryListPlace.cs" Link="CategoryListPlace.cs" />
+    <Compile Include="..\Wisp\Services\BadgeFilterRule.cs" Link="BadgeFilterRule.cs" />
+    <Compile Include="..\Wisp\Services\RetryBackoff.cs" Link="RetryBackoff.cs" />
+    <None Include="..\Wisp\ref\achievement_badges.json" Link="achievement_badges.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />

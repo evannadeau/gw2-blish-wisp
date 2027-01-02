@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
+using Wisp.Services;
 
 namespace Wisp.Models
 {
@@ -26,14 +28,18 @@ namespace Wisp.Models
         // Phase 27: how many candidates the guidance threshold removed on this pass. Non-zero with an
         // empty Candidates list is the difference between "nothing here" and "nothing here that clears
         // your filter" -- the product rule says say which.
-        public int FilteredByGuidance { get; set; }
+        public int FilteredByGuidance => this.UnderGuidance.Count;
+
+        public IReadOnlyList<HereCandidate> UnderGuidance { get; set; } = Array.Empty<HereCandidate>();
 
         // Phase 31: how many of *this map's* candidates were withheld because they're hidden or snoozed.
         // Feeds the header ("... 2 hidden") -- the product rule says say what was withheld rather than
         // just showing less. The cards themselves come from IHereService.GetHiddenAsync instead, which is
         // account-wide: the load-test found that a map-scoped hidden list left something hidden from the
         // Anywhere block with no way to ever reach it again.
-        public int HiddenCount { get; set; }
+        public int HiddenCount => this.Hidden.Count;
+
+        public IReadOnlyList<HereCandidate> Hidden { get; set; } = Array.Empty<HereCandidate>();
 
         // Phase 34: achievements with no bits, pulled out of the ranked list *before* the cap so a slot
         // refills, and surfaced as a single "While you're here" line instead. Ordered by progress
@@ -54,5 +60,35 @@ namespace Wisp.Models
         // RankedUncapped, which feed the toast, the Target List strip and "Track these": nothing locked is
         // counted or suggested there, and these never take one of the capped startable slots.
         public IReadOnlyList<HereCandidate> Locked { get; set; } = Array.Empty<HereCandidate>();
+
+        // 1.1.0: Locked before its cap, in the same order.
+        public IReadOnlyList<HereCandidate> LockedUncapped { get; set; } = Array.Empty<HereCandidate>();
+
+        // 1.1.0: this map's answer for the badge filter: only what matches, and capped after that. A new one, since the Target List and the
+        // notification share this one.
+        public HereResult Only(Func<int, bool> matches, int max)
+        {
+            bool Matches(HereCandidate c) => matches(c.Achievement.Id);
+
+            return new HereResult
+            {
+                Reason = this.Reason,
+                Candidates = BadgeFilterRule.Pick(this.RankedUncapped, Matches, max),
+                RankedUncapped = this.RankedUncapped.Where(Matches).ToList(),
+                Partial = this.Partial,
+                CategorySupported = this.CategorySupported,
+                UnderGuidance = this.UnderGuidance.Where(Matches).ToList(),
+                Hidden = this.Hidden.Where(Matches).ToList(),
+                Opportunistic = this.Opportunistic.Where(Matches).ToList(),
+                IndexReady = this.IndexReady,
+                PacksInstalled = this.PacksInstalled,
+                Locked = BadgeFilterRule.Pick(this.LockedUncapped, Matches, max),
+                LockedUncapped = this.LockedUncapped.Where(Matches).ToList(),
+            };
+        }
+
+        // Every achievement in this answer, capped, hidden or not.
+        public IEnumerable<int> AllIds()
+            => this.RankedUncapped.Concat(this.UnderGuidance).Concat(this.Opportunistic).Concat(this.LockedUncapped).Concat(this.Hidden).Select(c => c.Achievement.Id);
     }
 }
