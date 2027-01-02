@@ -49,6 +49,9 @@ namespace Wisp.Services
         private bool started;
         private int account;
 
+        // 1.1.0: the API can answer before the saved list is read, and a first look at an empty list would miss what was done before.
+        public bool TargetListLoaded { get; set; }
+
         // 0.27.0: one look at the progress. Saved progress (accountsOwn false) reports nothing and is no baseline. The first look at the
         // account's own reports what's tracked and already done, so a stale list cleans itself up; later ones sweep.
         // heard: someone acts on the reports. If not, the next look has to report the same ones again.
@@ -58,7 +61,7 @@ namespace Wisp.Services
             bool accountsOwn, IEnumerable<int> alreadyDone, IReadOnlyCollection<int> tracked, Func<int, bool> isFinished, Func<int, bool> resets, bool heard, int account = 0, Func<int, bool> oldNews = null)
         {
             // A look from before the switch can come in after it.
-            if (!accountsOwn || account < this.account)
+            if (!accountsOwn || !this.TargetListLoaded || account < this.account)
             {
                 return (CompletionLook.None, Array.Empty<int>(), Array.Empty<int>());
             }

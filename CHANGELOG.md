@@ -13,6 +13,7 @@ Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
   asks you again, and counts and sends nothing until you answer. If you said no, it stays a no.
 - **Fixed:** when the game's API didn't answer for the map you're on, the Here tab stayed empty and waypoints and areas were missing until you
   changed map. Wisp now asks again after 10 seconds, after 30 more, and then every minute for as long as you're there.
+  When the API says the map or its waypoints don't exist, which isn't always true, it asks again every 5 minutes and the next time you're there.
 - **Fixed:** after logging in to another account with Blish open, Wisp showed the first account's progress for up to five minutes. It now
   checks as soon as Blish passes on the other account's API key, and takes the first account's progress away.
 - **Fixed:** what you did long ago on another account no longer takes achievements off your Target List or drops steps you ticked by hand.

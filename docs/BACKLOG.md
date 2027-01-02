@@ -28,6 +28,8 @@ From the full review before 1.0.0 (2027-01-01), all rare:
 
 - **Two accounts share the Target List, hides and hand ticks** (left so in 1.1.0). And when the other account has no API key in Blish, Wisp can't
   tell that it's another one: the first account's progress stays.
+- **A hand tick that stays:** with two accounts, if Blish is killed seconds after the API confirmed the tick, it can stay for good and show a
+  daily as done after its reset. With one account it goes by itself.
 - **Two Blish instances** (only possible with its `--mumble` option) overwrite each other's ticks, hides and pins; the last one to save wins.
 - **Turning Wisp off during the first progress request** can leave its five-minute check running until Blish closes.
 - **A slow start on a bad connection:** the check for new wiki data has no short time limit.

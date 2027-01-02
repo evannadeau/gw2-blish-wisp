@@ -3,9 +3,9 @@ using System.Linq;
 
 namespace Wisp.Services
 {
-    // 1.1.0: a step ticked by hand loses its tick once the game's API has the step too. The accounts share their ticks, so only a step that
-    // is new since this account's answer before counts: one it did long ago says nothing about the tick. Blish-free, so the test project
-    // links it.
+    // 1.1.0: a step ticked by hand loses its tick once the game's API has the step too. Accounts share their ticks, so once there can be
+    // more than one (ProgressOwner.Careful) only a step that is new since this account's answer before counts: one it did long ago says nothing
+    // about the tick. Blish-free, so the test project links it.
     public static class HandTicks
     {
         // before: this account's progress as it was shown until now; null when there was none. True when a tick went.
@@ -13,9 +13,9 @@ namespace Wisp.Services
             IDictionary<int, List<int>> ticks,
             IEnumerable<(int Id, bool Done, IReadOnlyCollection<int> Bits)> answer,
             IReadOnlyDictionary<int, (bool Done, IReadOnlyCollection<int> Bits)> before,
-            bool anotherAccount)
+            bool careful)
         {
-            if (before is null && anotherAccount)
+            if (before is null && careful)
             {
                 return false;
             }
@@ -30,7 +30,11 @@ namespace Wisp.Services
                 }
 
                 (bool Done, IReadOnlyCollection<int> Bits) had = default;
-                _ = before?.TryGetValue(item.Id, out had);
+
+                if (careful)
+                {
+                    _ = before.TryGetValue(item.Id, out had);
+                }
 
                 if (item.Done)
                 {

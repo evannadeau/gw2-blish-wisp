@@ -121,13 +121,16 @@ namespace Wisp.Tests
             Assert.False(HandTicks.Drop(ticks, new[] { Record(1, false, 2, 3), Record(2, true) }, before, false));
         }
 
+        // One that stayed behind (Blish was killed before the save) too: with one account there's nobody else's to keep.
         [Fact]
-        public void WithNothingToCompareWithEveryTickTheApiHasGoes()
+        public void WithOneAccountEveryTickTheApiHasGoes()
         {
             var ticks = Ticks();
-            Assert.True(HandTicks.Drop(ticks, new[] { Record(1, false, 3), Record(2, true) }, null, false));
+            var before = new Dictionary<int, (bool, IReadOnlyCollection<int>)> { [1] = (false, new[] { 3 }), [2] = (true, null) };
+            Assert.True(HandTicks.Drop(ticks, new[] { Record(1, false, 3), Record(2, true) }, before, false));
             Assert.Equal(new[] { 0 }, ticks[1]);
             Assert.False(ticks.ContainsKey(2));
+            Assert.False(HandTicks.Drop(ticks, new[] { Record(1, false, 3), Record(2, true) }, null, false));
         }
 
         [Fact]
@@ -138,16 +141,112 @@ namespace Wisp.Tests
             Assert.False(HandTicks.Drop(ticks, answer, null, true));
 
             // Nor do its later answers, unless the step was done since.
-            var before = new Dictionary<int, (bool, IReadOnlyCollection<int>)> { [1] = (false, new[] { 0, 3 }), [2] = (true, null) };
-            Assert.False(HandTicks.Drop(ticks, answer, before, true));
-            Assert.Equal(new[] { 0, 3 }, ticks[1]);
+            var before = new Dictionary<int, (bool, IReadOnlyCollection<int>)> { [1] = (false, new[] { 3 }), [2] = (true, null) };
+            Assert.True(HandTicks.Drop(ticks, answer, before, true));
+            Assert.Equal(new[] { 3 }, ticks[1]);
             Assert.Equal(new[] { 1 }, ticks[2]);
+        }
+
+        // /v2/account keeps failing, or its answer can't be read, while the progress can be had.
+        [Fact]
+        public void WithNoAccountKnownNothingHangsOnWhoseItIs()
+        {
+            var owner = new ProgressOwner();
+            owner.FromFile(null, false);
+            var key = owner.NewKey();
+            owner.AskingFailed(key);
+            Assert.True(owner.MayDoWithout);
+
+            // As in 1.0.1: no switch, reported, saved.
+            Assert.False(owner.TakeUnknown(key));
+            Assert.Equal((0, false, true, (string)null), (owner.Switches, owner.Careful, owner.MaySave, owner.Account));
+            Assert.False(owner.OldNews(null)(1));
+            Assert.Equal(WhoseProgress.Same, owner.Answered(key, A));
+            Assert.Equal((A, false), (owner.Account, owner.SeveralAccounts));
+        }
+
+        [Fact]
+        public void WithAnAccountKnownItTakesFourFailures_AndANewKeyStartsOver()
+        {
+            var owner = new ProgressOwner();
+            owner.FromFile(A, false);
+            var key = owner.NewKey();
+            for (var i = 0; i < 3; i++)
+            {
+                owner.AskingFailed(key);
+                Assert.False(owner.MayDoWithout);
+            }
+
+            owner.AskingFailed(key);
+            Assert.True(owner.MayDoWithout);
+
+            _ = owner.NewKey();
+            owner.AskingFailed(key);
+            Assert.False(owner.MayDoWithout);
+        }
+
+        [Fact]
+        public void ProgressThatCanBeAnotherAccountsIsTreatedAsSuch_AndNotSaved()
+        {
+            var owner = new ProgressOwner();
+            owner.FromFile(A, false);
+            var key = owner.NewKey();
+            Assert.True(owner.TakeUnknown(key));
+            Assert.False(owner.TakeUnknown(key)); // the next answer to the same key
+            Assert.Equal((1, true, false, false, (string)null), (owner.Switches, owner.Careful, owner.MaySave, owner.KeyKnown, owner.Account));
+            Assert.True(owner.OldNews(null)(1));
+
+            // It was the same one after all. Nothing to take away: the progress came with this key.
+            Assert.Equal(WhoseProgress.Same, owner.Answered(key, A));
+            Assert.Equal((1, false, true, A, false), (owner.Switches, owner.Careful, owner.MaySave, owner.Account, owner.SeveralAccounts));
+        }
+
+        [Fact]
+        public void ItWasAnotherAccountAfterAll()
+        {
+            var owner = new ProgressOwner();
+            _ = owner.Answered(owner.NewKey(), A);
+            var key = owner.NewKey();
+            _ = owner.TakeUnknown(key);
+            Assert.Equal(WhoseProgress.Same, owner.Answered(key, B));
+            Assert.Equal((1, true, true, B), (owner.Switches, owner.SeveralAccounts, owner.MaySave, owner.Account));
+        }
+
+        // Nobody knows whose the progress of the key before was, so it isn't taken for this one's.
+        [Theory]
+        [InlineData(null)]
+        [InlineData(A)]
+        public void UnknownProgressOfAnOlderKeyGoes(string known)
+        {
+            var owner = new ProgressOwner();
+            owner.FromFile(known, false);
+            _ = owner.TakeUnknown(owner.NewKey());
+            var switches = owner.Switches;
+            Assert.Equal(WhoseProgress.Another, owner.Answered(owner.NewKey(), A));
+            Assert.Equal((switches + 1, false, A), (owner.Switches, owner.SeveralAccounts, owner.Account));
+        }
+
+        // The API can answer before Wisp has read the Target List. A look at the empty list would note nothing as old, and the next one
+        // would report it all.
+        [Fact]
+        public void NothingIsLookedAtBeforeTheTargetListIsLoaded()
+        {
+            var latch = new CompletionLatch();
+            var tracked = new int[0];
+            (CompletionLook Look, IReadOnlyList<int> Done, IReadOnlyList<int> StartedAgain) Look()
+                => latch.Look(true, new[] { 5 }, tracked, id => id == 5, _ => false, heard: true, account: 1, oldNews: _ => true);
+
+            Assert.Equal(CompletionLook.None, Look().Look);
+            tracked = new[] { 5 };
+            latch.TargetListLoaded = true;
+            Assert.Equal(CompletionLook.First, Look().Look);
+            Assert.Empty(Look().Done);
         }
 
         [Fact]
         public void AnotherAccountStartsQuietly()
         {
-            var latch = new CompletionLatch();
+            var latch = new CompletionLatch { TargetListLoaded = true };
             var tracked = new[] { 1, 2, 3 };
             var finished = new HashSet<int> { 1 };
             (CompletionLook Look, IReadOnlyList<int> Done, IReadOnlyList<int> StartedAgain) Look(int account, Func<int, bool> oldNews)
@@ -178,7 +277,7 @@ namespace Wisp.Tests
         [Fact]
         public void OldNewsStaysOldWhenNobodyListened()
         {
-            var latch = new CompletionLatch();
+            var latch = new CompletionLatch { TargetListLoaded = true };
             var done = new[] { 1, 2 };
             (CompletionLook Look, IReadOnlyList<int> Done, IReadOnlyList<int> StartedAgain) Look(bool heard)
                 => latch.Look(true, done, done, _ => true, _ => false, heard, oldNews: id => id == 1);

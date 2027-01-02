@@ -119,17 +119,61 @@ namespace Wisp.Tests
             Assert.Single(this.warnings);
         }
 
+        // The API gives 404 for things that exist, sometimes for hours (gw2-api/issues#141).
         [Fact]
-        public void WhatIsntThereIsntAskedForAgain()
+        public void AMapThatIsNotFoundIsAskedForAgainEvery5Minutes()
         {
-            _ = this.maps.NotThere();
+            _ = this.maps.NotThere().NotThere();
             this.loader.Enter(15);
             Assert.Equal(new[] { 15 }, this.changes);
+            this.WaitIsOver();
             Assert.Empty(this.floors.Asked);
+            this.WaitIsOver();
+
+            Assert.Equal(new[] { 300, 300 }, this.waits.Select(w => (int)w.Time.TotalSeconds));
+            Assert.Single(this.floors.Asked);
+            Assert.Equal(new[] { 15, 15 }, this.changes);
+            Assert.Single(this.warnings);
+        }
+
+        [Fact]
+        public void WaypointsThatAreNotFoundAreAskedForAgain_After5MinutesAndAtTheNextVisit()
+        {
+            _ = this.floors.NotThere();
+            this.loader.Enter(15);
+            this.WaitIsOver();
+            Assert.Equal(300, this.waits.Single().Time.TotalSeconds);
+            Assert.Equal(2, this.floors.Asked.Count);
+            Assert.Equal(new[] { 15, 15 }, this.changes);
 
             _ = this.floors.NotThere();
             this.loader.Enter(16);
-            Assert.Equal(new[] { 15, 16 }, this.changes);
+            this.loader.Enter(17);
+            this.loader.Enter(16);
+            Assert.Equal(new[] { 15, 15, 16, 17, 16 }, this.floors.Asked);
+        }
+
+        [Fact]
+        public void ANotFoundDoesntChangeTheWaitsAfterAFailure()
+        {
+            _ = this.maps.Fails().NotThere().Fails(2);
+            this.loader.Enter(15);
+            for (var i = 0; i < 4; i++)
+            {
+                this.WaitIsOver();
+            }
+
+            Assert.Equal(new[] { 10, 300, 30, 60 }, this.waits.Select(w => (int)w.Time.TotalSeconds));
+            Assert.Equal(new[] { 15, 15 }, this.changes);
+            Assert.Single(this.warnings);
+        }
+
+        [Fact]
+        public void CharacterSelectIsNoMap()
+        {
+            this.loader.Enter(0);
+            Assert.Equal(new[] { 0 }, this.changes);
+            Assert.Empty(this.maps.Asked);
             Assert.Empty(this.waits);
         }
 
@@ -232,19 +276,22 @@ namespace Wisp.Tests
         }
 
         [Fact]
-        public async Task OnNoFloorIsDefinite_AndIsntAskedAgain()
+        public async Task OnNoFloor_TheNextTryAsksThemAllAgain()
         {
-            var asked = 0;
+            var asked = new List<int>();
+            var down = true;
             Task<bool> Ask(int floor)
             {
-                asked++;
-                return Task.FromResult(false);
+                asked.Add(floor);
+                return Task.FromResult(!down && floor == 0);
             }
 
             var ladder = new FloorLadder(1, new[] { 0, 1 });
             Assert.False(await ladder.ClimbAsync(Ask));
-            Assert.False(await ladder.ClimbAsync(Ask));
-            Assert.Equal(2, asked);
+            Assert.Equal(new[] { 1, 0 }, asked);
+            down = false;
+            Assert.True(await ladder.ClimbAsync(Ask));
+            Assert.Equal(new[] { 1, 0, 1, 0 }, asked);
         }
 
         // With the API down that's one request at a time, however many floors a map has.
@@ -264,7 +311,7 @@ namespace Wisp.Tests
             _ = await Assert.ThrowsAsync<InvalidOperationException>(() => ladder.ClimbAsync(Ask));
             Assert.Equal(new[] { 1, 0, 2 }, asked);
             Assert.True(await ladder.ClimbAsync(Ask));
-            Assert.Equal(new[] { 1, 0, 2, 0 }, asked);
+            Assert.Equal(new[] { 1, 0, 2, 1, 0 }, asked);
         }
     }
 }

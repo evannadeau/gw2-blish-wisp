@@ -338,6 +338,7 @@ namespace Wisp
                 this.dependencyInjectionContainer.AchievementTrackerService.AchievementTracked += this.PrefetchBitAlignment;
                 this.dependencyInjectionContainer.SessionSummaryService.AchievementCompleted += this.SessionSummaryService_AchievementCompleted;
                 this.dependencyInjectionContainer.SessionSummaryService.AchievementStartedAgain += this.SessionSummaryService_AchievementStartedAgain;
+                this.dependencyInjectionContainer.SessionSummaryService.TargetListLoaded();
 
                 if (this.bitAlignmentValidation.Value)
                 {

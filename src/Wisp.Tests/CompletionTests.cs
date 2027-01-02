@@ -21,7 +21,7 @@ namespace Wisp.Tests
         [Fact]
         public void AWeeklyIsReportedAgainAfterItsReset_InOneSession()
         {
-            var latch = new CompletionLatch();
+            var latch = new CompletionLatch { TargetListLoaded = true };
             var finished = new HashSet<int>();
             var tracked = new[] { 1, 2 };
             (IReadOnlyList<int> Done, IReadOnlyList<int> StartedAgain) Sweep() => latch.Sweep(tracked, finished.Contains, id => id == 1);
@@ -42,7 +42,7 @@ namespace Wisp.Tests
         [Fact]
         public void OneReportedAtTheStartIsntReportedTwice()
         {
-            var latch = new CompletionLatch();
+            var latch = new CompletionLatch { TargetListLoaded = true };
             _ = latch.Look(true, new[] { 1 }, new[] { 1 }, _ => true, _ => true, heard: true);
             Assert.Empty(latch.Sweep(new[] { 1 }, _ => true, _ => true).Done);
             Assert.Equal(new[] { 1 }, latch.Sweep(new[] { 1 }, _ => false, _ => true).StartedAgain);
@@ -52,7 +52,7 @@ namespace Wisp.Tests
         [Fact]
         public void SavedProgressReportsNothingAndIsNoBaseline()
         {
-            var latch = new CompletionLatch();
+            var latch = new CompletionLatch { TargetListLoaded = true };
             var tracked = new[] { 1, 2, 3 };
             var finished = new HashSet<int> { 1, 2 };
             (CompletionLook Look, IReadOnlyList<int> Done, IReadOnlyList<int> StartedAgain) Look(bool accountsOwn)
@@ -82,7 +82,7 @@ namespace Wisp.Tests
         [Fact]
         public void WhatNobodyHeardIsReportedAgain()
         {
-            var latch = new CompletionLatch();
+            var latch = new CompletionLatch { TargetListLoaded = true };
             Assert.Equal(new[] { 1 }, latch.Look(true, new[] { 1 }, new[] { 1 }, _ => true, _ => false, heard: false).Done);
             Assert.Equal(new[] { 1 }, latch.Look(true, new[] { 1 }, new[] { 1 }, _ => true, _ => false, heard: true).Done);
             Assert.Empty(latch.Look(true, new[] { 1 }, new[] { 1 }, _ => true, _ => false, heard: true).Done);
