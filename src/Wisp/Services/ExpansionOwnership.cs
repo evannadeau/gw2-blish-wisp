@@ -21,20 +21,41 @@ namespace Wisp.Services
             ["5F35F25C-AE33-4D92-A061-227CE54FA5DC"] = "VisionsOfEternity",
         };
 
+        // 1.0.1: whether the account has an expansion, by its name as the API writes it in the list or anywhere else. True as well when the
+        // list can't tell, so an expansion is never called missing by mistake:
+        // - without a list (not fetched, denied, failed, or empty);
+        // - Visions of Eternity, which the API leaves out for everybody (github.com/gw2-api/issues/issues/118);
+        // - Heart of Thorns next to Path of Fire, which it came with: the API then lists only Path of Fire (issue 86 there).
+        public static bool Owns(IReadOnlyCollection<string> access, string expansion)
+        {
+            if (access is null || access.Count == 0)
+            {
+                return true;
+            }
+
+            var name = Normalize(expansion);
+            return name == "visionsofeternity"
+                || access.Any(a => Normalize(a) == name)
+                || (name == "heartofthorns" && access.Any(a => Normalize(a) == "pathoffire"));
+        }
+
+        // Letters and digits only, in lower case: the list has "HeartOfThorns", the achievement groups "Heart of Thorns".
+        public static string Normalize(string name)
+            => new string((name ?? string.Empty).Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+
         // Season ids whose expansion is missing from access. Null or empty access (not fetched, denied,
         // failed) flags nothing: everything shows as owned.
         public static HashSet<string> UnownedSeasonIds(IEnumerable<StorySeasonInfo> seasons, IReadOnlyCollection<string> access)
         {
             var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            if (access is null || access.Count == 0 || seasons is null)
+            if (seasons is null)
             {
                 return result;
             }
 
-            var owned = new HashSet<string>(access, StringComparer.OrdinalIgnoreCase);
             foreach (var season in seasons.Where(s => s?.Id != null))
             {
-                if (AccessBySeasonId.TryGetValue(season.Id.Trim(), out var needed) && !owned.Contains(needed))
+                if (AccessBySeasonId.TryGetValue(season.Id.Trim(), out var needed) && !Owns(access, needed))
                 {
                     _ = result.Add(season.Id);
                 }

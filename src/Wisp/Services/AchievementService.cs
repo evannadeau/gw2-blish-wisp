@@ -123,12 +123,12 @@ namespace Wisp.Services
         // (letters and digits only, lower case) against the account's access list.
         private static readonly HashSet<string> ExpansionGroupKeys = new HashSet<string>(
             new[] { "Heart of Thorns", "Path of Fire", "End of Dragons", "Secrets of the Obscure", "Janthir Wilds", "Visions of Eternity" }
-                .Select(NormalizeProductName));
+                .Select(ExpansionOwnership.Normalize));
 
         private IReadOnlyDictionary<int, string> expansionByAchievement = new Dictionary<int, string>();
 
-        // Null until /v2/account answers; normalized product names.
-        private HashSet<string> ownedProducts;
+        // Null until /v2/account answers; the names as the API writes them.
+        public IReadOnlyCollection<string> AccountAccess { get; private set; }
 
         public event Action PlayerAchievementsLoaded;
 
@@ -773,7 +773,7 @@ namespace Wisp.Services
             var categoriesById = this.AchievementCategories.ToDictionary(c => c.Id);
             var map = new Dictionary<int, string>();
 
-            foreach (var group in this.AchievementGroups.Where(g => ExpansionGroupKeys.Contains(NormalizeProductName(g.Name))))
+            foreach (var group in this.AchievementGroups.Where(g => ExpansionGroupKeys.Contains(ExpansionOwnership.Normalize(g.Name))))
             {
                 foreach (var categoryId in group.Categories ?? Enumerable.Empty<int>())
                 {
@@ -810,9 +810,12 @@ namespace Wisp.Services
                 }
 
                 // RawValue, plus UnknownList, so a product newer than Gw2Sharp's enum still counts.
-                var owned = new HashSet<string>(account.Access.Select(a => NormalizeProductName(a.RawValue)));
-                owned.UnionWith((account.Access.UnknownList ?? Enumerable.Empty<ApiEnum<GameAccess>>()).Select(a => NormalizeProductName(a.RawValue)));
-                this.ownedProducts = owned;
+                this.AccountAccess = account.Access
+                    .Concat(account.Access.UnknownList ?? Enumerable.Empty<ApiEnum<GameAccess>>())
+                    .Select(a => a.RawValue)
+                    .Where(name => !string.IsNullOrWhiteSpace(name))
+                    .Distinct()
+                    .ToList();
             }
             catch (OperationCanceledException)
             {
@@ -824,19 +827,8 @@ namespace Wisp.Services
             }
         }
 
-        private static string NormalizeProductName(string name)
-            => new string((name ?? string.Empty).Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
-
         public string MissingExpansionFor(int achievementId)
-        {
-            var owned = this.ownedProducts;
-            if (owned == null || !this.expansionByAchievement.TryGetValue(achievementId, out var expansion))
-            {
-                return null;
-            }
-
-            return owned.Contains(NormalizeProductName(expansion)) ? null : expansion;
-        }
+            => this.expansionByAchievement.TryGetValue(achievementId, out var expansion) && !ExpansionOwnership.Owns(this.AccountAccess, expansion) ? expansion : null;
 
         private static readonly TimeSpan TargetRequestDelay = TimeSpan.FromMilliseconds(300);
 
@@ -1034,7 +1026,7 @@ namespace Wisp.Services
                     this.logger.Debug("Refreshing Player Achievements");
                     try
                     {
-                        if (forceRefresh || this.ownedProducts == null)
+                        if (forceRefresh || this.AccountAccess == null)
                         {
                             await this.LoadOwnedProductsAsync(cancellationToken);
                         }

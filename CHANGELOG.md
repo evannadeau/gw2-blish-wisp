@@ -4,6 +4,10 @@ Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
 ## Wisp 1.0.1 (not released yet)
 
+- **Fixed:** Wisp said you don't own Visions of Eternity when you do. The game's API leaves that expansion out of its list for everybody, so
+  Wisp no longer goes by the list for it.
+- **Fixed:** the same for Heart of Thorns, when it came with your Path of Fire.
+- **Changed:** a problem report has its own line for the expansions the game's API lists. It was only in the log part.
 - **New:** click the guide heading at the top of the Target List to open its achievement in the Inspector, as a click on a name in the list does.
 
 ## Wisp 1.0.0: the first full release (2027-01-01)

@@ -47,6 +47,8 @@
     <Compile Include="..\Wisp\Services\ModuleSettingsButtons.cs" Link="ModuleSettingsButtons.cs" />
     <Compile Include="..\Wisp\Services\ModuleSettingsLayout.cs" Link="ModuleSettingsLayout.cs" />
     <Compile Include="..\Wisp\Services\StoryPinRule.cs" Link="StoryPinRule.cs" />
+    <Compile Include="..\Wisp\Services\ExpansionOwnership.cs" Link="ExpansionOwnership.cs" />
+    <Compile Include="..\Wisp\Models\StoryModels.cs" Link="StoryModels.cs" />
     <Compile Include="..\Wisp\Services\RouteTally.cs" Link="RouteTally.cs" />
     <Compile Include="..\Wisp\Services\RouteShape.cs" Link="RouteShape.cs" />
     <Compile Include="..\Wisp\Services\RoutePiece.cs" Link="RoutePiece.cs" />
