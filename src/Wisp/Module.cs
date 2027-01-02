@@ -396,7 +396,8 @@ namespace Wisp
                     this.hereCap,
                     this.dependencyInjectionContainer.CharacterSwitchService,
                     this.logger,
-                    this.OpenOverview)
+                    this.OpenOverview,
+                    this.dependencyInjectionContainer.PlayerActions)
                 {
                     Parent = GameService.Graphics.SpriteScreen,
                 };
@@ -916,7 +917,8 @@ namespace Wisp
                 this.supportForm,
                 this.usage,
                 this.dependencyInjectionContainer.AchievementBadges,
-                this.dependencyInjectionContainer.BadgeFilterChoice)
+                this.dependencyInjectionContainer.BadgeFilterChoice,
+                this.dependencyInjectionContainer.PlayerActions)
             {
                 Parent = GameService.Graphics.SpriteScreen,
                 Location = new Point(100, 100),
@@ -967,6 +969,10 @@ namespace Wisp
             container.PathingHideService.Used += this.usage.Count;
             container.RoutePartsService.Used += this.usage.Count;
             container.CharacterSwitchService.Used += this.usage.Count;
+            container.PlayerActions.Used += this.usage.Count;
+            container.PlayerActions.Searching += this.usage.Search;
+            container.BadgeFilterChoice.Picked += container.PlayerActions.Filtered;
+            HelpWindow.Opened = () => container.PlayerActions.Did(UsageAction.HelpOpened);
 
             // After HuntService's own handler, which turns the route on. A character switch isn't tracking.
             container.AchievementTrackerService.AchievementTracked += id =>
@@ -1125,6 +1131,7 @@ namespace Wisp
             PackHintWindow.CloseCurrent();
             HelpWindow.CloseCurrent();
             HelpWindow.Textures = null;
+            HelpWindow.Opened = null;
 
             this.dependencyInjectionContainer.HuntService?.Dispose();
             this.dependencyInjectionContainer.RoutePartsService?.RestoreAll();

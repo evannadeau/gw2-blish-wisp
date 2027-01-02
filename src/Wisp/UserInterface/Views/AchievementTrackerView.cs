@@ -28,6 +28,7 @@ namespace Wisp.UserInterface.Views
         private readonly ITextureService textureService;
         private readonly AchievementBadges badges;
         private readonly BadgeFilterChoice filterChoice;
+        private readonly PlayerActions playerActions;
         private Panel menuPanel;
         private Label nothingLeftLabel;
 
@@ -40,6 +41,9 @@ namespace Wisp.UserInterface.Views
         private AchievementCategory openCategory;
         private bool isSearching;
         private bool isPuttingUpList;
+
+        // The text is new since the last search: another filter does the same search again, and that isn't one of the player's.
+        private bool isNewText;
         private ViewContainer selectedMenuItemView;
 
         private Task delayTask;
@@ -56,8 +60,10 @@ namespace Wisp.UserInterface.Views
             IAchievementService achievementService,
             ITextureService textureService,
             AchievementBadges badges,
-            BadgeFilterChoice filterChoice)
+            BadgeFilterChoice filterChoice,
+            PlayerActions playerActions)
         {
+            this.playerActions = playerActions;
             this.badges = badges;
             this.filterChoice = filterChoice;
             this.achievementItemOverviewFactory = achievementItemOverviewFactory;
@@ -377,6 +383,7 @@ namespace Wisp.UserInterface.Views
 
             // A search still on its way would take this page's place.
             this.CancelSearch();
+            this.isNewText = false;
             this.openCategory = category;
             var achievements = this.AchievementsOf(category, this.filterChoice.Of(BadgeFilterPlace.AllAchievements));
             this.selectedMenuItemView.Clear();
@@ -403,7 +410,12 @@ namespace Wisp.UserInterface.Views
             }
         }
 
-        private void SearchBar_TextChanged(object sender, System.EventArgs e) => this.StartSearch();
+        private void SearchBar_TextChanged(object sender, System.EventArgs e)
+        {
+            this.isNewText = true;
+            this.playerActions?.Typed();
+            this.StartSearch();
+        }
 
         private void StartSearch()
         {
@@ -513,6 +525,12 @@ namespace Wisp.UserInterface.Views
                     this.openCategory = null;
                     this.selectedMenuItemView.Clear();
                     this.selectedMenuItemView.Show(this.achievementItemOverviewFactory.Create(searchedAchievements, title));
+
+                    if (this.isNewText)
+                    {
+                        this.isNewText = false;
+                        this.playerActions?.Searched();
+                    }
                 });
             }
             finally

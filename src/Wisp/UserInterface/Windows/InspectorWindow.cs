@@ -70,6 +70,7 @@ namespace Wisp.UserInterface.Windows
         private readonly CharacterSwitchService characterSwitchService;
         private readonly TrackMenu trackMenu;
         private readonly AchievementBadges badges;
+        private readonly PlayerActions playerActions;
 
         private readonly AsyncTexture2D background;
         private readonly PlacementTracker placement;
@@ -153,8 +154,10 @@ namespace Wisp.UserInterface.Windows
             Blish_HUD.Settings.SettingEntry<WindowHeightMode> heightMode = null,
             IRoutePartsService routeParts = null,
             CharacterSwitchService characterSwitchService = null,
-            AchievementBadges badges = null)
+            AchievementBadges badges = null,
+            PlayerActions playerActions = null)
         {
+            this.playerActions = playerActions;
             this.badges = badges;
             this.characterSwitchService = characterSwitchService;
             this.trackMenu = new TrackMenu(characterSwitchService);
@@ -1395,7 +1398,9 @@ namespace Wisp.UserInterface.Windows
 
             var here = StepProgress.Reach(state == ChipState.Confirmed, this.RouteHere(), this.IsAtDropped(index));
 
-            switch (StepProgress.RightClick(this.IsAchievementDone(), bit, state == ChipState.Confirmed, state == ChipState.TickedByYou, here))
+            var click = StepProgress.RightClick(this.IsAchievementDone(), bit, state == ChipState.Confirmed, state == ChipState.TickedByYou, here);
+
+            switch (click)
             {
                 case StepProgress.Click.Nothing:
                     return;
@@ -1419,6 +1424,7 @@ namespace Wisp.UserInterface.Windows
                     break;
             }
 
+            this.playerActions?.ClickedStep(click);
             this.RebuildContent();
         }
 
@@ -1883,6 +1889,7 @@ namespace Wisp.UserInterface.Windows
                     }
 
                     _ = Blish_HUD.ClipboardUtil.WindowsClipboardService.SetTextAsync(suggestion.Code);
+                    this.playerActions?.Did(UsageAction.WaypointCopy);
                     ScreenNotification.ShowNotification(suggestion.Name is null ? "Waypoint copied" : $"Copied {suggestion.Name}");
                 };
             }
@@ -1899,7 +1906,11 @@ namespace Wisp.UserInterface.Windows
                     Height = 26,
                 };
 
-                wikiButton.Click += (s, e) => _ = System.Diagnostics.Process.Start(wikiUrl);
+                wikiButton.Click += (s, e) =>
+                {
+                    _ = System.Diagnostics.Process.Start(wikiUrl);
+                    this.playerActions?.OpenedLink(wikiUrl);
+                };
             }
 
             var copyNameButton = new StandardButton

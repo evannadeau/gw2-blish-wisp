@@ -47,6 +47,9 @@ namespace Wisp.UserInterface.Windows
         // Set by the module at load.
         public static ITextureService Textures { get; set; }
 
+        // The same: one of the "?" opened it (UsageStats).
+        public static Action Opened { get; set; }
+
         // The same "?" again closes it; another one shows its own.
         public static void Toggle(HelpTopic topic, Control owner)
         {
@@ -57,6 +60,7 @@ namespace Wisp.UserInterface.Windows
             {
                 current = new HelpWindow(topic, owner);
                 current.Show();
+                Opened?.Invoke();
             }
         }
 

@@ -142,6 +142,7 @@ namespace Wisp.UserInterface.Windows
         private readonly Tab storyTabRef;
         private readonly Tab closestTabRef;
         private readonly UsageStats usage;
+        private readonly PlayerActions playerActions;
         private readonly Action seeWhatsSent;
 
         // 0.31.0: the name of the tab on the screen (MainWindowTabs), or null while the window is closed.
@@ -196,7 +197,8 @@ namespace Wisp.UserInterface.Windows
             SupportForm supportForm = null,
             UsageStats usage = null,
             AchievementBadges badges = null,
-            BadgeFilterChoice badgeFilter = null)
+            BadgeFilterChoice badgeFilter = null,
+            PlayerActions playerActions = null)
             : base(
                 // Asset 155985: the panel the Target List and the Inspector use too. Pathing ships its own
                 // trimmed copy of 156006, with a clean left edge; PaintBeforeChildren trims this one's rough left edge.
@@ -213,6 +215,7 @@ namespace Wisp.UserInterface.Windows
 
             // Before the tabs: the first one is shown right away.
             this.usage = usage;
+            this.playerActions = playerActions;
             this.seeWhatsSent = () => UsageReportWindow.Open(textureService, usage);
 
             this.openTargetList = openTrackedWindow;
@@ -243,7 +246,7 @@ namespace Wisp.UserInterface.Windows
             // Padded copy of the Wisp icon so it sits inside the sidebar like the Here and Settings icons.
             var achievementsTab = new Tab(
                 contentsManager.GetTexture("achievement_tab_icon.png"),
-                this.WithNote(() => new AchievementTrackerView(achievementItemOverviewFactory, achievementService, textureService, badges, badgeFilter)),
+                this.WithNote(() => new AchievementTrackerView(achievementItemOverviewFactory, achievementService, textureService, badges, badgeFilter, playerActions)),
                 MainWindowTabs.Tooltip(MainWindowTabs.AllAchievements));
 
             // Asset 157123: the icon Pathing uses for its own Map Settings tab.
@@ -262,7 +265,7 @@ namespace Wisp.UserInterface.Windows
             // suggestions). An open-book glyph.
             var storyTab = new Tab(
                 contentsManager.GetTexture("story_tab_icon.png"),
-                this.WithNote(() => new StoryView(storyService, achievementService, inspectorWindowManager, achievementTrackerService, textureService, bitAlignmentService, objectiveHintService, storySort, characterSwitchService)),
+                this.WithNote(() => new StoryView(storyService, achievementService, inspectorWindowManager, achievementTrackerService, textureService, bitAlignmentService, objectiveHintService, storySort, characterSwitchService, playerActions)),
                 MainWindowTabs.Tooltip(MainWindowTabs.Story));
 
             // 0.12.15: ONE Settings tab. 0.12.16: laid out like Blish's own Settings window, a left menu of the groups
@@ -289,7 +292,8 @@ namespace Wisp.UserInterface.Windows
                         : (Control)null,
                     supportForm,
                     width => usage is null ? null : new UsagePanel(usage, this.seeWhatsSent, width),
-                    guideOptions)),
+                    guideOptions,
+                    playerActions)),
                 MainWindowTabs.Tooltip(MainWindowTabs.Settings));
 
             this.Tabs.Add(storyTab);
@@ -400,6 +404,7 @@ namespace Wisp.UserInterface.Windows
                 () =>
                 {
                     SettingEntriesView.OpenAt(group);
+                    this.playerActions?.OpenedSettings(group);
                     this.DismissNote(this.settingsTab);
                 },
                 () => this.DismissNote(this.SelectedTab));

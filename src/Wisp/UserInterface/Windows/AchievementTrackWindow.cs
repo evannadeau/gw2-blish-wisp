@@ -76,6 +76,7 @@ namespace Wisp.UserInterface.Windows
         private readonly IAchievementTrackerService achievementTrackerService;
         private readonly IAchievementService achievementService;
         private readonly IInspectorWindowManager inspectorWindowManager;
+        private readonly PlayerActions playerActions;
         private readonly IHuntService huntService;
         private readonly IRoutePartsService routeParts;
         private readonly IPersistenceService persistenceService;
@@ -257,8 +258,10 @@ namespace Wisp.UserInterface.Windows
             SettingEntry<int> hereCap,
             CharacterSwitchService characterSwitchService,
             Logger logger,
-            Action openOverview)
+            Action openOverview,
+            PlayerActions playerActions)
         {
+            this.playerActions = playerActions;
             this.contentsManager = contentsManager;
             this.achievementTrackerService = achievementTrackerService;
             this.achievementService = achievementService;
@@ -1197,7 +1200,11 @@ namespace Wisp.UserInterface.Windows
                 Visible = false,
             };
 
-            guideIcon.Click += (s, e) => this.guideService.Toggle(achievementId);
+            guideIcon.Click += (s, e) =>
+            {
+                this.guideService.Toggle(achievementId);
+                this.playerActions.Did(UsageAction.WispClick);
+            };
             this.guideIcons[achievementId] = guideIcon;
 
             var menu = this.BuildRowMenu(achievementId);
@@ -2159,6 +2166,7 @@ namespace Wisp.UserInterface.Windows
                 this.currentNearestWaypointHandler = (s, e) =>
                 {
                     _ = Blish_HUD.ClipboardUtil.WindowsClipboardService.SetTextAsync(suggestion.Code);
+                    this.playerActions.Did(UsageAction.WaypointCopy);
                     ScreenNotification.ShowNotification(suggestion.Name is null ? "Waypoint copied" : $"Copied {suggestion.Name}");
                 };
 

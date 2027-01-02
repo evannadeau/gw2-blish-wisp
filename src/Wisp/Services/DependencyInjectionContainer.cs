@@ -83,6 +83,9 @@ namespace Wisp.Services
 
         public BadgeFilterChoice BadgeFilterChoice { get; } = new BadgeFilterChoice();
 
+        // 1.1.0: what the player does in the windows, for the usage stats.
+        public PlayerActions PlayerActions { get; } = new PlayerActions();
+
         public IMarkerPackIndexService MarkerPackIndexService { get; private set; }
 
         public IGatheredPinService GatheredPinService { get; private set; }
@@ -166,7 +169,7 @@ namespace Wisp.Services
             this.HereCap = hereCap;
             this.PathingBridge = new PathingBridge(this.logger);
 
-            this.FormattedLabelHtmlService = new FormattedLabelHtmlService(this.contentsManager, this.ExternalImageService);
+            this.FormattedLabelHtmlService = new FormattedLabelHtmlService(this.contentsManager, this.ExternalImageService, this.PlayerActions);
             var achievementTrackerService = new AchievementTrackerService(this.logger);
             this.AchievementTrackerService = achievementTrackerService;
 
@@ -191,7 +194,7 @@ namespace Wisp.Services
             this.PathingProfileService = new PathingProfileService(this.PathingBridge, huntService, this.PathingHideService, profileStore, () => packItems.Value, () => GameService.Gw2Mumble.PlayerCharacter.Name, ToMainThread, m => this.logger.Info(m));
 
             this.AchievementCardFactory = new AchievementCardFactory(this.AchievementTrackerService, this.AchievementService, this.TextureService, this.HuntService, this.NearestObjectiveService, this.CurrentMapService, this.ObjectiveHintService, this.RoutePartsService, this.CharacterSwitchService, this.AchievementBadges);
-            this.InspectorWindowManager = new InspectorWindowManager(this.graphicsService, this.contentsManager, this.AchievementService, this.WikiSubpageDataService, this.BitAlignmentService, this.HuntService, this.NearestObjectiveService, this.DismissedPinService, this.CurrentMapService, this.FormattedLabelHtmlService, this.ExternalImageService, this.AchievementTrackerService, this.ObjectiveHintService, this.TextureService, () => this.PersistenceService, this.InspectorTextSize, this.InspectorOverlay, this.InspectorOverlayOpacity, this.InspectorBackground, this.InspectorHeightMode, this.InspectorHideInCombat, this.RoutePartsService, this.CharacterSwitchService, this.AchievementBadges);
+            this.InspectorWindowManager = new InspectorWindowManager(this.graphicsService, this.contentsManager, this.AchievementService, this.WikiSubpageDataService, this.BitAlignmentService, this.HuntService, this.NearestObjectiveService, this.DismissedPinService, this.CurrentMapService, this.FormattedLabelHtmlService, this.ExternalImageService, this.AchievementTrackerService, this.ObjectiveHintService, this.TextureService, () => this.PersistenceService, this.InspectorTextSize, this.InspectorOverlay, this.InspectorOverlayOpacity, this.InspectorBackground, this.InspectorHeightMode, this.InspectorHideInCombat, this.RoutePartsService, this.CharacterSwitchService, this.AchievementBadges, this.PlayerActions);
             this.AchievementItemOverviewFactory = new AchievementItemOverviewFactory(this.AchievementCardFactory, this.AchievementService, this.BitAlignmentService);
             var persistenceService = new PersistenceService(this.directoriesManager, achievementTrackerService, this.logger, achievementService, this.HuntService, this.HereExclusionService, this.DismissedPinService, this.StoryService, this.RoutePartsService, this.CharacterSwitchService);
             this.PersistenceService = persistenceService;

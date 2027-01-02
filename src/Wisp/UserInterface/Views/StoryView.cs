@@ -38,6 +38,7 @@ namespace Wisp.UserInterface.Views
         private readonly IStoryService storyService;
         private readonly IAchievementService achievementService;
         private readonly IInspectorWindowManager inspectorWindowManager;
+        private readonly PlayerActions playerActions;
         private readonly IAchievementTrackerService achievementTrackerService;
         private readonly IBitAlignmentService bitAlignmentService;
         private readonly IObjectiveHintService objectiveHintService;
@@ -101,8 +102,9 @@ namespace Wisp.UserInterface.Views
         private bool settingScroll;
         private int scrollGeneration;
 
-        public StoryView(IStoryService storyService, IAchievementService achievementService, IInspectorWindowManager inspectorWindowManager, IAchievementTrackerService achievementTrackerService, ITextureService textureService, IBitAlignmentService bitAlignmentService, IObjectiveHintService objectiveHintService, SettingEntry<StorySortOrder> sortOrder, CharacterSwitchService characterSwitchService)
+        public StoryView(IStoryService storyService, IAchievementService achievementService, IInspectorWindowManager inspectorWindowManager, IAchievementTrackerService achievementTrackerService, ITextureService textureService, IBitAlignmentService bitAlignmentService, IObjectiveHintService objectiveHintService, SettingEntry<StorySortOrder> sortOrder, CharacterSwitchService characterSwitchService, PlayerActions playerActions)
         {
+            this.playerActions = playerActions;
             this.trackMenu = new TrackMenu(characterSwitchService);
             this.context.OpenTrackMenu = this.trackMenu.Show;
             this.objectiveHintService = objectiveHintService;
@@ -1496,6 +1498,15 @@ namespace Wisp.UserInterface.Views
             this.LogBefore("filter", anchor);
             this.ApplyVisibility();
             this.RestoreScroll("filter", anchor);
+
+            if (text.Length > 0)
+            {
+                this.playerActions?.Searched();
+            }
+            else
+            {
+                this.playerActions?.Typed();
+            }
         }
 
         private bool Matches(string name) => name != null && name.IndexOf(this.filter, StringComparison.OrdinalIgnoreCase) >= 0;

@@ -39,6 +39,7 @@ namespace Wisp.Services
         private readonly IRoutePartsService routeParts;
         private readonly CharacterSwitchService characterSwitchService;
         private readonly AchievementBadges badges;
+        private readonly PlayerActions playerActions;
         private readonly List<InspectorWindow> pinnedWindows = new List<InspectorWindow>();
 
         // ArranPell, 2026-09-13: windows Update() hid for the world-map-open rule, not by the user closing
@@ -75,8 +76,10 @@ namespace Wisp.Services
             Blish_HUD.Settings.SettingEntry<bool> hideInCombat = null,
             IRoutePartsService routeParts = null,
             CharacterSwitchService characterSwitchService = null,
-            AchievementBadges badges = null)
+            AchievementBadges badges = null,
+            PlayerActions playerActions = null)
         {
+            this.playerActions = playerActions;
             this.characterSwitchService = characterSwitchService;
             this.badges = badges;
             this.routeParts = routeParts;
@@ -261,7 +264,8 @@ namespace Wisp.Services
                 heightMode: this.heightMode,
                 routeParts: this.routeParts,
                 characterSwitchService: this.characterSwitchService,
-                badges: this.badges)
+                badges: this.badges,
+                playerActions: this.playerActions)
             {
                 Parent = this.graphicsService.SpriteScreen,
                 CanCloseWithEscape = this.canCloseWithEscape,
@@ -285,6 +289,10 @@ namespace Wisp.Services
             };
 
             this.defaultWindow = window;
+
+            // Everything that gets here is a click that opens it. With the window there already, also while the map or combat hides it, a click
+            // only changes what it shows.
+            this.playerActions?.Did(UsageAction.InspectorOpened);
             return window;
         }
 
