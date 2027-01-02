@@ -97,10 +97,10 @@ namespace Wisp.Tests
         [Fact]
         public void SavedProgressNeverStopsTheRealFetch()
         {
-            Assert.True(ProgressRule.MustFetch(ProgressSource.None, false));
-            Assert.True(ProgressRule.MustFetch(ProgressSource.Saved, false));
-            Assert.False(ProgressRule.MustFetch(ProgressSource.Account, false));
-            Assert.All(new[] { ProgressSource.None, ProgressSource.Saved, ProgressSource.Account }, s => Assert.True(ProgressRule.MustFetch(s, true)));
+            Assert.True(ProgressRule.MustFetch(ProgressSource.None, false, true));
+            Assert.True(ProgressRule.MustFetch(ProgressSource.Saved, false, true));
+            Assert.False(ProgressRule.MustFetch(ProgressSource.Account, false, true));
+            Assert.All(new[] { ProgressSource.None, ProgressSource.Saved, ProgressSource.Account }, s => Assert.True(ProgressRule.MustFetch(s, true, true)));
         }
 
         [Theory]
@@ -140,6 +140,36 @@ namespace Wisp.Tests
             Assert.True(back.Achievements[1].Done);
             Assert.Equal(Resets((7, GameReset.Weekly)), back.Resets);
             Assert.False(File.Exists(this.FilePath + ".tmp"));
+            Assert.Empty(this.warnings);
+        }
+
+        // 1.1.0.
+        [Fact]
+        public void WhoseItIsComesBackToo_AndAnotherAccountIsWorthASave()
+        {
+            var store = this.Store();
+            Assert.True(store.Save(Utc("2026-12-30 20:00"), new[] { Done(1) }, _ => null, "aaaa"));
+            Assert.Equal(("aaaa", false), (this.Store().Load().Account, this.Store().Load().SeveralAccounts));
+            Assert.False(store.Save(Utc("2026-12-30 20:05"), new[] { Done(1) }, _ => null, "aaaa"));
+
+            // Two new accounts can have the same progress.
+            Assert.True(store.Save(Utc("2026-12-30 20:10"), new[] { Done(1) }, _ => null, "bbbb", true));
+            Assert.Equal(("bbbb", true), (this.Store().Load().Account, this.Store().Load().SeveralAccounts));
+        }
+
+        [Fact]
+        public void AFileFrom101HasNoAccount_AndOneFromNowIsStillFormat1()
+        {
+            _ = Directory.CreateDirectory(this.folder);
+            File.WriteAllText(this.FilePath, "{\"version\":1,\"savedUtc\":\"2026-12-30T20:00:00Z\",\"achievements\":[{\"id\":1,\"done\":true}],\"resets\":{\"1\":\"daily\"}}");
+            var saved = this.Store().Load();
+            Assert.Equal((null, false, 1), (saved.Account, saved.SeveralAccounts, saved.Achievements.Count));
+
+            // The same progress, now with its account.
+            Assert.True(this.Store().Save(Utc("2026-12-30 20:05"), saved.Achievements, _ => null, "aaaa"));
+            Assert.Contains("\"version\":1,", File.ReadAllText(this.FilePath));
+            Assert.Contains("\"account\":\"aaaa\"", File.ReadAllText(this.FilePath));
+            Assert.Equal(Resets((1, GameReset.Daily)), this.Store().Load().Resets);
             Assert.Empty(this.warnings);
         }
 

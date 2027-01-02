@@ -8,7 +8,8 @@ using System.Text.Json.Serialization;
 namespace Wisp.Services
 {
     // 0.27.0: wisp/account_progress.json. Shape: {"version":1,"savedUtc":"...","achievements":[{"id":1,"bits":[0],"current":1,"max":5,
-    // "done":true}],"resets":{"1":"daily"}}, without what is empty, 0 or false. No account name. It can always be fetched again, so a file that
+    // "done":true}],"resets":{"1":"daily"},"account":"9f3c...","severalAccounts":true}, without what is empty, 0 or false. The account is
+    // an AccountKey (1.1.0), which older versions pass over: not its name or id. It can always be fetched again, so a file that
     // can't be used is just ignored, and the next save replaces it. Pure file IO, so the test project links it.
     public sealed class SavedProgressStore
     {
@@ -50,15 +51,15 @@ namespace Wisp.Services
             }
         }
 
-        // resetName: AchievementResets.ResetName. False when nothing changed or the write failed.
-        public bool Save(DateTime savedUtc, IEnumerable<SavedAchievement> achievements, Func<int, string> resetName)
+        // resetName: AchievementResets.ResetName. account, severalAccounts: see SavedProgress. False when nothing changed or the write failed.
+        public bool Save(DateTime savedUtc, IEnumerable<SavedAchievement> achievements, Func<int, string> resetName, string account = null, bool severalAccounts = false)
         {
             lock (this.sync)
             {
                 this.Look();
 
                 var ordered = achievements.OrderBy(a => a.Id).ToList();
-                var next = new SavedProgress(savedUtc, ordered, this.KnownResets(ordered, resetName));
+                var next = new SavedProgress(savedUtc, ordered, this.KnownResets(ordered, resetName), account, severalAccounts);
 
                 if (!IsNews(this.last, next))
                 {
@@ -71,7 +72,7 @@ namespace Wisp.Services
                     _ = Directory.CreateDirectory(folder);
                     var path = Path.Combine(folder, FileName);
                     var temp = path + ".tmp";
-                    File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(new ProgressFile { Version = Version, SavedUtc = next.SavedUtc, Achievements = next.Achievements.ToList(), Resets = next.Resets.ToDictionary(kv => kv.Key, kv => kv.Value) }, Options));
+                    File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(new ProgressFile { Version = Version, SavedUtc = next.SavedUtc, Achievements = next.Achievements.ToList(), Resets = next.Resets.ToDictionary(kv => kv.Key, kv => kv.Value), Account = next.Account, SeveralAccounts = next.SeveralAccounts }, Options));
 
                     if (File.Exists(path))
                     {
@@ -100,6 +101,8 @@ namespace Wisp.Services
         // yesterday, and only the time of the save tells them apart.
         private static bool IsNews(SavedProgress last, SavedProgress next)
             => last is null
+                || last.Account != next.Account
+                || last.SeveralAccounts != next.SeveralAccounts
                 || JsonSerializer.Serialize(last.Achievements, Options) != JsonSerializer.Serialize(next.Achievements, Options)
                 || next.Resets.Count != last.Resets.Count
                 || next.Resets.Any(kv => last.Resets[kv.Key] != kv.Value || GameReset.Passed(kv.Value, last.SavedUtc, next.SavedUtc));
@@ -160,7 +163,9 @@ namespace Wisp.Services
                 this.last = new SavedProgress(
                     file.SavedUtc.ToUniversalTime(),
                     file.Achievements.Where(a => a != null).GroupBy(a => a.Id).Select(g => g.Last()),
-                    file.Resets ?? new Dictionary<int, string>());
+                    file.Resets ?? new Dictionary<int, string>(),
+                    file.Account,
+                    file.SeveralAccounts);
             }
             catch (Exception ex)
             {
@@ -182,6 +187,10 @@ namespace Wisp.Services
             public List<SavedAchievement> Achievements { get; set; }
 
             public Dictionary<int, string> Resets { get; set; }
+
+            public string Account { get; set; }
+
+            public bool SeveralAccounts { get; set; }
         }
     }
 }

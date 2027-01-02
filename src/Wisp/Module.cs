@@ -274,7 +274,7 @@ namespace Wisp
                 {
                     this.dependencyInjectionContainer.AchievementService.MarkSubtokenReceived();
                     this.dependencyInjectionContainer.StoryService?.OnSubtokenUpdated();
-                    await this.dependencyInjectionContainer.AchievementService.LoadPlayerAchievements();
+                    await this.dependencyInjectionContainer.AchievementService.OnNewKeyAsync();
                 }
             }
             catch (Exception ex)
@@ -338,6 +338,7 @@ namespace Wisp
                 this.dependencyInjectionContainer.AchievementTrackerService.AchievementTracked += this.PrefetchBitAlignment;
                 this.dependencyInjectionContainer.SessionSummaryService.AchievementCompleted += this.SessionSummaryService_AchievementCompleted;
                 this.dependencyInjectionContainer.SessionSummaryService.AchievementStartedAgain += this.SessionSummaryService_AchievementStartedAgain;
+                this.dependencyInjectionContainer.SessionSummaryService.TargetListLoaded();
 
                 if (this.bitAlignmentValidation.Value)
                 {

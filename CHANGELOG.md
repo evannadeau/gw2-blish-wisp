@@ -2,7 +2,18 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
-## Wisp 1.0.1 (not released yet)
+## Wisp 1.1.0 (not released yet)
+
+- **Fixed:** when the game's API didn't answer for the map you're on, the Here tab stayed empty and waypoints and areas were missing until you
+  changed map. Wisp now asks again after 10 seconds, after 30 more, and then every minute for as long as you're there.
+  When the API says the map or its waypoints don't exist, which isn't always true, it asks again every 5 minutes and the next time you're there.
+- **Fixed:** after logging in to another account with Blish open, Wisp showed the first account's progress for up to five minutes. It now
+  checks as soon as Blish passes on the other account's API key, and takes the first account's progress away.
+- **Fixed:** what you did long ago on another account no longer takes achievements off your Target List or drops steps you ticked by hand.
+  Both accounts still share the list, what you hid and your ticks.
+- **Fixed:** the Story tab forgot where your characters are, pins included, when you opened it on another account.
+
+## Wisp 1.0.1 (2027-01-02)
 
 - **Fixed:** Wisp said you don't own Visions of Eternity when you do. The game's API leaves that expansion out of its list for everybody, so
   Wisp no longer goes by the list for it.

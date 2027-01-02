@@ -10,6 +10,9 @@ namespace Wisp.Interfaces
 
         event Action Changed;
 
+        // 1.1.0: the saved Target List is in, and someone listens to AchievementCompleted. Nothing is looked at before.
+        void TargetListLoaded();
+
         // Fires once per achievement id the moment it's found Done -- a freshly-finished achievement, or
         // one that was already Done and tracked at session start (swept on the first real load so a stale
         // tracked set cleans itself). Always raised on a background thread -- marshal before touching

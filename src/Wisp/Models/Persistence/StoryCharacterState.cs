@@ -21,8 +21,12 @@ namespace Wisp.Models.Persistence
         // same name means the character was deleted and a new one made, so the state above is dropped.
         public DateTime? CreatedUtc { get; set; }
 
+        // 1.1.0: the account it's on (AccountKey), once the game's API has listed it there. Null in older files.
+        public string Account { get; set; }
+
         public StoryCharacterState Clone() => new StoryCharacterState
         {
+            Account = this.Account,
             CreatedUtc = this.CreatedUtc,
             PinnedStoryId = this.PinnedStoryId,
             DetectedStoryId = this.DetectedStoryId,

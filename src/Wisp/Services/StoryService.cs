@@ -124,10 +124,15 @@ namespace Wisp.Services
         private volatile bool accessChecked;
         private string lastLoggedOwnership;
 
-        // 0.3.1: characters whose creation date was checked this session, and whether the account's
-        // character list has been checked for deleted names. Both guarded by stateLock.
+        // 0.3.1: characters whose creation date was checked this session, and the account whose
+        // character list was last checked for deleted names. Both guarded by stateLock.
         private readonly HashSet<string> createdChecked = new HashSet<string>(StringComparer.Ordinal);
-        private bool rosterChecked;
+        private string rosterCheckedFor;
+
+        // 1.1.0: goes up with every key Blish hands over, and whose the newest is (AccountKey; null until the API says). An answer asked
+        // for with an older one is dropped: it can be another account's. Both guarded by stateLock.
+        private int key;
+        private string account;
 
         // 0.3.0: per-character pin, detected move and last-seen quest ids. Reached from the compute path
         // (thread pool), the Story tab (main thread) and PersistenceService.Save (autosave thread).
@@ -231,7 +236,13 @@ namespace Wisp.Services
             this.subtokenReceived = true;
 
             // A new subtoken may be a different account: ask again on the next compute.
-            this.accessChecked = false;
+            lock (this.stateLock)
+            {
+                this.key++;
+                this.account = null;
+                this.accessChecked = false;
+            }
+
             this.LogPermissionState("subtoken updated");
             this.RaiseChanged();
 
@@ -387,8 +398,8 @@ namespace Wisp.Services
                 if (!force && this.characterCache.TryGetValue(name, out var cached) && DateTime.UtcNow - cached.FetchedUtc < CharacterCacheMaxAge)
                 {
                     this.logger.Info($"Story: cache hit for character quests ({cached.Ids.Count} ids, fetched {(int)(DateTime.UtcNow - cached.FetchedUtc).TotalSeconds} s ago).");
-                    await this.CheckCharactersAsync(name);
                     await this.CheckAccessAsync();
+                    await this.CheckCharactersAsync(name);
                     await this.ComputeAsync(name, cached.Ids, null);
                     return;
                 }
@@ -408,8 +419,8 @@ namespace Wisp.Services
                     var fetchedUtc = DateTime.UtcNow;
                     this.characterCache[name] = (ids, fetchedUtc);
                     this.characterLoading = false;
-                    await this.CheckCharactersAsync(name);
                     await this.CheckAccessAsync();
+                    await this.CheckCharactersAsync(name);
 
                     // Read after the checks: a remade character's old disk copy is gone by then.
                     var diskPrevious = this.ReadDiskQuests(name)?.Ids;
@@ -1491,16 +1502,22 @@ namespace Wisp.Services
             return result;
         }
 
-        // 0.3.2: which expansions the account owns, once per subtoken. Never throws (bar a cancel on
-        // dispose): a failure or a missing permission leaves accountAccess null, so nothing is flagged.
+        // 0.3.2: which expansions the account owns, once per subtoken, and since 1.1.0 which account it is. Never throws (bar a cancel
+        // on dispose): a failure or a missing permission leaves accountAccess null, so nothing is flagged, and the next compute asks again.
         private async Task CheckAccessAsync()
         {
-            if (this.accessChecked)
+            int key;
+            lock (this.stateLock)
             {
-                return;
+                if (this.accessChecked)
+                {
+                    return;
+                }
+
+                this.accessChecked = true;
+                key = this.key;
             }
 
-            this.accessChecked = true;
             try
             {
                 var account = await this.gw2ApiManager.Gw2ApiClient.V2.Account.GetAsync(this.disposeCts.Token);
@@ -1521,7 +1538,14 @@ namespace Wisp.Services
                     }
                 }
 
-                this.accountAccess = access;
+                lock (this.stateLock)
+                {
+                    if (key == this.key)
+                    {
+                        this.accountAccess = access;
+                        this.account = account is null ? null : AccountKey.Of(account.Id);
+                    }
+                }
             }
             catch (OperationCanceledException) when (this.disposeCts.IsCancellationRequested)
             {
@@ -1529,7 +1553,17 @@ namespace Wisp.Services
             }
             catch (Exception ex)
             {
-                this.accountAccess = null;
+                lock (this.stateLock)
+                {
+                    if (key != this.key)
+                    {
+                        return;
+                    }
+
+                    this.accountAccess = null;
+                    this.accessChecked = false;
+                }
+
                 this.logger.Warn(ex, "Story: GET /v2/account failed; every expansion shows as owned this time.");
             }
         }
@@ -1556,16 +1590,22 @@ namespace Wisp.Services
 
         // 0.3.1: once per character per session, compare its creation date with the stored one (a new
         // date under the same name is a deleted-and-remade character, so its pin and detection go); once
-        // per session, drop saved state for names no longer on the account. Failures only log.
+        // per session and account, drop saved state for that account's characters it no longer has. Failures only log.
         private async Task CheckCharactersAsync(string name)
         {
             var v2 = this.gw2ApiManager.Gw2ApiClient.V2;
 
             bool checkRoster;
+            int key;
+            string account;
             lock (this.stateLock)
             {
-                // Set only after a successful call, so one failure doesn't turn pruning off for the session.
-                checkRoster = !this.rosterChecked;
+                key = this.key;
+                account = this.account;
+
+                // Set only after a successful call, so one failure doesn't turn pruning off for the session. With the account not known, the
+                // names are only for the problem report.
+                checkRoster = account is null ? this.AccountCharacters.Count == 0 : this.rosterCheckedFor != account;
             }
 
             if (checkRoster)
@@ -1575,24 +1615,22 @@ namespace Wisp.Services
                     var names = await v2.Characters.IdsAsync(this.disposeCts.Token);
                     if (names?.Count > 0)
                     {
-                        this.AccountCharacters = names.ToList();
+                        IReadOnlyList<string> pruned = Array.Empty<string>();
+                        var changed = false;
 
-                        // The character being played is never pruned, even if the roster spells it differently.
-                        var current = new HashSet<string>(names, StringComparer.Ordinal) { name };
-                        if (this.CharacterName != null)
-                        {
-                            _ = current.Add(this.CharacterName);
-                        }
-
-                        List<string> pruned;
                         lock (this.stateLock)
                         {
-                            this.rosterChecked = true;
-                            pruned = this.characterStates.Keys.Where(k => !current.Contains(k)).ToList();
-                            foreach (var key in pruned)
+                            this.AccountCharacters = this.AccountCharacters.Union(names).ToList();
+
+                            if (account != null && key == this.key)
                             {
-                                _ = this.characterStates.Remove(key);
-                                _ = this.lastLoggedSelection.Remove(key);
+                                this.rosterCheckedFor = account;
+                                (pruned, changed) = StoryRoster.Settle(this.characterStates, names.ToList(), account, new[] { name, this.CharacterName });
+
+                                foreach (var gone in pruned)
+                                {
+                                    _ = this.lastLoggedSelection.Remove(gone);
+                                }
                             }
                         }
 
@@ -1600,6 +1638,10 @@ namespace Wisp.Services
                         {
                             this.RemoveDiskQuests(pruned);
                             this.logger.Info($"Story: pruned saved story state for {pruned.Count} character(s) no longer on the account: {string.Join(", ", pruned)}.");
+                        }
+
+                        if (changed)
+                        {
                             this.RaiseStateChanged();
                         }
                     }
@@ -1638,7 +1680,7 @@ namespace Wisp.Services
                     previous = state.CreatedUtc;
                     if (previous.HasValue && previous.Value != created)
                     {
-                        this.characterStates[name] = new StoryCharacterState { CreatedUtc = created };
+                        this.characterStates[name] = new StoryCharacterState { Account = this.account, CreatedUtc = created };
                         _ = this.lastLoggedSelection.Remove(name);
                     }
                     else
