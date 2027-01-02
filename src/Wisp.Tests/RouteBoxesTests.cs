@@ -466,6 +466,62 @@ namespace Wisp.Tests
             this.AssertOn("legs", "legs.lake");
         }
 
+        // The pack's own box stays on for another route when a map is done. Unticked by the player then, it's off for good.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void APackThePlayerUntickedStaysOffWhenAMapOpens(bool restart)
+        {
+            this.tracker.TrackAchievement(Dives);
+            this.tracker.TrackAchievement(Single);
+            this.done.Add((Dives, Arch));
+            this.done.Add((Dives, Lake));
+            this.AWhile();
+            this.Go(Lake);
+            this.Go(Arch);
+            this.AssertOn("legs", "legs.single");
+            this.Untick("legs");
+            this.AWhile();
+
+            if (restart)
+            {
+                this.Restart(meanwhile: () => this.done.Clear());
+            }
+
+            this.done.Clear();
+            this.AWhile();
+            Assert.False(this.pathing.IsOn("legs"));
+        }
+
+        // The other way round: Wisp itself turned it off, later, with the other route.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void APackThatWentOffWithAnotherRouteComesBackWhenAMapOpens(bool restart)
+        {
+            this.tracker.TrackAchievement(Dives);
+            this.tracker.TrackAchievement(Single);
+            this.done.Add((Dives, Arch));
+            this.done.Add((Dives, Lake));
+            this.AWhile();
+            this.Go(Lake);
+            this.Go(Arch);
+            this.tracker.RemoveAchievement(Single);
+            this.AWhile();
+            this.AssertOn();
+
+            if (restart)
+            {
+                this.Restart();
+                this.AssertOn();
+            }
+
+            this.done.Clear();
+            this.AWhile();
+            this.Go(Lake);
+            this.AssertOn("legs", "legs.arch", "legs.lake");
+        }
+
         // Until the progress and the map's data are in, a map isn't taken to be open again. But not for ever.
         [Fact]
         public void NotKnownYetKeepsAMapThatWasDone_ForAWhile()

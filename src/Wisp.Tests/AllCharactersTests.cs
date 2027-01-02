@@ -666,6 +666,27 @@ namespace Wisp.Tests
             Assert.Equal(new[] { B }, this.service.Snapshot()["Alt"].Tracked);
         }
 
+        [Fact]
+        public void OwnCopiesKeepTheirDoneMaps()
+        {
+            _ = this.index.TryGet(B, out var route);
+            route.Objectives.ForEach(o => o.MapId = 50);
+            this.TwoListsOnMain();
+            this.Play("Alt");
+            this.tracker.TrackAchievement(B);
+            this.onMap = 50;
+            _ = this.done.Add((B, 50));
+            this.AWhile();
+            this.onMap = 15;
+            this.Play("Main");
+            this.tracker.TrackAchievement(B);
+            this.service.SetForAll(B, true);
+            this.Play("Alt");
+            this.Play("Main");
+            Assert.Equal(new[] { B }, this.service.Snapshot()["Alt"].Tracked.Where(id => id == B));
+            Assert.Equal(new[] { 50 }, this.service.Snapshot()["Alt"].DoneMaps[B]);
+        }
+
         // The setting and the list are saved in two files, and Blish can stop between them. enabled is what the settings say at the
         // next start; the list was saved before or after the box was clicked.
         [Theory]

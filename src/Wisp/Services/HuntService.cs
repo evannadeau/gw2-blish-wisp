@@ -67,8 +67,9 @@ namespace Wisp.Services
         // now was unticked by the player.
         private readonly Dictionary<int, LastNeeds> lastNeeds = new Dictionary<int, LastNeeds>();
 
-        // By achievement, what's off in Pathing only because its maps are done: it goes back on when one of them opens again. The player's
-        // own are never in it, on or off. Saved (Storage.UntickedAsDone).
+        // By achievement, what's off in Pathing only because its maps are done: it goes back on when one of them opens again. Only what Wisp
+        // turned off or never turned on is in it, never what's on for another route: the player can still untick that. TurnOn and TurnOff
+        // keep it so for every route. Saved (Storage.UntickedAsDone).
         private readonly Dictionary<int, HashSet<string>> unticked = new Dictionary<int, HashSet<string>>();
 
         // What Wisp turned off in this session, and not on again.
@@ -1037,6 +1038,7 @@ namespace Wisp.Services
                         flipped.Add(ns);
                         _ = this.turnedOff.Remove(ns);
                         _ = last.LeftOff.Remove(ns);
+                        this.ForgetUnticked(ns);
                     }
                     else
                     {
@@ -1052,6 +1054,12 @@ namespace Wisp.Services
         // doing then.
         private bool TurnOff(string ns)
         {
+            // The player did already.
+            if (this.pathingBridge.TryGetRawInactive(ns, out var inactive) && inactive)
+            {
+                return true;
+            }
+
             if (!this.pathingBridge.TrySetInactive(ns, true))
             {
                 return false;
@@ -1059,15 +1067,39 @@ namespace Wisp.Services
 
             _ = this.turnedOff.Add(ns);
 
-            foreach (var last in this.lastNeeds.Values)
+            foreach (var last in this.lastNeeds)
             {
-                if (last.Needed.Remove(ns))
+                if (last.Value.Needed.Remove(ns))
                 {
-                    last.Needs = null;
+                    last.Value.Needs = null;
+                }
+
+                if (last.Value.Resting.Contains(ns))
+                {
+                    _ = this.UntickedOf(last.Key).Add(ns);
                 }
             }
 
             return true;
+        }
+
+        private void ForgetUnticked(string ns)
+        {
+            foreach (var id in this.unticked.Where(kv => kv.Value.Contains(ns)).Select(kv => kv.Key).ToList())
+            {
+                _ = this.unticked[id].Remove(ns);
+                this.DropIfEmpty(id);
+            }
+        }
+
+        private HashSet<string> UntickedOf(int achievementId)
+        {
+            if (!this.unticked.TryGetValue(achievementId, out var own))
+            {
+                this.unticked[achievementId] = own = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            }
+
+            return own;
         }
 
         private bool IsInPathing(string ns) => this.pathingBridge.TryGetRawInactive(ns, out _);
@@ -1091,27 +1123,17 @@ namespace Wisp.Services
             }
         }
 
-        // Caller holds stateLock. Which of the categories whose maps are done go back on with the map: what Wisp turned off (or leaves to
-        // another route), and what was never on because the map was done already.
-        private void NoteResting(int achievementId, RouteNeeds needs, LastNeeds last, ICollection<string> wasWisps)
+        // Caller holds stateLock. Which of the categories whose maps are done go back on with the map: what Wisp turned off now, and what was
+        // never on because the map was done already. What's still on for another route is added when Wisp turns it off (TurnOff).
+        private void NoteResting(int achievementId, RouteNeeds needs, LastNeeds last, ICollection<string> wentOff)
         {
-            if (!this.unticked.TryGetValue(achievementId, out var own))
-            {
-                this.unticked[achievementId] = own = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            }
+            var own = this.UntickedOf(achievementId);
 
             // What Pathing doesn't know right now is kept: its pack may come back.
             _ = own.RemoveWhere(ns => !needs.Resting.Contains(ns) && this.IsInPathing(ns));
-            own.UnionWith(wasWisps.Where(needs.Resting.Contains));
-
-            foreach (var ns in needs.Resting.Where(ns => !last.Resting.Contains(ns)))
-            {
-                if (this.pathingBridge.TryGetRawInactive(ns, out var inactive)
-                    && (inactive ? !last.Needed.Contains(ns) && !last.LeftOff.Contains(ns) : this.IsHeld(ns)))
-                {
-                    _ = own.Add(ns);
-                }
-            }
+            own.UnionWith(wentOff.Where(needs.Resting.Contains));
+            own.UnionWith(needs.Resting.Where(ns => !last.Resting.Contains(ns) && !last.Needed.Contains(ns) && !last.LeftOff.Contains(ns)
+                && this.pathingBridge.TryGetRawInactive(ns, out var inactive) && inactive));
 
             this.DropIfEmpty(achievementId);
         }
@@ -1190,8 +1212,7 @@ namespace Wisp.Services
                 change.Looked = true;
 
                 // After a start it's taken to be on as it should be: what isn't was unticked by the player. Not what Wisp turned off for
-                // another route since the start, or has on for one: what was shown again on a done map was shown until Blish closed. Nor what it had
-                // unticked because the maps were done, when one has opened since.
+                // another route since the start, or what it had unticked because the maps were done, when one has opened since.
                 if (!this.lastNeeds.TryGetValue(achievementId, out var last))
                 {
                     // Nor what's from another pack than the ones it had on, when one of those is gone.
@@ -1204,7 +1225,7 @@ namespace Wisp.Services
                     last = new LastNeeds
                     {
                         Needed = Without(needs.Categories.Where(ns => WasThere(ns) && !this.IsUnticked(achievementId, ns)), this.turnedOff),
-                        Resting = Without(needs.Resting.Where(ns => WasThere(ns) && !this.IsHeld(ns)), this.turnedOff),
+                        Resting = Without(needs.Resting.Where(WasThere), this.turnedOff),
                     };
                 }
 
@@ -1222,7 +1243,6 @@ namespace Wisp.Services
                 last.LeftOff.UnionWith(leftOff);
 
                 var kept = (record ?? new List<string>()).Where(needs.Has).Concat(flipped).ToList();
-                var wasWisps = new List<string>();
                 var wentOff = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 var pending = false;
                 var others = this.NeedsOfOtherShownRoutes(achievementId, Keep.Shown);
@@ -1240,11 +1260,10 @@ namespace Wisp.Services
                     }
                     else if (this.IsNamespaceStillNeeded(ns, achievementId, others))
                     {
-                        wasWisps.Add(ns);
+                        // The other route has it from here on.
                     }
                     else if (this.TurnOff(ns))
                     {
-                        wasWisps.Add(ns);
                         _ = wentOff.Add(ns);
                     }
                     else
@@ -1264,7 +1283,7 @@ namespace Wisp.Services
                     this.DropEmptyRecords(wentOff);
                 }
 
-                this.NoteResting(achievementId, needs, last, wasWisps);
+                this.NoteResting(achievementId, needs, last, wentOff);
 
                 // What Pathing doesn't know right now stays as it was: its pack may come back.
                 var needed = Without(needs.Categories, failed);

@@ -360,6 +360,11 @@ namespace Wisp.Services
                 own.RouteParts[choice.Key] = choice.Value;
             }
 
+            foreach (var maps in this.ownCopies.DoneMaps)
+            {
+                own.DoneMaps[maps.Key] = maps.Value;
+            }
+
             return own;
         }
 

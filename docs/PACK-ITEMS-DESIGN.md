@@ -134,7 +134,8 @@ second, and right after a click, `RoutePartsService` has it look at every shown 
 **A box the player ticked** before Wisp needed it isn't Wisp's to untick: on a finished map its points and paths are hidden one by one. A box Wisp
 unticked because its map was done, and the player ticked again in Pathing, shows: that's the player asking for it. It's the player's from then
 on; a parent Wisp had unticked too goes back on for it. To tell the two apart, and what the player had unticked from what goes back on with its map, `Storage.UntickedAsDone` has by achievement
-the categories that are off only because their maps are done. Not by map: a category's box is the same on all of them. A Pathing profile swap
+the categories that are off only because their maps are done. Not by map: a category's box is the same on all of them. What stays on for another route, such as the
+pack's own box, isn't in it until Wisp turns that off too: unticked before then, it was the player. A Pathing profile swap
 and a Restore start that list again: what's on then is the profile's or the player's.
 
 **Shown with nothing on.** Most achievements have one map, so a tracked route can have every box off and still be Wisp's to show

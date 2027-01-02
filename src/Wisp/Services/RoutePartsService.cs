@@ -758,14 +758,14 @@ namespace Wisp.Services
             }
         }
 
-        // Hidden by something else than a switch, or done by the API: the next time it's shown starts with no map done.
+        // Hidden by something else than a switch, or done by the API: the next time it's shown starts with no map done and every pack.
         private bool ForgetWhatIsNotShown()
         {
             List<int> ids;
 
             lock (this.choicesLock)
             {
-                ids = this.doneMaps.Keys.ToList();
+                ids = this.doneMaps.Keys.Union(this.passedOver.Keys).ToList();
             }
 
             var gone = ids.Where(id => this.huntService.IsFinished(id) || !(this.achievementTrackerService.IsBeingTracked(id) || this.huntService.IsRevealed(id))).ToList();

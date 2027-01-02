@@ -15,6 +15,8 @@ namespace Wisp.Tests
     //  2. A box that isn't his is on only for something that shows on some map, from the one pack that was chosen; and if he unticked
     //     nothing, all of those are on.
     //  3. What's drawn is what the buttons say, each spot once, whatever is on.
+    //  4. What Wisp remembers as unticked by itself is off.
+    //  5. What he unticked while routes were shown stays off, whatever is done or opens, until he does something in Wisp again.
     public class RouteBoxesRandomTests
     {
         private const RouteParts Nothing = 0;
@@ -59,6 +61,7 @@ namespace Wisp.Tests
         private readonly HashSet<(int Id, int Map)> done = new HashSet<(int, int)>();
         private readonly List<Item> items = new List<Item>();
         private readonly HashSet<string> his = new HashSet<string>();
+        private readonly HashSet<string> hisOff = new HashSet<string>();
         private FakeTracker tracker = new FakeTracker();
         private FakeMap mapSource = new FakeMap();
         private HuntService hunt;
@@ -125,6 +128,8 @@ namespace Wisp.Tests
         {
             var off = this.his.Where(ns => !this.pathing.IsOn(ns)).ToList();
             Assert.True(off.Count == 0, $"{when}: unticked though he ticked it: {string.Join(", ", off)}");
+            var on = this.hisOff.Where(this.pathing.IsOn).ToList();
+            Assert.True(on.Count == 0, $"{when}: ticked though he unticked it: {string.Join(", ", on)}");
         }
 
         private void Check(string when)
@@ -172,6 +177,8 @@ namespace Wisp.Tests
             }
 
             var on = All.Where(ns => this.pathing.IsOn(ns) && !this.pathing.Unloaded.Contains(PackOf(ns))).ToList();
+            var wronglyUnticked = this.hunt.UntickedAsDone.SelectMany(u => u.Value).Intersect(on).ToList();
+            Assert.True(wronglyUnticked.Count == 0, $"{when}: on, and kept as unticked by Wisp: {string.Join(", ", wronglyUnticked)}");
 
             if (!this.untickedSome)
             {
@@ -212,10 +219,13 @@ namespace Wisp.Tests
         [InlineData(109, false)]
         [InlineData(137, false)]
         [InlineData(1254, false)]
+        [InlineData(6123, true)]
         public void WhateverThePlayerDoes(int seed, bool unticks)
         {
             var random = new Random(seed);
-            var whileClosed = new Random(seed);
+
+            // Apart from random, so the seeds above stay what they were.
+            var other = new Random(seed);
             this.pathing.Inactive.UnionWith(All);
 
             foreach (var id in World.Select(o => o.Id).Distinct())
@@ -292,17 +302,33 @@ namespace Wisp.Tests
                             did = $"tick {tick}";
                             _ = this.pathing.Inactive.Remove(tick);
                             _ = this.his.Add(tick);
+
+                            // What's under or over it can come with it.
+                            this.hisOff.Clear();
                         }
 
                         break;
                     case 12:
                         var untick = All[random.Next(All.Length)];
 
+                        // Half the time before Wisp has followed what he did last: that can still turn it on.
+                        var hasLooked = other.Next(2) == 0;
+
+                        if (hasLooked)
+                        {
+                            this.AWhile();
+                        }
+
                         if (this.pathing.IsOn(untick) && !this.pathing.Unloaded.Contains(PackOf(untick)) && (unticks || this.hunt.ShownRoutes.Count == 0))
                         {
                             did = $"untick {untick}";
                             _ = this.pathing.Inactive.Add(untick);
                             _ = this.his.Remove(untick);
+
+                            if (hasLooked)
+                            {
+                                _ = this.hisOff.Add(untick);
+                            }
                             this.untickedSome |= this.hunt.ShownRoutes.Count > 0;
                         }
 
@@ -337,13 +363,12 @@ namespace Wisp.Tests
                         did = $"restart{(revert ? " with the routes off" : string.Empty)}";
                         this.AWhile();
 
-                        // Or a map opens or is done while Blish is closed, often the one he's on. Apart from random, so the seeds above
-                        // stay what they were.
+                        // Or a map opens or is done while Blish is closed, often the one he's on.
                         this.Restart(revert, () =>
                         {
-                            var changed = (id, whileClosed.Next(2) == 0 ? this.map : Maps[whileClosed.Next(3)]);
+                            var changed = (id, other.Next(2) == 0 ? this.map : Maps[other.Next(3)]);
 
-                            if (whileClosed.Next(2) == 0)
+                            if (other.Next(2) == 0)
                             {
                                 did += $", {changed} is {(this.done.Contains(changed) ? "open" : "done")} meanwhile";
 
@@ -369,6 +394,13 @@ namespace Wisp.Tests
                 if (trail.Count > 25)
                 {
                     _ = trail.Dequeue();
+                }
+
+                // His own doing in Wisp, or a start that turns every route off and on, or one without a pack: another takes its place.
+                if (new[] { "track", "untrack", "click", "setting", "Off", "Tracked", "drop", "without", "can't", "restart with" }.Any(did.StartsWith)
+                    || (did.StartsWith("restart") && this.pathing.Unloaded.Count > 0))
+                {
+                    this.hisOff.Clear();
                 }
 
                 var when = $"{seed}/{i} after {string.Join("; ", trail.Where(t => t.Length > 0))}";
