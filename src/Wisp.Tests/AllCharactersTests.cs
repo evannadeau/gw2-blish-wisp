@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using Wisp.Models;
+using Wisp.Models.Markers;
 using Wisp.Models.Persistence;
 using Wisp.Services;
 using Wisp.Tests.Fakes;
@@ -26,6 +27,8 @@ namespace Wisp.Tests
         private FakeTracker tracker;
         private HuntService hunt;
         private RoutePartsService parts;
+        private readonly HashSet<(int Id, int Map)> done = new HashSet<(int, int)>();
+        private int onMap;
         private CharacterSwitchService service;
         private PackItemsMode mode = PackItemsMode.Tracked;
         private bool enabled = true;
@@ -37,6 +40,14 @@ namespace Wisp.Tests
             this.index.Add(B, "r.b");
             this.index.Add(Weekly, "r.w");
             this.index.Add(Shown, "r.shown");
+
+            // B and Weekly are switched to their paths below, so they have one.
+            foreach (var (id, ns) in new[] { (B, "r.b"), (Weekly, "r.w") })
+            {
+                _ = this.index.TryGet(id, out var route);
+                route.Objectives.Add(new AchievementObjective { Namespace = ns, IsTrail = true });
+            }
+
             this.pathing.Inactive.UnionWith(Categories);
             this.Start(new Storage());
         }
@@ -48,9 +59,9 @@ namespace Wisp.Tests
             this.tracker = new FakeTracker();
             saved.TrackedAchievements.Distinct().ToList().ForEach(this.tracker.Restore);
             this.hunt = new HuntService(this.pathing, this.index, this.tracker, this.map, () => this.mode, null, null);
-            this.hunt.Load(saved.HuntEnabledNamespaces, saved.PackItemsRevealed, forgetRevealed, saved.HandShown);
-            this.parts = new RoutePartsService(this.pathing, this.hunt, this.index, this.tracker, () => RouteParts.PointsOnly);
-            this.parts.Load(saved.RouteParts);
+            this.parts = new RoutePartsService(this.pathing, this.hunt, this.index, this.tracker, () => RouteParts.PointsOnly, () => this.onMap, (id, mapId) => this.done.Contains((id, mapId)));
+            this.parts.Load(saved.RouteParts, saved.DoneMaps);
+            this.hunt.Load(saved.HuntEnabledNamespaces, saved.PackItemsRevealed, forgetRevealed, saved.HandShown, saved.UntickedAsDone);
             this.service = new CharacterSwitchService(this.tracker, this.hunt, this.parts, () => this.enabled, () => this.name, null);
             this.service.Load(saved.LiveCharacter, saved.Characters, forgetRevealed, saved.ForAll, saved.TurnedOffOn);
         }
@@ -62,7 +73,9 @@ namespace Wisp.Tests
             HuntEnabledNamespaces = this.hunt.HuntEnabledNamespaces.ToDictionary(kv => kv.Key, kv => kv.Value),
             PackItemsRevealed = this.hunt.PackItemsRevealed.ToDictionary(kv => kv.Key, kv => kv.Value),
             HandShown = this.hunt.RevealedIds.ToList(),
+            UntickedAsDone = this.hunt.UntickedAsDone.ToDictionary(kv => kv.Key, kv => kv.Value),
             RouteParts = this.parts.Choices.ToDictionary(kv => kv.Key, kv => kv.Value),
+            DoneMaps = this.parts.DoneMaps.ToDictionary(kv => kv.Key, kv => kv.Value),
             LiveCharacter = this.service.LiveCharacter,
             Characters = this.service.Snapshot(),
             ForAll = this.service.ForAll.ToList(),
@@ -203,6 +216,50 @@ namespace Wisp.Tests
             this.AssertTracked(B, Weekly);
             Assert.Equal(new[] { B }, this.service.Own);
             Assert.Equal(RouteParts.PathsOnly, this.parts.Choices[B]);
+        }
+
+        // 0.35.0: the maps that are done go with the list, or the switch back would tick them all in Pathing until each is visited.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ACharactersDoneMapsComeBackWithItsList(bool restart)
+        {
+            _ = this.index.TryGet(A, out var route);
+            route.Objectives.ForEach(o => o.MapId = 50);
+            this.service.Update();
+            this.tracker.TrackAchievement(A);
+            this.onMap = 50;
+            _ = this.done.Add((A, 50));
+            this.AWhile();
+            this.AssertOn();
+
+            this.onMap = 15;
+            this.Play("Alt");
+            this.AWhile();
+            Assert.Empty(this.parts.DoneMaps);
+
+            if (restart)
+            {
+                this.Restart();
+            }
+
+            this.Play("Main");
+            this.AWhile();
+            Assert.Equal(new[] { 50 }, this.parts.DoneMaps[A]);
+            this.AssertOn();
+
+            this.done.Clear();
+            this.onMap = 50;
+            this.AWhile();
+            this.AssertOn("r.a");
+        }
+
+        private void AWhile()
+        {
+            for (var i = 0; i < 2 * RoutePartsService.LooksPerCheck; i++)
+            {
+                this.parts.Update();
+            }
         }
 
         [Fact]
@@ -607,6 +664,27 @@ namespace Wisp.Tests
             Assert.Equal(new[] { B }, this.service.ForAll);
             Assert.Equal(new[] { A, Shown }, this.service.Own.OrderBy(x => x));
             Assert.Equal(new[] { B }, this.service.Snapshot()["Alt"].Tracked);
+        }
+
+        [Fact]
+        public void OwnCopiesKeepTheirDoneMaps()
+        {
+            _ = this.index.TryGet(B, out var route);
+            route.Objectives.ForEach(o => o.MapId = 50);
+            this.TwoListsOnMain();
+            this.Play("Alt");
+            this.tracker.TrackAchievement(B);
+            this.onMap = 50;
+            _ = this.done.Add((B, 50));
+            this.AWhile();
+            this.onMap = 15;
+            this.Play("Main");
+            this.tracker.TrackAchievement(B);
+            this.service.SetForAll(B, true);
+            this.Play("Alt");
+            this.Play("Main");
+            Assert.Equal(new[] { B }, this.service.Snapshot()["Alt"].Tracked.Where(id => id == B));
+            Assert.Equal(new[] { 50 }, this.service.Snapshot()["Alt"].DoneMaps[B]);
         }
 
         // The setting and the list are saved in two files, and Blish can stop between them. enabled is what the settings say at the

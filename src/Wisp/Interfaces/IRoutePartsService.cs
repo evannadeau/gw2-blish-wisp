@@ -12,7 +12,10 @@ namespace Wisp.Interfaces
         // The achievements with their own choice -- what PersistenceService.Save() writes to Storage.RouteParts.
         IReadOnlyDictionary<int, RouteParts> Choices { get; }
 
-        // Raised when a choice changes, so the module saves soon after and the cards re-read what's lit.
+        // 0.35.0: by achievement, the maps where nothing of it was left when the player was last there -- Storage.DoneMaps.
+        IReadOnlyDictionary<int, List<int>> DoneMaps { get; }
+
+        // Raised when a choice changes, or a map is done or opens again, so the module saves soon after and the cards re-read what's lit.
         event Action Changed;
 
         // What the achievement's route has: points, paths or both; on one map when mapId is given. 0 without a route.
@@ -29,7 +32,7 @@ namespace Wisp.Interfaces
         // because it's tracked stays Wisp's until it's untracked, with nothing drawn.
         void Toggle(int achievementId, RouteParts part);
 
-        // 0.21.0: makes these all the choices there are.
-        void Replace(IReadOnlyDictionary<int, RouteParts> choices);
+        // 0.21.0: makes these all the choices there are, and the maps that are done (0.35.0) unless that's null.
+        void Replace(IReadOnlyDictionary<int, RouteParts> choices, IReadOnlyDictionary<int, List<int>> doneMaps = null);
     }
 }

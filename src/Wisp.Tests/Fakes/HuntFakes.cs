@@ -22,6 +22,9 @@ namespace Wisp.Tests.Fakes
 
         public HashSet<string> Known { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+        // 0.35.0: packs (the first part of a category's name) that aren't loaded: Pathing doesn't know their categories.
+        public HashSet<string> Unloaded { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         public List<(string Namespace, bool Inactive)> Sets { get; } = new List<(string, bool)>();
 
         public bool IsAvailable => this.Available;
@@ -83,7 +86,7 @@ namespace Wisp.Tests.Fakes
         {
             // Like the real one: no tree, no answer.
             inactive = this.Inactive.Contains(categoryNamespace);
-            return this.Available && this.TreeReady;
+            return this.Available && this.TreeReady && !this.Unloaded.Contains(categoryNamespace.Split('.')[0]);
         }
 
         public bool TryGetCategories(out IReadOnlyList<PathingCategoryInfo> categories)

@@ -24,6 +24,15 @@ namespace Wisp.Services
 
         public Func<GuidanceTier> Guidance { get; set; }
 
+        // 0.35.0: the account's achievements are in, or those saved last time.
+        public bool ProgressKnown { get; set; } = true;
+
+        // Null for "not known yet", when a map that was done before stays so for a while (RoutePartsService).
+        public bool? Answer
+            => this.IsDone ? true
+                : this.HasRouteHere && !this.AchievementDone && (!this.ProgressKnown || (this.HasWikiSteps && !(this.StepOrderKnown && this.MapKnown))) ? (bool?)null
+                : false;
+
         public bool IsDone
             => this.HasRouteHere
                 && !this.AchievementDone

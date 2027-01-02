@@ -158,8 +158,6 @@ namespace Wisp.UserInterface.Windows
         private HelpTopic? Help => HelpText.ForTab(this.ShownTab);
 
         // ShowSettingsTab, ShowStoryTab and ShowHereTab back Blish's Module Settings panel (ModuleSettingsButtons).
-        public void ShowAchievementsTab() { this.SelectedTab = this.achievementsTabRef; this.Show(); this.BringWindowToFront(); }
-
         public void ShowStoryTab() { this.SelectedTab = this.storyTabRef; this.Show(); this.BringWindowToFront(); }
 
         public void ShowHereTab() { this.SelectedTab = this.hereTabRef; this.Show(); this.BringWindowToFront(); }

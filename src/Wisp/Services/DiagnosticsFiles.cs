@@ -134,7 +134,7 @@ namespace Wisp.Services
 
         private static readonly string[] NotNames = 
         {
-            "Characters", "StoryCharacters", "ManualCompletedAchievements", "SnoozedAchievements", "HuntEnabledNamespaces", "PackItemsRevealed", "RouteParts", "DismissedPins",
+            "Characters", "StoryCharacters", "ManualCompletedAchievements", "SnoozedAchievements", "HuntEnabledNamespaces", "PackItemsRevealed", "RouteParts", "DoneMaps", "UntickedAsDone", "DismissedPins",
         };
 
         public static List<string> NamesInDamaged(string json)

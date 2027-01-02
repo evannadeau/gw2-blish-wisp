@@ -36,6 +36,14 @@ namespace Wisp.Models.Persistence
         // RoutePartsService. Defaults empty so older files load.
         public Dictionary<int, RouteParts> RouteParts { get; set; } = new Dictionary<int, RouteParts>();
 
+        // 0.35.0: by shown achievement, the maps where nothing of it was left when the player was last there. Owned at runtime by
+        // RoutePartsService. Defaults empty so older files load.
+        public Dictionary<int, List<int>> DoneMaps { get; set; } = new Dictionary<int, List<int>>();
+
+        // 0.35.0: by achievement, the categories that are off in Pathing only because their maps are done: they go back on when one opens
+        // again. Owned at runtime by HuntService. Defaults empty so older files load.
+        public Dictionary<int, List<string>> UntickedAsDone { get; set; } = new Dictionary<int, List<string>>();
+
         // Unlabelled marker-pack pins the player dismissed, per achievement id. Owned at runtime by
         // DismissedPinService; this is only its on-disk shape. Defaults empty so older files load.
         public Dictionary<int, List<DismissedPin>> DismissedPins { get; set; } = new Dictionary<int, List<DismissedPin>>();

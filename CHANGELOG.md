@@ -2,6 +2,20 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 0.35.0: one marker pack per achievement (2027-01-01)
+
+- **New:** when more than one of your marker packs has an achievement, Wisp turns on the pack that covers the most maps and steps, and
+  another one only for maps or steps that one doesn't have. Points and paths are chosen separately. If you had switched one of them off
+  in Pathing and left another on, Wisp keeps to the one you left on for as long as the route is on.
+- **New:** Wisp turns on only what you chose to see of an achievement: with points only, it doesn't turn on categories that have only paths.
+- **New:** when nothing of an achievement is left on the map you're on, Wisp also unticks what it had ticked in Pathing for that map, unless another
+  route it shows needs it. When a step opens there again, as with a daily, it's ticked again once you're on that map. A category for several
+  maps is unticked when all of them are done; until then its points and paths are only hidden on the maps that are.
+- **New:** to see such a category anyway, tick it again in Pathing. The next time you start Blish its points and paths are hidden again if
+  nothing is left there, and it stays ticked.
+- None of this unticks what you had ticked in Pathing yourself before Wisp needed it.
+- **Changed:** the Target List's *Open Wisp* icon opens the tab you used last, like the corner icon. It always opened All achievements.
+
 ## Wisp 0.34.0: done on this map, off your map (2027-01-01)
 
 - **New:** once nothing of an achievement is left on the map you're on, Wisp hides its points and paths there, for the routes Wisp shows.

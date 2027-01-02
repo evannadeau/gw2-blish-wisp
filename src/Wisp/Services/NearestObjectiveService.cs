@@ -212,7 +212,7 @@ namespace Wisp.Services
                 : GuidanceInfo.None;
         }
 
-        public bool IsDoneOn(int achievementId, int mapId)
+        public bool? IsDoneOn(int achievementId, int mapId)
         {
             if (!this.markerPackIndexService.TryGet(achievementId, out var route))
             {
@@ -234,8 +234,9 @@ namespace Wisp.Services
                 HasWikiSteps = this.wikiLocationService.HasAnyLocations(achievementId),
                 StepOrderKnown = stepOrderKnown,
                 MapKnown = this.currentMapService.TryGetMapName(mapId, out _) && this.currentMapService.TryGetSectors(mapId, out _),
+                ProgressKnown = this.achievementService.HasProgress,
                 Guidance = () => this.GetGuidance(achievementId, mapId).Tier,
-            }.IsDone;
+            }.Answer;
         }
 
         // Phase 28 gave objectives a second source but left the Track window still asking the marker-pack

@@ -46,6 +46,27 @@ namespace Wisp.Tests
             Assert.True(rule.IsDone);
         }
 
+        // 0.35.0: a map that was done before isn't taken to be open again only because Wisp has just started.
+        [Fact]
+        public void WhatCannotBeToldYetIsNoAnswer()
+        {
+            Assert.True(Nothing().Answer);
+
+            var rule = Nothing();
+            rule.Guidance = () => GuidanceTier.Route;
+            Assert.False(rule.Answer);
+            rule.ProgressKnown = false;
+            Assert.Null(rule.Answer);
+
+            rule = Nothing();
+            rule.MapKnown = false;
+            Assert.Null(rule.Answer);
+            rule.EveryStepDone = true;
+            Assert.True(rule.Answer);
+            rule.AchievementDone = true;
+            Assert.False(rule.Answer);
+        }
+
         [Fact]
         public void EveryStepTickedIsDoneWhateverElseIsKnown()
         {

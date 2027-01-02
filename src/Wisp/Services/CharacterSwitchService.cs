@@ -360,6 +360,11 @@ namespace Wisp.Services
                 own.RouteParts[choice.Key] = choice.Value;
             }
 
+            foreach (var maps in this.ownCopies.DoneMaps)
+            {
+                own.DoneMaps[maps.Key] = maps.Value;
+            }
+
             return own;
         }
 
@@ -367,6 +372,7 @@ namespace Wisp.Services
         {
             Tracked = this.achievementTrackerService.ActiveAchievements.ToList(),
             RouteParts = this.routePartsService.Choices.ToDictionary(kv => kv.Key, kv => kv.Value),
+            DoneMaps = this.routePartsService.DoneMaps.ToDictionary(kv => kv.Key, kv => kv.Value),
             Revealed = this.huntService.RevealedIds.ToList(),
         };
 
@@ -374,6 +380,7 @@ namespace Wisp.Services
         {
             Tracked = list.Tracked.Where(of).ToList(),
             RouteParts = list.RouteParts.Where(kv => of(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value),
+            DoneMaps = list.DoneMaps.Where(kv => of(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value),
             Revealed = list.Revealed.Where(of).ToList(),
         };
 
@@ -403,13 +410,14 @@ namespace Wisp.Services
         private void Apply(CharacterList staying, CharacterList coming, IReadOnlyCollection<int> tracked)
         {
             var choices = staying.RouteParts.Concat(coming.RouteParts).ToDictionary(kv => kv.Key, kv => kv.Value);
+            var doneMaps = staying.DoneMaps.Concat(coming.DoneMaps).GroupBy(kv => kv.Key).ToDictionary(g => g.Key, g => g.First().Value);
 
             foreach (var step in new Action[]
             {
                 () => this.huntService.ReplaceReveals(staying.Revealed),
                 () => this.achievementTrackerService.Replace(tracked),
                 () => this.huntService.ReplaceReveals(staying.Revealed.Concat(coming.Revealed).ToList()),
-                () => this.routePartsService.Replace(choices),
+                () => this.routePartsService.Replace(choices, doneMaps),
             })
             {
                 try
