@@ -195,8 +195,7 @@ namespace Wisp.Services
                 storage.OverviewHeightFraction = previous.OverviewHeightFraction;
 
                 // Phase 42: this method rebuilds Storage from scratch every call, but not every caller
-                // knows the Wisp window's current size -- AchievementTrackWindow.PersistWindowState()
-                // (the Target List's own "Save now") calls this too, with the sentinel default, and would
+                // knows the Wisp window's current size -- one with the sentinel default would
                 // otherwise wipe the Wisp size back to -1 every time. Preserve the last-known value
                 // instead of overwriting it with a caller's "I don't know" default.
                 storage.OverviewWindowWidth = overviewWindowWidth > 0 ? overviewWindowWidth : this.Get().OverviewWindowWidth;

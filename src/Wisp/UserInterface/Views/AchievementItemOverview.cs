@@ -109,6 +109,7 @@ namespace Wisp.UserInterface.Views
 
             if (closed)
             {
+                this.achievementService.PlayerAchievementsLoaded -= this.AchievementService_PlayerAchievementsLoaded;
                 this.panel.ClearItems();
             }
         }

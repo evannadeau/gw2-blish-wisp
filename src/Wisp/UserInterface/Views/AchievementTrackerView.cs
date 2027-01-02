@@ -158,6 +158,9 @@ namespace Wisp.UserInterface.Views
             this.delayCancellationToken?.Dispose();
             this.searchSemaphore.Dispose();
 
+            // Blish only takes the page with the cards off the window, without closing it.
+            this.selectedMenuItemView?.Clear();
+
             base.Unload();
         }
 

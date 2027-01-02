@@ -50,40 +50,67 @@ namespace Wisp.Services
         {
             if (!File.Exists(this.path))
             {
-                // Without the file but with both of these, Wisp stopped in the middle of swapping them.
-                if (!File.Exists(this.TempPath) || !File.Exists(this.BackupPath))
-                {
-                    return (SaveFileState.New, null);
-                }
+                return this.ReadUnfinished();
             }
-            else
+
+            // Left from a write that never finished. Without this it could come back when the player deletes the file to start over.
+            TryDelete(this.TempPath);
+
+            var (state, value) = this.ReadOne(this.path);
+
+            if (state != SaveFileState.Damaged)
             {
-                var (state, value) = this.ReadOne(this.path);
+                return (state, value);
+            }
 
-                if (state != SaveFileState.Damaged)
-                {
-                    return (state, value);
-                }
+            this.damaged = true;
 
-                this.damaged = true;
+            try
+            {
+                File.Copy(this.path, this.BadPath, overwrite: true);
+            }
+            catch (Exception ex)
+            {
+                this.warn(ex, $"Couldn't keep a copy of the damaged {Path.GetFileName(this.path)}.");
+            }
 
-                try
-                {
-                    File.Copy(this.path, this.BadPath, overwrite: true);
-                }
-                catch (Exception ex)
-                {
-                    this.warn(ex, $"Couldn't keep a copy of the damaged {Path.GetFileName(this.path)}.");
-                }
-
-                if (!File.Exists(this.BackupPath))
-                {
-                    return (SaveFileState.Damaged, null);
-                }
+            if (!File.Exists(this.BackupPath))
+            {
+                return (SaveFileState.Damaged, null);
             }
 
             var backup = this.ReadOne(this.BackupPath);
             return backup.State == SaveFileState.Read ? (SaveFileState.ReadBackup, backup.Value) : backup;
+        }
+
+        // Without the file but with a whole temporary one, Wisp stopped in the middle of swapping them. Half a one never got that far.
+        private (SaveFileState State, T Value) ReadUnfinished()
+        {
+            if (!File.Exists(this.TempPath))
+            {
+                return (SaveFileState.New, null);
+            }
+
+            var (state, value) = this.ReadOne(this.TempPath);
+
+            if (state == SaveFileState.Damaged)
+            {
+                return (SaveFileState.New, null);
+            }
+
+            if (state == SaveFileState.Read)
+            {
+                try
+                {
+                    File.Move(this.TempPath, this.path);
+                }
+                catch (Exception ex) when (FileSwap.IsInUse(ex))
+                {
+                    this.warn(ex, $"Couldn't put {Path.GetFileName(this.path)} back in place.");
+                }
+            }
+
+            return (state, value);
         }
 
         // Throws when it can't be written; what was there before is then still there.

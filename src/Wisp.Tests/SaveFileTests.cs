@@ -107,14 +107,34 @@ namespace Wisp.Tests
         }
 
         [Fact]
-        public void StoppedBetweenTheTwoFilesItReadsTheSaveBefore()
+        public void StoppedBetweenTheTwoFilesItReadsTheNewOne()
         {
             this.Open().Write(With(1));
             File.Move(this.SavePath, this.SavePath + ".bak");
-            File.WriteAllText(this.SavePath + ".tmp", "{}");
+            File.WriteAllText(this.SavePath + ".tmp", "{\"TrackedAchievements\":[1,2]}");
             var (state, value) = this.Open().Read();
-            Assert.Equal(SaveFileState.ReadBackup, state);
-            Assert.Equal(new[] { 1 }, value.TrackedAchievements);
+            Assert.Equal(SaveFileState.Read, state);
+            Assert.Equal(new[] { 1, 2 }, value.TrackedAchievements);
+            Assert.True(File.Exists(this.SavePath));
+        }
+
+        // Killed while writing, and then the player deletes the file to start over, before or after the next start.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void HalfAFileDoesntBringADeletedOneBack(bool startedInBetween)
+        {
+            this.Open().Write(With(1));
+            this.Open().Write(With(2));
+            File.WriteAllText(this.SavePath + ".tmp", startedInBetween ? "{}" : "{\"Tracked");
+
+            if (startedInBetween)
+            {
+                Assert.Equal(new[] { 2 }, this.Open().Read().Value.TrackedAchievements);
+            }
+
+            File.Delete(this.SavePath);
+            Assert.Equal(SaveFileState.New, this.Open().Read().State);
         }
 
         // A player who deletes the file to start over does start over.

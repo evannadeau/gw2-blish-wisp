@@ -22,7 +22,7 @@ namespace Wisp.UserInterface.Windows
     // Phase 43. UI-DESIGN.md §6: the compact window is now *the* window -- full mode's panels, the
     // compact/full toggle, "Collapse All" and "Close all Subpages" are gone. Every feature they carried
     // survives: wiki text/objectives/notes now live in the Inspector (Phase 45), reached by clicking a
-    // row; the wiki/link buttons moved there too. What's left of the old button stack is the "⋯" menu.
+    // row; the wiki/link buttons moved there too.
     public class AchievementTrackWindow : WindowBase2
     {
         private int RowHeight => this.S(40);
@@ -967,7 +967,7 @@ namespace Wisp.UserInterface.Windows
         }
 
         // Same clamp-on-drag approach as AchievementOverviewWindow (Phase 42) -- WindowBase2 has no
-        // MinSize of its own. A dragged size also becomes the one PersistWindowState saves, same as a
+        // MinSize of its own. A dragged size also becomes the one that is saved, same as a
         // row-count-driven resize already does.
         private const int MinWindowWidth = 280;
         private const int MinWindowHeight = 150;
@@ -2273,8 +2273,7 @@ namespace Wisp.UserInterface.Windows
                 BasicTooltipText = "Copy the waypoint nearest the closest objective",
             };
 
-            // ArranPell, 2026-09-13: the "⋯" menu's Open Wisp item wasn't discoverable enough on its own --
-            // a dedicated, always-visible icon for the single most-needed action, the same spot the
+            // ArranPell, 2026-09-13: a dedicated, always-visible icon for the single most-needed action, the same spot the
             // waypoint-copy icon already lives. ArranPell, 2026-09-14: tinted NearDone -- the one coloured
             // thing in an otherwise neutral band, so the escape hatch to the full list is findable
             // without a toggle telling anyone it's there.
@@ -2648,9 +2647,6 @@ namespace Wisp.UserInterface.Windows
             this.pendingRebuild = false;
             this.RecreateEntries(this.TearDownAllEntries());
         }
-
-        private void PersistWindowState()
-            => this.persistenceService.Save(this.Location.X, this.Location.Y, this.IsOpenOrHeldHidden, this.windowSize.X, this.windowSize.Y, placement: this.PlacementIntent);
 
         // One line at any window width; the tooltip has the whole text.
         private string TrimmedSavedProgressText() => this.Trim(this.savedProgressText, this.ContentRegion.Width - 8, this.BodyFont);
