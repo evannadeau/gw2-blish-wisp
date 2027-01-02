@@ -18,6 +18,7 @@ namespace Wisp.Services.Factories
         private readonly IObjectiveHintService objectiveHintService;
         private readonly IRoutePartsService routeParts;
         private readonly CharacterSwitchService characterSwitchService;
+        private readonly AchievementBadges badges;
 
         public AchievementCardFactory(
             IAchievementTrackerService achievementTrackerService,
@@ -28,8 +29,10 @@ namespace Wisp.Services.Factories
             ICurrentMapService currentMapService,
             IObjectiveHintService objectiveHintService,
             IRoutePartsService routeParts,
-            CharacterSwitchService characterSwitchService)
+            CharacterSwitchService characterSwitchService,
+            AchievementBadges badges)
         {
+            this.badges = badges;
             this.characterSwitchService = characterSwitchService;
             this.routeParts = routeParts;
             this.objectiveHintService = objectiveHintService;
@@ -57,6 +60,7 @@ namespace Wisp.Services.Factories
                 guidance,
                 hereCardActions,
                 rank,
+                this.badges,
                 lockReason);
     }
 }

@@ -82,16 +82,16 @@ namespace Wisp.Tests
                 .Select(f => (string)f.GetRawConstantValue())
                 .ToList();
 
-            Assert.Equal(12, files.Count);
+            Assert.Equal(15, files.Count);
             Assert.Equal(new[] { IconStyle.LockFile, IconStyle.OpenWispFile, IconStyle.ClearFile }, files.Except(AllMarks.Select(m => m.File)));
             Assert.Empty(Enum.GetValues(typeof(HelpText.MarkKind)).Cast<HelpText.MarkKind>().Except(AllMarks.Select(m => m.Kind)));
         }
 
         [Theory]
-        [InlineData(HelpTopic.Cards, IconStyle.EyeOffFile, IconStyle.EyeOnFile, IconStyle.AllEyeOffFile, IconStyle.AllEyeOnFile, IconStyle.RoutePointsFile, IconStyle.RoutePathsFile)]
+        [InlineData(HelpTopic.Cards, IconStyle.EyeOffFile, IconStyle.EyeOnFile, IconStyle.AllEyeOffFile, IconStyle.AllEyeOnFile, IconStyle.RoutePointsFile, IconStyle.RoutePathsFile, IconStyle.BadgeMasteryFile, IconStyle.BadgeTitleFile, IconStyle.BadgeItemFile)]
         [InlineData(HelpTopic.Story, IconStyle.EyeOffFile, IconStyle.EyeOnFile)]
         [InlineData(HelpTopic.TargetList, IconStyle.WaypointFile, IconStyle.OverlayFile, IconStyle.GuideFile, IconStyle.EyeOnFile)]
-        [InlineData(HelpTopic.Inspector, IconStyle.OverlayFile, IconStyle.EyeOffFile, IconStyle.EyeOnFile)]
+        [InlineData(HelpTopic.Inspector, IconStyle.OverlayFile, IconStyle.EyeOffFile, IconStyle.EyeOnFile, IconStyle.BadgeMasteryFile, IconStyle.BadgeTitleFile, IconStyle.BadgeItemFile)]
         public void EachWindowsIconsAreOnItsOwnPage(HelpTopic topic, params string[] files)
             => Assert.Equal(files.OrderBy(f => f), Marks(topic).Select(m => m.File).Where(f => f != null).Distinct().OrderBy(f => f));
 
@@ -116,6 +116,26 @@ namespace Wisp.Tests
             Assert.True(Contrast(IconStyle.RouteOff, card) >= 3);
             Assert.True(Contrast(IconStyle.RouteOn, IconStyle.RouteOnBox) >= 3);
             Assert.True(Contrast(IconStyle.RouteOn, IconStyle.RouteOff) >= 2);
+        }
+
+        // 1.1.0: a badge shows on the card, on a finished one's green too, and is brighter than a route icon that's off.
+        [Fact]
+        public void ABadgeIsReadableAndUnlikeSomethingThatsOff()
+        {
+            Assert.True(Contrast(IconStyle.Badge, new Color(24, 24, 24)) >= 4.5);
+            Assert.True(Contrast(IconStyle.Badge, new Color(66, 92, 62)) >= 4.5);
+            Assert.True(Contrast(IconStyle.Badge, IconStyle.RouteOff) >= 2);
+        }
+
+        [Theory]
+        [InlineData(HelpTopic.Cards)]
+        [InlineData(HelpTopic.Inspector)]
+        public void TheBadgesShareOneLine(HelpTopic topic)
+        {
+            var entry = Assert.Single(Entries(topic), e => e.Marks.Any(m => m.File == IconStyle.BadgeTitleFile));
+
+            Assert.Equal(new[] { IconStyle.BadgeMasteryFile, IconStyle.BadgeTitleFile, IconStyle.BadgeItemFile }, entry.Marks.Select(m => m.File));
+            Assert.All(entry.Marks, m => Assert.Equal(IconStyle.Badge, m.Color));
         }
 
         // 0.33.1: a step ticked by hand is solid blue with a readable number: not the green of a confirmed one, nor the route icons' blue.

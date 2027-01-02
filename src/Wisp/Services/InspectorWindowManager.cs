@@ -38,6 +38,7 @@ namespace Wisp.Services
         private readonly Blish_HUD.Settings.SettingEntry<bool> hideInCombat;
         private readonly IRoutePartsService routeParts;
         private readonly CharacterSwitchService characterSwitchService;
+        private readonly AchievementBadges badges;
         private readonly List<InspectorWindow> pinnedWindows = new List<InspectorWindow>();
 
         // ArranPell, 2026-09-13: windows Update() hid for the world-map-open rule, not by the user closing
@@ -73,9 +74,11 @@ namespace Wisp.Services
             Blish_HUD.Settings.SettingEntry<WindowHeightMode> heightMode = null,
             Blish_HUD.Settings.SettingEntry<bool> hideInCombat = null,
             IRoutePartsService routeParts = null,
-            CharacterSwitchService characterSwitchService = null)
+            CharacterSwitchService characterSwitchService = null,
+            AchievementBadges badges = null)
         {
             this.characterSwitchService = characterSwitchService;
+            this.badges = badges;
             this.routeParts = routeParts;
             this.background = background;
             this.heightMode = heightMode;
@@ -257,7 +260,8 @@ namespace Wisp.Services
                 backgroundStyle: this.background,
                 heightMode: this.heightMode,
                 routeParts: this.routeParts,
-                characterSwitchService: this.characterSwitchService)
+                characterSwitchService: this.characterSwitchService,
+                badges: this.badges)
             {
                 Parent = this.graphicsService.SpriteScreen,
                 CanCloseWithEscape = this.canCloseWithEscape,

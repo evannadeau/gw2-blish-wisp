@@ -40,6 +40,8 @@ namespace Wisp.Services
 
         private const string EyeText = "Lit: on your Target List. Click to switch.";
         private const string GoldText = "Gold count: 75% done or more.";
+        private const string BadgesText = "You get a mastery point, a title, an item to keep.";
+        private const string KeptText = "Items to keep: weapons, armor, back items, minis and skins.";
         private const string OverlayText = "Switches between window and floating text.";
 
         // Only what a player wouldn't expect or find without it: what shows or says itself stays out.
@@ -57,6 +59,8 @@ namespace Wisp.Services
                     Mark.Icon(IconStyle.AllEyeOffFile, IconStyle.EyeSize),
                     Mark.Icon(IconStyle.AllEyeOnFile, IconStyle.EyeSize)),
                 Row(GoldText, Mark.Count("3 / 4", IconStyle.NearDone)),
+                Row(BadgesText, Badges()),
+                Tip(KeptText),
                 Tip("The second eye needs Target List per character on, in Settings."),
                 Tip("Clicking an unfinished card adds it to your Target List."),
                 Tip("If it's on that list or the one for all characters, a click removes it.")),
@@ -131,7 +135,9 @@ namespace Wisp.Services
             "How the Inspector works",
             new Group(
                 "At the top",
-                Row(OverlayText, Mark.Icon(IconStyle.OverlayFile, IconStyle.TitleIconSize))),
+                Row(OverlayText, Mark.Icon(IconStyle.OverlayFile, IconStyle.TitleIconSize)),
+                Row(BadgesText, Badges()),
+                Tip(KeptText)),
             new Group(
                 "Numbered steps",
                 Row("Done, confirmed by the game.", Mark.Of(MarkKind.StepDone, "1")),
@@ -176,11 +182,15 @@ namespace Wisp.Services
 
         private static Entry Row(string text, params Mark[] marks) => new Entry(text, marks);
 
+        private static Mark[] Badges()
+            => new[] { Mark.Badge(BadgePicture.Mastery("Tyria")), Mark.Badge(BadgePicture.Title), Mark.Badge(BadgePicture.Item()) };
+
         private static Entry Tip(string text) => new Entry(text);
 
         public enum MarkKind
         {
             Icon,
+            Badge,
             Route,
             Word,
             Count,
@@ -255,6 +265,9 @@ namespace Wisp.Services
 
             public string File { get; private set; }
 
+            // A badge's only.
+            public BadgePicture Picture { get; private set; }
+
             public string Text { get; private set; }
 
             // White: the icon's own colors, or the kind has a fixed look.
@@ -275,6 +288,9 @@ namespace Wisp.Services
             public static Mark Icon(string file, int size) => Icon(file, size, Color.White);
 
             public static Mark Icon(string file, int size, Color tint) => new Mark { Kind = MarkKind.Icon, File = file, Size = size, Color = tint };
+
+            public static Mark Badge(BadgePicture picture)
+                => new Mark { Kind = MarkKind.Badge, File = picture.File, Picture = picture, Size = IconStyle.BadgeSize, Color = IconStyle.Badge };
 
             public static Mark Route(string file, bool on)
                 => new Mark { Kind = MarkKind.Route, File = file, Size = IconStyle.RoutePartSize, On = on, Color = on ? IconStyle.RouteOn : IconStyle.RouteOff };

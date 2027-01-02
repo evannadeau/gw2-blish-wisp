@@ -78,6 +78,9 @@ namespace Wisp.Services
 
         public IBitAlignmentService BitAlignmentService { get; private set; }
 
+        // 1.1.0: what an achievement gives.
+        public AchievementBadges AchievementBadges { get; private set; }
+
         public IMarkerPackIndexService MarkerPackIndexService { get; private set; }
 
         public IGatheredPinService GatheredPinService { get; private set; }
@@ -134,6 +137,7 @@ namespace Wisp.Services
             // PersistenceService's own forward reference) so HasFinishedAchievementBit/
             // ToggleManualCompleteStatus can reach it without a real constructor cycle.
             this.BitAlignmentService = new BitAlignmentService(this.AchievementService, this.gw2ApiManager, this.logger);
+            this.AchievementBadges = BadgeSource.Create(this.gw2ApiManager, this.AchievementService, this.BitAlignmentService, this.logger);
             this.MarkerPackIndexService = new MarkerPackIndexService(this.directoriesManager, this.logger);
             this.WikiSubpageDataService = new WikiSubpageDataService(this.contentsManager, this.logger);
             var mapCatalogService = new MapCatalogService(this.gw2ApiManager, this.logger);
@@ -184,13 +188,14 @@ namespace Wisp.Services
             var profileStore = new PathingProfileStore(() => System.IO.Path.Combine(this.directoriesManager.GetFullDirectoryPath(ModuleConstants.DataDirectoryName), "profiles"), m => this.logger.Warn(m));
             this.PathingProfileService = new PathingProfileService(this.PathingBridge, huntService, this.PathingHideService, profileStore, () => packItems.Value, () => GameService.Gw2Mumble.PlayerCharacter.Name, ToMainThread, m => this.logger.Info(m));
 
-            this.AchievementCardFactory = new AchievementCardFactory(this.AchievementTrackerService, this.AchievementService, this.TextureService, this.HuntService, this.NearestObjectiveService, this.CurrentMapService, this.ObjectiveHintService, this.RoutePartsService, this.CharacterSwitchService);
-            this.InspectorWindowManager = new InspectorWindowManager(this.graphicsService, this.contentsManager, this.AchievementService, this.WikiSubpageDataService, this.BitAlignmentService, this.HuntService, this.NearestObjectiveService, this.DismissedPinService, this.CurrentMapService, this.FormattedLabelHtmlService, this.ExternalImageService, this.AchievementTrackerService, this.ObjectiveHintService, this.TextureService, () => this.PersistenceService, this.InspectorTextSize, this.InspectorOverlay, this.InspectorOverlayOpacity, this.InspectorBackground, this.InspectorHeightMode, this.InspectorHideInCombat, this.RoutePartsService, this.CharacterSwitchService);
+            this.AchievementCardFactory = new AchievementCardFactory(this.AchievementTrackerService, this.AchievementService, this.TextureService, this.HuntService, this.NearestObjectiveService, this.CurrentMapService, this.ObjectiveHintService, this.RoutePartsService, this.CharacterSwitchService, this.AchievementBadges);
+            this.InspectorWindowManager = new InspectorWindowManager(this.graphicsService, this.contentsManager, this.AchievementService, this.WikiSubpageDataService, this.BitAlignmentService, this.HuntService, this.NearestObjectiveService, this.DismissedPinService, this.CurrentMapService, this.FormattedLabelHtmlService, this.ExternalImageService, this.AchievementTrackerService, this.ObjectiveHintService, this.TextureService, () => this.PersistenceService, this.InspectorTextSize, this.InspectorOverlay, this.InspectorOverlayOpacity, this.InspectorBackground, this.InspectorHeightMode, this.InspectorHideInCombat, this.RoutePartsService, this.CharacterSwitchService, this.AchievementBadges);
             this.AchievementItemOverviewFactory = new AchievementItemOverviewFactory(this.AchievementCardFactory, this.AchievementService, this.BitAlignmentService);
             var persistenceService = new PersistenceService(this.directoriesManager, achievementTrackerService, this.logger, achievementService, this.HuntService, this.HereExclusionService, this.DismissedPinService, this.StoryService, this.RoutePartsService, this.CharacterSwitchService);
             this.PersistenceService = persistenceService;
 
             await this.HereService.LoadAsync(cancellationToken);
+            await this.AchievementBadges.LoadAsync(() => this.contentsManager.GetFileStream(AchievementBadges.FileName));
             await achievementService.LoadAsync(cancellationToken);
             await this.WikiSubpageDataService.LoadAsync(cancellationToken);
 

@@ -128,6 +128,11 @@
     <Compile Include="..\Wisp\Services\ReportSteps.cs" Link="ReportSteps.cs" />
     <Compile Include="..\Wisp\Services\SupportForm.cs" Link="SupportForm.cs" />
     <Compile Include="..\Wisp\Services\TextWrap.cs" Link="TextWrap.cs" />
+    <Compile Include="..\Wisp\Models\BadgePicture.cs" Link="BadgePicture.cs" />
+    <Compile Include="..\Wisp\Models\Badges.cs" Link="Badges.cs" />
+    <Compile Include="..\Wisp\Services\AchievementBadges.cs" Link="AchievementBadges.cs" />
+    <Compile Include="..\Wisp\Services\RetryBackoff.cs" Link="RetryBackoff.cs" />
+    <None Include="..\Wisp\ref\achievement_badges.json" Link="achievement_badges.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />

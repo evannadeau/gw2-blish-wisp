@@ -14,8 +14,8 @@ using System.Linq;
 namespace Wisp.UserInterface.Controls
 {
     // Phase 40. Replaces AchievementListItem/AchievementButton (a View over a DetailsButton) with one
-    // Control that paints itself -- UI-DESIGN.md §3, direction B. Owns at most six children (the hide
-    // glyph, the guidance badge, the route's two switches, the two eyes); everything else (icon, title, place row, numerals, pips) is
+    // Control that paints itself -- UI-DESIGN.md §3, direction B. Owns at most nine children (the hide
+    // glyph, the guidance badge, the route's two switches, the two eyes, the three badges); everything else (icon, title, place row, numerals, pips) is
     // drawn directly so the card can choose its own height instead of working around DetailsButton's
     // fixed 35px bottom band.
     public class AchievementCard : Container
@@ -61,6 +61,10 @@ namespace Wisp.UserInterface.Controls
         private Label hideLabel;
         private Label badgeLabel;
 
+        // 1.1.0: what it gives. Under the icon, where nothing else is, so they take no room from the rest at any width.
+        private readonly AchievementBadges badges;
+        private IReadOnlyList<BadgeIcon> badgeIcons = Array.Empty<BadgeIcon>();
+
         // 0.20.1: take the badge's place while the route can be switched. Null on a card without a pack route.
         private RoutePartButton pointsButton;
         private RoutePartButton pathsButton;
@@ -86,8 +90,10 @@ namespace Wisp.UserInterface.Controls
             GuidanceInfo guidance,
             IHereCardActions hereCardActions,
             int? rank,
+            AchievementBadges badges,
             string lockReason = null)
         {
+            this.badges = badges;
             this.achievement = achievement;
             this.achievementTrackerService = achievementTrackerService;
             this.characterSwitchService = characterSwitchService;
@@ -176,6 +182,14 @@ namespace Wisp.UserInterface.Controls
 
             this.BuildChildren();
 
+            if (this.badges.IsNewer(achievement.Id))
+            {
+                this.badges.Changed += this.Badges_Changed;
+                this.badges.LookUp(new[] { achievement.Id });
+            }
+
+            this.BuildBadges();
+
             // The count of a "kill 100" is in the API record, which may not be in yet. Ask for it (batched
             // with the other cards') and redo the numbers when it lands.
             if (!this.isComplete)
@@ -225,6 +239,27 @@ namespace Wisp.UserInterface.Controls
                     this.progress = AchievementProgress.Get(this.achievementService, this.achievement, this.nearest);
                 }
             });
+
+        private void Badges_Changed()
+            => GameService.Overlay.QueueMainThreadUpdate(gameTime =>
+            {
+                if (!this.disposedCard)
+                {
+                    this.BuildBadges();
+                }
+            });
+
+        private void BuildBadges()
+        {
+            foreach (var icon in this.badgeIcons)
+            {
+                icon.Dispose();
+            }
+
+            var mine = this.badges.Of(this.achievement.Id);
+            var left = Pad + ((IconSize - BadgeIcon.RowWidth(mine.Shown.Count, IconStyle.BadgeSize)) / 2);
+            this.badgeIcons = BadgeIcon.Build(this, mine, this.textureService, new Point(left, CardGrid.CardHeight - Pad - IconStyle.BadgeSize), IconStyle.BadgeSize);
+        }
 
         private enum BadgeAction
         {
@@ -743,6 +778,7 @@ namespace Wisp.UserInterface.Controls
         protected override void DisposeControl()
         {
             this.disposedCard = true;
+            this.badges.Changed -= this.Badges_Changed;
             this.achievementService.TargetCountsLoaded -= this.AchievementService_TargetCountsLoaded;
             this.achievementTrackerService.AchievementTracked -= this.Tracker_AchievementTracked;
             this.achievementTrackerService.AchievementUntracked -= this.Tracker_AchievementUntracked;
