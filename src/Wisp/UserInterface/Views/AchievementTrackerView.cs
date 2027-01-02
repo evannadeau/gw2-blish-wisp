@@ -43,7 +43,9 @@ namespace Wisp.UserInterface.Views
         private AchievementCategory openCategory;
         private bool isSearching;
         private bool isPuttingUpList;
-        private IReadOnlyList<int> openIds = Array.Empty<int>();
+
+        // The page on the right as it was shown last. No title: there's none.
+        private (string Title, IReadOnlyList<int> Ids) page;
         private ViewContainer selectedMenuItemView;
 
         private Task delayTask;
@@ -231,7 +233,7 @@ namespace Wisp.UserInterface.Views
                 {
                     this.StartSearch();
                 }
-                else if (!this.AchievementsOf(this.openCategory, filter).Select(a => a.Id).SequenceEqual(this.openIds))
+                else if (!this.AchievementsOf(this.openCategory, filter).Select(a => a.Id).SequenceEqual(this.page.Ids))
                 {
                     this.ShowOpenCategory();
                 }
@@ -447,9 +449,21 @@ namespace Wisp.UserInterface.Views
             this.CancelSearch();
             this.openCategory = category;
             var achievements = this.AchievementsOf(category, this.filterChoice.Of(BadgeFilterPlace.AllAchievements));
-            this.openIds = achievements.Select(x => x.Id).ToList();
+            this.ShowPage(category.Name, achievements.Select(x => (category, x)).ToList());
+        }
+
+        private void ShowPage(string title, List<(AchievementCategory Category, AchievementTableEntry Achievement)> achievements)
+        {
+            this.page = (title, achievements.Select(x => x.Achievement.Id).ToList());
             this.selectedMenuItemView.Clear();
-            this.selectedMenuItemView.Show(this.achievementItemOverviewFactory.Create(achievements.Select(x => (category, x)).ToList(), category.Name));
+            this.selectedMenuItemView.Show(this.achievementItemOverviewFactory.Create(achievements, title));
+        }
+
+        private void ClearPage()
+        {
+            this.openCategory = null;
+            this.page = default;
+            this.selectedMenuItemView.Clear();
         }
 
         // Another filter: the list, and what's open beside it.
@@ -476,8 +490,7 @@ namespace Wisp.UserInterface.Views
             }
             else
             {
-                this.openCategory = null;
-                this.selectedMenuItemView.Clear();
+                this.ClearPage();
             }
         }
 
@@ -547,8 +560,7 @@ namespace Wisp.UserInterface.Views
                         if (!cancellationToken.IsCancellationRequested)
                         {
                             this.isSearching = false;
-                            this.openCategory = null;
-                            this.selectedMenuItemView.Clear();
+                            this.ClearPage();
                         }
                     });
                     return;
@@ -589,9 +601,15 @@ namespace Wisp.UserInterface.Views
                     }
 
                     this.isSearching = false;
+
+                    // The same results are up already: the player may be in the middle of them.
+                    if (this.openCategory is null && this.page.Title == title && this.page.Ids.SequenceEqual(searchedAchievements.Select(x => x.Achievement.Id)))
+                    {
+                        return;
+                    }
+
                     this.openCategory = null;
-                    this.selectedMenuItemView.Clear();
-                    this.selectedMenuItemView.Show(this.achievementItemOverviewFactory.Create(searchedAchievements, title));
+                    this.ShowPage(title, searchedAchievements);
                 });
             }
             finally

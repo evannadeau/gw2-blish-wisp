@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace Wisp.Interfaces
 {
-    public interface IAchievementService : IDisposable
+    public interface IAchievementService : IGameProgressSource, IDisposable
     {
         IReadOnlyList<AchievementTableEntry> Achievements { get; }
 
@@ -49,9 +49,6 @@ namespace Wisp.Interfaces
         // without one. Until then ApiStatus says Loading, not NoPermission: the permissions aren't known
         // yet, and a healthy key shouldn't flash a warning.
         void MarkSubtokenReceived();
-
-        // The progress changed: an answer from the API, a manual tick, or saved progress at the start.
-        event Action PlayerAchievementsLoaded;
 
         event Action ApiAchievementsLoaded;
 

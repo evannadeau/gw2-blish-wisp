@@ -937,6 +937,8 @@ namespace Wisp.Services
             });
         }
 
+        public bool IsDoneInGame(int achievementId) => this.PlayerAchievementsById.TryGetValue(achievementId, out var achievement) && achievement.Done;
+
         public bool HasFinishedAchievement(int achievementId)
         {
             if (this.PlayerAchievementsById.TryGetValue(achievementId, out var achievement) && achievement.Done)

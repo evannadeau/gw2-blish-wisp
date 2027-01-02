@@ -621,7 +621,7 @@ which looked like a third state. Now:
   are another region's sun in their own color, with a little of the white one over it: a tint alone is darker than the game's.
   While a picture loads, or when it can't be had, `BadgePainter` draws our star, crown or sword in its place (`tools/make_badge_icons.py`).
 - **Shared mastery points:** 25 achievements share 7 points, like the races' stories. The account gets a point once, so when one of them is
-  done, the others lose the badge and no longer match the filter, as in the game. One that's done keeps its badge, and without progress all
+  done, the others lose the badge and no longer match the filter, as in the game (only its own "done" counts, not steps ticked by hand). One that's done keeps its badge, and without progress all
   have it. The file has the point's id (`point`) for these only. `AchievementBadges.Changed` is raised only when that changes something.
 - **On the card** under the icon (§3). **In the Inspector** at the right end of the name's first line, in the Inspector's text size; the name wraps
   before them.

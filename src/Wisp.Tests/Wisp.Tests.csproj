@@ -77,6 +77,7 @@
     <Compile Include="..\Wisp\Services\RouteNeeds.cs" Link="RouteNeeds.cs" />
     <Compile Include="..\Wisp\Interfaces\IMarkerPackIndexService.cs" Link="IMarkerPackIndexService.cs" />
     <Compile Include="..\Wisp\Interfaces\IAchievementTrackerService.cs" Link="IAchievementTrackerService.cs" />
+    <Compile Include="..\Wisp\Interfaces\IGameProgressSource.cs" Link="IGameProgressSource.cs" />
     <Compile Include="..\Wisp\Interfaces\IMapChangedSource.cs" Link="IMapChangedSource.cs" />
     <Compile Include="..\Wisp\Models\Markers\MarkerPackIndex.cs" Link="MarkerPackIndex.cs" />
     <Compile Include="..\Wisp\Models\PackItemsMode.cs" Link="PackItemsMode.cs" />
