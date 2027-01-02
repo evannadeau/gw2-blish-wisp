@@ -170,7 +170,8 @@ namespace Wisp.Tests
             Assert.Equal(report.ToJson(), JsonSerializer.Deserialize<UsageReport>(JsonSerializer.Serialize(report)).ToJson());
         }
 
-        // Each number as long as it gets, every feature turned off, and the line ends Windows writes. 1,610 is the server's own figure.
+        // Each value as long as it gets, every feature turned off, and the line ends Windows writes. The server's own figure is 1,610: it also counts
+        // 100 profiles without Pathing, which Wisp doesn't send.
         [Fact]
         public void TheLargestReportFitsWithRoomToSpare()
         {
@@ -181,7 +182,9 @@ namespace Wisp.Tests
             hour.AchievementsDone = hour.StoryDone = null;
             var json = hour.ToReport(Id, 1_000_000).ToJson();
             _ = AssertTheServerTakes(json);
-            Assert.InRange(Encoding.UTF8.GetByteCount(json.Replace("\r\n", "\n").Replace("\n", "\r\n")), 1_500, 1_610);
+            var sent = json.Replace("\r\n", "\n").Replace("\n", "\r\n");
+            Assert.Equal(1_609, Encoding.UTF8.GetByteCount(sent));
+            Assert.True(1_609 < UsageReport.MaxBytes);
         }
 
         [Fact]
