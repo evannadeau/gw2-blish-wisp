@@ -630,7 +630,8 @@ which looked like a third state. Now:
   runs (`BadgeFilterChoice`, whose `Picked` every pick goes through).
 - **All achievements:** left of the sort order. The list keeps the categories with a match still to do and says how many; without the account's
   progress every match counts. A category shows its matches, finished ones too. It's worked out and made on a pool thread, and only put up on the
-  main thread; while the same categories stay, only the numbers change. Never a list of all matches at once: there are 909 mastery points.
+  main thread; while the same categories stay, only the numbers change. A new list keeps
+  the groups the player had open or closed, and its place (`CategoryListPlace`). Never a list of all matches at once: there are 909 mastery points.
 - **Here:** on a row of its own under the heading. It filters before the cap, so there are as many cards as without it if the map has
-  them, and an empty list says what it was looking for. It isn't there with "Show hidden" on. The Here part of the Target List and the note on a
+  them, and an empty list says what it was looking for, and "hidden here" counts only matches. It isn't there with "Show hidden" on. The Here part of the Target List and the note on a
   map change don't follow it.

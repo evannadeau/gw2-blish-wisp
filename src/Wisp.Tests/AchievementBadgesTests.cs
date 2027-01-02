@@ -196,7 +196,14 @@ namespace Wisp.Tests
         [InlineData("Trinket", "Ring", null, false)]
         [InlineData("Gizmo", "Default", null, false)]
         public void AnItemToKeepIsGearAMiniOrASkin(string type, string consumable, string unlock, bool kept)
-            => Assert.Equal(kept, KeptItems.IsKept(type, consumable, unlock));
+            => Assert.Equal(kept, KeptItems.IsKept(1, type, consumable, unlock));
+
+        // Kryptis Skyscale: a skin, but a plain consumable for the API.
+        [Theory]
+        [InlineData(100245, true)]
+        [InlineData(100246, false)]
+        public void ASkinTheApiDoesntCallOneIsKeptByItsId(int id, bool kept)
+            => Assert.Equal(kept, KeptItems.IsKept(id, "Consumable", "Immediate", null));
 
         [Fact]
         public async Task TheShippedFileIsCompleteAndReadable()

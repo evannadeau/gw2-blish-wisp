@@ -37,7 +37,9 @@ namespace Wisp.Models
         // just showing less. The cards themselves come from IHereService.GetHiddenAsync instead, which is
         // account-wide: the load-test found that a map-scoped hidden list left something hidden from the
         // Anywhere block with no way to ever reach it again.
-        public int HiddenCount { get; set; }
+        public int HiddenCount => this.Hidden.Count;
+
+        public IReadOnlyList<HereCandidate> Hidden { get; set; } = Array.Empty<HereCandidate>();
 
         // Phase 34: achievements with no bits, pulled out of the ranked list *before* the cap so a slot
         // refills, and surfaced as a single "While you're here" line instead. Ordered by progress
@@ -76,7 +78,7 @@ namespace Wisp.Models
                 Partial = this.Partial,
                 CategorySupported = this.CategorySupported,
                 UnderGuidance = this.UnderGuidance.Where(Matches).ToList(),
-                HiddenCount = this.HiddenCount,
+                Hidden = this.Hidden.Where(Matches).ToList(),
                 Opportunistic = this.Opportunistic.Where(Matches).ToList(),
                 IndexReady = this.IndexReady,
                 PacksInstalled = this.PacksInstalled,
@@ -85,8 +87,8 @@ namespace Wisp.Models
             };
         }
 
-        // Every achievement in this answer, capped or not.
+        // Every achievement in this answer, capped, hidden or not.
         public IEnumerable<int> AllIds()
-            => this.RankedUncapped.Concat(this.UnderGuidance).Concat(this.Opportunistic).Concat(this.LockedUncapped).Select(c => c.Achievement.Id);
+            => this.RankedUncapped.Concat(this.UnderGuidance).Concat(this.Opportunistic).Concat(this.LockedUncapped).Concat(this.Hidden).Select(c => c.Achievement.Id);
     }
 }

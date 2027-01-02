@@ -638,7 +638,8 @@ namespace Wisp.Services
             // how many were withheld.
             var nowUtc = DateTime.UtcNow;
             var excludedCandidates = candidates.Where(c => this.hereExclusionService.IsExcluded(c.Achievement.Id, nowUtc)).ToList();
-            var excludedLockedCount = lockedCandidates.RemoveAll(c => this.hereExclusionService.IsExcluded(c.Achievement.Id, nowUtc));
+            var excludedLocked = lockedCandidates.Where(c => this.hereExclusionService.IsExcluded(c.Achievement.Id, nowUtc)).ToList();
+            lockedCandidates = lockedCandidates.Except(excludedLocked).ToList();
 
             if (excludedCandidates.Count > 0)
             {
@@ -684,7 +685,7 @@ namespace Wisp.Services
                 Partial = partial,
                 CategorySupported = categorySupported,
                 UnderGuidance = underGuidance,
-                HiddenCount = excludedCandidates.Count + excludedLockedCount,
+                Hidden = excludedCandidates.Concat(excludedLocked).ToList(),
                 Locked = rankedLocked.Take(max).ToList(),
                 LockedUncapped = rankedLocked,
                 Opportunistic = opportunistic.OrderByDescending(c => (double)c.Current / c.Max).ToList(),
