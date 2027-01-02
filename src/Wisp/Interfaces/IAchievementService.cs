@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace Wisp.Interfaces
 {
-    public interface IAchievementService : IDisposable
+    public interface IAchievementService : IGameProgressSource, IDisposable
     {
         IReadOnlyList<AchievementTableEntry> Achievements { get; }
 
@@ -59,10 +59,6 @@ namespace Wisp.Interfaces
 
         // 1.1.0: done, but not by what the player did just now: nothing to report (ProgressOwner.OldNews). For an account's first answer.
         bool IsOldNews(int achievementId);
-
-        // The progress changed: an answer from the API, a manual tick, saved progress at the start, or none any more because another
-        // account logged in.
-        event Action PlayerAchievementsLoaded;
 
         event Action ApiAchievementsLoaded;
 

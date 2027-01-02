@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
+using Wisp.Interfaces;
 using Wisp.Models;
 using Wisp.Services;
 using Xunit;
@@ -17,7 +19,7 @@ namespace Wisp.Tests
         // One point for 20, 21 and 22, and another for 23 alone.
         private const string Shared = "\"20\":{\"mastery\":\"Tyria\",\"point\":5,\"title\":\"Legacy\"},\"21\":{\"mastery\":\"Tyria\",\"point\":5},\"22\":{\"mastery\":\"Tyria\",\"point\":5},\"23\":{\"mastery\":\"Tyria\"}";
 
-        private readonly HashSet<int> done = new HashSet<int>();
+        private readonly FakeProgress progress = new FakeProgress();
         private readonly Dictionary<int, IReadOnlyList<BadgeReward>> records = new Dictionary<int, IReadOnlyList<BadgeReward>>();
         private readonly List<int> asked = new List<int>();
         private readonly List<int> askedTitles = new List<int>();
@@ -37,7 +39,7 @@ namespace Wisp.Tests
                     return this.apiFails ? throw new IOException("down") : this.Names(ids, "Title");
                 },
                 ids => this.Names(ids.Where(id => id != 666), "Item"),
-                this.done.Contains,
+                this.progress,
                 this.warnings.Add,
                 TimeSpan.Zero,
                 () => this.now);
@@ -190,7 +192,7 @@ namespace Wisp.Tests
             var badges = await this.Load();
             Assert.All(new[] { 20, 21, 22, 23 }, id => Assert.True(badges.Of(id).Matches(BadgeFilter.MasteryPoint)));
 
-            this.done.Add(21);
+            this.progress.Done.Add(21);
 
             Assert.Equal(new[] { "Title: Legacy" }, Lines(badges.Of(20)));
             Assert.False(badges.Of(20).Matches(BadgeFilter.MasteryPoint));
@@ -204,31 +206,90 @@ namespace Wisp.Tests
         public async Task ProgressIsOnlyToldWhenItTakesABadgeAwayOrBringsItBack()
         {
             var badges = await this.Load();
-            badges.ProgressCame();
-            this.done.Add(23);
-            badges.ProgressCame();
+            this.progress.Raise();
+            this.progress.Done.Add(23);
+            this.progress.Raise();
             Assert.Equal(0, this.changes);
 
-            this.done.Add(21);
-            badges.ProgressCame();
-            badges.ProgressCame();
+            this.progress.Done.Add(21);
+            this.progress.Raise();
+            this.progress.Raise();
             Assert.Equal(1, this.changes);
 
             // Finished as well: it has its badge again.
-            this.done.Add(22);
-            badges.ProgressCame();
+            this.progress.Done.Add(22);
+            this.progress.Raise();
             Assert.Equal(2, this.changes);
 
-            this.done.Clear();
-            badges.ProgressCame();
+            this.progress.Done.Clear();
+            this.progress.Raise();
             Assert.Equal(3, this.changes);
+        }
+
+        // One answer is still being worked out while a newer one comes in: the newer one must count, or the change after it isn't told.
+        [Fact]
+        public async Task AnOlderAnswerNeverReplacesANewerOne()
+        {
+            await this.Load();
+            using (var older = new ThreadLocal<bool>())
+            using (var started = new ManualResetEventSlim())
+            using (var newerIsIn = new ManualResetEventSlim())
+            {
+                this.progress.IsDone = id =>
+                {
+                    if (!older.Value)
+                    {
+                        return false;
+                    }
+
+                    if (!started.IsSet)
+                    {
+                        started.Set();
+                        newerIsIn.Wait(500);
+                    }
+
+                    return id == 21;
+                };
+
+                var first = Task.Run(() =>
+                {
+                    older.Value = true;
+                    this.progress.Raise();
+                });
+                Assert.True(started.Wait(5000));
+                var second = Task.Run(() =>
+                {
+                    this.progress.Raise();
+                    newerIsIn.Set();
+                });
+                await Task.WhenAll(first, second);
+            }
+
+            var before = this.changes;
+            this.progress.IsDone = id => id == 21;
+            this.progress.Raise();
+
+            Assert.Equal(before + 1, this.changes);
+        }
+
+        // Who hears of it may ask for badges on another thread, which mustn't wait for this one.
+        [Fact]
+        public async Task ChangedIsToldWithoutHoldingAnybodyUp()
+        {
+            var badges = await this.Load();
+            var others = false;
+            badges.Changed += () => others = Task.Run(() => this.progress.Raise()).Wait(2000);
+            this.progress.Done.Add(21);
+            this.progress.Raise();
+
+            Assert.True(others);
         }
 
         [Fact]
         public async Task ANewerOneCanShareThePointToo()
         {
             var badges = await this.Load();
-            this.done.Add(21);
+            this.progress.Done.Add(21);
             this.records[101] = Rewards(new BadgeReward("Mastery", 5, "Tyria"));
             this.records[102] = Rewards(new BadgeReward("Mastery", 6, "Tyria"));
             badges.LookUp(new[] { 101, 102 });
@@ -289,6 +350,24 @@ namespace Wisp.Tests
 
             // Every region has its name, and no name has the game's color tags.
             Assert.DoesNotContain(all.SelectMany(Lines), t => t == "Mastery point" || t == "Item" || t.Contains("<"));
+        }
+
+        private sealed class FakeProgress : IGameProgressSource
+        {
+            public FakeProgress()
+            {
+                this.IsDone = this.Done.Contains;
+            }
+
+            public event Action PlayerAchievementsLoaded;
+
+            public HashSet<int> Done { get; } = new HashSet<int>();
+
+            public Func<int, bool> IsDone { get; set; }
+
+            public bool IsDoneInGame(int achievementId) => this.IsDone(achievementId);
+
+            public void Raise() => this.PlayerAchievementsLoaded?.Invoke();
         }
     }
 }

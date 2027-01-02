@@ -9,6 +9,8 @@ Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
   as in the game.
 - **New:** a filter for these on the All achievements and Here tabs. On All achievements it leaves only the categories where you still have
   one to get, with how many, and it works together with the search.
+- **Changed:** the All characters heading in the Target List has the game's own arrow for opening and closing it, and lights up under the
+  mouse. It was a typed "v" or ">".
 - **Changed:** the usage stats, if you share them, also say how often you search, pick a filter, click a wisp icon, copy a waypoint, open a wiki
   page, tick a step, and open the Inspector, a "?" and each page of the settings. Never what you searched for, or which achievement, waypoint
   or wiki page. If you said yes before, Wisp asks you again, and counts and sends nothing until you answer. If you said no, it stays a no.

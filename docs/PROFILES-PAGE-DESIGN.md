@@ -45,7 +45,7 @@ Agreed with the operator, 2026-12-29:
 - Right-click a tracked item: **Track for all characters**, or back to only this one.
 - A character Wisp hasn't seen yet starts with an empty list of its own.
 - In the Target List, All characters is its own section at the bottom. A click on its heading folds it, and it stays as you
-  left it. Folded, it's one line: `> All characters  3  (1 on this map)`.
+  left it. Folded, it's one line: `All characters  3  (1 on this map)`, after an arrow.
 - Folding only hides the rows. The wisp, the arrow and the closest-item heading still lead to a folded item when it's the
   nearest on the map, and its markers stay on.
 - The page lists the characters with how many items they track. **View** shows them, **Copy** adds them to the current

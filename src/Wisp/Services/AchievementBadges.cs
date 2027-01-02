@@ -10,6 +10,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using Wisp.Interfaces;
 using Wisp.Models;
 
 namespace Wisp.Services
@@ -55,7 +56,7 @@ namespace Wisp.Services
         private readonly Action<IReadOnlyCollection<int>> askForRecords;
         private readonly Func<IReadOnlyCollection<int>, Task<IReadOnlyDictionary<int, string>>> titleNames;
         private readonly Func<IReadOnlyCollection<int>, Task<IReadOnlyDictionary<int, string>>> keptItemNames;
-        private readonly Func<int, bool> isDone;
+        private readonly IGameProgressSource progress;
         private readonly Action<string> logWarn;
         private readonly TimeSpan gatherFor;
         private readonly Func<DateTime> utcNow;
@@ -75,15 +76,16 @@ namespace Wisp.Services
 
         // Whose mastery point another one gave, when Changed was last told.
         private HashSet<int> taken = new HashSet<int>();
+        private readonly object takenSync = new object();
 
         // rewardsOf: null while there's no record. The two name functions leave out what the API doesn't know (or isn't kept), and throw when it
-        // can't be reached. isDone: false for everything while there's no progress.
+        // can't be reached.
         public AchievementBadges(
             Func<int, IReadOnlyList<BadgeReward>> rewardsOf,
             Action<IReadOnlyCollection<int>> askForRecords,
             Func<IReadOnlyCollection<int>, Task<IReadOnlyDictionary<int, string>>> titleNames,
             Func<IReadOnlyCollection<int>, Task<IReadOnlyDictionary<int, string>>> keptItemNames,
-            Func<int, bool> isDone,
+            IGameProgressSource progress,
             Action<string> logWarn,
             TimeSpan? gatherFor = null,
             Func<DateTime> utcNow = null)
@@ -92,10 +94,11 @@ namespace Wisp.Services
             this.askForRecords = askForRecords;
             this.titleNames = titleNames;
             this.keptItemNames = keptItemNames;
-            this.isDone = isDone;
+            this.progress = progress;
             this.logWarn = logWarn;
             this.gatherFor = gatherFor ?? GatherFor;
             this.utcNow = utcNow ?? (() => DateTime.UtcNow);
+            progress.PlayerAchievementsLoaded += this.ProgressCame;
         }
 
         // A newer achievement turned out to have a badge, or progress took a shared mastery point away or brought it back. On any thread.
@@ -135,7 +138,7 @@ namespace Wisp.Services
         }
 
         // The account's progress came in or changed.
-        public void ProgressCame()
+        private void ProgressCame()
         {
             if (this.UpdateTaken())
             {
@@ -194,15 +197,15 @@ namespace Wisp.Services
         // those that are done. (A newer one that shares the point of a single one in the file isn't noticed until the file is made again.)
         private bool IsTaken(int achievementId, Badges badges)
             => badges.Point != 0
-                && !this.isDone(achievementId)
-                && this.sharing[badges.Point].Concat(this.lookedUp.Where(a => a.Value.Point == badges.Point).Select(a => a.Key)).Any(this.isDone);
+                && !this.progress.IsDoneInGame(achievementId)
+                && this.sharing[badges.Point].Concat(this.lookedUp.Where(a => a.Value.Point == badges.Point).Select(a => a.Key)).Any(this.progress.IsDoneInGame);
 
         private bool UpdateTaken()
         {
-            var now = new HashSet<int>(this.sharing.SelectMany(ids => ids).Concat(this.lookedUp.Keys).Where(id => this.IsTaken(id, this.Given(id))));
-
-            lock (this.sync)
+            // Worked out in here too, or an older answer could be stored after a newer one.
+            lock (this.takenSync)
             {
+                var now = new HashSet<int>(this.sharing.SelectMany(ids => ids).Concat(this.lookedUp.Keys).Where(id => this.IsTaken(id, this.Given(id))));
                 var changed = !now.SetEquals(this.taken);
                 this.taken = now;
                 return changed;

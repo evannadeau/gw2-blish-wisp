@@ -22,11 +22,10 @@ namespace Wisp.Services
                 achievements.RequestTargetCounts,
                 ids => NamesAsync(ids, batch => api.Gw2ApiClient.V2.Titles.ManyAsync(batch), t => t.Id, t => t.Name, _ => true),
                 ids => NamesAsync(ids, batch => api.Gw2ApiClient.V2.Items.ManyAsync(batch), i => i.Id, i => i.Name, IsKept),
-                id => achievements.HasProgress && achievements.HasFinishedAchievement(id),
+                achievements,
                 m => logger.Warn(m));
 
             records.RecordsFetched += badges.RecordsCame;
-            achievements.PlayerAchievementsLoaded += badges.ProgressCame;
             return badges;
         }
 
