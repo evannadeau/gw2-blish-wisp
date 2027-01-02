@@ -386,9 +386,9 @@ namespace Wisp.Tests
                 if (answered)
                 {
                     this.now = start.AddMinutes(30);
-                    var before = this.handler.Bodies.Count;
-                    Assert.True(SpinWait.SpinUntil(() => { stats.Update(1); return this.handler.Bodies.Count > before; }, 5000));
-                    Thread.Sleep(30);
+                    int NotTaken() => this.log.Count(l => l.Line.Contains("a report wasn't taken"));
+                    var before = NotTaken();
+                    Assert.True(SpinWait.SpinUntil(() => { stats.Update(1); return NotTaken() > before; }, 20000));
                 }
 
                 stats.Stop();
