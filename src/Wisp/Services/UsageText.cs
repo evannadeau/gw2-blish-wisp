@@ -23,7 +23,7 @@ namespace Wisp.Services
         {
             "You shared them before. The list is longer now: until you say yes, nothing is counted or sent.",
             "New is how often you search, pick a filter, click a wisp icon, copy a waypoint, open a wiki",
-            "page, tick a step, and open the Inspector, a \"?\" or a page of the settings.",
+            "page, tick a step, and open the Inspector, a \"?\" and each page of the settings.",
             "Only how often: never what you searched for, or which achievement, waypoint or wiki page.",
             "You can stop, or delete your stats, in Settings, under Support.",
         };

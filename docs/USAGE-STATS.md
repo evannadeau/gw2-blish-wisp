@@ -95,7 +95,7 @@ it before you remove Wisp or its files.
   - a filter, each time another one is picked. Going back to Everything isn't counted.
   - a click on a wisp icon in the Target List, to send the wisp there or to stop it.
   - a waypoint, when its code was copied: the icon in the Target List's title bar, Copy waypoint in the Inspector, and a waypoint in the wiki's text
-    there. Codes of other places in that text aren't counted.
+    there. Codes of other places in that text aren't counted, and neither is a code without a name next to it.
   - a wiki page: the Wiki button and the links in the wiki's text, both in the Inspector. Links to other sites aren't counted.
   - a step that's ticked, by right-click or with its box. Unticking isn't counted.
   - the Inspector, when a click opens it. With it open already, a click that shows another achievement in it isn't counted.

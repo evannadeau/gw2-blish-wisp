@@ -53,7 +53,8 @@ the "?" that explains the icons (0.33.0). Bug fixes still go in. New ideas go to
 - **Diagnostics package** (0.29.0, `docs/DIAGNOSTICS-DESIGN.md`): one file with the log, settings, versions and which features are on, with
   the names of characters and accounts replaced. Since 0.30.0 a form sends it (0.30.2: on the Settings tab, under **Support**) with what the player wrote, when they click
   **Submit report**, and a copy stays on the PC. The server that takes the reports is running.
-- **Usage stats, with a dashboard** (0.31.0, `docs/USAGE-STATS.md`): Wisp asks once, and sends nothing without a yes. It's on the Settings
+- **Usage stats, with a dashboard** (0.31.0, `docs/USAGE-STATS.md`): Wisp asks, and sends nothing without a yes. It asks
+  again when the list of what's sent gets longer. It's on the Settings
   tab under Support, above the problem report. The server is running and the dashboard is done.
 
 ## RC1 — The hunter exists ✅ (Phases 15, 16, 17 — all in COMPLETED.md)
