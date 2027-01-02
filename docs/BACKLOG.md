@@ -14,6 +14,9 @@ The product rule applies to everything here: **bounded sessions, not completenes
 
 ## Watching
 
+- **The game's API never lists Visions of Eternity as owned** (gw2-api/issues#118, open since 2025-07-16; check with each release). Since
+  1.0.1 Wisp shows it as owned for everybody. Once it's fixed, take it out of the exceptions in `ExpansionOwnership.Owns`. The same bug for
+  Secrets of the Obscure (#66 there) took seven months.
 - **All markers flash on at startup, then go off** (2026-12-23). Seen after Hide all; the operator couldn't reproduce it later
   the same day. Suspect, unproven: Hide all turns off some 33,000 categories one by one, and Pathing can evaluate its category
   states while it's still reloading that list. If it's confirmed: turn off far fewer categories, or report it to Pathing. Also seen
@@ -23,10 +26,9 @@ The product rule applies to everything here: **bounded sessions, not completenes
 
 From the full review before 1.0.0 (2027-01-01), all rare:
 
-- **Here stays empty after one failed map request**, until the player changes map. Waypoints and areas aren't asked for again either.
-- **Two accounts:** switching with Blish open shows the old account's progress for up to five minutes, and Story pins are only kept for the
-  account used last.
-- **Two Blish instances** overwrite each other's ticks, hides and pins; the last one to save wins.
+- **Two accounts share the Target List, hides and hand ticks** (left so in 1.1.0). And when the other account has no API key in Blish, Wisp can't
+  tell that it's another one: the first account's progress stays.
+- **Two Blish instances** (only possible with its `--mumble` option) overwrite each other's ticks, hides and pins; the last one to save wins.
 - **Turning Wisp off during the first progress request** can leave its five-minute check running until Blish closes.
 - **A slow start on a bad connection:** the check for new wiki data has no short time limit.
 
@@ -55,10 +57,6 @@ turned up while doing it. Neither is scheduled yet:
   `version.json`'s md5, `DownloadFile` warns and the load carries on with the cache. Only a first run
   with no cache reaches Error. If we ever publish mismatched files, existing users would never report it.
   Consider Error once per session on the md5-mismatch path whatever the cache state.
-- **Map id 0 logs a Warn with a full stack trace** (added 2026-09-23, seen in the 2.0.4 Windows
-  load). Mumble reports map 0 at character select or before the game is in a map, and
-  `CurrentMapService.UpdateMap` asks `/v2/maps/0`, which 404s. Skip the lookup for `mapId <= 0`.
-  Harmless (Warn doesn't reach Sentry), just noise.
 
 ### Verified clean; don't re-check
 

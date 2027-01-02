@@ -19,8 +19,14 @@ namespace Wisp.Services
         // Accumulated across every poll for the session, not just the immediately-previous one: a poll
         // response that's ever missing an entry (Blish cache hiccup, partial response) must not make the
         // next poll see that id as "new" again and re-count it.
-        private readonly HashSet<int> everSeenDoneIds = new HashSet<int>();
-        private readonly Dictionary<int, int> maxBitCountById = new Dictionary<int, int>();
+        // 1.1.0: a new one for another account, so a diff still running goes on with its own.
+        private sealed class Baseline
+        {
+            public readonly HashSet<int> EverSeenDoneIds = new HashSet<int>();
+            public readonly Dictionary<int, int> MaxBitCountById = new Dictionary<int, int>();
+        }
+
+        private Baseline baseline = new Baseline();
 
         // Phase 56 (review item 22): OnPlayerAchievementsLoaded runs on the main thread from a manual
         // tick and on the pool from the poll, and each one launches a diff task -- so the baseline and
@@ -39,7 +45,7 @@ namespace Wisp.Services
 
         public event Action<IReadOnlyCollection<(int AchievementId, int Steps, bool Finished)>> ProgressCame;
 
-        // Separate from everSeenDoneIds: that one governs session stats (so AP isn't double counted),
+        // Separate from EverSeenDoneIds: that one governs session stats (so AP isn't double counted),
         // this one only stops the "Done:" toast repeating for something already dealt with.
         private readonly CompletionLatch completionFired = new CompletionLatch();
 
@@ -79,8 +85,20 @@ namespace Wisp.Services
         {
             // 0.27.0: not for saved progress, which is neither a baseline nor news. A manual tick raises this event too, also before the
             // account's own progress is in. Asked before the snapshot, or one of saved progress could pass for the account's.
+            var account = this.achievementService.AccountSwitches;
             var accountsOwn = this.achievementService.ApiStatus == AchievementApiStatus.Ok;
             var current = this.BuildSnapshot();
+            var tracked = this.achievementTrackerService.ActiveAchievements.ToList();
+            var finished = new HashSet<int>(tracked.Where(this.achievementService.HasFinishedAchievement));
+            var oldNews = new HashSet<int>(finished.Where(this.achievementService.IsOldNews));
+
+            // Half of one account's and half of the other's. This event comes again with the new progress.
+            if (account != this.achievementService.AccountSwitches)
+            {
+                return;
+            }
+
+            Baseline baseline;
             IReadOnlyList<int> fireCompleted;
             IReadOnlyList<int> startedAgain;
             var runDiff = false;
@@ -88,7 +106,7 @@ namespace Wisp.Services
             lock (this.baselineLock)
             {
                 // Independently of the stats diff below: anything still tracked that is now finished should leave the Track window.
-                // This can't ride on everSeenDoneIds, which is a one-way latch for session stats -- if an achievement is first seen
+                // This can't ride on EverSeenDoneIds, which is a one-way latch for session stats -- if an achievement is first seen
                 // done at a moment when it isn't tracked (or while completion data is briefly incomplete), that latch is spent and
                 // auto-untrack could never fire for it again. Its own latch, keyed on having actually acted, and only ever consulted
                 // for achievements tracked right now.
@@ -96,10 +114,12 @@ namespace Wisp.Services
                 (look, fireCompleted, startedAgain) = this.completionFired.Look(
                     accountsOwn,
                     current.Where(kv => kv.Value.Done).Select(kv => kv.Key),
-                    this.achievementTrackerService.ActiveAchievements.ToList(),
-                    this.achievementService.HasFinishedAchievement,
+                    tracked,
+                    finished.Contains,
                     id => this.bitAlignmentService.Resets(id) == true,
-                    heard: this.AchievementCompleted != null);
+                    heard: this.AchievementCompleted != null,
+                    account: account,
+                    oldNews: oldNews.Contains);
 
                 if (look == CompletionLook.None)
                 {
@@ -111,18 +131,21 @@ namespace Wisp.Services
                     // First real load is the session baseline, not a diff. Seed the ever-seen state from it
                     // so later polls diff against "have we ever seen this done / this many bits" rather than
                     // just the immediately-previous poll. What fires now isn't counted toward this session's stats.
+                    this.baseline = new Baseline();
+
                     foreach (var entry in current)
                     {
                         if (entry.Value.Done)
                         {
-                            _ = this.everSeenDoneIds.Add(entry.Key);
+                            _ = this.baseline.EverSeenDoneIds.Add(entry.Key);
                         }
 
-                        this.maxBitCountById[entry.Key] = entry.Value.BitCount;
+                        this.baseline.MaxBitCountById[entry.Key] = entry.Value.BitCount;
                     }
                 }
 
                 runDiff = look == CompletionLook.Later;
+                baseline = this.baseline;
             }
 
             // Subscribers (Module marshals to the main thread) are invoked outside the lock.
@@ -138,7 +161,7 @@ namespace Wisp.Services
 
             if (runDiff)
             {
-                _ = Task.Run(() => this.DiffAndUpdateAsync(current));
+                _ = Task.Run(() => this.DiffAndUpdateAsync(current, baseline));
             }
         }
 
@@ -146,9 +169,11 @@ namespace Wisp.Services
         {
             var result = new Dictionary<int, (int, bool, int)>();
 
-            if (this.achievementService.PlayerAchievements != null)
+            var achievements = this.achievementService.PlayerAchievements;
+
+            if (achievements != null)
             {
-                foreach (var achievement in this.achievementService.PlayerAchievements)
+                foreach (var achievement in achievements)
                 {
                     // HasFinishedAchievement, not achievement.Done: a manually completed achievement is
                     // finished for our purposes the moment the last step is ticked, so the "Done:" toast
@@ -160,7 +185,7 @@ namespace Wisp.Services
             return result;
         }
 
-        private async Task DiffAndUpdateAsync(Dictionary<int, (int Current, bool Done, int BitCount)> current)
+        private async Task DiffAndUpdateAsync(Dictionary<int, (int Current, bool Done, int BitCount)> current, Baseline baseline)
         {
             await this.diffGate.WaitAsync();
 
@@ -172,9 +197,9 @@ namespace Wisp.Services
 
                 foreach (var entry in current)
                 {
-                    var previousMaxBitCount = this.maxBitCountById.TryGetValue(entry.Key, out var p) ? p : 0;
+                    var previousMaxBitCount = baseline.MaxBitCountById.TryGetValue(entry.Key, out var p) ? p : 0;
 
-                    var newlyDone = entry.Value.Done && !this.everSeenDoneIds.Contains(entry.Key);
+                    var newlyDone = entry.Value.Done && !baseline.EverSeenDoneIds.Contains(entry.Key);
                     var newSteps = Math.Max(0, entry.Value.BitCount - previousMaxBitCount);
 
                     if (newlyDone || newSteps > 0)
@@ -185,13 +210,13 @@ namespace Wisp.Services
                     if (newlyDone)
                     {
                         newlyDoneIds.Add(entry.Key);
-                        _ = this.everSeenDoneIds.Add(entry.Key);
+                        _ = baseline.EverSeenDoneIds.Add(entry.Key);
                     }
 
                     if (newSteps > 0)
                     {
                         bitsTicked += newSteps;
-                        this.maxBitCountById[entry.Key] = entry.Value.BitCount;
+                        baseline.MaxBitCountById[entry.Key] = entry.Value.BitCount;
                     }
                 }
 

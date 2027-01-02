@@ -65,6 +65,8 @@
     <Compile Include="..\Wisp.WikiData\Achievement\CollectionAchievementTable.cs" Link="CollectionAchievementTable.cs" />
     <Compile Include="..\Wisp\Services\MapPoints.cs" Link="MapPoints.cs" />
     <Compile Include="..\Wisp\Services\MapLookup.cs" Link="MapLookup.cs" />
+    <Compile Include="..\Wisp\Services\MapLoader.cs" Link="MapLoader.cs" />
+    <Compile Include="..\Wisp\Services\RetryWaits.cs" Link="RetryWaits.cs" />
     <Compile Include="..\Wisp\Services\TextTrimmer.cs" Link="TextTrimmer.cs" />
     <Compile Include="..\Wisp\Services\HuntService.cs" Link="HuntService.cs" />
     <Compile Include="..\Wisp\Interfaces\IHuntService.cs" Link="IHuntService.cs" />
@@ -92,6 +94,9 @@
     <Compile Include="..\Wisp\Services\TrackedList.cs" Link="TrackedList.cs" />
     <Compile Include="..\Wisp\Services\Completion.cs" Link="Completion.cs" />
     <Compile Include="..\Wisp\Services\ProgressRule.cs" Link="ProgressRule.cs" />
+    <Compile Include="..\Wisp\Services\ProgressOwner.cs" Link="ProgressOwner.cs" />
+    <Compile Include="..\Wisp\Services\HandTicks.cs" Link="HandTicks.cs" />
+    <Compile Include="..\Wisp\Services\StoryRoster.cs" Link="StoryRoster.cs" />
     <Compile Include="..\Wisp\Services\SavedProgress.cs" Link="SavedProgress.cs" />
     <Compile Include="..\Wisp\Services\SavedProgressStore.cs" Link="SavedProgressStore.cs" />
     <Compile Include="..\Wisp\Models\AchievementApiStatus.cs" Link="AchievementApiStatus.cs" />

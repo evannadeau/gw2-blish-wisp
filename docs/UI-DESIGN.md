@@ -362,6 +362,9 @@ the two places.
   the save (00:00 UTC; Monday 07:30 UTC) counts as not done. Whether one resets is saved with it, since the API's records aren't in yet
   at the start; one Wisp has never seen the record of counts as saved until that record comes in. The All tab builds its cards again when the
   account's own progress differs from what they were built from.
+- **Another account (1.1.0):** every new API key from Blish is asked whose it is (one request). If it's another account's, the progress shown
+  goes, `AccountSwitches` goes up and this account's own is fetched. What it had done before is a baseline: not announced, not untracked, and
+  no reason to drop a hand tick (`ProgressOwner`, `HandTicks`). The Target List, hides and hand ticks are shared by all accounts.
 - **Session summary and empty-state label:** `BodyFont`, `TextMuted`. The empty state reads "No targets
   yet — open Wisp and target something."
 

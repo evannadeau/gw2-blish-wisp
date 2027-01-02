@@ -274,7 +274,7 @@ namespace Wisp
                 {
                     this.dependencyInjectionContainer.AchievementService.MarkSubtokenReceived();
                     this.dependencyInjectionContainer.StoryService?.OnSubtokenUpdated();
-                    await this.dependencyInjectionContainer.AchievementService.LoadPlayerAchievements();
+                    await this.dependencyInjectionContainer.AchievementService.OnNewKeyAsync();
                 }
             }
             catch (Exception ex)

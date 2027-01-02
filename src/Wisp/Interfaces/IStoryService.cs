@@ -53,7 +53,8 @@ namespace Wisp.Interfaces
         // 0.3.0: deep copy of the per-character state, for PersistenceService.Save.
         Dictionary<string, StoryCharacterState> SnapshotState();
 
-        // 0.30.0: every character on the account by the game's API, so a problem report can replace the names. Empty until it's known.
+        // 0.30.0: every character by the game's API, of every account of this session, so a problem report can replace the names. Empty
+        // until it's known.
         IReadOnlyCollection<string> AccountCharacters { get; }
 
         // 0.3.0: restores the per-character state from persistanceStorage.json.

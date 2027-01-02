@@ -3,6 +3,7 @@ using Blish_HUD.Modules.Managers;
 using Wisp.Interfaces;
 using System;
 using Wisp.Models;
+using Gw2Sharp.WebApi.Exceptions;
 using Gw2Sharp.WebApi.V2.Models;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
@@ -33,12 +34,14 @@ namespace Wisp.Services
         // Phase 29: the same fetch also has every sector's name and centroid -- wiki area rows resolve
         // against these. Kept alongside the waypoints rather than in a service of its own.
         private readonly ConcurrentDictionary<int, IReadOnlyList<MapSector>> sectorCache = new ConcurrentDictionary<int, IReadOnlyList<MapSector>>();
-        private readonly ConcurrentDictionary<int, bool> floorDataFetchStarted = new ConcurrentDictionary<int, bool>();
+        private readonly ConcurrentDictionary<int, FloorLadder> floorLadders = new ConcurrentDictionary<int, FloorLadder>();
+        private readonly MapLoader loader;
         private readonly EventHandler<ValueEventArgs<int>> mapChangedHandler;
 
-        public int MapId { get; private set; } = -1;
+        public int MapId => this.loader.MapId;
 
-        public string MapName { get; private set; }
+        // Null while it isn't known: until the map's answer is in, and after a failed request.
+        public string MapName => this.TryGetMapName(this.MapId, out var name) ? name : null;
 
         public event Action Changed;
 
@@ -46,16 +49,18 @@ namespace Wisp.Services
         {
             this.gw2ApiManager = gw2ApiManager;
             this.logger = logger;
+            this.loader = new MapLoader(this.FetchMapAsync, this.FetchFloorDataAsync, Task.Delay, (ex, m) => logger.Warn(ex, m), m => logger.Info(m));
+            this.loader.Changed += this.Loader_Changed;
 
             // GameService.Gw2Mumble is a Blish-wide static, so this handler must be unsubscribed in
             // Dispose() -- otherwise it (and everything it closes over, all the way up through Module)
             // keeps running after the module is disabled instead of being garbage collected.
-            this.mapChangedHandler = (s, e) => _ = this.UpdateMap(e.Value);
+            this.mapChangedHandler = (s, e) => this.loader.Enter(e.Value);
             GameService.Gw2Mumble.CurrentMap.MapChanged += this.mapChangedHandler;
 
             if (GameService.Gw2Mumble.IsAvailable)
             {
-                _ = this.UpdateMap(GameService.Gw2Mumble.CurrentMap.Id);
+                this.loader.Enter(GameService.Gw2Mumble.CurrentMap.Id);
             }
         }
 
@@ -77,110 +82,129 @@ namespace Wisp.Services
             return false;
         }
 
-        // One public, unauthenticated call per map, cached for the session. Failure is silent by design:
-        // the copy icon falls back to the marker pack's own codes, which is what it used before this, and
-        // wiki area rows simply can't resolve to a sector.
-        //
-        // Phase 29: some maps 404 on their own DefaultFloor -- Desert Highlands is one, found while
-        // measuring for this phase -- so DefaultFloor is now just the first rung of a ladder over every
-        // floor the map appears on, taking whichever answers first. Wasn't worth a retry ladder before
-        // this phase gave sectors a reason to need one; it also fixes those maps' waypoints, which have
-        // had none since Phase 30.
-        private async Task EnsureFloorDataAsync(int mapId)
+        // False for a map the API doesn't have.
+        private async Task<bool> FetchMapAsync(int mapId)
         {
-            if (this.waypointCache.ContainsKey(mapId) || !this.floorDataFetchStarted.TryAdd(mapId, true))
+            // 0 at character select.
+            if (mapId <= 0)
             {
-                return;
+                return false;
             }
 
-            if (!this.mapCache.TryGetValue(mapId, out var map) || map is null)
+            if (this.mapCache.ContainsKey(mapId))
             {
-                return;
+                return true;
             }
 
-            var floorsToTry = new List<int> { map.DefaultFloor };
-            foreach (var floor in map.Floors)
+            try
             {
-                if (!floorsToTry.Contains(floor))
+                this.mapCache[mapId] = await this.gw2ApiManager.Gw2ApiClient.V2.Maps.GetAsync(mapId);
+                return true;
+            }
+            catch (NotFoundException)
+            {
+                this.logger.Warn($"The game's API has no map {mapId}.");
+                return false;
+            }
+        }
+
+        // One public, unauthenticated call per map, cached for the session. Until it's in, the copy icon falls back to the marker pack's
+        // own codes, and wiki area rows simply can't resolve to a sector.
+        //
+        // Phase 29: some maps 404 on their own DefaultFloor -- Desert Highlands is one, found while measuring for this phase -- so
+        // DefaultFloor is just the first rung of a ladder over every floor the map appears on, taking whichever answers first.
+        private async Task<bool> FetchFloorDataAsync(int mapId)
+        {
+            if (this.sectorCache.ContainsKey(mapId))
+            {
+                return true;
+            }
+
+            var map = this.mapCache[mapId];
+            var tried = this.floorLadders.ContainsKey(mapId);
+            var ladder = this.floorLadders.GetOrAdd(mapId, _ => new FloorLadder(map.DefaultFloor, map.Floors));
+            var found = await ladder.ClimbAsync(floor => this.FetchFloorAsync(map, floor));
+
+            if (!found && !tried)
+            {
+                this.logger.Warn($"Map {mapId} is on none of its floors in the game's API, so its waypoints and areas aren't known; the copy icon will use marker-pack codes instead.");
+            }
+
+            return found;
+        }
+
+        // False when the map isn't on this floor.
+        private async Task<bool> FetchFloorAsync(Map map, int floor)
+        {
+            ContinentFloorRegionMap floorMap;
+
+            try
+            {
+                floorMap = await this.gw2ApiManager.Gw2ApiClient.V2.Continents[map.ContinentId]
+                    .Floors[floor]
+                    .Regions[map.RegionId]
+                    .Maps
+                    .GetAsync(map.Id);
+            }
+            catch (NotFoundException)
+            {
+                return false;
+            }
+
+            var mapId = map.Id;
+            var waypoints = new List<MapWaypoint>();
+
+            foreach (var poi in floorMap.PointsOfInterest.Values)
+            {
+                if (poi.Type != PoiType.Waypoint || string.IsNullOrEmpty(poi.ChatLink))
                 {
-                    floorsToTry.Add(floor);
+                    continue;
+                }
+
+                if (this.TryContinentToWorld(mapId, poi.Coord.X, poi.Coord.Y, out var world))
+                {
+                    waypoints.Add(new MapWaypoint { Name = poi.Name, ChatLink = poi.ChatLink, World = world });
                 }
             }
 
-            Exception lastException = null;
+            var sectors = new List<MapSector>();
 
-            foreach (var floor in floorsToTry)
+            foreach (var sector in floorMap.Sectors.Values)
             {
-                try
+                if (string.IsNullOrEmpty(sector.Name))
                 {
-                    var floorMap = await this.gw2ApiManager.Gw2ApiClient.V2.Continents[map.ContinentId]
-                        .Floors[floor]
-                        .Regions[map.RegionId]
-                        .Maps
-                        .GetAsync(mapId);
+                    continue;
+                }
 
-                    var waypoints = new List<MapWaypoint>();
+                if (this.TryContinentToWorld(mapId, sector.Coord.X, sector.Coord.Y, out var world))
+                {
+                    var outline = new List<Vector2>();
 
-                    foreach (var poi in floorMap.PointsOfInterest.Values)
+                    if (sector.Bounds != null)
                     {
-                        if (poi.Type != PoiType.Waypoint || string.IsNullOrEmpty(poi.ChatLink))
+                        foreach (var corner in sector.Bounds)
                         {
-                            continue;
-                        }
-
-                        if (this.TryContinentToWorld(mapId, poi.Coord.X, poi.Coord.Y, out var world))
-                        {
-                            waypoints.Add(new MapWaypoint { Name = poi.Name, ChatLink = poi.ChatLink, World = world });
-                        }
-                    }
-
-                    var sectors = new List<MapSector>();
-
-                    foreach (var sector in floorMap.Sectors.Values)
-                    {
-                        if (string.IsNullOrEmpty(sector.Name))
-                        {
-                            continue;
-                        }
-
-                        if (this.TryContinentToWorld(mapId, sector.Coord.X, sector.Coord.Y, out var world))
-                        {
-                            var outline = new List<Vector2>();
-
-                            if (sector.Bounds != null)
+                            if (this.TryContinentToWorld(mapId, corner.X, corner.Y, out var cornerWorld))
                             {
-                                foreach (var corner in sector.Bounds)
-                                {
-                                    if (this.TryContinentToWorld(mapId, corner.X, corner.Y, out var cornerWorld))
-                                    {
-                                        outline.Add(cornerWorld);
-                                    }
-                                }
+                                outline.Add(cornerWorld);
                             }
-
-                            sectors.Add(new MapSector { Name = sector.Name, World = world, Outline = outline });
                         }
                     }
 
-                    this.waypointCache[mapId] = waypoints;
-                    this.sectorCache[mapId] = sectors;
-
-                    if (floor != map.DefaultFloor)
-                    {
-                        this.logger.Debug($"Map {mapId} 404'd on its default floor {map.DefaultFloor}; floor {floor} answered instead.");
-                    }
-
-                    this.logger.Debug($"Waypoints for map {mapId}: {waypoints.Count}, sectors: {sectors.Count} — {string.Join(", ", waypoints.Select(w => $"{w.Name} ({w.World.X:F0},{w.World.Y:F0})"))}");
-                    return;
-                }
-                catch (Exception ex)
-                {
-                    lastException = ex;
+                    sectors.Add(new MapSector { Name = sector.Name, World = world, Outline = outline });
                 }
             }
 
-            _ = this.floorDataFetchStarted.TryRemove(mapId, out _);
-            this.logger.Warn(lastException, $"Couldn't fetch waypoints/sectors for map {mapId} on any of its {floorsToTry.Count} floor(s); the copy icon will use marker-pack codes instead.");
+            this.waypointCache[mapId] = waypoints;
+            this.sectorCache[mapId] = sectors;
+
+            if (floor != map.DefaultFloor)
+            {
+                this.logger.Debug($"Map {mapId} 404'd on its default floor {map.DefaultFloor}; floor {floor} answered instead.");
+            }
+
+            this.logger.Debug($"Waypoints for map {mapId}: {waypoints.Count}, sectors: {sectors.Count} — {string.Join(", ", waypoints.Select(w => $"{w.Name} ({w.World.X:F0},{w.World.Y:F0})"))}");
+            return true;
         }
 
         // Continent coordinate (what the wiki stores) -> Blish/Mumble world position, and simultaneously
@@ -243,47 +267,14 @@ namespace Wisp.Services
         }
 
         public void Dispose()
-            => GameService.Gw2Mumble.CurrentMap.MapChanged -= this.mapChangedHandler;
-
-        private async Task UpdateMap(int mapId)
         {
-            this.MapId = mapId;
+            GameService.Gw2Mumble.CurrentMap.MapChanged -= this.mapChangedHandler;
+            this.loader.Dispose();
+        }
 
-            if (!this.mapCache.TryGetValue(mapId, out var cachedMap))
-            {
-                string mapName;
-
-                try
-                {
-                    var map = await this.gw2ApiManager.Gw2ApiClient.V2.Maps.GetAsync(mapId);
-                    mapName = map.Name;
-                    this.mapCache[mapId] = map;
-                }
-                catch (Exception ex)
-                {
-                    this.logger.Warn(ex, $"Failed to resolve map data for map id {mapId}");
-                    mapName = null;
-                }
-
-                // A newer map change landed while we were awaiting the API -- that call owns assigning
-                // MapName and firing Changed for the map we're actually on now; don't stomp on it with
-                // this stale result.
-                if (this.MapId != mapId)
-                {
-                    return;
-                }
-
-                this.MapName = mapName;
-            }
-            else
-            {
-                this.MapName = cachedMap.Name;
-            }
-
-            // Fetched now rather than on the click, so the copy icon has an answer the moment it's needed.
-            _ = this.EnsureFloorDataAsync(mapId);
-
-            this.logger.Info($"Current map changed: Id={this.MapId} Name={this.MapName}");
+        private void Loader_Changed()
+        {
+            this.logger.Info($"Current map: Id={this.MapId} Name={this.MapName}");
             this.Changed?.Invoke();
         }
     }
