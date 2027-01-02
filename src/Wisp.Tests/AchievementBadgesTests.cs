@@ -255,6 +255,9 @@ namespace Wisp.Tests
                 {
                     older.Value = true;
                     this.progress.Raise();
+
+                    // The newer one can get this same thread after it.
+                    older.Value = false;
                 });
                 Assert.True(started.Wait(5000));
                 var second = Task.Run(() =>

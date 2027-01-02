@@ -2,7 +2,7 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
-## Wisp 1.1.0 (not released yet)
+## Wisp 1.1.0 (2027-01-02)
 
 - **New:** achievement cards and the Inspector show when an achievement gives a mastery point, a title or an item to keep: a weapon, armor,
   a back item, a mini or a skin. Point at the icon to see which one. A mastery point you already got from another achievement doesn't show,
@@ -23,7 +23,7 @@ Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
   Both accounts still share the list, what you hid and your ticks.
 - **Fixed:** the Story tab forgot where your characters are, pins included, when you opened it on another account.
 
-## Wisp 1.0.1 (2027-01-02)
+## Wisp 1.0.1 (not released by itself; part of 1.1.0)
 
 - **Fixed:** Wisp said you don't own Visions of Eternity when you do. The game's API leaves that expansion out of its list for everybody, so
   Wisp no longer goes by the list for it.

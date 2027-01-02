@@ -6,7 +6,8 @@ namespace Wisp.Interfaces
     // IMapChangedSource).
     public interface IGameProgressSource
     {
-        // The progress changed: an answer from the API, a manual tick, or saved progress at the start.
+        // The progress changed: an answer from the API, a manual tick, saved progress at the start, or none any more because another
+        // account logged in.
         event Action PlayerAchievementsLoaded;
 
         // The game says it's done. Unlike HasFinishedAchievement, steps ticked by hand don't count: they don't give the rewards.

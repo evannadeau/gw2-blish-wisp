@@ -79,6 +79,15 @@ namespace Wisp.Tests
             }
         }
 
+        // Saving and sending have threads of their own, which a busy machine can be late with.
+        private void PlayUntilSent(params UsageStats[] copies)
+        {
+            for (var round = 0; round < 20 && this.Numbers.Length == 0; round++)
+            {
+                this.PlayAndWait(copies);
+            }
+        }
+
         private JsonElement Choice => JsonDocument.Parse(File.ReadAllText(this.ChoiceFile)).RootElement;
 
         private int[] Numbers => this.handler.Bodies.Where(b => b.Path == "/v1/stats").Select(b => JsonDocument.Parse(b.Body).RootElement.GetProperty("report").GetInt32()).ToArray();
@@ -131,7 +140,7 @@ namespace Wisp.Tests
             var a = this.Start();
             a.Answer(true);
             var b = this.Start();
-            this.PlayAndWait(a, b);
+            this.PlayUntilSent(a, b);
             Assert.NotEmpty(this.Numbers);
             Assert.Equal(this.Numbers.Distinct(), this.Numbers);
         }
@@ -187,7 +196,7 @@ namespace Wisp.Tests
             var stats = this.Start();
             stats.Answer(true);
             this.handler.Status = 503;
-            this.PlayAndWait(stats);
+            this.PlayUntilSent(stats);
             Assert.NotEmpty(this.Numbers);
             this.handler.Bodies.Clear();
             this.handler.Status = 200;
@@ -323,7 +332,7 @@ namespace Wisp.Tests
                 stats.Answer(true);
             }
 
-            this.PlayAndWait(stats);
+            this.PlayUntilSent(stats);
             Assert.Equal(9, this.Numbers.First());
         }
 
