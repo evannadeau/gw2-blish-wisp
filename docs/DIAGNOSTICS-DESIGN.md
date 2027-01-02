@@ -61,7 +61,8 @@ redirects aren't followed. Trying again after a 503 or no answer can file a repo
 2. The player's answers, set in from the edge so they can't look like a heading of the file.
 3. Versions of Wisp, Blish, Windows and .NET; screen and interface size.
 4. Pathing, BhudLens and NexusShim: installed, on, version.
-5. Whether an API key reached Wisp, and which of the permissions Wisp asks for it has.
+5. Whether an API key reached Wisp, and which of the permissions Wisp asks for it has. Since 1.0.1 also which expansions the game's API
+   lists for the account (it leaves out Visions of Eternity for everybody); before, that was only in the log.
 6. The settings that differ from the default, then all of them, hidden ones too.
 7. Counts: tracked, for all characters, characters, Pathing profiles, marker packs.
 8. Wisp's data files: name, size and age, newest 60. Not what's in them.

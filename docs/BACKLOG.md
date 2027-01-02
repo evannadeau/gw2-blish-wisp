@@ -19,6 +19,17 @@ The product rule applies to everything here: **bounded sessions, not completenes
   states while it's still reloading that list. If it's confirmed: turn off far fewer categories, or report it to Pathing. Also seen
   once: some paths stayed on after Hide all while Pathing's list showed them off.
 
+## First after 1.0.0
+
+From the full review before 1.0.0 (2027-01-01), all rare:
+
+- **Here stays empty after one failed map request**, until the player changes map. Waypoints and areas aren't asked for again either.
+- **Two accounts:** switching with Blish open shows the old account's progress for up to five minutes, and Story pins are only kept for the
+  account used last.
+- **Two Blish instances** overwrite each other's ticks, hides and pins; the last one to save wins.
+- **Turning Wisp off during the first progress request** can leave its five-minute check running until Blish closes.
+- **A slow start on a bad connection:** the check for new wiki data has no short time limit.
+
 ## 2.0.x — first maintenance release (collecting)
 
 *Opened 2026-09-20, right after 2.0.2 shipped and the in-game listing PR went in. Unlike the rest of this

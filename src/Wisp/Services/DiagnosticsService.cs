@@ -128,6 +128,8 @@ namespace Wisp.Services
             info.ApiKey.Add(("Reached Wisp", this.keyReceived() ? "yes" : "no"));
             info.ApiKey.AddRange(Permissions.Select(p => (p.ToString(), this.gw2ApiManager.HasPermission(p) ? "yes" : "no")));
             info.ApiKey.Add(("Achievement progress", this.container.AchievementService.ApiStatus.ToString()));
+            var access = this.container.AchievementService.AccountAccess;
+            info.ApiKey.Add(("Game and expansions, as the game's API lists them", access is null ? "no answer yet" : string.Join(", ", access)));
 
             foreach (var entry in this.settings.Where(e => e.SessionDefined).OrderBy(e => SettingGroups.SortKey(e.EntryKey)))
             {

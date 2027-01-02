@@ -2372,6 +2372,15 @@ namespace Wisp.UserInterface.Windows
                 Visible = false,
             };
 
+            // Blish passes a click on the text on to the panel too, so this is the only handler.
+            this.headingPanel.Click += (s, e) =>
+            {
+                if (this.achievementService.AchievementsById != null && this.achievementService.AchievementsById.TryGetValue(this.headingTargetId, out var achievement))
+                {
+                    this.inspectorWindowManager.ShowAchievement(achievement);
+                }
+            };
+
             this.headingArrow = new BearingArrow()
             {
                 Parent = this.headingPanel,

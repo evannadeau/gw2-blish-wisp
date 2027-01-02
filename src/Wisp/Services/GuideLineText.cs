@@ -54,7 +54,8 @@ namespace Wisp.Services
                 text += " (" + (achievementName ?? string.Empty).Trim() + ")";
             }
 
-            return pinned ? text + ". Chosen with a row's wisp icon; click it again to go back to the nearest." : text + ". The nearest objective across your targets.";
+            text += pinned ? ". Chosen with a row's wisp icon; click that again to go back to the nearest." : ". The nearest objective across your targets.";
+            return text + "\nClick to open it in the Inspector.";
         }
     }
 }

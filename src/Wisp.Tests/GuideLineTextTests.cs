@@ -51,5 +51,13 @@ namespace Wisp.Tests
             Assert.StartsWith("Guiding to: Vigil Keep (Dive Master)", GuideLineText.HeadingTooltip("Vigil Keep", "Dive Master", false));
             Assert.StartsWith("Guiding to: Dive Master.", GuideLineText.HeadingTooltip("Dive Master", "Dive Master", true));
         }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void TooltipSaysWhatAClickDoes(bool pinned)
+        {
+            Assert.EndsWith("\nClick to open it in the Inspector.", GuideLineText.HeadingTooltip("Vigil Keep", "Dive Master", pinned));
+        }
     }
 }

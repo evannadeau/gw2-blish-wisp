@@ -68,6 +68,9 @@ namespace Wisp.Interfaces
         // while account access is unknown (no permission, fetch failed): nothing is filtered then.
         string MissingExpansionFor(int achievementId);
 
+        // What the game's API says the account has: the game and its expansions. Null until it answers.
+        IReadOnlyCollection<string> AccountAccess { get; }
+
         // The API's final tier count, from the cache only; 0 while the record isn't in it.
         int TargetCountFor(int achievementId);
 
