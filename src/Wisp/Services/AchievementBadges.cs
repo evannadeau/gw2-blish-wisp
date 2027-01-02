@@ -54,7 +54,8 @@ namespace Wisp.Services
         private readonly Func<int, IReadOnlyList<BadgeReward>> rewardsOf;
         private readonly Action<IReadOnlyCollection<int>> askForRecords;
         private readonly Func<IReadOnlyCollection<int>, Task<IReadOnlyDictionary<int, string>>> titleNames;
-        private readonly Func<IReadOnlyCollection<int>, Task<IReadOnlyDictionary<int, (string Name, int Icon)>>> keptItems;
+        private readonly Func<IReadOnlyCollection<int>, Task<IReadOnlyDictionary<int, string>>> keptItemNames;
+        private readonly Func<int, bool> isDone;
         private readonly Action<string> logWarn;
         private readonly TimeSpan gatherFor;
         private readonly Func<DateTime> utcNow;
@@ -69,13 +70,20 @@ namespace Wisp.Services
         private int newest = int.MaxValue;
         private IReadOnlyDictionary<int, Badges> shipped = new Dictionary<int, Badges>();
 
-        // rewardsOf: null while there's no record. titleNames and keptItems leave out what the API doesn't know (or isn't kept), and throw when it
-        // can't be reached.
+        // The ones in the file that share their mastery point, by that point.
+        private ILookup<int, int> sharing = Enumerable.Empty<int>().ToLookup(id => id);
+
+        // Whose mastery point another one gave, when Changed was last told.
+        private HashSet<int> taken = new HashSet<int>();
+
+        // rewardsOf: null while there's no record. The two name functions leave out what the API doesn't know (or isn't kept), and throw when it
+        // can't be reached. isDone: false for everything while there's no progress.
         public AchievementBadges(
             Func<int, IReadOnlyList<BadgeReward>> rewardsOf,
             Action<IReadOnlyCollection<int>> askForRecords,
             Func<IReadOnlyCollection<int>, Task<IReadOnlyDictionary<int, string>>> titleNames,
-            Func<IReadOnlyCollection<int>, Task<IReadOnlyDictionary<int, (string Name, int Icon)>>> keptItems,
+            Func<IReadOnlyCollection<int>, Task<IReadOnlyDictionary<int, string>>> keptItemNames,
+            Func<int, bool> isDone,
             Action<string> logWarn,
             TimeSpan? gatherFor = null,
             Func<DateTime> utcNow = null)
@@ -83,13 +91,14 @@ namespace Wisp.Services
             this.rewardsOf = rewardsOf;
             this.askForRecords = askForRecords;
             this.titleNames = titleNames;
-            this.keptItems = keptItems;
+            this.keptItemNames = keptItemNames;
+            this.isDone = isDone;
             this.logWarn = logWarn;
             this.gatherFor = gatherFor ?? GatherFor;
             this.utcNow = utcNow ?? (() => DateTime.UtcNow);
         }
 
-        // A newer achievement turned out to have a badge. On a background thread.
+        // A newer achievement turned out to have a badge, or progress took a shared mastery point away or brought it back. On any thread.
         public event Action Changed;
 
         // The look-up that's running, for the tests.
@@ -102,6 +111,7 @@ namespace Wisp.Services
                 using (var stream = open())
                 {
                     var file = await JsonSerializer.DeserializeAsync<BadgeFile>(stream).ConfigureAwait(false);
+                    this.sharing = file.Achievements.Where(a => a.Value.Point != 0).ToLookup(a => a.Value.Point, a => a.Key);
                     this.shipped = file.Achievements;
                     this.newest = file.Newest;
                 }
@@ -114,9 +124,24 @@ namespace Wisp.Services
 
         public bool IsNewer(int achievementId) => achievementId > this.newest;
 
-        // Never null.
+        // Whether its badges can become others while Wisp runs.
+        public bool CanChange(int achievementId) => this.IsNewer(achievementId) || this.Given(achievementId).Point != 0;
+
+        // What it gives this account. Never null.
         public Badges Of(int achievementId)
-            => this.shipped.TryGetValue(achievementId, out var badges) || this.lookedUp.TryGetValue(achievementId, out badges) ? badges : Badges.None;
+        {
+            var badges = this.Given(achievementId);
+            return this.IsTaken(achievementId, badges) ? badges.WithoutMastery() : badges;
+        }
+
+        // The account's progress came in or changed.
+        public void ProgressCame()
+        {
+            if (this.UpdateTaken())
+            {
+                this.Changed?.Invoke();
+            }
+        }
 
         // Asks for what's newer than the file and not known yet; the rest costs nothing. Changed says when there's something to show.
         public void LookUp(IEnumerable<int> achievementIds)
@@ -162,6 +187,28 @@ namespace Wisp.Services
             }
         }
 
+        private Badges Given(int achievementId)
+            => this.shipped.TryGetValue(achievementId, out var badges) || this.lookedUp.TryGetValue(achievementId, out badges) ? badges : Badges.None;
+
+        // A few achievements give the same mastery point, like the races' stories. The account gets it once, and then the game shows it only on
+        // those that are done. (A newer one that shares the point of a single one in the file isn't noticed until the file is made again.)
+        private bool IsTaken(int achievementId, Badges badges)
+            => badges.Point != 0
+                && !this.isDone(achievementId)
+                && this.sharing[badges.Point].Concat(this.lookedUp.Where(a => a.Value.Point == badges.Point).Select(a => a.Key)).Any(this.isDone);
+
+        private bool UpdateTaken()
+        {
+            var now = new HashSet<int>(this.sharing.SelectMany(ids => ids).Concat(this.lookedUp.Keys).Where(id => this.IsTaken(id, this.Given(id))));
+
+            lock (this.sync)
+            {
+                var changed = !now.SetEquals(this.taken);
+                this.taken = now;
+                return changed;
+            }
+        }
+
         private bool IsReady(int achievementId) => !this.backoff.Blocked(achievementId, this.utcNow()) && this.rewardsOf(achievementId) != null;
 
         private async Task ResolveAsync()
@@ -184,8 +231,8 @@ namespace Wisp.Services
 
             try
             {
-                var titles = await Fetch(batch, "Title", this.titleNames).ConfigureAwait(false);
-                var items = await Fetch(batch, "Item", this.keptItems).ConfigureAwait(false);
+                var titles = await Names(batch, "Title", this.titleNames).ConfigureAwait(false);
+                var items = await Names(batch, "Item", this.keptItemNames).ConfigureAwait(false);
 
                 foreach (var achievement in batch)
                 {
@@ -207,19 +254,19 @@ namespace Wisp.Services
                 return;
             }
 
-            if (batch.Keys.Any(id => this.Of(id).Shown.Count > 0))
+            if (this.UpdateTaken() | batch.Keys.Any(id => this.Of(id).Shown.Count > 0))
             {
                 this.Changed?.Invoke();
             }
         }
 
-        private static async Task<IReadOnlyDictionary<int, T>> Fetch<T>(Dictionary<int, IReadOnlyList<BadgeReward>> batch, string type, Func<IReadOnlyCollection<int>, Task<IReadOnlyDictionary<int, T>>> fetch)
+        private static async Task<IReadOnlyDictionary<int, string>> Names(Dictionary<int, IReadOnlyList<BadgeReward>> batch, string type, Func<IReadOnlyCollection<int>, Task<IReadOnlyDictionary<int, string>>> fetch)
         {
             var ids = batch.Values.SelectMany(r => r).Where(r => r.Type == type).Select(r => r.Id).Distinct().ToList();
-            return ids.Count == 0 ? new Dictionary<int, T>() : await fetch(ids).ConfigureAwait(false);
+            return ids.Count == 0 ? new Dictionary<int, string>() : await fetch(ids).ConfigureAwait(false);
         }
 
-        private static Badges Read(IReadOnlyList<BadgeReward> rewards, IReadOnlyDictionary<int, string> titles, IReadOnlyDictionary<int, (string Name, int Icon)> items)
+        private static Badges Read(IReadOnlyList<BadgeReward> rewards, IReadOnlyDictionary<int, string> titles, IReadOnlyDictionary<int, string> items)
         {
             var badges = new Badges();
 
@@ -228,6 +275,7 @@ namespace Wisp.Services
                 if (reward.Type == "Mastery")
                 {
                     badges.Mastery = reward.Region ?? string.Empty;
+                    badges.Point = reward.Id;
                 }
                 else if (reward.Type == "Title")
                 {
@@ -235,8 +283,7 @@ namespace Wisp.Services
                 }
                 else if (reward.Type == "Item" && items.TryGetValue(reward.Id, out var item))
                 {
-                    badges.Item = Plain(item.Name);
-                    badges.ItemIcon = item.Icon;
+                    badges.Item = Plain(item);
                 }
             }
 

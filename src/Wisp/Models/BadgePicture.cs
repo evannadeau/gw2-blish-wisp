@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Text.RegularExpressions;
 using Microsoft.Xna.Framework;
 
 namespace Wisp.Models
@@ -8,39 +7,46 @@ namespace Wisp.Models
     // Which picture a badge has is decided here and nowhere else.
     public sealed class BadgePicture
     {
-        // The crown is Wisp's own.
-        public static readonly BadgePicture Title = new BadgePicture(IconStyle.BadgeTitleFile);
+        // The crown and the small chest of the game's own achievement panel.
+        public static readonly BadgePicture Title = new BadgePicture(IconStyle.BadgeTitleFile, 605001, 5);
+        public static readonly BadgePicture Item = new BadgePicture(IconStyle.BadgeItemFile, 605005, 4);
 
-        // Blish knows no picture for the points of Tyria, Maguuma and Magic, so they're the game's gray one in the region's color.
+        private const int GoldSun = 3124910;
+        private const int TealSun = 2491567;
         private const int GraySun = 3691450;
-        private const int GraySunMargin = 4;
+        private const int WhiteSun = 1078543;
 
-        private static readonly BadgePicture OtherMastery = Sun(Color.White);
+        // The edge the gray and white ones have more than the others.
+        private const int SmallSunMargin = 4;
 
+        private static readonly BadgePicture OtherMastery = new BadgePicture(IconStyle.BadgeMasteryFile, GraySun, SmallSunMargin);
+
+        // Blish knows no picture for the points of Tyria, Maguuma and Magic. They're another region's in their own color: a tint only darkens, so
+        // it's one that is bright in that color, and a little of the white one over it makes up for the rest.
         private static readonly IReadOnlyDictionary<string, BadgePicture> Masteries = new Dictionary<string, BadgePicture>
         {
-            ["Tyria"] = Sun(new Color(255, 96, 72)),
-            ["Maguuma"] = Sun(new Color(64, 232, 120)),
+            ["Tyria"] = Recolored(GoldSun, new Color(255, 90, 70), new Color(255, 30, 20) * 0.4f),
+            ["Maguuma"] = Recolored(TealSun, new Color(255, 255, 60), new Color(20, 255, 60) * 0.25f),
             ["Desert"] = new BadgePicture(IconStyle.BadgeMasteryFile, 1770234),
             ["Tundra"] = new BadgePicture(IconStyle.BadgeMasteryFile, 2221466),
-            ["Jade"] = new BadgePicture(IconStyle.BadgeMasteryFile, 2491567),
-            ["Sky"] = new BadgePicture(IconStyle.BadgeMasteryFile, 3124910),
+            ["Jade"] = new BadgePicture(IconStyle.BadgeMasteryFile, TealSun),
+            ["Sky"] = new BadgePicture(IconStyle.BadgeMasteryFile, GoldSun),
             ["Wild"] = new BadgePicture(IconStyle.BadgeMasteryFile, 3379042),
-            ["Magic"] = Sun(new Color(255, 160, 56)),
+            ["Magic"] = Recolored(GoldSun, new Color(255, 150, 90), new Color(255, 120, 30) * 0.3f),
         };
 
-        private BadgePicture(string file, int assetId = 0, int margin = 0, Color? tint = null)
+        private BadgePicture(string file, int assetId, int margin = 0, Color? tint = null, BadgePicture over = null)
         {
             this.File = file;
             this.AssetId = assetId;
             this.Margin = margin;
             this.Tint = tint ?? Color.White;
+            this.Over = over;
         }
 
         // Wisp's own, drawn in IconStyle.Badge.
         public string File { get; }
 
-        // 0: none, so always Wisp's own.
         public int AssetId { get; }
 
         // The empty edge of the game's picture that's left out, in its own pixels.
@@ -49,18 +55,13 @@ namespace Wisp.Models
         // White: the picture's own colors.
         public Color Tint { get; }
 
+        // Drawn over it, if there is one.
+        public BadgePicture Over { get; }
+
         // The region as the API calls it.
         public static BadgePicture Mastery(string region) => Masteries.TryGetValue(region, out var picture) ? picture : OtherMastery;
 
-        public static BadgePicture Item(int iconAssetId = 0) => new BadgePicture(IconStyle.BadgeItemFile, iconAssetId);
-
-        // From an icon's address in the API: https://render.guildwars2.com/file/<signature>/<asset id>.png. 0 if it has none.
-        public static int AssetIdOf(string iconUrl)
-        {
-            var match = Regex.Match(iconUrl ?? string.Empty, @"/(\d+)\.png$");
-            return match.Success && int.TryParse(match.Groups[1].Value, out var id) ? id : 0;
-        }
-
-        private static BadgePicture Sun(Color tint) => new BadgePicture(IconStyle.BadgeMasteryFile, GraySun, GraySunMargin, tint);
+        private static BadgePicture Recolored(int sun, Color tint, Color over)
+            => new BadgePicture(IconStyle.BadgeMasteryFile, sun, 0, tint, new BadgePicture(IconStyle.BadgeMasteryFile, WhiteSun, SmallSunMargin, over));
     }
 }

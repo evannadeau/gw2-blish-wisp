@@ -43,6 +43,7 @@ namespace Wisp.UserInterface.Views
         private AchievementCategory openCategory;
         private bool isSearching;
         private bool isPuttingUpList;
+        private IReadOnlyList<int> openIds = Array.Empty<int>();
         private ViewContainer selectedMenuItemView;
 
         private Task delayTask;
@@ -126,7 +127,7 @@ namespace Wisp.UserInterface.Views
             filterDropdown.ValueChanged += (s, e) => this.ShowFiltered();
 
             this.achievementService.PlayerAchievementsLoaded += this.RefreshCounts;
-            this.badges.Changed += this.RefreshCounts;
+            this.badges.Changed += this.Badges_Changed;
 
             var apiErrorLabel = new Label()
             {
@@ -184,7 +185,7 @@ namespace Wisp.UserInterface.Views
         {
             this.closed = true;
             this.achievementService.PlayerAchievementsLoaded -= this.RefreshCounts;
-            this.badges.Changed -= this.RefreshCounts;
+            this.badges.Changed -= this.Badges_Changed;
 
             if (this.apiAchievementsLoadedHandler != null)
             {
@@ -212,14 +213,39 @@ namespace Wisp.UserInterface.Views
             this.RefreshCategories();
         }
 
-        // Something was finished, or a new achievement turned out to have a badge. On any thread.
+        // What matches isn't the same any more, so neither is the page beside the list. On any thread.
+        private void Badges_Changed()
+        {
+            this.RefreshCounts();
+
+            GameService.Overlay.QueueMainThreadUpdate(gameTime =>
+            {
+                var filter = this.filterChoice.Of(BadgeFilterPlace.AllAchievements);
+
+                if (this.closed || filter == BadgeFilter.Everything)
+                {
+                    return;
+                }
+
+                if (this.openCategory is null || this.isSearching)
+                {
+                    this.StartSearch();
+                }
+                else if (!this.AchievementsOf(this.openCategory, filter).Select(a => a.Id).SequenceEqual(this.openIds))
+                {
+                    this.ShowOpenCategory();
+                }
+            });
+        }
+
+        // Something was finished. On any thread.
         private void RefreshCounts()
         {
             if (this.closed)
             {
                 // Closed while Build was still running: Unload came before Build started listening.
                 this.achievementService.PlayerAchievementsLoaded -= this.RefreshCounts;
-                this.badges.Changed -= this.RefreshCounts;
+                this.badges.Changed -= this.Badges_Changed;
                 return;
             }
 
@@ -421,6 +447,7 @@ namespace Wisp.UserInterface.Views
             this.CancelSearch();
             this.openCategory = category;
             var achievements = this.AchievementsOf(category, this.filterChoice.Of(BadgeFilterPlace.AllAchievements));
+            this.openIds = achievements.Select(x => x.Id).ToList();
             this.selectedMenuItemView.Clear();
             this.selectedMenuItemView.Show(this.achievementItemOverviewFactory.Create(achievements.Select(x => (category, x)).ToList(), category.Name));
         }
@@ -434,7 +461,16 @@ namespace Wisp.UserInterface.Views
             {
                 this.StartSearch();
             }
-            else if (this.AchievementsOf(this.openCategory, this.filterChoice.Of(BadgeFilterPlace.AllAchievements)).Count > 0)
+            else
+            {
+                this.ShowOpenCategory();
+            }
+        }
+
+        // Again, or nothing if it has no match.
+        private void ShowOpenCategory()
+        {
+            if (this.AchievementsOf(this.openCategory, this.filterChoice.Of(BadgeFilterPlace.AllAchievements)).Count > 0)
             {
                 this.OpenCategory(this.openCategory);
             }

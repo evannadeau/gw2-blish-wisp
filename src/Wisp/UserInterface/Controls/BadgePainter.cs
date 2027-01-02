@@ -14,32 +14,44 @@ namespace Wisp.UserInterface.Controls
     {
         private readonly BadgePicture picture;
         private readonly AsyncTexture2D own;
+
+        // Null if Blish doesn't know the id.
         private readonly AsyncTexture2D game;
+        private readonly AsyncTexture2D over;
 
         public BadgePainter(BadgePicture picture, ITextureService textures)
         {
             this.picture = picture;
             this.own = textures?.GetRefTexture(picture.File);
-
-            // Null if Blish doesn't know the id.
-            this.game = picture.AssetId == 0 ? null : AsyncTexture2D.FromAssetId(picture.AssetId);
+            this.game = AsyncTexture2D.FromAssetId(picture.AssetId);
+            this.over = picture.Over is null ? null : AsyncTexture2D.FromAssetId(picture.Over.AssetId);
         }
-
-        // Blish puts its error picture in place of one it couldn't load.
-        private bool HasGamePicture => this.game != null && this.game.HasSwapped && this.game.Texture != ContentService.Textures.Error;
 
         public void Draw(SpriteBatch spriteBatch, Control control, Rectangle box)
         {
-            if (this.HasGamePicture)
+            if (IsIn(this.game))
             {
-                var source = this.game.Bounds;
-                source.Inflate(-this.picture.Margin, -this.picture.Margin);
-                spriteBatch.DrawOnCtrl(control, this.game, box, source, this.picture.Tint);
+                DrawGame(spriteBatch, control, box, this.game, this.picture);
+
+                if (IsIn(this.over))
+                {
+                    DrawGame(spriteBatch, control, box, this.over, this.picture.Over);
+                }
             }
             else if (this.own != null && this.own.HasTexture)
             {
                 spriteBatch.DrawOnCtrl(control, this.own, box, IconStyle.Badge);
             }
+        }
+
+        // Blish puts its error picture in place of one it couldn't load.
+        private static bool IsIn(AsyncTexture2D texture) => texture != null && texture.HasSwapped && texture.Texture != ContentService.Textures.Error;
+
+        private static void DrawGame(SpriteBatch spriteBatch, Control control, Rectangle box, AsyncTexture2D texture, BadgePicture picture)
+        {
+            var source = texture.Bounds;
+            source.Inflate(-picture.Margin, -picture.Margin);
+            spriteBatch.DrawOnCtrl(control, texture, box, source, picture.Tint);
         }
     }
 }

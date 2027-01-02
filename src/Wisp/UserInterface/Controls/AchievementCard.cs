@@ -182,7 +182,7 @@ namespace Wisp.UserInterface.Controls
 
             this.BuildChildren();
 
-            if (this.badges.IsNewer(achievement.Id))
+            if (this.badges.CanChange(achievement.Id))
             {
                 this.badges.Changed += this.Badges_Changed;
                 this.badges.LookUp(new[] { achievement.Id });

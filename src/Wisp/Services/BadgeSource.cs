@@ -7,7 +7,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Wisp.Interfaces;
-using Wisp.Models;
 
 namespace Wisp.Services
 {
@@ -21,11 +20,13 @@ namespace Wisp.Services
             var badges = new AchievementBadges(
                 id => records.TryGetCachedAchievement(id, out var achievement) ? (achievement.Rewards ?? Array.Empty<AchievementReward>()).Select(Read).ToList() : null,
                 achievements.RequestTargetCounts,
-                ids => FetchAsync(ids, batch => api.Gw2ApiClient.V2.Titles.ManyAsync(batch), t => t.Id, t => t.Name, _ => true),
-                ids => FetchAsync(ids, batch => api.Gw2ApiClient.V2.Items.ManyAsync(batch), i => i.Id, i => (i.Name, BadgePicture.AssetIdOf(i.Icon.Url?.ToString())), IsKept),
+                ids => NamesAsync(ids, batch => api.Gw2ApiClient.V2.Titles.ManyAsync(batch), t => t.Id, t => t.Name, _ => true),
+                ids => NamesAsync(ids, batch => api.Gw2ApiClient.V2.Items.ManyAsync(batch), i => i.Id, i => i.Name, IsKept),
+                id => achievements.HasProgress && achievements.HasFinishedAchievement(id),
                 m => logger.Warn(m));
 
             records.RecordsFetched += badges.RecordsCame;
+            achievements.PlayerAchievementsLoaded += badges.ProgressCame;
             return badges;
         }
 
@@ -41,9 +42,9 @@ namespace Wisp.Services
             return KeptItems.IsKept(item.Id, item.Type.RawValue, details?.Type.RawValue, details?.UnlockType?.RawValue);
         }
 
-        private static async Task<IReadOnlyDictionary<int, TFound>> FetchAsync<T, TFound>(IReadOnlyCollection<int> ids, Func<IEnumerable<int>, Task<IReadOnlyList<T>>> fetch, Func<T, int> getId, Func<T, TFound> read, Func<T, bool> isWanted)
+        private static async Task<IReadOnlyDictionary<int, string>> NamesAsync<T>(IReadOnlyCollection<int> ids, Func<IEnumerable<int>, Task<IReadOnlyList<T>>> fetch, Func<T, int> getId, Func<T, string> getName, Func<T, bool> isWanted)
         {
-            var found = new Dictionary<int, TFound>();
+            var names = new Dictionary<int, string>();
 
             for (var i = 0; i < ids.Count; i += ApiBatchSize)
             {
@@ -51,7 +52,7 @@ namespace Wisp.Services
                 {
                     foreach (var fetched in (await fetch(ids.Skip(i).Take(ApiBatchSize)).ConfigureAwait(false)).Where(isWanted))
                     {
-                        found[getId(fetched)] = read(fetched);
+                        names[getId(fetched)] = getName(fetched);
                     }
                 }
                 catch (NotFoundException)
@@ -60,7 +61,7 @@ namespace Wisp.Services
                 }
             }
 
-            return found;
+            return names;
         }
     }
 }
