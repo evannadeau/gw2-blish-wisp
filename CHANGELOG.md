@@ -12,7 +12,7 @@ Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
   Both accounts still share the list, what you hid and your ticks.
 - **Fixed:** the Story tab forgot where your characters are, pins included, when you opened it on another account.
 
-## Wisp 1.0.1 (not released yet)
+## Wisp 1.0.1 (2027-01-02)
 
 - **Fixed:** Wisp said you don't own Visions of Eternity when you do. The game's API leaves that expansion out of its list for everybody, so
   Wisp no longer goes by the list for it.

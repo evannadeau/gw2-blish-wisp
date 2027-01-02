@@ -14,6 +14,9 @@ The product rule applies to everything here: **bounded sessions, not completenes
 
 ## Watching
 
+- **The game's API never lists Visions of Eternity as owned** (gw2-api/issues#118, open since 2025-07-16; check with each release). Since
+  1.0.1 Wisp shows it as owned for everybody. Once it's fixed, take it out of the exceptions in `ExpansionOwnership.Owns`. The same bug for
+  Secrets of the Obscure (#66 there) took seven months.
 - **All markers flash on at startup, then go off** (2026-12-23). Seen after Hide all; the operator couldn't reproduce it later
   the same day. Suspect, unproven: Hide all turns off some 33,000 categories one by one, and Pathing can evaluate its category
   states while it's still reloading that list. If it's confirmed: turn off far fewer categories, or report it to Pathing. Also seen
@@ -25,7 +28,7 @@ From the full review before 1.0.0 (2027-01-01), all rare:
 
 - **Two accounts share the Target List, hides and hand ticks** (left so in 1.1.0). And when the other account has no API key in Blish, Wisp can't
   tell that it's another one: the first account's progress stays.
-- **Two Blish instances** overwrite each other's ticks, hides and pins; the last one to save wins.
+- **Two Blish instances** (only possible with its `--mumble` option) overwrite each other's ticks, hides and pins; the last one to save wins.
 - **Turning Wisp off during the first progress request** can leave its five-minute check running until Blish closes.
 - **A slow start on a bad connection:** the check for new wiki data has no short time limit.
 
