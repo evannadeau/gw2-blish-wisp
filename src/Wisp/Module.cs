@@ -151,7 +151,7 @@ namespace Wisp
 
             this.bitAlignmentValidation = settings.DefineSetting("BitAlignmentValidation", false, () => "Validate bit alignment (debug)", () => "One-time startup check: aligns every collection/objective achievement and logs a summary, including a comparison against the old hand-written table. Leave off unless debugging \"what's left\" text.");
 
-            this.escClosesOverview = settings.DefineSetting("EscClosesOverview", true, () => "Esc closes Achievements window", () => "Pressing Esc closes the main Achievements window. Turn off to keep it open; close it with its X instead.");
+            this.escClosesOverview = settings.DefineSetting("EscClosesOverview", true, () => "Esc closes the Wisp window", () => "Pressing Esc closes the Wisp window. Turn off to keep it open; close it with its X instead.");
 
             this.escClosesTargetList = settings.DefineSetting("EscClosesTargetList", false, () => "Esc closes the Target List", () => "Pressing Esc closes the Target List. Turn off to keep it open; close it with its X or the keybind instead.");
 
@@ -251,7 +251,7 @@ namespace Wisp
             this.guideScreenOffsetY.SetRange(-1500, 1500);
             this.guideScreenDiagnostics = settings.DefineSetting("GuideScreenDiagnostics", false, () => "2D wisp diagnostics log", () => "Writes a 'Wisp screen:' line to the Blish log about once a second while the 2D wisp is showing: target, bearing, elevation, camera pitch and where the wisp is. For troubleshooting; off by default.");
 
-            this.hereGuidanceFilter = settings.DefineSetting("HereGuidanceFilter", HereGuidanceFilter.Everything, () => "Here: minimum guidance", () => "Only list achievements this well guided on the current map. TaggedOnly = marker-pack objectives that disappear as you finish them; CoordinatesOrBetter = those plus wiki coordinates; AnyGuidance = anything with a route or an area; Everything = no filter.");
+            this.hereGuidanceFilter = settings.DefineSetting("HereGuidanceFilter", HereGuidanceFilter.Everything, () => "Here: minimum guidance", () => "Only list achievements this well guided on the current map. Tagged Only = marker-pack objectives that disappear as you finish them; Coordinates Or Better = those plus wiki coordinates; Any Guidance = anything with a route or an area; Everything = no filter.");
 
             this.storySort = settings.DefineSetting("StorySort", StorySortOrder.StoryOrder, () => "Story: achievement order", () => "How the Story tab orders a story's unfinished achievements. Closest to done puts the ones in progress first; Story order follows the story's quests; Wiki order follows the wiki's achievement pages.");
 
@@ -400,7 +400,6 @@ namespace Wisp
                     Parent = GameService.Graphics.SpriteScreen,
                 };
 
-                this.window.PathingHideService = this.dependencyInjectionContainer.PathingHideService;
                 this.window.OpenNearby = () => { this.OpenOverview(); this.overviewWindow?.ShowHereTab(); };
                 this.window.ConfigureLook(this.targetListOverlay, this.targetListOverlayOpacity, this.hereInTargetList, this.targetListTextSize, this.targetListBackground, this.targetListHeightMode, this.showDistance, this.targetListGuideHeading, this.guideToNearest, this.targetListRowLayout, this.showArrowOnListItems, this.showArrowOnGuideHeading, this.showDistanceOnGuideHeading);
 
@@ -629,7 +628,7 @@ namespace Wisp
                         // the notification box doesn't grow to fit; dropped to header + 2.
                         // A single task not yet done has no count worth printing ("0/1").
                         var lines = result.Candidates.Take(2).Select(c => AchievementProgress.ShowsCount(c.Current, c.Max) ? $"{c.Achievement.Name}  {c.Current}/{c.Max}" : c.Achievement.Name);
-                        var message = $"{mapName} — {result.Candidates.Count} nearly done\n{string.Join("\n", lines)}";
+                        var message = $"{mapName}: {result.Candidates.Count} nearly done\n{string.Join("\n", lines)}";
 
                         // ScreenNotification is a Control and the cooldown dictionary is plain, so both the
                         // check and the show happen on the main thread (concurrent workers used to write

@@ -188,6 +188,9 @@ namespace Wisp.UserInterface.Views
             this.cts.Cancel();
             this.cts.Dispose();
 
+            // Blish only takes the cards off the window, and each listens to the tracker until it's disposed.
+            this.flowPanel?.ClearItems();
+
             base.Unload();
         }
 
@@ -341,7 +344,7 @@ namespace Wisp.UserInterface.Views
                     if (!this.IsStale(requestId, mapIdAtRequest, cancellationToken))
                     {
                         this.headerLabel.BasicTooltipText = null;
-                        this.headerLabel.Text = $"{this.currentMapService.MapName ?? "This map"}: couldn't load achievements — try again shortly.";
+                        this.headerLabel.Text = $"{this.currentMapService.MapName ?? "This map"}: couldn't load achievements, try again shortly.";
                     }
                 });
 
@@ -443,20 +446,20 @@ namespace Wisp.UserInterface.Views
                 else
                 {
                     this.headerLabel.Text = result.Partial
-                        ? $"{mapName}: some achievements couldn't be fetched — try again shortly."
+                        ? $"{mapName}: some achievements couldn't be fetched, try again shortly."
                         : $"{mapName}: nothing nearly complete here right now.";
                 }
             }
             else if (!result.CategorySupported)
             {
                 this.headerLabel.Text = result.Partial
-                    ? $"{mapName}: {result.Candidates.Count} guided achievement(s) here (some couldn't be fetched — try again shortly)."
+                    ? $"{mapName}: {result.Candidates.Count} guided achievement(s) here (some couldn't be fetched, try again shortly)."
                     : $"{mapName}: {result.Candidates.Count} guided achievement(s) here.";
             }
             else
             {
                 this.headerLabel.Text = result.Partial
-                    ? $"{mapName}: {result.Candidates.Count} achievement(s) close to done (some couldn't be fetched — try again shortly)."
+                    ? $"{mapName}: {result.Candidates.Count} achievement(s) close to done (some couldn't be fetched, try again shortly)."
                     : $"{mapName}: {result.Candidates.Count} achievement(s) close to done.";
             }
 
@@ -549,7 +552,7 @@ namespace Wisp.UserInterface.Views
 
             label.Font = UiStyle.BodyFont;
             UiStyle.ApplyShadow(label, UiStyle.TextSecondary);
-            label.BasicTooltipText = "On this map, but nothing can place them — no checklist steps to tick off, and no marker-pack route or wiki location. Still trackable from the All tab.\n\n"
+            label.BasicTooltipText = "On this map, but nothing can place them: no checklist steps to tick off, and no marker-pack route or wiki location. You can still track them from the All achievements tab.\n\n"
                 + string.Join("\n", opportunistic.Select(c =>
                 {
                     var goTo = this.objectiveHintService.InstanceHint(c.Achievement.Id, this.currentMapService.MapId);

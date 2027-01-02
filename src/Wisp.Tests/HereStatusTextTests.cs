@@ -22,9 +22,9 @@ namespace Wisp.Tests
         }
 
         [Fact]
-        public void BeforeTheIndexIsReadyKeepsTheNotSupportedLine()
+        public void BeforeTheIndexIsReadySaysThePacksAreBeingRead()
         {
-            Assert.Equal("Lion's Arch: Core Tyria not supported yet.", HereStatusText.NoCategory("Lion's Arch", indexReady: false, packsInstalled: false));
+            Assert.Equal("Lion's Arch: still reading your marker packs.", HereStatusText.NoCategory("Lion's Arch", indexReady: false, packsInstalled: false));
         }
 
         [Fact]

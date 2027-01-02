@@ -56,7 +56,7 @@ namespace Wisp.UserInterface.Views
 
             this.searchBar = new TextBox()
             {
-                PlaceholderText = "Search...",
+                PlaceholderText = "Search (3 letters or more)",
                 Width = Panel.MenuStandard.Size.X,
                 Location = new Point(0, top),
                 Parent = buildPanel,
@@ -224,6 +224,9 @@ namespace Wisp.UserInterface.Views
             catch (OperationCanceledException) { }
         }
 
+        private const int MinSearchLength = 3;
+        private const int MaxSearchResults = 200;
+
         private Dictionary<AchievementCategory, IEnumerable<AchievementTableEntry>> achievementCache;
         private Dictionary<int, AchievementCategory> categories;
 
@@ -234,7 +237,8 @@ namespace Wisp.UserInterface.Views
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                if (string.IsNullOrWhiteSpace(searchText))
+                // A letter or two is in most names, and every card takes time to build.
+                if (searchText is null || searchText.Trim().Length < MinSearchLength)
                 {
                     GameService.Overlay.QueueMainThreadUpdate(gameTime =>
                     {
@@ -261,7 +265,7 @@ namespace Wisp.UserInterface.Views
                     this.achievementCache = achievements;
                 }
 
-                var searchedAchievements = new List<(AchievementCategory, AchievementTableEntry)>();
+                var searchedAchievements = new List<(AchievementCategory Category, AchievementTableEntry Achievement)>();
 
                 foreach (var item in this.achievementCache)
                 {
@@ -271,6 +275,18 @@ namespace Wisp.UserInterface.Views
                     {
                         searchedAchievements.Add((item.Key, categoryAchievement));
                     }
+                }
+
+                var title = searchText;
+
+                if (searchedAchievements.Count > MaxSearchResults)
+                {
+                    title = $"{searchText} (first {MaxSearchResults} of {searchedAchievements.Count})";
+                    searchedAchievements = searchedAchievements
+                        .OrderBy(x => !x.Achievement.Name.StartsWith(searchText, StringComparison.OrdinalIgnoreCase))
+                        .ThenBy(x => x.Achievement.Name)
+                        .Take(MaxSearchResults)
+                        .ToList();
                 }
 
                 // Phase 56 (review item 5): the filtering above is fine on the worker; showing the view
@@ -284,7 +300,7 @@ namespace Wisp.UserInterface.Views
                     }
 
                     this.selectedMenuItemView.Clear();
-                    this.selectedMenuItemView.Show(this.achievementItemOverviewFactory.Create(searchedAchievements, searchText));
+                    this.selectedMenuItemView.Show(this.achievementItemOverviewFactory.Create(searchedAchievements, title));
                 });
             }
             finally

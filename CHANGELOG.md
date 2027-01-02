@@ -6,6 +6,14 @@ Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
 - **Fixed:** the Story, Here and Closest to done tabs said there was no API key, or to check it, when Blish took longer than 20 seconds to hand
   it over. Wisp waits two minutes now, and the Story tab says that it can take a while.
+- **Fixed:** after turning Wisp off and on again, changing a Target List setting could go wrong in the window that was already gone.
+- **Fixed:** achievement cards and settings rows you had left behind kept working in the background until you closed Blish.
+- **Changed:** the search on the All achievements tab starts at three letters and shows the first 200 it finds. One letter could stop the game
+  for a while.
+- **Added:** a tooltip on the Target List's number of achievements you can do on this map.
+- **Removed:** the Target List's "⋯" menu, which couldn't be clicked. **Hide all**, **Hide story items** and **Restore** are in the settings,
+  under Profiles.
+- **Changed:** clearer texts in a few tooltips and messages.
 
 ## Wisp 0.35.0: one marker pack per achievement (2027-01-01)
 

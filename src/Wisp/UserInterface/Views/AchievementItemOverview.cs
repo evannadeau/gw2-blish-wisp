@@ -30,6 +30,10 @@ namespace Wisp.UserInterface.Views
         private bool apiDataRequested;
         // Blish's Control exposes Disposed as an event, not a flag -- this is the flag.
         private volatile bool panelDisposed;
+        // Blish only takes the cards off the window, and each listens to the tracker until it's disposed. Whichever comes last of Build (on a
+        // pool thread) and Unload does that.
+        private readonly object closing = new object();
+        private bool isBuilt;
         // 0.27.0: the progress the cards were built from while the account's own isn't in; null once they're built from that.
         private string builtFrom;
 
@@ -94,12 +98,38 @@ namespace Wisp.UserInterface.Views
                 this.achievementService.PlayerAchievementsLoaded += this.AchievementService_PlayerAchievementsLoaded;
                 this.AchievementService_PlayerAchievementsLoaded();
             }
+
+            bool closed;
+
+            lock (this.closing)
+            {
+                this.isBuilt = true;
+                closed = this.panelDisposed;
+            }
+
+            if (closed)
+            {
+                this.panel.ClearItems();
+            }
         }
 
         protected override void Unload()
         {
             this.achievementService.PlayerAchievementsLoaded -= this.AchievementService_PlayerAchievementsLoaded;
-            this.panelDisposed = true;
+
+            bool built;
+
+            lock (this.closing)
+            {
+                this.panelDisposed = true;
+                built = this.isBuilt;
+            }
+
+            if (built)
+            {
+                this.panel.ClearItems();
+            }
+
             base.Unload();
         }
 
@@ -144,6 +174,11 @@ namespace Wisp.UserInterface.Views
 
             foreach (var achievement in this.GetOrderedAchievements())
             {
+                if (this.panelDisposed)
+                {
+                    return;
+                }
+
                 var card = this.achievementCardFactory.Create(achievement.Achievement, achievement.Category.Icon);
                 card.Size = this.panel.CardSize;
                 this.panel.Add(card);

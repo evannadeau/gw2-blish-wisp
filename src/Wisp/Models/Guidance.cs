@@ -97,19 +97,19 @@ namespace Wisp.Models
             {
                 case GuidanceTier.Tagged:
                     var objectives = this.RemainingTagged == 1 ? "objective" : "objectives";
-                    var tagged = $"{this.RemainingTagged} {objectives} left here, each tracked on its own — the markers disappear as you finish them.";
+                    var tagged = $"{this.RemainingTagged} {objectives} left here, each tracked on its own. The markers disappear as you finish them.";
                     return this.HasRoute ? tagged + "\nA route without completion data also covers this map." : tagged;
 
                 case GuidanceTier.Coordinate:
-                    return "Locations come from the wiki, not a marker pack — a distance to count down, but no icon in the world.";
+                    return "Locations come from the wiki, not a marker pack: a distance to count down, but no icon in the world.";
 
                 case GuidanceTier.Route:
                     return this.HasTrail
-                        ? "A trail is drawn across this map, but it carries no achievement data — it won't shorten as you finish steps."
-                        : "Markers cover this map, but they carry no achievement data — they won't disappear as you finish steps.";
+                        ? "A trail is drawn across this map, but it carries no achievement data, so it won't shorten as you finish steps."
+                        : "Markers cover this map, but they carry no achievement data, so they won't disappear as you finish steps.";
 
                 case GuidanceTier.Area:
-                    return "The wiki names an area for this, but no exact spot — no distance to count down.";
+                    return "The wiki names an area for this, but no exact spot, so there's no distance to count down.";
 
                 default:
                     return null;

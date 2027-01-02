@@ -1164,7 +1164,7 @@ namespace Wisp.UserInterface.Windows
                 var headerLabel = new Label
                 {
                     Parent = container,
-                    Text = $"Hunter notes — wiki data as of {snapshotDate:yyyy-MM-dd}",
+                    Text = $"Hunter notes: wiki data as of {snapshotDate:yyyy-MM-dd}",
                     Font = this.SectionFont,
                     WrapText = true,
                     AutoSizeHeight = true,
@@ -1527,7 +1527,7 @@ namespace Wisp.UserInterface.Windows
 
             if (unresolved)
             {
-                return ("step not identified — this wiki row couldn't be matched to an API step", false, null);
+                return ("step not identified: this wiki row couldn't be matched to an API step", false, null);
             }
 
             // A parent achievement says what's left in achievements, whatever pins it has.
