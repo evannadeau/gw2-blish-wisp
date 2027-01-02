@@ -32,7 +32,7 @@ namespace Wisp.Services
 
             this.activeAchievements.Add(achievement);
 
-            // PersistenceService.Reload() (Phase 12) can call this from the autosave background
+            // PersistenceService.Save() (Phase 12) can call this from the autosave background
             // thread; the event builds Track-window panels, so marshal it to the main thread.
             GameService.Overlay.QueueMainThreadUpdate(gameTime => this.AchievementTracked?.Invoke(achievement));
         }

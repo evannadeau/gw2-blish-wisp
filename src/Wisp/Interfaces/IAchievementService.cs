@@ -95,5 +95,6 @@ namespace Wisp.Interfaces
 
         Task LoadPlayerAchievements(bool forceRefresh = false, CancellationToken cancellationToken = default);
         void ToggleManualCompleteStatus(int achievementId, int bit);
+        event Action ManualStepsChanged;
     }
 }

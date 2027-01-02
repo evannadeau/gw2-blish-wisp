@@ -430,6 +430,8 @@ namespace Wisp.Services
 
         private IReadOnlyList<WikiRowLocation> GetRows(int achievementId)
         {
+            IReadOnlyList<WikiRowLocation> rows;
+
             lock (this.buildLock)
             {
                 if (this.rowsByAchievementId.TryGetValue(achievementId, out var cached))
@@ -437,10 +439,22 @@ namespace Wisp.Services
                     return cached;
                 }
 
-                var rows = this.BuildRows(achievementId);
+                rows = this.BuildRows(achievementId);
                 this.rowsByAchievementId[achievementId] = rows;
-                return rows;
             }
+
+            // Everything here hangs off row -> API bit, and MapRowToBit falls back to the identity
+            // mapping until alignment has actually been computed for this achievement -- which would
+            // attribute a coordinate to the wrong step and hide it against the wrong completion flag.
+            // Kick the alignment off (it's cached and deduplicated) so the answer becomes right shortly
+            // after first use rather than staying approximate all session.
+            // 1.0.0: not under the lock. What it's told to can be HereService, which may be waiting for that lock with its own held.
+            if (rows.Count > 0 && this.achievementService.AchievementsById.TryGetValue(achievementId, out var achievement))
+            {
+                _ = this.bitAlignmentService.PrefetchAsync(achievementId, achievement);
+            }
+
+            return rows;
         }
 
         private IReadOnlyList<WikiRowLocation> BuildRows(int achievementId)
@@ -478,16 +492,6 @@ namespace Wisp.Services
                 {
                     rows.Add(new WikiRowLocation { Row = row, PlaceNames = places });
                 }
-            }
-
-            // Everything here hangs off row -> API bit, and MapRowToBit falls back to the identity
-            // mapping until alignment has actually been computed for this achievement -- which would
-            // attribute a coordinate to the wrong step and hide it against the wrong completion flag.
-            // Kick the alignment off (it's cached and deduplicated) so the answer becomes right shortly
-            // after first use rather than staying approximate all session.
-            if (rows.Count > 0)
-            {
-                _ = this.bitAlignmentService.PrefetchAsync(achievementId, achievement);
             }
 
             return rows;

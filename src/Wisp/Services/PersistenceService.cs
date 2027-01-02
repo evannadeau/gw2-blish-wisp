@@ -27,6 +27,11 @@ namespace Wisp.Services
         private Storage storage;
         private DateTime? lastKnownFileWriteTimeUtc;
         private volatile bool restored;
+        private volatile bool unreadable;
+        private SaveFile<Storage> saveFile;
+
+        // The save a few seconds after a change runs on another thread, and may still be at it when Wisp is turned off.
+        private readonly object saveLock = new object();
 
         public PersistenceService(
             DirectoriesManager directoriesManager,
@@ -66,11 +71,27 @@ namespace Wisp.Services
             return System.IO.Path.Combine(safeFolder, SAVE_FILE_NAME);
         }
 
+        private SaveFile<Storage> File => this.saveFile ?? (this.saveFile = new SaveFile<Storage>(this.GetSaveFilePath(), (ex, message) => this.logger.Warn(ex, message)));
+
         public void Save(int achievementTrackWindowLocationX, int achievementTrackWindowLocationY, bool showTrackWindow, int trackWindowCompactWidth, int trackWindowCompactHeight, int overviewWindowWidth = -1, int overviewWindowHeight = -1, PlacementFractions? placement = null)
+        {
+            lock (this.saveLock)
+            {
+                this.SaveNow(achievementTrackWindowLocationX, achievementTrackWindowLocationY, showTrackWindow, trackWindowCompactWidth, trackWindowCompactHeight, overviewWindowWidth, overviewWindowHeight, placement);
+            }
+        }
+
+        private void SaveNow(int achievementTrackWindowLocationX, int achievementTrackWindowLocationY, bool showTrackWindow, int trackWindowCompactWidth, int trackWindowCompactHeight, int overviewWindowWidth, int overviewWindowHeight, PlacementFractions? placement)
         {
             if (!this.restored)
             {
                 this.logger.Info($"Not saving {SAVE_FILE_NAME}: Wisp hadn't finished starting.");
+                return;
+            }
+
+            if (this.unreadable)
+            {
+                this.logger.Warn($"Not saving {SAVE_FILE_NAME}: it couldn't be read at startup.");
                 return;
             }
 
@@ -80,16 +101,14 @@ namespace Wisp.Services
                 System.IO.File.GetLastWriteTimeUtc(file) > this.lastKnownFileWriteTimeUtc.Value)
             {
                 this.logger.Info($"{SAVE_FILE_NAME} changed on disk since our last save (likely an external edit) -- merging before writing.");
-                var inMemory = this.storage;
-                this.Reload();
 
-                // Window placements, a fold, a dragged maximum and a dismissed note not yet written must survive the reload.
-                if (inMemory != null && this.storage != null)
+                try
                 {
-                    CopyWindowPlacements(inMemory, this.storage);
-                    this.storage.NotesSeen = inMemory.NotesSeen;
-                    this.storage.AllCharactersFolded = inMemory.AllCharactersFolded;
-                    this.storage.TargetListMaxRows = inMemory.TargetListMaxRows;
+                    this.TakeOverFromDisk();
+                }
+                catch (Exception ex)
+                {
+                    this.logger.Error(ex, $"Couldn't merge {SAVE_FILE_NAME}.");
                 }
             }
 
@@ -183,11 +202,9 @@ namespace Wisp.Services
                 storage.OverviewWindowWidth = overviewWindowWidth > 0 ? overviewWindowWidth : this.Get().OverviewWindowWidth;
                 storage.OverviewWindowHeight = overviewWindowHeight > 0 ? overviewWindowHeight : this.Get().OverviewWindowHeight;
 
-                _ = System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(file));
-
-                System.IO.File.WriteAllText(file, System.Text.Json.JsonSerializer.Serialize(storage));
+                this.File.Write(storage);
                 this.storage = storage;
-                this.lastKnownFileWriteTimeUtc = System.IO.File.GetLastWriteTimeUtc(file);
+                this.NoteWriteTime();
             }
             catch (UnauthorizedAccessException ex)
             {
@@ -250,7 +267,10 @@ namespace Wisp.Services
             {
                 if (this.storage is null)
                 {
-                    this.storage = this.ReadStorageFromDisk();
+                    lock (this.saveLock)
+                    {
+                        this.storage = this.storage ?? this.ReadStorageFromDisk();
+                    }
                 }
 
                 return this.storage;
@@ -262,79 +282,84 @@ namespace Wisp.Services
             }
         }
 
-        // Re-reads persistanceStorage.json from disk (bypassing the Get() cache) and diffs
-        // TrackedAchievements into the live AchievementTrackerService, so an external edit --
-        // e.g. Sync-Gw2BlishTracker.ps1 -- shows up without restarting Blish.
-        public void Reload()
+        // Another program or a second Blish saved since we did. What's newly tracked there is taken over, and nothing tracked here is
+        // dropped for not being there.
+        private void TakeOverFromDisk()
         {
-            try
+            var (state, theirs) = this.File.Read();
+
+            if (state != SaveFileState.Read)
             {
-                this.storage = this.ReadStorageFromDisk();
+                this.logger.Warn($"{SAVE_FILE_NAME} changed on disk, but couldn't be read ({state}); saving what this session has.");
+                return;
+            }
 
-                // Merge, don't replace: add anything newly tracked in the file, but never untrack
-                // something the live session already has tracked just because the file doesn't
-                // (yet) have it too -- e.g. it was tracked in Blish after the file was last written.
-                var known = new List<int>();
-                foreach (var achievementId in this.storage.TrackedAchievements)
+            // Window placements, a fold, a dragged maximum and a dismissed note not yet written must survive.
+            if (this.storage != null)
+            {
+                CopyWindowPlacements(this.storage, theirs);
+                theirs.NotesSeen = this.storage.NotesSeen;
+                theirs.AllCharactersFolded = this.storage.AllCharactersFolded;
+                theirs.TargetListMaxRows = this.storage.TargetListMaxRows;
+            }
+
+            this.storage = theirs;
+
+            var known = new List<int>();
+            foreach (var achievementId in theirs.TrackedAchievements)
+            {
+                if (this.achievementService.Achievements != null && !this.achievementService.Achievements.Any(x => x.Id == achievementId))
                 {
-                    if (this.achievementService.Achievements != null && !this.achievementService.Achievements.Any(x => x.Id == achievementId))
-                    {
-                        this.logger.Warn($"{SAVE_FILE_NAME}: rejecting tracked id {achievementId} -- not found in wiki achievement data.");
-                        continue;
-                    }
-
-                    known.Add(achievementId);
+                    this.logger.Warn($"{SAVE_FILE_NAME}: rejecting tracked id {achievementId} -- not found in wiki achievement data.");
+                    continue;
                 }
 
-                this.characterSwitchService.Merge(this.storage.LiveCharacter, known, this.storage.ForAll);
+                known.Add(achievementId);
+            }
 
-                this.logger.Info($"Reloaded {SAVE_FILE_NAME}: merged {known.Count} tracked achievement(s) from disk.");
-            }
-            catch (Exception ex)
-            {
-                this.logger.Error(ex, "Exception occured on reloading persistent information");
-            }
+            this.characterSwitchService.Merge(theirs.LiveCharacter, known, theirs.ForAll);
+            this.logger.Info($"Merged {known.Count} tracked achievement(s) from {SAVE_FILE_NAME}.");
         }
 
         private Storage ReadStorageFromDisk()
         {
-            var file = this.GetSaveFilePath();
+            var (state, saved) = this.File.Read();
+            this.NoteWriteTime();
 
-            if (!System.IO.File.Exists(file))
+            switch (state)
             {
-                // A new install: nothing is news.
-                return new Storage { NotesSeen = WhatsNew.Latest };
-            }
+                case SaveFileState.New:
+                    // A new install: nothing is news.
+                    return new Storage { NotesSeen = WhatsNew.Latest };
 
-            try
-            {
-                var result = System.Text.Json.JsonSerializer.Deserialize<Storage>(System.IO.File.ReadAllText(file));
-                this.lastKnownFileWriteTimeUtc = System.IO.File.GetLastWriteTimeUtc(file);
-                return result;
-            }
-            catch (Exception ex)
-            {
-                var badFile = file + ".bad";
+                case SaveFileState.Unreadable:
+                    // The lists are most likely fine in there, so nothing may be written over them.
+                    this.unreadable = true;
+                    Notify("Wisp: couldn't open your saved data, so nothing is saved this time. Restart Blish to try again.");
+                    return new Storage { NotesSeen = WhatsNew.Latest };
 
-                try
-                {
-                    System.IO.File.Copy(file, badFile, overwrite: true);
-                }
-                catch (Exception copyEx)
-                {
-                    this.logger.Warn(copyEx, $"Failed to back up corrupt {SAVE_FILE_NAME} to \"{badFile}\"");
-                }
+                case SaveFileState.ReadBackup:
+                    Notify("Wisp: your saved data was damaged, so the save before it was used.");
+                    return saved;
 
-                this.logger.Warn(ex, $"{SAVE_FILE_NAME} is corrupt; backed up to \"{badFile}\" and continuing with an empty tracked set.");
+                case SaveFileState.Damaged:
+                    Notify($"Wisp: saved data was unreadable and was reset. A backup was kept as {SAVE_FILE_NAME}.bad");
+                    return new Storage();
 
-                // Phase 56 (review item 24): the next Save() overwrites the original, so say where the
-                // backup is while it still matters. This can run on the autosave thread via Reload().
-                GameService.Overlay.QueueMainThreadUpdate(gameTime =>
-                    ScreenNotification.ShowNotification($"Wisp: saved data was unreadable and was reset. A backup was kept as {SAVE_FILE_NAME}.bad", ScreenNotification.NotificationType.Warning, null, 8));
-
-                this.lastKnownFileWriteTimeUtc = System.IO.File.GetLastWriteTimeUtc(file);
-                return new Storage();
+                default:
+                    return saved;
             }
         }
+
+        private void NoteWriteTime()
+        {
+            var file = this.GetSaveFilePath();
+            this.lastKnownFileWriteTimeUtc = System.IO.File.Exists(file) ? System.IO.File.GetLastWriteTimeUtc(file) : (DateTime?)null;
+        }
+
+        // This can run on another thread.
+        private static void Notify(string text)
+            => GameService.Overlay.QueueMainThreadUpdate(gameTime =>
+                ScreenNotification.ShowNotification(text, ScreenNotification.NotificationType.Warning, null, 8));
     }
 }

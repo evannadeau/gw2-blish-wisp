@@ -150,6 +150,9 @@ namespace Wisp.Services
             this.savedProgress = new SavedProgressStore(() => directoriesManager.GetFullDirectoryPath(ModuleConstants.DataDirectoryName), m => logger.Info(m), m => logger.Warn(m));
         }
 
+        // 1.0.0: a step was ticked or unticked by hand.
+        public event Action ManualStepsChanged;
+
         // The bit parameter is a wiki row index (matches the entries the Inspector iterates),
         // not a raw API bit -- translate through BitAlignmentService before storing, same as
         // HasFinishedAchievementBit below, so ManualCompletedAchievements keeps storing true bit indices.
@@ -193,6 +196,7 @@ namespace Wisp.Services
                 }
             }
 
+            this.ManualStepsChanged?.Invoke();
             this.PlayerAchievementsLoaded?.Invoke();
         }
 
@@ -207,7 +211,7 @@ namespace Wisp.Services
         private bool CheckMd5(string md5ToCheck, string filePath)
         {
             using (var md5 = MD5.Create())
-            using (var fileStream = System.IO.File.Open(filePath, FileMode.Open))
+            using (var fileStream = FileSwap.OpenToRead(filePath))
             {
                 return md5ToCheck.Equals(ByteArrayToString(md5.ComputeHash(fileStream)), StringComparison.OrdinalIgnoreCase);
             }
@@ -228,8 +232,7 @@ namespace Wisp.Services
 
                 if (System.IO.File.Exists(tempPath) && this.CheckMd5(md5, tempPath))
                 {
-                    System.IO.File.Copy(tempPath, finalPath, overwrite: true);
-                    System.IO.File.Delete(tempPath);
+                    FileSwap.Into(tempPath, finalPath);
                     return true;
                 }
             }
@@ -340,7 +343,7 @@ namespace Wisp.Services
                 {
                     try
                     {
-                        using (var metadata = System.IO.File.Open(Path.Combine(dataFolder, VersionFileName), FileMode.Open))
+                        using (var metadata = FileSwap.OpenToRead(Path.Combine(dataFolder, VersionFileName)))
                         {
                             var localMetadata = await JsonSerializer.DeserializeAsync<AchievementDataMetadata>(metadata, serializerOptions, cancellationToken);
 
@@ -396,7 +399,7 @@ namespace Wisp.Services
 
                     _ = await DataVersionUrl.DownloadFileAsync(dataFolder, versionTempName);
 
-                    using (var metadata = System.IO.File.Open(versionTempPath, FileMode.Open))
+                    using (var metadata = FileSwap.OpenToRead(versionTempPath))
                     {
                         localMetadata = await JsonSerializer.DeserializeAsync<AchievementDataMetadata>(metadata, serializerOptions, cancellationToken);
                     }
@@ -415,8 +418,7 @@ namespace Wisp.Services
 
                     if (achievementDataOk && achievementTablesOk)
                     {
-                        System.IO.File.Copy(versionTempPath, Path.Combine(dataFolder, VersionFileName), overwrite: true);
-                        TryDeleteQuietly(versionTempPath);
+                        FileSwap.Into(versionTempPath, Path.Combine(dataFolder, VersionFileName));
                     }
                     else
                     {
@@ -476,7 +478,7 @@ namespace Wisp.Services
             try
             {
                 var stageStopwatch = Stopwatch.StartNew();
-                using (var achievements = System.IO.File.Open(Path.Combine(dataFolder, AchievementDataFileName), FileMode.Open))
+                using (var achievements = FileSwap.OpenToRead(Path.Combine(dataFolder, AchievementDataFileName)))
                 {
                     this.Achievements = (await JsonSerializer.DeserializeAsync<List<AchievementTableEntry>>(achievements, serializerOptions, cancellationToken)).AsReadOnly();
                 }
@@ -499,7 +501,7 @@ namespace Wisp.Services
                     var lazyStopwatch = Stopwatch.StartNew();
 
                     // Shared: the Inspector and StepPlacesService can read it at the same time.
-                    using (var achievementDetails = System.IO.File.Open(achievementTablesPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+                    using (var achievementDetails = FileSwap.OpenToRead(achievementTablesPath))
                     {
                         var result = (await JsonSerializer.DeserializeAsync<List<CollectionAchievementTable>>(achievementDetails, serializerOptions)).AsReadOnly();
                         this.logger.Debug($"Startup timing: achievement_tables.json deserialize took {lazyStopwatch.ElapsedMilliseconds} ms (deferred)");

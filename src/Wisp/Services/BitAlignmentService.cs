@@ -64,6 +64,7 @@ namespace Wisp.Services
         private readonly Dictionary<int, int[]> rowToBitByAchievementId = new Dictionary<int, int[]>();
         private readonly Dictionary<int, Dictionary<int, int>> bitToRowByAchievementId = new Dictionary<int, Dictionary<int, int>>();
         private readonly HashSet<int> alignmentInFlight = new HashSet<int>();
+        private readonly Dictionary<int, DateTime> namesAgainFrom = new Dictionary<int, DateTime>();
 
         // The API has them, without a single bit: there will never be anything to align. The Target List asks on every refresh.
         private readonly HashSet<int> nothingToAlign = new HashSet<int>();
@@ -122,7 +123,7 @@ namespace Wisp.Services
         {
             lock (this.alignmentLock)
             {
-                if (this.rowToBitByAchievementId.ContainsKey(achievementId) || this.nothingToAlign.Contains(achievementId) || !this.alignmentInFlight.Add(achievementId))
+                if (this.rowToBitByAchievementId.ContainsKey(achievementId) || this.nothingToAlign.Contains(achievementId) || (this.namesAgainFrom.TryGetValue(achievementId, out var from) && DateTime.UtcNow < from) || !this.alignmentInFlight.Add(achievementId))
                 {
                     return;
                 }
@@ -190,8 +191,16 @@ namespace Wisp.Services
             var skinIds = apiAchievement.Bits.OfType<AchievementSkinBit>().Select(b => b.Id).Distinct().ToList();
             var miniIds = apiAchievement.Bits.OfType<AchievementMinipetBit>().Select(b => b.Id).Distinct().ToList();
 
-            await this.EnsureSkinNamesAsync(skinIds, cancellationToken);
-            await this.EnsureMiniNamesAsync(miniIds, cancellationToken);
+            // 1.0.0: without the names the steps would be matched wrong, for the whole session. Tried again when it's asked a minute later.
+            if (!await this.EnsureSkinNamesAsync(skinIds, cancellationToken) || !await this.EnsureMiniNamesAsync(miniIds, cancellationToken))
+            {
+                lock (this.alignmentLock)
+                {
+                    this.namesAgainFrom[achievement.Id] = DateTime.UtcNow.AddMinutes(1);
+                }
+
+                return null;
+            }
 
             IReadOnlyDictionary<int, string> skinNamesSnapshot;
             IReadOnlyDictionary<int, string> miniNamesSnapshot;
@@ -303,7 +312,7 @@ namespace Wisp.Services
             }
         }
 
-        private async Task EnsureSkinNamesAsync(IReadOnlyList<int> ids, CancellationToken cancellationToken)
+        private async Task<bool> EnsureSkinNamesAsync(IReadOnlyList<int> ids, CancellationToken cancellationToken)
         {
             List<int> missing;
             lock (this.nameCacheLock)
@@ -313,7 +322,7 @@ namespace Wisp.Services
 
             if (missing.Count == 0)
             {
-                return;
+                return true;
             }
 
             try
@@ -328,13 +337,21 @@ namespace Wisp.Services
                     }
                 }
             }
+            catch (Gw2Sharp.WebApi.Exceptions.NotFoundException)
+            {
+                // The API has none of them, and won't the next time either.
+                return true;
+            }
             catch (Exception ex)
             {
                 this.logger.Warn(ex, $"BitAlignmentService: failed to fetch {missing.Count} skin name(s).");
+                return false;
             }
+
+            return true;
         }
 
-        private async Task EnsureMiniNamesAsync(IReadOnlyList<int> ids, CancellationToken cancellationToken)
+        private async Task<bool> EnsureMiniNamesAsync(IReadOnlyList<int> ids, CancellationToken cancellationToken)
         {
             List<int> missing;
             lock (this.nameCacheLock)
@@ -344,7 +361,7 @@ namespace Wisp.Services
 
             if (missing.Count == 0)
             {
-                return;
+                return true;
             }
 
             try
@@ -359,10 +376,18 @@ namespace Wisp.Services
                     }
                 }
             }
+            catch (Gw2Sharp.WebApi.Exceptions.NotFoundException)
+            {
+                // The API has none of them, and won't the next time either.
+                return true;
+            }
             catch (Exception ex)
             {
                 this.logger.Warn(ex, $"BitAlignmentService: failed to fetch {missing.Count} minipet name(s).");
+                return false;
             }
+
+            return true;
         }
 
         public async Task RunValidationAsync(CancellationToken cancellationToken = default)
