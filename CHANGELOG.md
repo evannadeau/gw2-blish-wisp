@@ -5,7 +5,8 @@ Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 ## Wisp 1.1.0 (not released yet)
 
 - **New:** achievement cards and the Inspector show when an achievement gives a mastery point, a title or an item to keep: a weapon, armor,
-  a back item, a mini or a skin. Point at the icon to see which one.
+  a back item, a mini or a skin. Point at the icon to see which one. A mastery point you already got from another achievement doesn't show,
+  as in the game.
 - **New:** a filter for these on the All achievements and Here tabs. On All achievements it leaves only the categories where you still have
   one to get, with how many, and it works together with the search.
 - **Changed:** the usage stats, if you share them, also say how often you search, pick a filter, click a wisp icon, copy a waypoint, open a wiki

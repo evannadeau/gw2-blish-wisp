@@ -40,9 +40,9 @@ namespace Wisp.Models
         [JsonPropertyName("item")]
         public string Item { get; set; }
 
-        // The item's icon, as its asset id.
-        [JsonPropertyName("icon")]
-        public int ItemIcon { get; set; }
+        // The mastery point's id. 0 in the file if no other achievement gives the same one.
+        [JsonPropertyName("point")]
+        public int Point { get; set; }
 
         [JsonIgnore]
         public IReadOnlyList<(BadgePicture Picture, string Tooltip)> Shown
@@ -50,7 +50,7 @@ namespace Wisp.Models
             {
                 (BadgePicture.Mastery(this.Mastery ?? string.Empty), this.Mastery is null ? null : Line("Mastery point", Regions.TryGetValue(this.Mastery, out var region) ? region : null)),
                 (BadgePicture.Title, this.Title is null ? null : Line("Title", this.Title)),
-                (BadgePicture.Item(this.ItemIcon), this.Item is null ? null : Line("Item", this.Item)),
+                (BadgePicture.Item, this.Item is null ? null : Line("Item", this.Item)),
             }.Where(b => b.Item2 != null).ToList();
 
         public bool Matches(BadgeFilter filter)
@@ -58,6 +58,8 @@ namespace Wisp.Models
                 || (filter == BadgeFilter.MasteryPoint && this.Mastery != null)
                 || (filter == BadgeFilter.Title && this.Title != null)
                 || (filter == BadgeFilter.ItemToKeep && this.Item != null);
+
+        public Badges WithoutMastery() => new Badges { Title = this.Title, Item = this.Item };
 
         private static string Line(string what, string name) => string.IsNullOrEmpty(name) ? what : $"{what}: {name}";
     }

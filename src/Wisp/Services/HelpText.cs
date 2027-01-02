@@ -183,7 +183,7 @@ namespace Wisp.Services
         private static Entry Row(string text, params Mark[] marks) => new Entry(text, marks);
 
         private static Mark[] Badges()
-            => new[] { Mark.Badge(BadgePicture.Mastery("Tyria")), Mark.Badge(BadgePicture.Title), Mark.Badge(BadgePicture.Item()) };
+            => new[] { Mark.Badge(BadgePicture.Mastery("Tyria")), Mark.Badge(BadgePicture.Title), Mark.Badge(BadgePicture.Item) };
 
         private static Entry Tip(string text) => new Entry(text);
 

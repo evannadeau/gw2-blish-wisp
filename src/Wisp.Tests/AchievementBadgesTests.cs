@@ -12,8 +12,12 @@ namespace Wisp.Tests
 {
     public class AchievementBadgesTests
     {
-        private const string File = "{\"newest\":100,\"achievements\":{\"7\":{\"mastery\":\"Maguuma\",\"title\":\"Golden\"},\"9\":{\"item\":\"Mini Llama\",\"icon\":42}}}";
+        private const string File = "{\"newest\":100,\"achievements\":{\"7\":{\"mastery\":\"Maguuma\",\"title\":\"Golden\"},\"9\":{\"item\":\"Mini Llama\"}," + Shared + "}}";
 
+        // One point for 20, 21 and 22, and another for 23 alone.
+        private const string Shared = "\"20\":{\"mastery\":\"Tyria\",\"point\":5,\"title\":\"Legacy\"},\"21\":{\"mastery\":\"Tyria\",\"point\":5},\"22\":{\"mastery\":\"Tyria\",\"point\":5},\"23\":{\"mastery\":\"Tyria\"}";
+
+        private readonly HashSet<int> done = new HashSet<int>();
         private readonly Dictionary<int, IReadOnlyList<BadgeReward>> records = new Dictionary<int, IReadOnlyList<BadgeReward>>();
         private readonly List<int> asked = new List<int>();
         private readonly List<int> askedTitles = new List<int>();
@@ -32,7 +36,8 @@ namespace Wisp.Tests
                     this.askedTitles.AddRange(ids);
                     return this.apiFails ? throw new IOException("down") : this.Names(ids, "Title");
                 },
-                ids => Task.FromResult((IReadOnlyDictionary<int, (string, int)>)ids.Where(id => id != 666).ToDictionary(id => id, id => ($"<c=@flavor>Item {id}</c>", 1000 + id))),
+                ids => this.Names(ids.Where(id => id != 666), "Item"),
+                this.done.Contains,
                 this.warnings.Add,
                 TimeSpan.Zero,
                 () => this.now);
@@ -56,7 +61,6 @@ namespace Wisp.Tests
             Assert.Equal(new[] { "Mastery point: Heart of Thorns", "Title: Golden" }, Lines(badges.Of(7)));
             Assert.Equal(new[] { IconStyle.BadgeMasteryFile, IconStyle.BadgeTitleFile }, badges.Of(7).Shown.Select(b => b.Picture.File));
             Assert.Equal(new[] { "Item: Mini Llama" }, Lines(badges.Of(9)));
-            Assert.Equal(42, badges.Of(9).Shown.Single().Picture.AssetId);
             Assert.Empty(badges.Of(8).Shown);
         }
 
@@ -85,7 +89,6 @@ namespace Wisp.Tests
             await badges.Idle;
 
             Assert.Equal(new[] { "Mastery point: Secrets of the Obscure", "Title: Title 5", "Item: Item 6" }, Lines(badges.Of(101)));
-            Assert.Equal(1006, badges.Of(101).Shown.Last().Picture.AssetId);
             Assert.Equal(1, this.changes);
         }
 
@@ -171,14 +174,77 @@ namespace Wisp.Tests
 
             Assert.Equal(regions.Count, regions.Select(p => (p.AssetId, p.Tint)).Distinct().Count());
             Assert.All(regions, p => Assert.True(p.AssetId > 0 && p.File == IconStyle.BadgeMasteryFile));
-            Assert.Equal(IconStyle.BadgeItemFile, BadgePicture.Item(42).File);
         }
 
+        [Fact]
+        public void ATitleHasTheGamesCrownAndAnItemItsChest()
+        {
+            Assert.Equal((605001, IconStyle.BadgeTitleFile), (BadgePicture.Title.AssetId, BadgePicture.Title.File));
+            Assert.Equal((605005, IconStyle.BadgeItemFile), (BadgePicture.Item.AssetId, BadgePicture.Item.File));
+        }
+
+        // The game gives a point once: its panel has no icon any more on the others.
+        [Fact]
+        public async Task AMasteryPointThatAnotherOneGaveIsGone()
+        {
+            var badges = await this.Load();
+            Assert.All(new[] { 20, 21, 22, 23 }, id => Assert.True(badges.Of(id).Matches(BadgeFilter.MasteryPoint)));
+
+            this.done.Add(21);
+
+            Assert.Equal(new[] { "Title: Legacy" }, Lines(badges.Of(20)));
+            Assert.False(badges.Of(20).Matches(BadgeFilter.MasteryPoint));
+            Assert.True(badges.Of(20).Matches(BadgeFilter.Title));
+            Assert.Empty(badges.Of(22).Shown);
+            Assert.True(badges.Of(21).Matches(BadgeFilter.MasteryPoint));
+            Assert.True(badges.Of(23).Matches(BadgeFilter.MasteryPoint));
+        }
+
+        [Fact]
+        public async Task ProgressIsOnlyToldWhenItTakesABadgeAwayOrBringsItBack()
+        {
+            var badges = await this.Load();
+            badges.ProgressCame();
+            this.done.Add(23);
+            badges.ProgressCame();
+            Assert.Equal(0, this.changes);
+
+            this.done.Add(21);
+            badges.ProgressCame();
+            badges.ProgressCame();
+            Assert.Equal(1, this.changes);
+
+            // Finished as well: it has its badge again.
+            this.done.Add(22);
+            badges.ProgressCame();
+            Assert.Equal(2, this.changes);
+
+            this.done.Clear();
+            badges.ProgressCame();
+            Assert.Equal(3, this.changes);
+        }
+
+        [Fact]
+        public async Task ANewerOneCanShareThePointToo()
+        {
+            var badges = await this.Load();
+            this.done.Add(21);
+            this.records[101] = Rewards(new BadgeReward("Mastery", 5, "Tyria"));
+            this.records[102] = Rewards(new BadgeReward("Mastery", 6, "Tyria"));
+            badges.LookUp(new[] { 101, 102 });
+            await badges.Idle;
+
+            Assert.Empty(badges.Of(101).Shown);
+            Assert.Single(badges.Of(102).Shown);
+        }
+
+        // A card that can't change doesn't listen.
         [Theory]
-        [InlineData("https://render.guildwars2.com/file/0A1B/1770234.png", 1770234)]
-        [InlineData("https://render.guildwars2.com/file/0A1B/", 0)]
-        [InlineData(null, 0)]
-        public void AnIconsAssetIdIsInItsAddress(string url, int id) => Assert.Equal(id, BadgePicture.AssetIdOf(url));
+        [InlineData(7, false)]
+        [InlineData(20, true)]
+        [InlineData(23, false)]
+        [InlineData(101, true)]
+        public async Task OnlyNewerAndSharedOnesCanChange(int id, bool expected) => Assert.Equal(expected, (await this.Load()).CanChange(id));
 
         [Theory]
         [InlineData("Weapon", null, null, true)]
@@ -217,8 +283,9 @@ namespace Wisp.Tests
             Assert.True(all.Count(b => b.Matches(BadgeFilter.Title)) >= 527);
             Assert.True(all.Count(b => b.Matches(BadgeFilter.ItemToKeep)) >= 262);
 
-            // Every item comes with its icon.
-            Assert.All(all.Where(b => b.Item != null), b => Assert.True(b.ItemIcon > 0));
+            // The races' stories share one, and only what's shared has its id.
+            Assert.Equal(new[] { 249, 249, 249, 249, 249 }, Enumerable.Range(69, 5).Select(id => badges.Of(id).Point));
+            Assert.All(all.Where(b => b.Point != 0).GroupBy(b => b.Point), g => Assert.True(g.Count() > 1));
 
             // Every region has its name, and no name has the game's color tags.
             Assert.DoesNotContain(all.SelectMany(Lines), t => t == "Mastery point" || t == "Item" || t.Contains("<"));

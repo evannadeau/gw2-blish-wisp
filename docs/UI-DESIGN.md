@@ -620,10 +620,14 @@ which looked like a third state. Now:
 
 - **Three badges** (`Badges`): mastery point, title, item to keep. To keep: a weapon, armor, a back item, a mini, or something that unlocks a
   skin. Not containers, trinkets or food. One tooltip line each: "Mastery point: Heart of Thorns", "Title: Golden", "Item: Mini Llama".
-- **Pictures** (`BadgePicture`, the one place to change them): a mastery point has the game's icon for its region and an item has its own, both
-  by asset id through Blish, so nothing of the game's is in the repo. Blish only loads ids in its own index. It has none for the points of Central
-  Tyria, Heart of Thorns and Visions of Eternity, so those are the game's gray one (3691450) in the region's color. The title's crown is ours.
-  While a picture loads, or when it can't be had, `BadgePainter` draws our star or sword in its place (`tools/make_badge_icons.py`).
+- **Pictures** (`BadgePicture`, the one place to change them): the game's own, by asset id through Blish, so nothing of the game's is in the
+  repo. A mastery point has its region's sun, a title the crown (605001) and an item the small chest (605005), as in the game's achievement
+  panel. Blish only loads ids in its own index. It has none for the points of Central Tyria, Heart of Thorns and Visions of Eternity, so those
+  are another region's sun in their own color, with a little of the white one over it: a tint alone is darker than the game's.
+  While a picture loads, or when it can't be had, `BadgePainter` draws our star, crown or sword in its place (`tools/make_badge_icons.py`).
+- **Shared mastery points:** 25 achievements share 7 points, like the races' stories. The account gets a point once, so when one of them is
+  done, the others lose the badge and no longer match the filter, as in the game. One that's done keeps its badge, and without progress all
+  have it. The file has the point's id (`point`) for these only. `AchievementBadges.Changed` is raised only when that changes something.
 - **On the card** under the icon (§3). **In the Inspector** at the right end of the name's first line, in the Inspector's text size; the name wraps
   before them.
 - **Where it's from:** `ref/achievement_badges.json`, made by `tools/make_badges.py`, so they're there at once and the filter knows all of them.

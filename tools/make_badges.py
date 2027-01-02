@@ -4,7 +4,7 @@ From the game's public API, without a key. Pure standard library.
 
 Run: python3 tools/make_badges.py
 To use answers saved earlier, pass their files: --achievements a.json --items i.json --titles t.json"""
-import argparse, json, os, re, time, urllib.error, urllib.parse, urllib.request
+import argparse, collections, json, os, re, time, urllib.error, urllib.parse, urllib.request
 
 API = "https://api.guildwars2.com/v2/"
 OUT = os.path.join(os.path.dirname(__file__), "..", "src", "Wisp", "ref", "achievement_badges.json")
@@ -62,8 +62,9 @@ achievements = saved(args.achievements) if args.achievements else by_ids("achiev
 def rewards(kind):
     return {r["id"] for a in achievements for r in a.get("rewards", []) if r["type"] == kind}
 
+points = collections.Counter(r["id"] for a in achievements for r in a.get("rewards", []) if r["type"] == "Mastery")
 titles = {t["id"]: plain(t["name"]) for t in (saved(args.titles) if args.titles else by_ids("titles", rewards("Title")))}
-items = {i["id"]: i for i in (saved(args.items) if args.items else by_ids("items", rewards("Item"))) if is_kept(i)}
+items = {i["id"]: plain(i["name"]) for i in (saved(args.items) if args.items else by_ids("items", rewards("Item"))) if is_kept(i)}
 
 badges = {}
 for achievement in sorted(achievements, key=lambda a: a["id"]):
@@ -71,14 +72,14 @@ for achievement in sorted(achievements, key=lambda a: a["id"]):
     for reward in achievement.get("rewards", []):
         if reward["type"] == "Mastery":
             badge["mastery"] = reward["region"]
+            # The account gets a point once, whichever of the achievements that share it is done first.
+            if points[reward["id"]] > 1:
+                badge["point"] = reward["id"]
         elif reward["type"] == "Title":
             # Without a name for it the API still says there is one.
             badge["title"] = titles.get(reward["id"], "")
         elif reward["type"] == "Item" and reward["id"] in items:
-            item = items[reward["id"]]
-            badge["item"] = plain(item["name"])
-            # As its asset id, the way Blish asks for it.
-            badge["icon"] = int(re.search(r"/(\d+)\.png$", item["icon"])[1])
+            badge["item"] = items[reward["id"]]
     if badge:
         badges[achievement["id"]] = badge
 
