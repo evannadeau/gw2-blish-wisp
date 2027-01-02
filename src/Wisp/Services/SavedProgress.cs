@@ -8,12 +8,19 @@ namespace Wisp.Services
     // API key. Blish-free, so the test project links it.
     public sealed class SavedProgress
     {
-        public SavedProgress(DateTime savedUtc, IEnumerable<SavedAchievement> achievements, IReadOnlyDictionary<int, string> resets)
+        public SavedProgress(DateTime savedUtc, IEnumerable<SavedAchievement> achievements, IReadOnlyDictionary<int, string> resets, string account = null, bool severalAccounts = false)
         {
+            this.Account = account;
+            this.SeveralAccounts = severalAccounts;
             this.SavedUtc = savedUtc;
             this.Achievements = achievements.ToList();
             this.Resets = resets;
         }
+
+        // 1.1.0: whose it is (AccountKey), and whether this PC has had more than one (ProgressOwner). Null and false in older files.
+        public string Account { get; }
+
+        public bool SeveralAccounts { get; }
 
         // When the game's API was asked for it.
         public DateTime SavedUtc { get; }

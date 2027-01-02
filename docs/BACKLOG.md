@@ -23,8 +23,8 @@ The product rule applies to everything here: **bounded sessions, not completenes
 
 From the full review before 1.0.0 (2027-01-01), all rare:
 
-- **Two accounts:** switching with Blish open shows the old account's progress for up to five minutes, and Story pins are only kept for the
-  account used last.
+- **Two accounts share the Target List, hides and hand ticks** (left so in 1.1.0). And when the other account has no API key in Blish, Wisp can't
+  tell that it's another one: the first account's progress stays.
 - **Two Blish instances** overwrite each other's ticks, hides and pins; the last one to save wins.
 - **Turning Wisp off during the first progress request** can leave its five-minute check running until Blish closes.
 - **A slow start on a bad connection:** the check for new wiki data has no short time limit.
