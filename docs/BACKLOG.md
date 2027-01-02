@@ -21,9 +21,6 @@ The product rule applies to everything here: **bounded sessions, not completenes
 
 ## First after 1.0.0
 
-- **Click the guide heading to open the Inspector** (2027-01-01, operator). The heading at the top of the Target List doesn't react to
-  clicks. A click should open its achievement in the Inspector, as a click on the name in the list does.
-
 From the full review before 1.0.0 (2027-01-01), all rare:
 
 - **Here stays empty after one failed map request**, until the player changes map. Waypoints and areas aren't asked for again either.
