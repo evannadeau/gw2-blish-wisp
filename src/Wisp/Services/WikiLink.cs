@@ -7,7 +7,9 @@ namespace Wisp.Services
     // given, so a file or a program must never get that far.
     public static class WikiLink
     {
-        private const string Wiki = "https://wiki.guildwars2.com";
+        public const string Host = "wiki.guildwars2.com";
+
+        private const string Wiki = "https://" + Host;
 
         public static string Url(string link)
         {

@@ -16,6 +16,18 @@ namespace Wisp.Services
             "You can stop, or delete your stats, in Settings, under Support.",
         };
 
+        // 1.1.0: after a yes to a shorter list.
+        public const string QuestionAgain = "The usage stats got longer, so I'm asking again";
+
+        public static readonly IReadOnlyList<string> QuestionAgainLines = new[]
+        {
+            "You shared them before. The list is longer now: until you say yes, nothing is counted or sent.",
+            "New is how often you search, pick a filter, click a wisp icon, copy a waypoint, open a wiki",
+            "page, tick a step, and open the Inspector, a \"?\" or a page of the settings.",
+            "Only how often: never what you searched for, or which achievement, waypoint or wiki page.",
+            "You can stop, or delete your stats, in Settings, under Support.",
+        };
+
         public const string Yes = "Share usage stats";
         public const string No = "No thanks";
         public const string See = "See what's sent";
@@ -29,6 +41,7 @@ namespace Wisp.Services
 
         public const string Off = "This is off. Nothing is counted or sent.";
         public const string StillStored = "This is off. Nothing is counted or sent. The usage stats you shared before stay on the server for 12 months, or until you delete them.";
+        public const string AsksAgain = "The list of what's sent got longer, so this is off until you say yes again. Reports from before the update that haven't gone yet stay on this PC: a yes sends them, a no deletes them.";
         public const string OtherCopy = "Another Wisp is open and takes care of this, so this one counts and sends nothing. When the other closes, this one takes over in about a minute.";
         public const string Unreadable = "Wisp can't open its usage stats file, so nothing is counted or sent. Restart Blish to try again.";
         public const string Gone = "This version of Wisp can't share usage stats any more. Update Wisp to go on.";
@@ -86,17 +99,19 @@ namespace Wisp.Services
             + "How many achievements you track, and if the Target List was open.\n"
             + "How long the wisp or an arrow led you.\n"
             + "How often you showed a route or its points, and used the Hide and Restore buttons and the eyes on the cards.\n"
+            + "How often you searched, picked a filter on All achievements or Here, clicked a wisp icon, copied a waypoint, opened a wiki page, ticked a step, and opened the Inspector, a \"?\" or each page of the settings.\n"
             + "How many steps and achievements you finished, with and without Wisp leading you there.\n"
             + "How long you looked at each tab and the Inspector.\n"
             + "How many characters you played, and if they have their own Target List and Pathing changes.\n"
             + "If BhudLens and Pathing were on, and how many Pathing profiles you have.\n"
             + "Which features you turned off.\n"
             + "How much of all achievements and of the story you've done, in steps of 5%.\n\n"
-            + "Never: account, character or profile names, which achievements, your map, marker packs, your API key, files, or anything about your PC.";
+            + "Never: account, character or profile names, which achievements, waypoints or wiki pages, what you searched for, your map, marker packs, your API key, files, or anything about your PC.";
 
         public static readonly UsageReport Example = new UsageHour
         {
-            Wisp = "1.0.0",
+            Format = UsageReport.CurrentFormat,
+            Wisp = "1.1.0",
             Seconds = 3600,
             TrackedStory = 2,
             TrackedOther = 3,
@@ -112,6 +127,15 @@ namespace Wisp.Services
             HideStory = 1,
             Restore = 1,
             CardEyes = 2,
+            Searches = 3,
+            BadgeFilterAll = 1,
+            WispClicks = 5,
+            WaypointCopies = 4,
+            WikiLinks = 2,
+            InspectorOpened = 1,
+            HelpOpened = 1,
+            SettingsGuide = 1,
+            SettingsGeneral = 1,
             StepsGuided = 5,
             StepsUnguided = 1,
             AchievementsGuided = 1,

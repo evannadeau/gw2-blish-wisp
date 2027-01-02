@@ -177,8 +177,9 @@ namespace Wisp.Tests
 
         // Whoever changed it: the file has the last word.
         [Theory]
-        [InlineData("{\"Answer\":\"no\",\"Format\":1,\"Id\":null}")]
-        [InlineData("{\"Answer\":\"yes\",\"Format\":1,\"Id\":\"0f8fad5b-d9cb-469f-a165-70867728950e\"}")]
+        [InlineData("{\"Answer\":\"no\",\"Format\":2,\"Id\":null}")]
+        [InlineData("{\"Answer\":\"yes\",\"Format\":2,\"Id\":\"0f8fad5b-d9cb-469f-a165-70867728950e\"}")]
+        [InlineData("{\"Answer\":\"yes\",\"Format\":1,\"Id\":\"0f8fad5b-d9cb-469f-a165-70867728950e\"}")] // another PC still has 1.0.x
         [InlineData("{")]
         [InlineData(null)]
         public void TheSavedAnswerIsReadAgainBeforeASend(string text)

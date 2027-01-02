@@ -31,6 +31,12 @@ namespace Wisp.Services
 
         private const double LookSeconds = 1;
 
+        // 1.1.0: a search counts once its text has been left alone this long. Both search boxes look for something at nearly every letter.
+        private const double SearchSeconds = 2;
+
+        // Putting up the results can hold up a frame.
+        private const double MostSearchSeconds = 0.5;
+
         // After a hitch: a second look isn't minutes of play.
         private const double MostLookSeconds = 5;
 
@@ -65,6 +71,10 @@ namespace Wisp.Services
         private bool closeFailed;
         private double sinceLook;
         private bool lookFailed;
+
+        // A search that was carried out and isn't counted yet.
+        private volatile bool searchWaits;
+        private double sinceSearch;
         private bool progressSeen;
         private bool sending;
         private bool deleting;
@@ -118,9 +128,7 @@ namespace Wisp.Services
 
             if (this.Sharing)
             {
-                this.counts = this.files.LoadCounts();
-                _ = this.counts.Waiting.RemoveAll(r => r?.Id != this.choice.Id);
-                this.counts.LastSent = this.counts.LastSent?.Id == this.choice.Id ? this.counts.LastSent : null;
+                this.counts = this.LoadCounts();
                 this.counter.Continue(this.counts.Hour);
 
                 // The last part-hour of the session before.
@@ -129,12 +137,22 @@ namespace Wisp.Services
                 // Not at once: after a game update everybody starts together.
                 this.WaitAtLeast(this.Part(SpreadOfNewReport));
             }
-            else if (!this.unreadable)
+            else if (!this.unreadable && !this.AsksAgain)
             {
                 _ = this.files.DeleteCounts();
             }
 
+            // With a yes to a shorter list, what was counted under it stays in its file, untouched, until there's an answer.
             this.SetCounting();
+        }
+
+        // Only what's under this id.
+        private UsageCounts LoadCounts()
+        {
+            var saved = this.files.LoadCounts();
+            _ = saved.Waiting.RemoveAll(r => r?.Id != this.choice.Id);
+            saved.LastSent = saved.LastSent?.Id == this.choice.Id ? saved.LastSent : null;
+            return saved;
         }
 
         // Asked each frame while it's on the screen. The one of the frame before while a file is being written.
@@ -149,6 +167,7 @@ namespace Wisp.Services
                         this.last = new State
                         {
                             Asking = this.Asking,
+                            AsksAgain = this.Asking && this.AsksAgain,
                             Sharing = this.Sharing,
                             CanAnswer = this.IsOpen && !this.deleting,
                             CanDelete = this.IsOpen && this.choice.Id != null && !this.deleting,
@@ -157,6 +176,7 @@ namespace Wisp.Services
                                 : !this.IsOpen ? UsageText.Unreadable
                                 : this.Sharing && this.IsGone ? UsageText.Gone
                                 : this.Sharing ? string.Empty
+                                : this.AsksAgain ? UsageText.AsksAgain
                                 : this.choice.Id != null ? UsageText.StillStored
                                 : UsageText.Off,
                         };
@@ -179,6 +199,9 @@ namespace Wisp.Services
         private bool Asking => this.IsOpen && !this.deleting && this.choice.Answer != UsageChoice.No && !this.Sharing;
 
         private bool Sharing => this.choice.Answer == UsageChoice.Yes && this.choice.Format == UsageReport.CurrentFormat;
+
+        // 1.1.0: a yes to a shorter list, from an older Wisp.
+        private bool AsksAgain => this.choice.Answer == UsageChoice.Yes && this.choice.Format > 0 && this.choice.Format < UsageReport.CurrentFormat;
 
         private bool IsGone => this.choice.GoneFor == this.version;
 
@@ -204,6 +227,7 @@ namespace Wisp.Services
                 }
 
                 this.KeepNumber(this.files.LoadChoice());
+                var older = share && this.AsksAgain ? this.LoadCounts() : null;
                 var next = this.choice.Clone();
                 next.Answer = share ? UsageChoice.Yes : UsageChoice.No;
                 next.Format = UsageReport.CurrentFormat;
@@ -212,6 +236,13 @@ namespace Wisp.Services
                 {
                     next.Id = this.newId();
                     next.LastReport = 0;
+                }
+
+                // The last part-hour of the older Wisp becomes a report of its own list. Its number is saved along with the yes.
+                if (older?.Hour?.Seconds > 0)
+                {
+                    next.LastReport++;
+                    AddWaiting(older, older.Hour.ToReport(next.Id, next.LastReport));
                 }
 
                 var saved = this.files.Save(next);
@@ -229,6 +260,14 @@ namespace Wisp.Services
                 this.choiceUnsaved = !saved;
                 this.progressSeen = false;
                 this.Forget();
+
+                // What the older Wisp still had to send goes now, as it is.
+                if (older != null)
+                {
+                    this.counts = older;
+                    this.WaitAtLeast(this.Part(SpreadOfNewReport));
+                    this.SaveCounts();
+                }
             }
         }
 
@@ -238,6 +277,16 @@ namespace Wisp.Services
             if (!this.IsTicking)
             {
                 return;
+            }
+
+            if (this.searchWaits)
+            {
+                this.sinceSearch += Math.Min(seconds, MostSearchSeconds);
+                if (this.sinceSearch >= SearchSeconds)
+                {
+                    this.searchWaits = false;
+                    this.Count(UsageAction.Search);
+                }
             }
 
             this.sinceLook += seconds;
@@ -352,6 +401,13 @@ namespace Wisp.Services
             {
                 this.used.Enqueue(action);
             }
+        }
+
+        // On the main thread, as Count. carriedOut: false when the player typed on or emptied the box.
+        public void Search(bool carriedOut)
+        {
+            this.sinceSearch = 0;
+            this.searchWaits = carriedOut && this.counting;
         }
 
         private void CountUsed()
@@ -569,6 +625,7 @@ namespace Wisp.Services
             {
             }
 
+            this.searchWaits = false;
             this.sinceLook = 0;
             this.closeFailed = false;
             _ = this.files.DeleteCounts();
@@ -614,11 +671,16 @@ namespace Wisp.Services
                 this.WaitAtLeast(this.Part(SpreadOfNewReport));
             }
 
-            this.counts.Waiting.Add(this.counter.Hour.ToReport(this.choice.Id, this.choice.LastReport));
-            this.counts.Waiting.RemoveRange(0, Math.Max(0, this.counts.Waiting.Count - MostWaiting));
+            AddWaiting(this.counts, this.counter.Hour.ToReport(this.choice.Id, this.choice.LastReport));
             this.counter.NextHour();
             this.SaveCounts();
             return true;
+        }
+
+        private static void AddWaiting(UsageCounts to, UsageReport report)
+        {
+            to.Waiting.Add(report);
+            to.Waiting.RemoveRange(0, Math.Max(0, to.Waiting.Count - MostWaiting));
         }
 
         private void SendNext(DateTime now)
@@ -752,6 +814,9 @@ namespace Wisp.Services
         public sealed class State
         {
             public bool Asking { get; set; }
+
+            // Asking, after a yes to a shorter list.
+            public bool AsksAgain { get; set; }
 
             public bool Sharing { get; set; }
 
