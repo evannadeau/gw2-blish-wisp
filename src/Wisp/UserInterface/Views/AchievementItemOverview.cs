@@ -56,6 +56,8 @@ namespace Wisp.UserInterface.Views
             var sortDropdown = new Dropdown()
             {
                 Parent = buildPanel,
+                // The page's badge filter is in front of it.
+                Location = new Point(BadgeFilterDropdown.BoxWidth + UiStyle.Gutter, 0),
                 Width = 160,
                 Height = 30,
             };

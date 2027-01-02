@@ -194,7 +194,9 @@ namespace Wisp.UserInterface.Windows
             Func<(IReadOnlyList<Wisp.Guide.StatusItem> Items, string Note)> liveWispStatus = null,
             Wisp.Guide.GuideOptions guideOptions = null,
             SupportForm supportForm = null,
-            UsageStats usage = null)
+            UsageStats usage = null,
+            AchievementBadges badges = null,
+            BadgeFilterChoice badgeFilter = null)
             : base(
                 // Asset 155985: the panel the Target List and the Inspector use too. Pathing ships its own
                 // trimmed copy of 156006, with a clean left edge; PaintBeforeChildren trims this one's rough left edge.
@@ -241,19 +243,19 @@ namespace Wisp.UserInterface.Windows
             // Padded copy of the Wisp icon so it sits inside the sidebar like the Here and Settings icons.
             var achievementsTab = new Tab(
                 contentsManager.GetTexture("achievement_tab_icon.png"),
-                this.WithNote(() => new AchievementTrackerView(achievementItemOverviewFactory, achievementService, textureService)),
+                this.WithNote(() => new AchievementTrackerView(achievementItemOverviewFactory, achievementService, textureService, badges, badgeFilter)),
                 MainWindowTabs.Tooltip(MainWindowTabs.AllAchievements));
 
             // Asset 157123: the icon Pathing uses for its own Map Settings tab.
             var hereTab = new Tab(
                 AsyncTexture2D.FromAssetId(157123),
-                this.WithNote(() => new HereView(hereService, currentMapService, achievementCardFactory, hereExclusionService, achievementTrackerService, hereCap, objectiveHintService)),
+                this.WithNote(() => new HereView(hereService, currentMapService, achievementCardFactory, hereExclusionService, achievementTrackerService, hereCap, objectiveHintService, badges, badgeFilter)),
                 MainWindowTabs.Tooltip(MainWindowTabs.Here));
 
             // 0.8.9: the old "Anywhere" block of Here, as a tab of its own.
             var closestTab = new Tab(
                 contentsManager.GetTexture("closest_tab_icon.png"),
-                this.WithNote(() => new HereView(hereService, currentMapService, achievementCardFactory, hereExclusionService, achievementTrackerService, hereCap, objectiveHintService, closestToDone: true)),
+                this.WithNote(() => new HereView(hereService, currentMapService, achievementCardFactory, hereExclusionService, achievementTrackerService, hereCap, objectiveHintService, badges, badgeFilter, closestToDone: true)),
                 MainWindowTabs.Tooltip(MainWindowTabs.ClosestToDone));
 
             // 0.2.0: the current character's story progress (read-only groundwork for story-aware

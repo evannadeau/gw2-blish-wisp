@@ -78,8 +78,10 @@ namespace Wisp.Services
 
         public IBitAlignmentService BitAlignmentService { get; private set; }
 
-        // 1.1.0: what an achievement gives.
+        // 1.1.0: what an achievement gives, and the filter for it in the Wisp window.
         public AchievementBadges AchievementBadges { get; private set; }
+
+        public BadgeFilterChoice BadgeFilterChoice { get; } = new BadgeFilterChoice();
 
         public IMarkerPackIndexService MarkerPackIndexService { get; private set; }
 

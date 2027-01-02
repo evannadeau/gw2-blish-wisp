@@ -1,5 +1,7 @@
 // 0.12.18: the Here tab's header when the map has no achievement category, as plain text so the test project can check
 // it without Blish types.
+using Wisp.Models;
+
 namespace Wisp.Services
 {
     public static class HereStatusText
@@ -22,6 +24,17 @@ namespace Wisp.Services
             return packsInstalled
                 ? $"{mapName}: only guided achievements shown here."
                 : NoPacks;
+        }
+
+        // 1.1.0: no cards with the badge filter on. The counts are of matches that Here leaves out for another reason.
+        public static string NoMatch(string mapName, BadgeFilter filter, int underGuidance, int withoutRoute, int locked)
+        {
+            var with = BadgeFilterRule.With(filter);
+
+            return underGuidance > 0 ? $"{mapName}: {underGuidance} {with} here, none guided well enough for your settings."
+                : withoutRoute > 0 ? $"{mapName}: no route known to anything {with}."
+                : locked > 0 ? $"{mapName}: nothing {with} that you can start yet."
+                : $"{mapName}: nothing {with} left here.";
         }
     }
 }

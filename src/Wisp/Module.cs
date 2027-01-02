@@ -914,7 +914,9 @@ namespace Wisp
                 this.ReadLiveWispStatus,
                 new Wisp.Guide.GuideOptions(() => this.guideStyle.Value, () => this.LiveForWisp),
                 this.supportForm,
-                this.usage)
+                this.usage,
+                this.dependencyInjectionContainer.AchievementBadges,
+                this.dependencyInjectionContainer.BadgeFilterChoice)
             {
                 Parent = GameService.Graphics.SpriteScreen,
                 Location = new Point(100, 100),
