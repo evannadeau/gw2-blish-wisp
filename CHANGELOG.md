@@ -2,6 +2,11 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 1.1.0 (not released yet)
+
+- **Fixed:** when the game's API didn't answer for the map you're on, the Here tab stayed empty and waypoints and areas were missing until you
+  changed map. Wisp now asks again after 10 seconds, after 30 more, and then every minute for as long as you're there.
+
 ## Wisp 1.0.1 (not released yet)
 
 - **Fixed:** Wisp said you don't own Visions of Eternity when you do. The game's API leaves that expansion out of its list for everybody, so
