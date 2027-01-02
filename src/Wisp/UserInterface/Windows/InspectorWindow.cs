@@ -69,6 +69,8 @@ namespace Wisp.UserInterface.Windows
         private readonly Dictionary<int, Image> childEyes = new Dictionary<int, Image>();
         private readonly CharacterSwitchService characterSwitchService;
         private readonly TrackMenu trackMenu;
+        private readonly AchievementBadges badges;
+        private readonly PlayerActions playerActions;
 
         private readonly AsyncTexture2D background;
         private readonly PlacementTracker placement;
@@ -151,8 +153,12 @@ namespace Wisp.UserInterface.Windows
             Blish_HUD.Settings.SettingEntry<WindowBackgroundStyle> backgroundStyle = null,
             Blish_HUD.Settings.SettingEntry<WindowHeightMode> heightMode = null,
             IRoutePartsService routeParts = null,
-            CharacterSwitchService characterSwitchService = null)
+            CharacterSwitchService characterSwitchService = null,
+            AchievementBadges badges = null,
+            PlayerActions playerActions = null)
         {
+            this.playerActions = playerActions;
+            this.badges = badges;
             this.characterSwitchService = characterSwitchService;
             this.trackMenu = new TrackMenu(characterSwitchService);
             this.routeParts = routeParts;
@@ -271,6 +277,7 @@ namespace Wisp.UserInterface.Windows
             this.achievementService.PlayerAchievementsLoaded += this.AchievementService_DataOrStatusChanged;
             this.achievementService.ApiStatusChanged += this.AchievementService_DataOrStatusChanged;
             this.bitAlignmentService.RecordsFetched += this.AchievementService_DataOrStatusChanged;
+            this.badges.Changed += this.AchievementService_DataOrStatusChanged;
             this.dismissedPinService.Changed += this.AchievementService_DataOrStatusChanged;
             this.achievementTrackerService.AchievementTracked += this.Tracker_Changed;
             this.achievementTrackerService.AchievementUntracked += this.Tracker_Changed;
@@ -712,7 +719,7 @@ namespace Wisp.UserInterface.Windows
                 ? string.Empty
                 : string.Join(",", meta.Children.Select(c => $"{c.Achievement.Id}:{c.Done}:{this.ChildProgressText(c.Achievement, c.Done)}"));
 
-            return this.ComputeChipSignature() + "|" + children;
+            return this.ComputeChipSignature() + "|" + children + "|" + this.badges.Of(this.achievement.Id).Shown.Count;
         }
 
         private string ChildProgressText(AchievementTableEntry child, bool done)
@@ -769,6 +776,7 @@ namespace Wisp.UserInterface.Windows
             this.achievementService.PlayerAchievementsLoaded -= this.AchievementService_DataOrStatusChanged;
             this.achievementService.ApiStatusChanged -= this.AchievementService_DataOrStatusChanged;
             this.bitAlignmentService.RecordsFetched -= this.AchievementService_DataOrStatusChanged;
+            this.badges.Changed -= this.AchievementService_DataOrStatusChanged;
             this.dismissedPinService.Changed -= this.AchievementService_DataOrStatusChanged;
             this.achievementTrackerService.AchievementTracked -= this.Tracker_Changed;
             this.achievementTrackerService.AchievementUntracked -= this.Tracker_Changed;
@@ -850,17 +858,7 @@ namespace Wisp.UserInterface.Windows
         {
             var contentWidth = (this.contentPanel.ContentRegion.Width - ContentScrollbarAllowance);
 
-            var nameLabel = new Label
-            {
-                Parent = this.contentPanel,
-                Text = this.achievement.Name.Trim(),
-                Font = this.NumeralFont,
-                WrapText = true,
-                AutoSizeHeight = true,
-                Width = contentWidth,
-            };
-
-            UiStyle.ApplyTextPrimary(nameLabel);
+            this.BuildName(contentWidth);
 
             this.BuildApiStatusLine(contentWidth);
             this.BuildChipRow(null);
@@ -882,6 +880,41 @@ namespace Wisp.UserInterface.Windows
             this.BuildNextLine(bitIndex: null);
             this.BuildChildList(contentWidth);
             this.BuildActions(entryLink: null);
+        }
+
+        // 1.1.0: with the badges at its right, on its first line.
+        private void BuildName(int contentWidth)
+        {
+            this.badges.LookUp(new[] { this.achievement.Id });
+            var mine = this.badges.Of(this.achievement.Id);
+            var size = this.S(IconStyle.BadgeSize);
+            var badgesWidth = BadgeIcon.RowWidth(mine.Shown.Count, size);
+
+            Container parent = this.contentPanel;
+
+            if (badgesWidth > 0)
+            {
+                parent = new Panel
+                {
+                    Parent = this.contentPanel,
+                    Width = contentWidth,
+                    HeightSizingMode = SizingMode.AutoSize,
+                };
+
+                _ = BadgeIcon.Build(parent, mine, this.textureService, new Point(contentWidth - badgesWidth, Math.Max(0, (this.NumeralFont.LineHeight - size) / 2)), size);
+            }
+
+            var nameLabel = new Label
+            {
+                Parent = parent,
+                Text = this.achievement.Name.Trim(),
+                Font = this.NumeralFont,
+                WrapText = true,
+                AutoSizeHeight = true,
+                Width = contentWidth - (badgesWidth == 0 ? 0 : badgesWidth + UiStyle.Gutter),
+            };
+
+            UiStyle.ApplyTextPrimary(nameLabel);
         }
 
         private void BuildObjectiveView()
@@ -1365,7 +1398,9 @@ namespace Wisp.UserInterface.Windows
 
             var here = StepProgress.Reach(state == ChipState.Confirmed, this.RouteHere(), this.IsAtDropped(index));
 
-            switch (StepProgress.RightClick(this.IsAchievementDone(), bit, state == ChipState.Confirmed, state == ChipState.TickedByYou, here))
+            var click = StepProgress.RightClick(this.IsAchievementDone(), bit, state == ChipState.Confirmed, state == ChipState.TickedByYou, here);
+
+            switch (click)
             {
                 case StepProgress.Click.Nothing:
                     return;
@@ -1389,6 +1424,7 @@ namespace Wisp.UserInterface.Windows
                     break;
             }
 
+            this.playerActions?.ClickedStep(click);
             this.RebuildContent();
         }
 
@@ -1853,6 +1889,7 @@ namespace Wisp.UserInterface.Windows
                     }
 
                     _ = Blish_HUD.ClipboardUtil.WindowsClipboardService.SetTextAsync(suggestion.Code);
+                    this.playerActions?.Did(UsageAction.WaypointCopy);
                     ScreenNotification.ShowNotification(suggestion.Name is null ? "Waypoint copied" : $"Copied {suggestion.Name}");
                 };
             }
@@ -1869,7 +1906,11 @@ namespace Wisp.UserInterface.Windows
                     Height = 26,
                 };
 
-                wikiButton.Click += (s, e) => _ = System.Diagnostics.Process.Start(wikiUrl);
+                wikiButton.Click += (s, e) =>
+                {
+                    _ = System.Diagnostics.Process.Start(wikiUrl);
+                    this.playerActions?.OpenedLink(wikiUrl);
+                };
             }
 
             var copyNameButton = new StandardButton

@@ -130,6 +130,8 @@ namespace Wisp.Tests
                 stats.Count(action);
             }
 
+            stats.Search(true);
+            Play(stats, 10);
             stats.ProgressCame(new[] { (1, 1, true) });
             stats.ProgressCame(new[] { (2, 1, true) });
             stats.Save();
@@ -551,13 +553,13 @@ namespace Wisp.Tests
         [InlineData("[]")]
         [InlineData("\"yes\"")]
         [InlineData("{\"Answer\":\"yes\"")]
-        [InlineData("{\"Answer\":\"yes\",\"Format\":1}")]
-        [InlineData("{\"Answer\":true,\"Format\":1,\"Id\":\"0f8fad5b-d9cb-469f-a165-70867728950e\"}")]
-        [InlineData("{\"Answer\":\"Yes\",\"Format\":1,\"Id\":\"0f8fad5b-d9cb-469f-a165-70867728950e\"}")]
-        [InlineData("{\"Answer\":\"yes\",\"Format\":1,\"Id\":\"Zara Moonfall\"}")]
-        [InlineData("{\"Answer\":\"yes\",\"Format\":1,\"Id\":\"0f8fad5b-d9cb-469f-a165-70867728950e\",\"LastReport\":-1}")]
+        [InlineData("{\"Answer\":\"yes\",\"Format\":2}")]
+        [InlineData("{\"Answer\":true,\"Format\":2,\"Id\":\"0f8fad5b-d9cb-469f-a165-70867728950e\"}")]
+        [InlineData("{\"Answer\":\"Yes\",\"Format\":2,\"Id\":\"0f8fad5b-d9cb-469f-a165-70867728950e\"}")]
+        [InlineData("{\"Answer\":\"yes\",\"Format\":2,\"Id\":\"Zara Moonfall\"}")]
+        [InlineData("{\"Answer\":\"yes\",\"Format\":2,\"Id\":\"0f8fad5b-d9cb-469f-a165-70867728950e\",\"LastReport\":-1}")]
         [InlineData("{\"Answer\":\"yes\",\"Format\":0,\"Id\":\"0f8fad5b-d9cb-469f-a165-70867728950e\"}")]
-        [InlineData("{\"Format\":1,\"Id\":\"0f8fad5b-d9cb-469f-a165-70867728950e\",\"LastReport\":4}")]
+        [InlineData("{\"Format\":2,\"Id\":\"0f8fad5b-d9cb-469f-a165-70867728950e\",\"LastReport\":4}")]
         public async Task ADamagedAnswerIsNoYes(string text)
         {
             File.WriteAllText(this.ChoiceFile, text);
@@ -719,6 +721,220 @@ namespace Wisp.Tests
             var package = SupportPackage.Make(info, redactor, "0.31.0", new SupportAnswers("my id is " + this.ids[0]));
             Assert.DoesNotContain(this.ids[0], package.File, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain(this.ids[0], Encoding.UTF8.GetString(package.Body), StringComparison.OrdinalIgnoreCase);
+        }
+
+        // The files as 1.0.1 left them: a report that waits, and 200 seconds of the next hour.
+        private const string OldHour = "{\"Wisp\":\"1.0.1\",\"Seconds\":200,\"TrackedStory\":0,\"TrackedOther\":2,\"TrackedPackItems\":0,\"TargetList\":false,\"FlatSeconds\":200,\"WorldSeconds\":0,\"ArrowSeconds\":0,\"BhudLens\":false,\"PointsShown\":0,\"RoutesByHand\":0,\"Pathing\":false,\"PackItems\":1,\"HideAll\":0,\"HideStory\":0,\"Restore\":0,\"CardEyes\":5,\"StepsGuided\":0,\"StepsUnguided\":0,\"AchievementsGuided\":0,\"AchievementsUnguided\":0,\"StorySeconds\":0,\"HereSeconds\":0,\"ClosestSeconds\":0,\"AllSeconds\":0,\"InspectorSeconds\":0,\"Characters\":1,\"On\":0,\"PathingProfiles\":0,\"TurnedOff\":0,\"AchievementsDone\":null,\"StoryDone\":null}";
+        private const string OldReport = "{\"Id\":\"" + UsageReportTests.Id + "\",\"Format\":1,\"Wisp\":\"1.0.1\",\"Report\":7,\"Minutes\":60,\"TrackedStory\":0,\"TrackedOther\":2,\"TrackedPackItems\":0,\"TargetList\":false,\"Guided2d\":60,\"Guided3d\":0,\"GuidedArrows\":0,\"BhudLens\":false,\"PointsShown\":1,\"RoutesByHand\":1,\"Pathing\":false,\"PackItems\":\"tracked\",\"HideAll\":1,\"HideStory\":1,\"Restore\":1,\"CardEyes\":1,\"StepsGuided\":0,\"StepsUnguided\":0,\"AchievementsGuided\":0,\"AchievementsUnguided\":0,\"TabStory\":0,\"TabHere\":0,\"TabClosest\":0,\"TabAll\":0,\"Inspector\":0,\"Characters\":1,\"TargetListPerCharacter\":false,\"PathingPerCharacter\":false,\"PathingProfiles\":0,\"TurnedOff\":[],\"AchievementsDone\":null,\"StoryDone\":null}";
+        private const string OldCounts = "{\"Hour\":" + OldHour + ",\"Waiting\":[" + OldReport + "],\"LastSent\":null,\"NextSendUtc\":\"2026-03-04T11:00:00Z\"}";
+
+        private void From101(string answer, string counts = OldCounts)
+        {
+            File.WriteAllText(this.ChoiceFile, "{\"Answer\":\"" + answer + "\",\"Format\":1,\"Id\":\"" + UsageReportTests.Id + "\",\"LastReport\":7,\"GoneFor\":null}");
+            if (counts != null)
+            {
+                File.WriteAllText(this.CountsFile, counts);
+            }
+        }
+
+        private static (int Format, int Report, string Wisp) Who(JsonElement report)
+            => (report.GetProperty("format").GetInt32(), report.GetProperty("report").GetInt32(), report.GetProperty("wisp").GetString());
+
+        [Fact]
+        public async Task AYesToTheShorterListIsAskedAgain_AndUntilThenNothingIsCountedOrSent()
+        {
+            this.From101("yes");
+            var choice = File.ReadAllText(this.ChoiceFile);
+
+            // Also at the next start, when there was no answer.
+            for (var i = 0; i < 2; i++)
+            {
+                this.now = this.now.AddDays(1);
+                var stats = this.Start("1.1.0");
+                Assert.True(stats.Now.Asking);
+                Assert.True(stats.Now.AsksAgain);
+                Assert.False(stats.Now.Sharing);
+                Assert.True(stats.Now.CanDelete);
+                Assert.Equal(UsageText.AsksAgain, stats.Now.Message);
+                this.UseEverything(stats);
+                await Task.Delay(50);
+                stats.Stop();
+            }
+
+            Assert.Equal(0, this.looks);
+            Assert.Equal(0, this.handler.Count);
+            Assert.Equal(choice, File.ReadAllText(this.ChoiceFile));
+            Assert.Equal(OldCounts, File.ReadAllText(this.CountsFile));
+        }
+
+        // What was counted under the yes to format 1 goes in format 1, and the numbers go on.
+        [Fact]
+        public async Task AfterTheNewYes_TheOldReportsGoAsTheyWere_AndTheNewOnesFollowUnderTheSameId()
+        {
+            this.From101("yes");
+            var stats = this.Start("1.1.0");
+            stats.Answer(true);
+            Assert.True(stats.Now.Sharing);
+            Assert.False(stats.Now.AsksAgain);
+            Assert.Equal(string.Empty, stats.Now.Message);
+            Assert.Equal(0, Json(File.ReadAllText(this.CountsFile)).GetProperty("Hour").GetProperty("Seconds").GetDouble());
+
+            stats.Update(1);
+            stats.Count(UsageAction.WispClick);
+            await this.Send(stats, 1);
+            this.now = this.now.AddSeconds(5);
+            await this.Send(stats, 2);
+            Play(stats, 3600);
+            this.now = this.now.AddSeconds(5);
+            await this.Send(stats, 3);
+
+            var sent = this.handler.Bodies.Select(b => UsageReportTests.AssertTheServerTakes(b.Body)).ToList();
+            Assert.Equal(new[] { (1, 7, "1.0.1"), (1, 8, "1.0.1"), (2, 9, "1.1.0") }, sent.Select(Who));
+            Assert.All(sent, r => Assert.Equal(UsageReportTests.Id, r.GetProperty("id").GetString()));
+            Assert.Equal(JsonSerializer.Deserialize<UsageReport>(OldReport).ToJson(), this.handler.Bodies[0].Body);
+            Assert.Equal((4, 5), (sent[1].GetProperty("minutes").GetInt32(), sent[1].GetProperty("cardEyes").GetInt32()));
+            Assert.Equal((60, 0, 1), (sent[2].GetProperty("minutes").GetInt32(), sent[2].GetProperty("cardEyes").GetInt32(), sent[2].GetProperty("wispClicks").GetInt32()));
+            Assert.Empty(this.ids);
+        }
+
+        [Fact]
+        public async Task ANoToTheLongerListDropsWhatWaited_AndIsntAskedAgain()
+        {
+            this.From101("yes");
+            var stats = this.Start("1.1.0");
+            stats.Answer(false);
+            Assert.False(File.Exists(this.CountsFile));
+            stats.Stop();
+
+            this.now = this.now.AddDays(1);
+            stats = this.Start("1.1.0");
+            this.UseEverything(stats);
+            await Task.Delay(50);
+            Assert.False(stats.Now.Asking);
+            Assert.False(stats.Now.AsksAgain);
+            Assert.True(stats.Now.CanDelete);
+            Assert.Equal(UsageText.StillStored, stats.Now.Message);
+            Assert.Equal(0, this.handler.Count);
+        }
+
+        [Fact]
+        public void ANoToTheShorterListStaysANo()
+        {
+            this.From101("no", null);
+            var stats = this.Start("1.1.0");
+            this.UseEverything(stats);
+            Assert.False(stats.Now.Asking);
+            Assert.False(stats.Now.AsksAgain);
+            Assert.False(stats.Now.Sharing);
+            Assert.Equal(0, this.looks);
+        }
+
+        [Fact]
+        public void TheFirstQuestionIsntAskedAsIfItWereTheSecond() => Assert.False(this.Start("1.1.0").Now.AsksAgain);
+
+        // Nothing of the old files is lost when the new yes can't be written.
+        [Fact]
+        public void WhenTheNewYesCantBeSaved_TheOldReportsStillWait()
+        {
+            this.From101("yes");
+            var way = Directory.CreateDirectory(this.ChoiceFile + ".tmp");
+            var stats = this.Start("1.1.0");
+            stats.Answer(true);
+            Assert.True(stats.Now.AsksAgain);
+            Assert.Equal(UsageText.YesNotSaved, stats.Now.Message);
+            Assert.Equal(OldCounts, File.ReadAllText(this.CountsFile));
+            way.Delete();
+            stats.Answer(true);
+            Assert.True(stats.Now.Sharing);
+            Assert.Equal(new[] { 7, 8 }, Json(File.ReadAllText(this.CountsFile)).GetProperty("Waiting").EnumerateArray().Select(r => r.GetProperty("Report").GetInt32()));
+        }
+
+        // Blish was killed right after the new yes: the old hour is still in the file as it was.
+        [Fact]
+        public async Task AnOldHourUnderANewYesStillGoesInFormatOne()
+        {
+            this.From101("yes");
+            File.WriteAllText(this.ChoiceFile, File.ReadAllText(this.ChoiceFile).Replace("\"Format\":1", "\"Format\":2"));
+            var stats = this.Start("1.1.0");
+            await this.Send(stats, 1);
+            this.now = this.now.AddSeconds(5);
+            await this.Send(stats, 2);
+            Assert.Equal(new[] { (1, 7, "1.0.1"), (1, 8, "1.0.1") }, this.handler.Bodies.Select(b => Who(UsageReportTests.AssertTheServerTakes(b.Body))));
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("{")]
+        [InlineData("{\"Hour\":null,\"Waiting\":null,\"LastSent\":null}")]
+        [InlineData("{\"Waiting\":[null,{\"Id\":\"11111111-1111-4111-8111-111111111111\",\"Report\":7}]}")]
+        public async Task ANewYesWithoutSoundOldCountsStartsClean(string counts)
+        {
+            this.From101("yes", counts);
+            var stats = this.Start("1.1.0");
+            stats.Answer(true);
+            Play(stats, 3599);
+            await this.Send(stats, 1);
+            Assert.Equal((2, 8, "1.1.0"), Who(UsageReportTests.AssertTheServerTakes(this.handler.Bodies.Single().Body)));
+        }
+
+        // A quick typist or a slow one: the text has to be left alone for a moment. Emptying the box takes it back.
+        [Fact]
+        public void ASearchCountsOnce_WhenItsTextIsLeftAlone()
+        {
+            var stats = this.Shared();
+            int Searches()
+            {
+                stats.Update(1);
+                return Json(Between(stats.WhatsSent(), "SO FAR")).GetProperty("searches").GetInt32();
+            }
+
+            void Frames(double seconds)
+            {
+                for (var i = 0; i < seconds * 50; i++)
+                {
+                    stats.Update(0.02);
+                }
+            }
+
+            for (var letter = 0; letter < 6; letter++)
+            {
+                stats.Search(true);
+                Frames(1.2);
+            }
+
+            Assert.Equal(0, Searches());
+            Frames(1);
+            Assert.Equal(1, Searches());
+            Frames(60);
+            Assert.Equal(1, Searches());
+
+            stats.Search(true);
+            Frames(1);
+            stats.Search(false);
+            Frames(10);
+            Assert.Equal(1, Searches());
+
+            // Showing the results can hold up a frame; that isn't the player leaving it alone.
+            stats.Search(true);
+            stats.Update(3);
+            Frames(0.5);
+            Assert.Equal(1, Searches());
+            Frames(2);
+            Assert.Equal(2, Searches());
+        }
+
+        [Fact]
+        public void ASearchFromBeforeTheYesIsntCounted()
+        {
+            var stats = this.Start();
+            stats.Search(true);
+            stats.Answer(true);
+            Play(stats, 30);
+            stats.Search(true);
+            stats.Answer(false);
+            stats.Answer(true);
+            Play(stats, 30);
+            Assert.Equal(0, Json(Between(stats.WhatsSent(), "SO FAR")).GetProperty("searches").GetInt32());
         }
 
         private sealed class FakeServer : HttpMessageHandler

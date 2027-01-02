@@ -65,6 +65,8 @@
     <Compile Include="..\Wisp.WikiData\Achievement\CollectionAchievementTable.cs" Link="CollectionAchievementTable.cs" />
     <Compile Include="..\Wisp\Services\MapPoints.cs" Link="MapPoints.cs" />
     <Compile Include="..\Wisp\Services\MapLookup.cs" Link="MapLookup.cs" />
+    <Compile Include="..\Wisp\Services\MapLoader.cs" Link="MapLoader.cs" />
+    <Compile Include="..\Wisp\Services\RetryWaits.cs" Link="RetryWaits.cs" />
     <Compile Include="..\Wisp\Services\TextTrimmer.cs" Link="TextTrimmer.cs" />
     <Compile Include="..\Wisp\Services\HuntService.cs" Link="HuntService.cs" />
     <Compile Include="..\Wisp\Interfaces\IHuntService.cs" Link="IHuntService.cs" />
@@ -77,6 +79,7 @@
     <Compile Include="..\Wisp\Services\RouteNeeds.cs" Link="RouteNeeds.cs" />
     <Compile Include="..\Wisp\Interfaces\IMarkerPackIndexService.cs" Link="IMarkerPackIndexService.cs" />
     <Compile Include="..\Wisp\Interfaces\IAchievementTrackerService.cs" Link="IAchievementTrackerService.cs" />
+    <Compile Include="..\Wisp\Interfaces\IGameProgressSource.cs" Link="IGameProgressSource.cs" />
     <Compile Include="..\Wisp\Interfaces\IMapChangedSource.cs" Link="IMapChangedSource.cs" />
     <Compile Include="..\Wisp\Models\Markers\MarkerPackIndex.cs" Link="MarkerPackIndex.cs" />
     <Compile Include="..\Wisp\Models\PackItemsMode.cs" Link="PackItemsMode.cs" />
@@ -92,6 +95,9 @@
     <Compile Include="..\Wisp\Services\TrackedList.cs" Link="TrackedList.cs" />
     <Compile Include="..\Wisp\Services\Completion.cs" Link="Completion.cs" />
     <Compile Include="..\Wisp\Services\ProgressRule.cs" Link="ProgressRule.cs" />
+    <Compile Include="..\Wisp\Services\ProgressOwner.cs" Link="ProgressOwner.cs" />
+    <Compile Include="..\Wisp\Services\HandTicks.cs" Link="HandTicks.cs" />
+    <Compile Include="..\Wisp\Services\StoryRoster.cs" Link="StoryRoster.cs" />
     <Compile Include="..\Wisp\Services\SavedProgress.cs" Link="SavedProgress.cs" />
     <Compile Include="..\Wisp\Services\SavedProgressStore.cs" Link="SavedProgressStore.cs" />
     <Compile Include="..\Wisp\Models\AchievementApiStatus.cs" Link="AchievementApiStatus.cs" />
@@ -121,6 +127,7 @@
     <Compile Include="..\Wisp\Services\WispServer.cs" Link="WispServer.cs" />
     <Compile Include="..\Wisp\Services\UsageReport.cs" Link="UsageReport.cs" />
     <Compile Include="..\Wisp\Services\UsageCounter.cs" Link="UsageCounter.cs" />
+    <Compile Include="..\Wisp\Services\PlayerActions.cs" Link="PlayerActions.cs" />
     <Compile Include="..\Wisp\Services\UsageFiles.cs" Link="UsageFiles.cs" />
     <Compile Include="..\Wisp\Services\UsageSender.cs" Link="UsageSender.cs" />
     <Compile Include="..\Wisp\Services\UsageStats.cs" Link="UsageStats.cs" />
@@ -128,6 +135,13 @@
     <Compile Include="..\Wisp\Services\ReportSteps.cs" Link="ReportSteps.cs" />
     <Compile Include="..\Wisp\Services\SupportForm.cs" Link="SupportForm.cs" />
     <Compile Include="..\Wisp\Services\TextWrap.cs" Link="TextWrap.cs" />
+    <Compile Include="..\Wisp\Models\BadgePicture.cs" Link="BadgePicture.cs" />
+    <Compile Include="..\Wisp\Models\Badges.cs" Link="Badges.cs" />
+    <Compile Include="..\Wisp\Services\AchievementBadges.cs" Link="AchievementBadges.cs" />
+    <Compile Include="..\Wisp\Services\CategoryListPlace.cs" Link="CategoryListPlace.cs" />
+    <Compile Include="..\Wisp\Services\BadgeFilterRule.cs" Link="BadgeFilterRule.cs" />
+    <Compile Include="..\Wisp\Services\RetryBackoff.cs" Link="RetryBackoff.cs" />
+    <None Include="..\Wisp\ref\achievement_badges.json" Link="achievement_badges.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />

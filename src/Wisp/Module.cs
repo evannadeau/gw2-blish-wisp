@@ -274,7 +274,7 @@ namespace Wisp
                 {
                     this.dependencyInjectionContainer.AchievementService.MarkSubtokenReceived();
                     this.dependencyInjectionContainer.StoryService?.OnSubtokenUpdated();
-                    await this.dependencyInjectionContainer.AchievementService.LoadPlayerAchievements();
+                    await this.dependencyInjectionContainer.AchievementService.OnNewKeyAsync();
                 }
             }
             catch (Exception ex)
@@ -338,6 +338,7 @@ namespace Wisp
                 this.dependencyInjectionContainer.AchievementTrackerService.AchievementTracked += this.PrefetchBitAlignment;
                 this.dependencyInjectionContainer.SessionSummaryService.AchievementCompleted += this.SessionSummaryService_AchievementCompleted;
                 this.dependencyInjectionContainer.SessionSummaryService.AchievementStartedAgain += this.SessionSummaryService_AchievementStartedAgain;
+                this.dependencyInjectionContainer.SessionSummaryService.TargetListLoaded();
 
                 if (this.bitAlignmentValidation.Value)
                 {
@@ -396,7 +397,8 @@ namespace Wisp
                     this.hereCap,
                     this.dependencyInjectionContainer.CharacterSwitchService,
                     this.logger,
-                    this.OpenOverview)
+                    this.OpenOverview,
+                    this.dependencyInjectionContainer.PlayerActions)
                 {
                     Parent = GameService.Graphics.SpriteScreen,
                 };
@@ -914,7 +916,10 @@ namespace Wisp
                 this.ReadLiveWispStatus,
                 new Wisp.Guide.GuideOptions(() => this.guideStyle.Value, () => this.LiveForWisp),
                 this.supportForm,
-                this.usage)
+                this.usage,
+                this.dependencyInjectionContainer.AchievementBadges,
+                this.dependencyInjectionContainer.BadgeFilterChoice,
+                this.dependencyInjectionContainer.PlayerActions)
             {
                 Parent = GameService.Graphics.SpriteScreen,
                 Location = new Point(100, 100),
@@ -965,6 +970,10 @@ namespace Wisp
             container.PathingHideService.Used += this.usage.Count;
             container.RoutePartsService.Used += this.usage.Count;
             container.CharacterSwitchService.Used += this.usage.Count;
+            container.PlayerActions.Used += this.usage.Count;
+            container.PlayerActions.Searching += this.usage.Search;
+            container.BadgeFilterChoice.Picked += container.PlayerActions.Filtered;
+            HelpWindow.Opened = () => container.PlayerActions.Did(UsageAction.HelpOpened);
 
             // After HuntService's own handler, which turns the route on. A character switch isn't tracking.
             container.AchievementTrackerService.AchievementTracked += id =>
@@ -1123,6 +1132,7 @@ namespace Wisp
             PackHintWindow.CloseCurrent();
             HelpWindow.CloseCurrent();
             HelpWindow.Textures = null;
+            HelpWindow.Opened = null;
 
             this.dependencyInjectionContainer.HuntService?.Dispose();
             this.dependencyInjectionContainer.RoutePartsService?.RestoreAll();

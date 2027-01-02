@@ -169,10 +169,12 @@ achievement's shape (its bits) are all on the card. Two columns.
 - **Target toggle:** the eye, 22 px, far right of the third row, with the same
   `track_enabled/disabled.png`, and `Checked` synced on `AchievementUntracked`. Clicking the card targets
   or drops it, with the 15-cap notification.
+- **Badges (1.1.0):** up to three of 16 px with 4 px between them, centered under the icon at y 68. Nothing else is there, so they take no room
+  from the title, place, numerals or switches at any width; three are as wide as the icon. See "Badges and their filter" in §9.
 - **Tooltip:** the remaining items (`AchievementProgress.RemainingText`) on the whole card, as today.
 - **Background:** `CardBackground` fill, `CardBackgroundHover` on hover, and the `Complete` tint when
-  complete. It's one `Control` that paints itself and owns at most three child controls (badge label,
-  hide label, eye).
+  complete. It's one `Control` that paints itself and owns at most nine child controls (guidance label,
+  hide label, two route switches, two eyes, three badges).
 
 Must keep (verified 2026-09-12 against the then-current `AchievementListItem.cs`, which became
 `AchievementCard.cs` in Phase 40; unchanged from PLAN's list): track/untrack on click and the 15-cap
@@ -360,6 +362,11 @@ the two places.
   the save (00:00 UTC; Monday 07:30 UTC) counts as not done. Whether one resets is saved with it, since the API's records aren't in yet
   at the start; one Wisp has never seen the record of counts as saved until that record comes in. The All tab builds its cards again when the
   account's own progress differs from what they were built from.
+- **Another account (1.1.0):** every new API key from Blish is asked whose it is (one request). If it's another account's, the progress shown
+  goes, `AccountSwitches` goes up and this account's own is fetched. What it had done before is a baseline: not announced, not untracked, and
+  no reason to drop a hand tick (`ProgressOwner`, `HandTicks`). When the API won't say whose the key is but does give the progress, that
+  progress is shown after the quick retries (10, 30, 60 s), handled as if it were another account's and not saved until the account is known;
+  with no account known before, at once and as usual. The Target List, hides and hand ticks are shared by all accounts.
 - **Session summary and empty-state label:** `BodyFont`, `TextMuted`. The empty state reads "No targets
   yet — open Wisp and target something."
 
@@ -608,3 +615,29 @@ which looked like a third state. Now:
 - **What goes in:** only what a player would get wrong or never find: colors, right-clicks, double-clicks, what "on record" means. Not what
   they expect or can see, and no samples of a state that's off by default (arrows on rows, the Here section in the Target List). A line has to
   be true in every state, so check it against the code; if the truth doesn't fit on one line, say less. Words are direct and technical.
+
+**Badges and their filter (1.1.0, issue #165).** What an achievement gives, where a player decides what to do next:
+
+- **Three badges** (`Badges`): mastery point, title, item to keep. To keep: a weapon, armor, a back item, a mini, or something that unlocks a
+  skin. Not containers, trinkets or food. One tooltip line each: "Mastery point: Heart of Thorns", "Title: Golden", "Item: Mini Llama".
+- **Pictures** (`BadgePicture`, the one place to change them): the game's own, by asset id through Blish, so nothing of the game's is in the
+  repo. A mastery point has its region's sun, a title the crown (605001) and an item the small chest (605005), as in the game's achievement
+  panel. Blish only loads ids in its own index. It has none for the points of Central Tyria, Heart of Thorns and Visions of Eternity, so those
+  are another region's sun in their own color, with a little of the white one over it: a tint alone is darker than the game's.
+  While a picture loads, or when it can't be had, `BadgePainter` draws our star, crown or sword in its place (`tools/make_badge_icons.py`).
+- **Shared mastery points:** 25 achievements share 7 points, like the races' stories. The account gets a point once, so when one of them is
+  done, the others lose the badge and no longer match the filter, as in the game (only its own "done" counts, not steps ticked by hand). One that's done keeps its badge, and without progress all
+  have it. The file has the point's id (`point`) for these only. `AchievementBadges.Changed` is raised only when that changes something.
+- **On the card** under the icon (§3). **In the Inspector** at the right end of the name's first line, in the Inspector's text size; the name wraps
+  before them.
+- **Where it's from:** `ref/achievement_badges.json`, made by `tools/make_badges.py`, so they're there at once and the filter knows all of them.
+  Only an achievement newer than the file is looked up in the API, in the cards' own batches (`AchievementBadges`).
+- **The filter** (`BadgeFilterDropdown`, `BadgeFilterRule`): Everything, Mastery point, Title, Item to keep. Each tab has its own, kept while Wisp
+  runs (`BadgeFilterChoice`, whose `Picked` every pick goes through).
+- **All achievements:** left of the sort order. The list keeps the categories with a match still to do and says how many; without the account's
+  progress every match counts. A category shows its matches, finished ones too. It's worked out and made on a pool thread, and only put up on the
+  main thread; while the same categories stay, only the numbers change. A new list keeps
+  the groups the player had open or closed, and its place (`CategoryListPlace`). Never a list of all matches at once: there are 909 mastery points.
+- **Here:** on a row of its own under the heading. It filters before the cap, so there are as many cards as without it if the map has
+  them, and an empty list says what it was looking for, and "hidden here" counts only matches. It isn't there with "Show hidden" on. The Here part of the Target List and the note on a
+  map change don't follow it.

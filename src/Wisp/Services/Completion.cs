@@ -47,16 +47,30 @@ namespace Wisp.Services
     {
         private readonly HashSet<int> reported = new HashSet<int>();
         private bool started;
+        private int account;
+
+        // 1.1.0: the API can answer before the saved list is read, and a first look at an empty list would miss what was done before.
+        public bool TargetListLoaded { get; set; }
 
         // 0.27.0: one look at the progress. Saved progress (accountsOwn false) reports nothing and is no baseline. The first look at the
         // account's own reports what's tracked and already done, so a stale list cleans itself up; later ones sweep.
         // heard: someone acts on the reports. If not, the next look has to report the same ones again.
+        // 1.1.0: account goes up when the progress is another account's, which makes this a first look again. oldNews: done, and not to be
+        // reported (ProgressOwner.OldNews).
         public (CompletionLook Look, IReadOnlyList<int> Done, IReadOnlyList<int> StartedAgain) Look(
-            bool accountsOwn, IEnumerable<int> alreadyDone, IReadOnlyCollection<int> tracked, Func<int, bool> isFinished, Func<int, bool> resets, bool heard)
+            bool accountsOwn, IEnumerable<int> alreadyDone, IReadOnlyCollection<int> tracked, Func<int, bool> isFinished, Func<int, bool> resets, bool heard, int account = 0, Func<int, bool> oldNews = null)
         {
-            if (!accountsOwn)
+            // A look from before the switch can come in after it.
+            if (!accountsOwn || !this.TargetListLoaded || account < this.account)
             {
                 return (CompletionLook.None, Array.Empty<int>(), Array.Empty<int>());
+            }
+
+            if (account != this.account)
+            {
+                this.account = account;
+                this.started = false;
+                this.reported.Clear();
             }
 
             if (this.started)
@@ -66,7 +80,8 @@ namespace Wisp.Services
             }
 
             this.started = true;
-            var stale = alreadyDone.Where(tracked.Contains).ToList();
+            this.reported.UnionWith(tracked.Where(id => (oldNews?.Invoke(id) ?? false) && isFinished(id)));
+            var stale = alreadyDone.Where(id => tracked.Contains(id) && !this.reported.Contains(id)).ToList();
 
             if (heard)
             {

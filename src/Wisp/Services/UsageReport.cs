@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace Wisp.Services
@@ -12,7 +13,8 @@ namespace Wisp.Services
     // Only numbers, yes or no, and texts from a fixed list: nothing that says who or where someone is, or what they're after.
     public sealed class UsageReport
     {
-        public const int CurrentFormat = 1;
+        // 1.1.0: 2, with what the player clicks and searches. 1.0.x sends 1, and what it still had waiting goes in that one.
+        public const int CurrentFormat = 2;
 
         // The server takes less than this.
         public const int MaxBytes = 2048;
@@ -63,6 +65,55 @@ namespace Wisp.Services
         public int Restore { get; set; }
 
         public int CardEyes { get; set; }
+
+        // Format 2, from here to SettingsSupport. Null in a report of format 1, which doesn't have them: the server takes no other names.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? Searches { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? BadgeFilterAll { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? BadgeFilterHere { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? WispClicks { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? WaypointCopies { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? WikiLinks { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? StepsByHand { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? InspectorOpened { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? HelpOpened { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? SettingsGuide { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? SettingsTargetList { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? SettingsInspector { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? SettingsGeneral { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? SettingsHuntEsc { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? SettingsProfiles { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? SettingsSupport { get; set; }
 
         public int StepsGuided { get; set; }
 

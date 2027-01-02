@@ -15,6 +15,24 @@ namespace Wisp.Services
         HideStory,
         Restore,
         CardEye,
+
+        // 1.1.0, format 2. PlayerActions says when.
+        Search,
+        BadgeFilterAll,
+        BadgeFilterHere,
+        WispClick,
+        WaypointCopy,
+        WikiLink,
+        StepByHand,
+        InspectorOpened,
+        HelpOpened,
+        SettingsGuide,
+        SettingsTargetList,
+        SettingsInspector,
+        SettingsGeneral,
+        SettingsHuntEsc,
+        SettingsProfiles,
+        SettingsSupport,
     }
 
     public enum UsageWisp
@@ -72,6 +90,9 @@ namespace Wisp.Services
     // What's counted so far, as it's saved. No names and no ids.
     public sealed class UsageHour
     {
+        // The list it was counted with (UsageReport.CurrentFormat). 1.0.x doesn't save one, so 0 is format 1.
+        public int Format { get; set; }
+
         // The Wisp it was counted with: the last part of an hour is only sent at the next start, maybe by a newer one.
         public string Wisp { get; set; }
 
@@ -108,6 +129,38 @@ namespace Wisp.Services
         public int Restore { get; set; }
 
         public int CardEyes { get; set; }
+
+        public int Searches { get; set; }
+
+        public int BadgeFilterAll { get; set; }
+
+        public int BadgeFilterHere { get; set; }
+
+        public int WispClicks { get; set; }
+
+        public int WaypointCopies { get; set; }
+
+        public int WikiLinks { get; set; }
+
+        public int StepsByHand { get; set; }
+
+        public int InspectorOpened { get; set; }
+
+        public int HelpOpened { get; set; }
+
+        public int SettingsGuide { get; set; }
+
+        public int SettingsTargetList { get; set; }
+
+        public int SettingsInspector { get; set; }
+
+        public int SettingsGeneral { get; set; }
+
+        public int SettingsHuntEsc { get; set; }
+
+        public int SettingsProfiles { get; set; }
+
+        public int SettingsSupport { get; set; }
 
         public int StepsGuided { get; set; }
 
@@ -147,10 +200,14 @@ namespace Wisp.Services
             int Minutes(double seconds) => Math.Min(minutes, (int)(Within(seconds, 3600) / 60));
             int Uses(int count) => Limit(count, 1000);
 
+            // An hour of an older Wisp goes in the list the player said yes to then.
+            var isCurrent = this.Format == UsageReport.CurrentFormat;
+            int? Clicks(int count) => isCurrent ? Uses(count) : (int?)null;
+
             return new UsageReport
             {
                 Id = id,
-                Format = UsageReport.CurrentFormat,
+                Format = isCurrent ? UsageReport.CurrentFormat : 1,
                 Wisp = UsageReport.VersionOf(this.Wisp),
                 Report = number,
                 Minutes = minutes,
@@ -170,6 +227,22 @@ namespace Wisp.Services
                 HideStory = Uses(this.HideStory),
                 Restore = Uses(this.Restore),
                 CardEyes = Uses(this.CardEyes),
+                Searches = Clicks(this.Searches),
+                BadgeFilterAll = Clicks(this.BadgeFilterAll),
+                BadgeFilterHere = Clicks(this.BadgeFilterHere),
+                WispClicks = Clicks(this.WispClicks),
+                WaypointCopies = Clicks(this.WaypointCopies),
+                WikiLinks = Clicks(this.WikiLinks),
+                StepsByHand = Clicks(this.StepsByHand),
+                InspectorOpened = Clicks(this.InspectorOpened),
+                HelpOpened = Clicks(this.HelpOpened),
+                SettingsGuide = Clicks(this.SettingsGuide),
+                SettingsTargetList = Clicks(this.SettingsTargetList),
+                SettingsInspector = Clicks(this.SettingsInspector),
+                SettingsGeneral = Clicks(this.SettingsGeneral),
+                SettingsHuntEsc = Clicks(this.SettingsHuntEsc),
+                SettingsProfiles = Clicks(this.SettingsProfiles),
+                SettingsSupport = Clicks(this.SettingsSupport),
                 StepsGuided = Uses(this.StepsGuided),
                 StepsUnguided = Uses(this.StepsUnguided),
                 AchievementsGuided = Uses(this.AchievementsGuided),
@@ -237,7 +310,7 @@ namespace Wisp.Services
         public void NextHour()
         {
             this.characters.Clear();
-            this.Hour = new UsageHour { Wisp = this.version };
+            this.Hour = new UsageHour { Format = UsageReport.CurrentFormat, Wisp = this.version };
         }
 
         public void Look(UsageSample now, double seconds, DateTime utc)
@@ -299,6 +372,22 @@ namespace Wisp.Services
                 case UsageAction.HideStory: this.Hour.HideStory++; break;
                 case UsageAction.Restore: this.Hour.Restore++; break;
                 case UsageAction.CardEye: this.Hour.CardEyes++; break;
+                case UsageAction.Search: this.Hour.Searches++; break;
+                case UsageAction.BadgeFilterAll: this.Hour.BadgeFilterAll++; break;
+                case UsageAction.BadgeFilterHere: this.Hour.BadgeFilterHere++; break;
+                case UsageAction.WispClick: this.Hour.WispClicks++; break;
+                case UsageAction.WaypointCopy: this.Hour.WaypointCopies++; break;
+                case UsageAction.WikiLink: this.Hour.WikiLinks++; break;
+                case UsageAction.StepByHand: this.Hour.StepsByHand++; break;
+                case UsageAction.InspectorOpened: this.Hour.InspectorOpened++; break;
+                case UsageAction.HelpOpened: this.Hour.HelpOpened++; break;
+                case UsageAction.SettingsGuide: this.Hour.SettingsGuide++; break;
+                case UsageAction.SettingsTargetList: this.Hour.SettingsTargetList++; break;
+                case UsageAction.SettingsInspector: this.Hour.SettingsInspector++; break;
+                case UsageAction.SettingsGeneral: this.Hour.SettingsGeneral++; break;
+                case UsageAction.SettingsHuntEsc: this.Hour.SettingsHuntEsc++; break;
+                case UsageAction.SettingsProfiles: this.Hour.SettingsProfiles++; break;
+                case UsageAction.SettingsSupport: this.Hour.SettingsSupport++; break;
             }
         }
 

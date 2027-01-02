@@ -68,9 +68,9 @@ namespace Wisp.Services
 
         // onThisMap: how many of them have something left on the map you're on. Only said when folded; open, the rows say it.
         public string Heading(int count, int onThisMap)
-            => !this.Folded ? $"v {CharacterLists.AllCharacters}  {count}"
-                : onThisMap > 0 ? $"> {CharacterLists.AllCharacters}  {count}  ({onThisMap} on this map)"
-                : $"> {CharacterLists.AllCharacters}  {count}";
+            => this.Folded && onThisMap > 0
+                ? $"{CharacterLists.AllCharacters}  {count}  ({onThisMap} on this map)"
+                : $"{CharacterLists.AllCharacters}  {count}";
 
         // The height of what shows, each with the gap under it.
         public int Height(IReadOnlyCollection<int> rows, int rowHeight, int headingHeight, int gap)

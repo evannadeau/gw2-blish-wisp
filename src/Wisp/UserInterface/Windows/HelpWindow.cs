@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Blish_HUD;
 using Blish_HUD.Controls;
@@ -46,6 +47,9 @@ namespace Wisp.UserInterface.Windows
         // Set by the module at load.
         public static ITextureService Textures { get; set; }
 
+        // The same: one of the "?" opened it (UsageStats).
+        public static Action Opened { get; set; }
+
         // The same "?" again closes it; another one shows its own.
         public static void Toggle(HelpTopic topic, Control owner)
         {
@@ -56,6 +60,7 @@ namespace Wisp.UserInterface.Windows
             {
                 current = new HelpWindow(topic, owner);
                 current.Show();
+                Opened?.Invoke();
             }
         }
 
@@ -127,6 +132,7 @@ namespace Wisp.UserInterface.Windows
         private sealed class HelpPage : Control
         {
             private readonly HelpText.Page page;
+            private readonly Dictionary<HelpText.Mark, BadgePainter> badges = new Dictionary<HelpText.Mark, BadgePainter>();
 
             public HelpPage(HelpText.Page page)
             {
@@ -186,6 +192,14 @@ namespace Wisp.UserInterface.Windows
                             spriteBatch.DrawOnCtrl(this, icon, box, mark.Color);
                         }
 
+                        break;
+                    case HelpText.MarkKind.Badge:
+                        if (!this.badges.TryGetValue(mark, out var badge))
+                        {
+                            this.badges[mark] = badge = new BadgePainter(mark.Picture, Textures);
+                        }
+
+                        badge.Draw(spriteBatch, this, box);
                         break;
                     case HelpText.MarkKind.Route:
                         RoutePartButton.Draw(spriteBatch, this, Textures?.GetRefTexture(mark.File), box, mark.On, false);

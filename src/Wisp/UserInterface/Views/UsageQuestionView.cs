@@ -39,11 +39,12 @@ namespace Wisp.UserInterface.Views
             this.buildPanel = buildPanel;
             this.note = new Note { Parent = buildPanel, BackgroundColor = UiStyle.CardBackground, Look = this.Follow };
             var top = UiStyle.CardPadding;
+            var again = this.usage.Now.AsksAgain;
 
             var title = new Label
             {
                 Parent = this.note,
-                Text = UsageText.Question,
+                Text = again ? UsageText.QuestionAgain : UsageText.Question,
                 Font = UiStyle.HeaderFont,
                 Location = new Point(UiStyle.CardPadding, top),
                 Height = ButtonHeight,
@@ -53,7 +54,7 @@ namespace Wisp.UserInterface.Views
             UiStyle.ApplyShadow(title, UiStyle.Accent);
             top += ButtonHeight + 2;
 
-            foreach (var text in UsageText.QuestionLines)
+            foreach (var text in again ? UsageText.QuestionAgainLines : UsageText.QuestionLines)
             {
                 var line = new Label
                 {

@@ -28,9 +28,11 @@ namespace Wisp.Services
 
         private readonly IExternalImageService externalImageService;
         private readonly ContentsManager contentsManager;
+        private readonly PlayerActions playerActions;
 
-        public FormattedLabelHtmlService(ContentsManager contentsManager, IExternalImageService externalImageService)
+        public FormattedLabelHtmlService(ContentsManager contentsManager, IExternalImageService externalImageService, PlayerActions playerActions)
         {
+            this.playerActions = playerActions;
             this.contentsManager = contentsManager;
             this.externalImageService = externalImageService;
         }
@@ -104,6 +106,7 @@ namespace Wisp.Services
                 }
 
                 cursor.SetAttributeValue("data-copy-chatlink", chatLink);
+                cursor.SetAttributeValue("data-copy-type", gameLinkSpan.GetAttributeValue("data-type", string.Empty));
 
                 foreach (var separator in separators)
                 {
@@ -118,6 +121,19 @@ namespace Wisp.Services
                     script.Remove();
                 }
             }
+        }
+
+        private void Copy(string chatLink, string type, string name)
+        {
+            _ = Blish_HUD.ClipboardUtil.WindowsClipboardService.SetTextAsync(chatLink);
+            this.playerActions.CopiedCode(type, name);
+        }
+
+        // As FormattedLabelPartBuilder.SetHyperLink does.
+        private void Open(string url)
+        {
+            _ = System.Diagnostics.Process.Start(url);
+            this.playerActions.OpenedLink(url);
         }
 
         private static bool IsDashOrBlank(string text)
@@ -142,6 +158,8 @@ namespace Wisp.Services
                 if (!childNode.GetClasses().Contains("mw-selflink"))
                 {
                     var copyChatLink = childNode.GetAttributeValue("data-copy-chatlink", null);
+                    var copyType = childNode.GetAttributeValue("data-copy-type", null);
+                    var copyName = childNode.InnerText;
                     var isFirstPart = true;
 
                     foreach (var innerChildNode in childNode.ChildNodes)
@@ -153,7 +171,7 @@ namespace Wisp.Services
                                 // MergeGameLinksIntoPrecedingAnchors folded a trailing wiki chat-link
                                 // placeholder into this anchor -- copy the real in-game code on click
                                 // instead of opening the wiki page for it.
-                                yield return part.SetLink(() => { _ = Blish_HUD.ClipboardUtil.WindowsClipboardService.SetTextAsync(copyChatLink); }).MakeUnderlined();
+                                yield return part.SetLink(() => this.Copy(copyChatLink, copyType, copyName)).MakeUnderlined();
                                 continue;
                             }
 
@@ -168,7 +186,7 @@ namespace Wisp.Services
                                 continue;
                             }
 
-                            var hyperlinkPart = part.SetHyperLink(link).MakeUnderlined();
+                            var hyperlinkPart = part.SetLink(() => this.Open(link)).MakeUnderlined();
 
                             if (isFirstPart)
                             {
@@ -220,7 +238,7 @@ namespace Wisp.Services
                     if (chatLink != null)
                     {
                         var builder = labelBuilder.CreatePart(chatLink);
-                        yield return builder.SetLink(() => { _ = Blish_HUD.ClipboardUtil.WindowsClipboardService.SetTextAsync(chatLink); }).MakeUnderlined();
+                        yield return builder.SetLink(() => this.Copy(chatLink, null, null)).MakeUnderlined();
                     }
                 }
                 else

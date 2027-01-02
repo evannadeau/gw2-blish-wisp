@@ -142,6 +142,7 @@ namespace Wisp.UserInterface.Windows
         private readonly Tab storyTabRef;
         private readonly Tab closestTabRef;
         private readonly UsageStats usage;
+        private readonly PlayerActions playerActions;
         private readonly Action seeWhatsSent;
 
         // 0.31.0: the name of the tab on the screen (MainWindowTabs), or null while the window is closed.
@@ -194,7 +195,10 @@ namespace Wisp.UserInterface.Windows
             Func<(IReadOnlyList<Wisp.Guide.StatusItem> Items, string Note)> liveWispStatus = null,
             Wisp.Guide.GuideOptions guideOptions = null,
             SupportForm supportForm = null,
-            UsageStats usage = null)
+            UsageStats usage = null,
+            AchievementBadges badges = null,
+            BadgeFilterChoice badgeFilter = null,
+            PlayerActions playerActions = null)
             : base(
                 // Asset 155985: the panel the Target List and the Inspector use too. Pathing ships its own
                 // trimmed copy of 156006, with a clean left edge; PaintBeforeChildren trims this one's rough left edge.
@@ -211,6 +215,7 @@ namespace Wisp.UserInterface.Windows
 
             // Before the tabs: the first one is shown right away.
             this.usage = usage;
+            this.playerActions = playerActions;
             this.seeWhatsSent = () => UsageReportWindow.Open(textureService, usage);
 
             this.openTargetList = openTrackedWindow;
@@ -241,26 +246,26 @@ namespace Wisp.UserInterface.Windows
             // Padded copy of the Wisp icon so it sits inside the sidebar like the Here and Settings icons.
             var achievementsTab = new Tab(
                 contentsManager.GetTexture("achievement_tab_icon.png"),
-                this.WithNote(() => new AchievementTrackerView(achievementItemOverviewFactory, achievementService, textureService)),
+                this.WithNote(() => new AchievementTrackerView(achievementItemOverviewFactory, achievementService, textureService, badges, badgeFilter, playerActions)),
                 MainWindowTabs.Tooltip(MainWindowTabs.AllAchievements));
 
             // Asset 157123: the icon Pathing uses for its own Map Settings tab.
             var hereTab = new Tab(
                 AsyncTexture2D.FromAssetId(157123),
-                this.WithNote(() => new HereView(hereService, currentMapService, achievementCardFactory, hereExclusionService, achievementTrackerService, hereCap, objectiveHintService)),
+                this.WithNote(() => new HereView(hereService, currentMapService, achievementCardFactory, hereExclusionService, achievementTrackerService, hereCap, objectiveHintService, badges, badgeFilter)),
                 MainWindowTabs.Tooltip(MainWindowTabs.Here));
 
             // 0.8.9: the old "Anywhere" block of Here, as a tab of its own.
             var closestTab = new Tab(
                 contentsManager.GetTexture("closest_tab_icon.png"),
-                this.WithNote(() => new HereView(hereService, currentMapService, achievementCardFactory, hereExclusionService, achievementTrackerService, hereCap, objectiveHintService, closestToDone: true)),
+                this.WithNote(() => new HereView(hereService, currentMapService, achievementCardFactory, hereExclusionService, achievementTrackerService, hereCap, objectiveHintService, badges, badgeFilter, closestToDone: true)),
                 MainWindowTabs.Tooltip(MainWindowTabs.ClosestToDone));
 
             // 0.2.0: the current character's story progress (read-only groundwork for story-aware
             // suggestions). An open-book glyph.
             var storyTab = new Tab(
                 contentsManager.GetTexture("story_tab_icon.png"),
-                this.WithNote(() => new StoryView(storyService, achievementService, inspectorWindowManager, achievementTrackerService, textureService, bitAlignmentService, objectiveHintService, storySort, characterSwitchService)),
+                this.WithNote(() => new StoryView(storyService, achievementService, inspectorWindowManager, achievementTrackerService, textureService, bitAlignmentService, objectiveHintService, storySort, characterSwitchService, playerActions)),
                 MainWindowTabs.Tooltip(MainWindowTabs.Story));
 
             // 0.12.15: ONE Settings tab. 0.12.16: laid out like Blish's own Settings window, a left menu of the groups
@@ -287,7 +292,8 @@ namespace Wisp.UserInterface.Windows
                         : (Control)null,
                     supportForm,
                     width => usage is null ? null : new UsagePanel(usage, this.seeWhatsSent, width),
-                    guideOptions)),
+                    guideOptions,
+                    playerActions)),
                 MainWindowTabs.Tooltip(MainWindowTabs.Settings));
 
             this.Tabs.Add(storyTab);
@@ -398,6 +404,7 @@ namespace Wisp.UserInterface.Windows
                 () =>
                 {
                     SettingEntriesView.OpenAt(group);
+                    this.playerActions?.OpenedSettings(group);
                     this.DismissNote(this.settingsTab);
                 },
                 () => this.DismissNote(this.SelectedTab));

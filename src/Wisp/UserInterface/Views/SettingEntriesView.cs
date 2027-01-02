@@ -48,6 +48,7 @@ namespace Wisp.UserInterface.Views
         private readonly SupportForm supportForm;
         private readonly Func<int, Control> usagePanel;
         private readonly GuideOptions guideOptions;
+        private readonly PlayerActions playerActions;
         private WindowBase2 window;
         private Panel menuPanel;
         private Menu menu;
@@ -64,8 +65,10 @@ namespace Wisp.UserInterface.Views
         // supportForm (optional, 0.30.2): the state of the problem report form; without it there's no Support page.
         // usagePanel (optional, 0.31.0): makes the usage stats for that page (width).
         // guideOptions (optional, 0.32.0): which wisp's options the Guide wisp page shows; without it, all.
-        public SettingEntriesView(IEnumerable<SettingEntry> entries, Func<string, AsyncTexture2D> groupIcon = null, Func<string, int, Control> rowAfter = null, SupportForm supportForm = null, Func<int, Control> usagePanel = null, GuideOptions guideOptions = null)
+        // playerActions (optional, 1.1.0): hears which page the player opens.
+        public SettingEntriesView(IEnumerable<SettingEntry> entries, Func<string, AsyncTexture2D> groupIcon = null, Func<string, int, Control> rowAfter = null, SupportForm supportForm = null, Func<int, Control> usagePanel = null, GuideOptions guideOptions = null, PlayerActions playerActions = null)
         {
+            this.playerActions = playerActions;
             this.guideOptions = guideOptions;
             this.usagePanel = usagePanel;
             this.supportForm = supportForm;
@@ -126,6 +129,7 @@ namespace Wisp.UserInterface.Views
             }
 
             MenuItem toSelect = null;
+            var built = false;
             var selected = SettingGroups.ResolveSelected(lastGroup, groups);
 
             foreach (var group in groups)
@@ -138,6 +142,12 @@ namespace Wisp.UserInterface.Views
                 var thisGroup = group;
                 item.ItemSelected += (s, e) =>
                 {
+                    // The page the tab opens with isn't the player's pick.
+                    if (built)
+                    {
+                        this.playerActions?.OpenedSettings(thisGroup);
+                    }
+
                     lastGroup = thisGroup;
                     this.ShowGroup(thisGroup);
                 };
@@ -174,6 +184,8 @@ namespace Wisp.UserInterface.Views
             {
                 this.ShowGroup(selected);
             }
+
+            built = true;
         }
 
         // The menu takes a quarter of the tab (SettingGroups.MenuWidth), the page the rest, both the tab's full height under

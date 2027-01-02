@@ -76,6 +76,7 @@ namespace Wisp.UserInterface.Windows
         private readonly IAchievementTrackerService achievementTrackerService;
         private readonly IAchievementService achievementService;
         private readonly IInspectorWindowManager inspectorWindowManager;
+        private readonly PlayerActions playerActions;
         private readonly IHuntService huntService;
         private readonly IRoutePartsService routeParts;
         private readonly IPersistenceService persistenceService;
@@ -94,7 +95,7 @@ namespace Wisp.UserInterface.Windows
         // so the wisp, the guide heading and the waypoint keep counting it.
         private readonly TargetListSections sections = new TargetListSections();
         private readonly Action sectionsChangedHandler;
-        private Panel sectionHeading;
+        private SectionHeading sectionHeading;
         private Label sectionLabel;
         private int forAllOnThisMap;
         private readonly RefreshTimer refreshTimer = new RefreshTimer();
@@ -257,8 +258,10 @@ namespace Wisp.UserInterface.Windows
             SettingEntry<int> hereCap,
             CharacterSwitchService characterSwitchService,
             Logger logger,
-            Action openOverview)
+            Action openOverview,
+            PlayerActions playerActions)
         {
+            this.playerActions = playerActions;
             this.contentsManager = contentsManager;
             this.achievementTrackerService = achievementTrackerService;
             this.achievementService = achievementService;
@@ -1197,7 +1200,11 @@ namespace Wisp.UserInterface.Windows
                 Visible = false,
             };
 
-            guideIcon.Click += (s, e) => this.guideService.Toggle(achievementId);
+            guideIcon.Click += (s, e) =>
+            {
+                this.guideService.Toggle(achievementId);
+                this.playerActions.Did(UsageAction.WispClick);
+            };
             this.guideIcons[achievementId] = guideIcon;
 
             var menu = this.BuildRowMenu(achievementId);
@@ -1380,7 +1387,9 @@ namespace Wisp.UserInterface.Windows
 
             this.sectionHeading.Width = this.TrackRowWidth();
             this.sectionHeading.Height = this.SectionHeadingHeight;
-            this.sectionLabel.Width = Math.Max(this.sectionHeading.Width - 8, 0);
+            this.sectionHeading.Folded = this.sections.Folded;
+            this.sectionLabel.Left = this.sectionHeading.TextLeft;
+            this.sectionLabel.Width = Math.Max(this.sectionHeading.Width - this.sectionLabel.Left - 4, 0);
             this.sectionLabel.Height = this.SectionHeadingHeight;
             this.sectionLabel.Text = this.Trim(this.sections.Heading(count, this.forAllOnThisMap), RowLayout.TrimWidth(this.sectionLabel.Width, 2), this.BodyFont);
             this.sectionHeading.BasicTooltipText = this.sectionLabel.BasicTooltipText = this.sections.Folded
@@ -2159,6 +2168,7 @@ namespace Wisp.UserInterface.Windows
                 this.currentNearestWaypointHandler = (s, e) =>
                 {
                     _ = Blish_HUD.ClipboardUtil.WindowsClipboardService.SetTextAsync(suggestion.Code);
+                    this.playerActions.Did(UsageAction.WaypointCopy);
                     ScreenNotification.ShowNotification(suggestion.Name is null ? "Waypoint copied" : $"Copied {suggestion.Name}");
                 };
 
@@ -2345,7 +2355,7 @@ namespace Wisp.UserInterface.Windows
             };
 
             // A Panel, like the rows: SortChildren casts every child to one. The click reaches it through the label.
-            this.sectionHeading = new Panel()
+            this.sectionHeading = new SectionHeading()
             {
                 Parent = this.flowPanel,
                 Height = this.SectionHeadingHeight,
@@ -2355,7 +2365,7 @@ namespace Wisp.UserInterface.Windows
             this.sectionLabel = new Label()
             {
                 Parent = this.sectionHeading,
-                Location = new Point(4, 0),
+                Location = new Point(this.sectionHeading.TextLeft, 0),
                 Font = this.BodyFont,
             };
 

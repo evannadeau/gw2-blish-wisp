@@ -154,7 +154,7 @@ namespace Wisp.Services
 
             // From the game's API: characters Wisp hasn't seen being played, and the account's own name.
             names.AddRange(this.container.StoryService.AccountCharacters);
-            accounts = new List<string> { this.container.AchievementService.AccountName };
+            accounts = this.container.AchievementService.AccountNames.ToList();
             return info;
         }
 

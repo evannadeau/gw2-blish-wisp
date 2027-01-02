@@ -122,7 +122,15 @@ namespace Wisp.Tests
             }
 
             var report = this.Report;
-            Assert.Equal(new[] { 1, 2, 3, 4, 5, 6 }, new[] { report.PointsShown, report.RoutesByHand, report.HideAll, report.HideStory, report.Restore, report.CardEyes });
+            Assert.Equal(
+                Enumerable.Range(1, actions.Count).Select(n => (int?)n),
+                new[]
+                {
+                    report.PointsShown, report.RoutesByHand, report.HideAll, report.HideStory, report.Restore, report.CardEyes,
+                    report.Searches, report.BadgeFilterAll, report.BadgeFilterHere, report.WispClicks, report.WaypointCopies, report.WikiLinks,
+                    report.StepsByHand, report.InspectorOpened, report.HelpOpened,
+                    report.SettingsGuide, report.SettingsTargetList, report.SettingsInspector, report.SettingsGeneral, report.SettingsHuntEsc, report.SettingsProfiles, report.SettingsSupport,
+                });
         }
 
         [Theory]

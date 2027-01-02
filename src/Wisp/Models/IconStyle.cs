@@ -19,6 +19,9 @@ namespace Wisp.Models
         public const string OpenWispFile = "achievement_icon.png";
         public const string OverlayFile = "overlay_icon.png";
         public const string ClearFile = "eraser_icon.png";
+        public const string BadgeMasteryFile = "badge_mastery.png";
+        public const string BadgeTitleFile = "badge_title.png";
+        public const string BadgeItemFile = "badge_item.png";
 
         public const string HideGlyph = "x";
         public const string UnhideGlyph = "+";
@@ -35,6 +38,7 @@ namespace Wisp.Models
         public const int TitleIconSize = 20;
         public const int ClearIconSize = 24;
         public const int StepSize = 28;
+        public const int BadgeSize = 16;
 
         // The ticked blue at the bottom of a confirmed step.
         public const int StepBarHeight = 4;
@@ -54,6 +58,9 @@ namespace Wisp.Models
         public static readonly Color RouteOn = new Color(90, 215, 235);
         public static readonly Color RouteOnBox = new Color(10, 40, 48);
         public static readonly Color RouteOff = new Color(130, 130, 130);
+
+        // One color for all three badges, so only the shape says which. Not the gray of something that's off.
+        public static readonly Color Badge = new Color(222, 214, 190);
 
         // The Inspector's numbered steps: confirmed by the game, or ticked by the player.
         public static readonly Color StepDone = new Color(60, 110, 65);

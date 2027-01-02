@@ -34,9 +34,9 @@ namespace Wisp.Tests
         [Fact]
         public void TheHeading()
         {
-            Assert.Equal("> All characters  3  (1 on this map)", With(true, 1).Heading(3, 1));
-            Assert.Equal("> All characters  3", With(true, 1).Heading(3, 0));
-            Assert.Equal("v All characters  3", With(false, 1).Heading(3, 1));
+            Assert.Equal("All characters  3  (1 on this map)", With(true, 1).Heading(3, 1));
+            Assert.Equal("All characters  3", With(true, 1).Heading(3, 0));
+            Assert.Equal("All characters  3", With(false, 1).Heading(3, 1));
         }
 
         [Fact]

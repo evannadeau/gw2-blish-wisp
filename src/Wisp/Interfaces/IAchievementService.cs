@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace Wisp.Interfaces
 {
-    public interface IAchievementService : IDisposable
+    public interface IAchievementService : IGameProgressSource, IDisposable
     {
         IReadOnlyList<AchievementTableEntry> Achievements { get; }
 
@@ -50,8 +50,15 @@ namespace Wisp.Interfaces
         // yet, and a healthy key shouldn't flash a warning.
         void MarkSubtokenReceived();
 
-        // The progress changed: an answer from the API, a manual tick, or saved progress at the start.
-        event Action PlayerAchievementsLoaded;
+        // 1.1.0: Blish handed over a new API key, its own one renewed or another account's. Asks whose it is, and for the progress when
+        // that's another account's or there is none yet.
+        Task OnNewKeyAsync();
+
+        // 1.1.0: goes up when the progress turns out to be another account's than before, last session's included.
+        int AccountSwitches { get; }
+
+        // 1.1.0: done, but not by what the player did just now: nothing to report (ProgressOwner.OldNews). For an account's first answer.
+        bool IsOldNews(int achievementId);
 
         event Action ApiAchievementsLoaded;
 
@@ -61,8 +68,8 @@ namespace Wisp.Interfaces
 
         event Action ApiAchievementsLoadFailed;
 
-        // 0.30.0: from the game's API, so a problem report can replace it. Null until it's known.
-        string AccountName { get; }
+        // 0.30.0: from the game's API, so a problem report can replace them: every account of this session. Empty until it's known.
+        IReadOnlyCollection<string> AccountNames { get; }
 
         // The expansion an achievement belongs to when the account doesn't own it, else null. Also null
         // while account access is unknown (no permission, fetch failed): nothing is filtered then.
