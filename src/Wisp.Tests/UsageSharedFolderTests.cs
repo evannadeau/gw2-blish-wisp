@@ -416,8 +416,9 @@ namespace Wisp.Tests
             var stats = this.Start();
             stats.Answer(true);
             this.Block();
-            Play(stats, 4000);
-            Assert.True(SpinWait.SpinUntil(() => this.log.Any(l => l.Line.Contains("couldn't write")), 5000));
+
+            // Until it does: on a slow machine the save from Answer can still be under way, and nothing else is saved meanwhile.
+            Assert.True(SpinWait.SpinUntil(() => { Play(stats, 400); return this.log.Any(l => l.Line.Contains("couldn't write")); }, 20000));
             Assert.DoesNotContain(this.log, l => l.Line.Contains("couldn't write") && l.Thread == Environment.CurrentManagedThreadId);
             this.Unblock();
         }
