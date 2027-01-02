@@ -2,6 +2,11 @@
 
 Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
 
+## Wisp 1.0.0: the first full release (2027-01-01)
+
+- **Fixed:** the Story, Here and Closest to done tabs said there was no API key, or to check it, when Blish took longer than 20 seconds to hand
+  it over. Wisp waits two minutes now, and the Story tab says that it can take a while.
+
 ## Wisp 0.35.0: one marker pack per achievement (2027-01-01)
 
 - **New:** when more than one of your marker packs has an achievement, Wisp turns on the pack that covers the most maps and steps, and

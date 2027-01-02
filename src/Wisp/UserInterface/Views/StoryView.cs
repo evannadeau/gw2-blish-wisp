@@ -938,7 +938,7 @@ namespace Wisp.UserInterface.Views
                 case StoryStatus.DataUnavailable:
                     return "Couldn't fetch story data from the GW2 API. Retrying in 5 minutes.";
                 case StoryStatus.WaitingForApi:
-                    return "Waiting for Blish HUD's API key…";
+                    return "Waiting for Blish HUD's API key. That can take a minute or two. No key yet? Add one in Blish HUD's API settings.";
                 case StoryStatus.NoApiKey:
                     return "No API key reached Wisp. Add one in Blish HUD's API settings. Then, under Manage Modules > Wisp, turn Wisp off, tick Characters, and turn Wisp back on.";
                 case StoryStatus.NoPermission:

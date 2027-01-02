@@ -101,7 +101,7 @@ namespace Wisp
         private volatile bool subtokenReceived;
         // A fully invalid key never gets a subtoken (no "Subtoken updated" at all), so after this long
         // without one Update marks it received anyway and the status can say NoPermission.
-        private static readonly TimeSpan SubtokenWaitTimeout = TimeSpan.FromSeconds(20);
+        private static readonly TimeSpan SubtokenWaitTimeout = TimeSpan.FromMinutes(2);
         private Stopwatch subtokenWaitStopwatch;
         private static readonly TimeSpan HereToastCooldown = TimeSpan.FromMinutes(10);
         private readonly Dictionary<int, DateTime> lastHereToastByMapId = new Dictionary<int, DateTime>();
@@ -1020,7 +1020,7 @@ namespace Wisp
 
                 if (!this.subtokenReceived)
                 {
-                    this.logger.Info("No API subtoken after 20 s; treating the API key as lacking permissions until one arrives.");
+                    this.logger.Info("No API subtoken after 2 minutes; treating the API key as lacking permissions until one arrives.");
                     this.dependencyInjectionContainer?.StoryService?.OnSubtokenWaitExpired();
                 }
 

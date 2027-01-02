@@ -1,7 +1,7 @@
 # Profile page
 
-The text for Wisp's page on SSRD (`PUBLISHING.md`, first-time setup), approved 2026-12-23. On SSRD the pictures are
-uploaded with **Add image**; its preview didn't show the links used here.
+The text for Wisp's page on SSRD (`PUBLISHING.md`, first-time setup), approved 2026-12-23 and updated 2027-01-01. On SSRD the pictures are
+uploaded with **Add image**, which gives the links used here. They aren't kept in this repo.
 
 ## Module Summary
 
@@ -13,7 +13,7 @@ Paste everything below the line into the Profile Page field.
 
 ---
 
-![The wisp leading a rider past Ironhead Lake](https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp/main/docs/images/wisp-ironhead-lake.jpg)
+![The wisp leading a skyscale rider](https://pkgs.blishhud.com/metadata/img/profile/1798845119-bb47bc23ec6deb97.jpg)
 
 ## Why Wisp
 
@@ -28,19 +28,19 @@ So I built Wisp. It gives you hints as you go, for what's nearby and where you a
 - **Closest to done:** the achievements you've nearly finished, wherever they are.
 - **Target List:** keeps your picks on screen, with the direction and distance to the one the wisp is leading you to.
 - **The wisp:** pick a target, and a small blue wisp floats ahead and leads you to it.
-- **Stuck?** Show the route for just that one achievement, then hide it again.
+- **Stuck?** Turn on the points for just that one achievement, or the path too, then hide them again.
 
-![The Story tab, with the achievements in each story instance](https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp/main/docs/images/story.jpg)
+![The Story tab, with the achievements in each story instance](https://pkgs.blishhud.com/metadata/img/profile/1798844239-d3229e5174b985fa.jpg)
 
-![One story instance's achievements, sent to the Target List](https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp/main/docs/images/story-targets.jpg)
+![One story instance's achievements, sent to the Target List](https://pkgs.blishhud.com/metadata/img/profile/1798844251-6bf465b61ce03149.jpg)
 
-![The Here tab, with what you can finish on this map](https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp/main/docs/images/here.jpg)
+![The Here tab, with what you can finish on this map](https://pkgs.blishhud.com/metadata/img/profile/1798844257-9c233c7697f76607.jpg)
 
-![The Closest to done tab, with nearly finished achievements](https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp/main/docs/images/closest-to-done.jpg)
+![The Closest to done tab, with nearly finished achievements](https://pkgs.blishhud.com/metadata/img/profile/1798844264-b17806590c41aed4.jpg)
 
-![The wisp leading the way, with the Target List open](https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp/main/docs/images/wisp-target-list.jpg)
+![The wisp leading the way, with the Target List open](https://pkgs.blishhud.com/metadata/img/profile/1798844272-50bd12d6bdc0c265.jpg)
 
-![The wisp, the Inspector, the Target List and one route marker](https://raw.githubusercontent.com/evannadeau/gw2-blish-wisp/main/docs/images/wisp-inspector.jpg)
+![The wisp, the Inspector, the Target List and one route marker](https://pkgs.blishhud.com/metadata/img/profile/1798844278-0e274d82a380c7f0.jpg)
 
 ## A clean map
 
@@ -53,8 +53,14 @@ Marker packs are great, but with everything on, your map gets cluttered. **Hide 
 - **Pathing and a marker pack or two.** They're optional, but Wisp's routes come from them, and it's pretty boring without them. I'd start with Lady Elyssa's AP Guides, Tekkit's Guides, and the ReActif Pack.
 - **BhudLens** (optional, but highly recommended). It gives you the 3D wisp, which floats in the world ahead of you, and that's the best way to use Wisp. Without it, you get a flat one on your screen. BhudLens is in Blish's module list, and the 3D wisp needs two game addons with it: Nexus and RTAPI. Add gw2-good-render too, and BhudLens can also hide markers behind hills and buildings, so you only see what's really in front of you.
 
+## Usage stats
+
+Wisp asks once if you want to share usage stats. They show me what gets used, so I know what to work on. Nothing is counted or sent unless you say yes. It uses a random ID, never your name or account, and you can stop or delete your stats in Settings, under Support. [What's sent and how long it's kept](https://github.com/evannadeau/gw2-blish-wisp/blob/main/docs/USAGE-STATS.md).
+
 ## Credits and help
 
 Wisp is built on [Quarry](https://github.com/ArranPell/Quarry) by ArranPell, which grew out of [Achievement Tracker](https://github.com/Denrage/AchievementTrackerModule) by Denrage and Atzie. The direction arrow comes from Matsadura's work on Quarry. Thanks also to the marker pack authors and the Guild Wars 2 Wiki.
 
 Questions? Visit [#help](https://discord.gg/qJdUhdG) in the Blish HUD Discord and mention Wisp. Bugs and ideas can go on [GitHub](https://github.com/evannadeau/gw2-blish-wisp/issues/new/choose).
+
+You can also send a problem report from Wisp itself, in Settings, under Support.
