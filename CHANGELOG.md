@@ -8,6 +8,9 @@ Keyed by the `version` in `src/Wisp/manifest.json`. Dates are release dates.
   a back item, a mini or a skin. Point at the icon to see which one.
 - **New:** a filter for these on the All achievements and Here tabs. On All achievements it leaves only the categories where you still have
   one to get, with how many, and it works together with the search.
+- **Changed:** the usage stats, if you share them, also say how often you search, pick a filter, click a wisp icon, copy a waypoint, open a wiki
+  page, tick a step, and open the Inspector, a "?" or a page of the settings. Only how often, never which or what. If you said yes before, Wisp
+  asks you again, and counts and sends nothing until you answer. If you said no, it stays a no.
 - **Fixed:** when the game's API didn't answer for the map you're on, the Here tab stayed empty and waypoints and areas were missing until you
   changed map. Wisp now asks again after 10 seconds, after 30 more, and then every minute for as long as you're there.
 - **Fixed:** after logging in to another account with Blish open, Wisp showed the first account's progress for up to five minutes. It now

@@ -29,7 +29,7 @@ Questions, or no GitHub account? Visit the [#help](https://discord.gg/qJdUhdG) c
 
 ## Usage stats
 
-Wisp asks once if you want to share usage stats. They show me what gets used, so I know what to work on. Nothing is counted or sent unless you say yes. It uses a random ID, never your name or account, and you can stop or delete your stats in Settings, under Support. [What's sent, how long it's kept and how to delete it](docs/USAGE-STATS.md).
+Wisp asks if you want to share usage stats, and asks again if it wants to send more than you said yes to. They show me what gets used, so I know what to work on. Nothing is counted or sent unless you say yes. It uses a random ID, never your name or account, and you can stop or delete your stats in Settings, under Support. [What's sent, how long it's kept and how to delete it](docs/USAGE-STATS.md).
 
 ## Credits
 
