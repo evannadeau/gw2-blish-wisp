@@ -81,30 +81,42 @@ namespace Wisp.Services
             return parts.Count == 0 ? null : $"This session: {string.Join(" · ", parts)}";
         }
 
-        private void OnPlayerAchievementsLoaded()
+        public void TargetListLoaded()
         {
-            // 0.27.0: not for saved progress, which is neither a baseline nor news. A manual tick raises this event too, also before the
-            // account's own progress is in. Asked before the snapshot, or one of saved progress could pass for the account's.
-            var account = this.achievementService.AccountSwitches;
-            var accountsOwn = this.achievementService.ApiStatus == AchievementApiStatus.Ok;
-            var current = this.BuildSnapshot();
-            var tracked = this.achievementTrackerService.ActiveAchievements.ToList();
-            var finished = new HashSet<int>(tracked.Where(this.achievementService.HasFinishedAchievement));
-            var oldNews = new HashSet<int>(finished.Where(this.achievementService.IsOldNews));
-
-            // Half of one account's and half of the other's. This event comes again with the new progress.
-            if (account != this.achievementService.AccountSwitches)
+            lock (this.baselineLock)
             {
-                return;
+                this.completionFired.TargetListLoaded = true;
             }
 
+            this.OnPlayerAchievementsLoaded();
+        }
+
+        private void OnPlayerAchievementsLoaded()
+        {
             Baseline baseline;
             IReadOnlyList<int> fireCompleted;
             IReadOnlyList<int> startedAgain;
+            Dictionary<int, (int Current, bool Done, int BitCount)> current;
             var runDiff = false;
 
+            // Everything is read inside the lock too: two looks at once would otherwise be able to report in the wrong order.
             lock (this.baselineLock)
             {
+                // 0.27.0: not for saved progress, which is neither a baseline nor news. A manual tick raises this event too, also before the
+                // account's own progress is in. Asked before the snapshot, or one of saved progress could pass for the account's.
+                var account = this.achievementService.AccountSwitches;
+                var accountsOwn = this.achievementService.ApiStatus == AchievementApiStatus.Ok;
+                current = this.BuildSnapshot();
+                var tracked = this.achievementTrackerService.ActiveAchievements.ToList();
+                var finished = new HashSet<int>(tracked.Where(this.achievementService.HasFinishedAchievement));
+                var oldNews = new HashSet<int>(finished.Where(this.achievementService.IsOldNews));
+
+                // Half of one account's and half of the other's. This event comes again with the new progress.
+                if (account != this.achievementService.AccountSwitches)
+                {
+                    return;
+                }
+
                 // Independently of the stats diff below: anything still tracked that is now finished should leave the Track window.
                 // This can't ride on EverSeenDoneIds, which is a one-way latch for session stats -- if an achievement is first seen
                 // done at a moment when it isn't tracked (or while completion data is briefly incomplete), that latch is spent and

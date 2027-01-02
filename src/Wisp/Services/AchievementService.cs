@@ -836,10 +836,23 @@ namespace Wisp.Services
             {
                 account = await this.gw2ApiManager.Gw2ApiClient.V2.Account.GetAsync(cancellationToken);
             }
-            catch (Exception ex) when (keyKnown && !(ex is OperationCanceledException))
+            catch (Exception ex) when (!(ex is OperationCanceledException))
             {
+                bool goOn;
+
+                lock (this.progressSync)
+                {
+                    this.owner.AskingFailed(key);
+                    goOn = keyKnown || this.owner.MayDoWithout;
+                }
+
+                if (!goOn)
+                {
+                    throw;
+                }
+
                 // Best effort then: ownership stays as it was.
-                this.logger.Warn(ex, "Couldn't get account access from the API; not filtering achievements by expansion.");
+                this.logger.Warn(ex, "Couldn't get the account from the API; going on with what Wisp knows of it.");
                 return true;
             }
 
@@ -857,11 +870,7 @@ namespace Wisp.Services
 
                 if (whose == WhoseProgress.Another)
                 {
-                    if (this.progressSource != ProgressSource.None)
-                    {
-                        this.progressBefore[previous] = this.PlayerAchievementsById;
-                    }
-
+                    this.KeepForLater(previous);
                     this.PlayerAchievements = null;
                     this.PlayerAchievementsById = new Dictionary<int, AccountAchievement>();
                     this.progressSource = ProgressSource.None;
@@ -890,11 +899,20 @@ namespace Wisp.Services
 
             if (whose == WhoseProgress.Another)
             {
-                this.logger.Info("The API key is another account's than the progress Wisp had. That progress isn't shown any more; asking for this account's.");
+                this.logger.Info("The API key is another account's than the progress Wisp had, or that can't be told. That progress isn't shown any more; asking for this account's.");
                 this.RaisePlayerAchievementsLoaded(cancellationToken);
             }
 
             return true;
+        }
+
+        // Caller holds progressSync. account: null when nobody knows whose the progress is.
+        private void KeepForLater(string account)
+        {
+            if (account != null && this.progressSource != ProgressSource.None)
+            {
+                this.progressBefore[account] = this.PlayerAchievementsById;
+            }
         }
 
         public string MissingExpansionFor(int achievementId)
@@ -1197,7 +1215,7 @@ namespace Wisp.Services
             var response = await this.gw2ApiManager.Gw2ApiClient.V2.Account.Achievements.GetAsync(cancellationToken);
             var byId = DeduplicateAccountAchievements(response);
             IReadOnlyDictionary<int, AccountAchievement> before;
-            bool anotherAccount;
+            bool careful;
             bool replacesSaved;
 
             // All assigned together, and only once deduplication has succeeded, so a failed
@@ -1210,26 +1228,36 @@ namespace Wisp.Services
                     return;
                 }
 
-                if (this.progressSource != ProgressSource.None)
+                var previous = this.owner.Account;
+                var canBeAnothers = !this.owner.KeyKnown && this.owner.TakeUnknown(key);
+
+                if (canBeAnothers)
+                {
+                    this.KeepForLater(previous);
+                    this.AccountAccess = null;
+                    this.startedFrom = null;
+                    before = null;
+                }
+                else if (this.progressSource != ProgressSource.None)
                 {
                     before = this.PlayerAchievementsById;
                 }
                 else
                 {
-                    _ = this.progressBefore.TryGetValue(this.owner.Account, out before);
+                    _ = this.progressBefore.TryGetValue(this.owner.Account ?? string.Empty, out before);
                 }
 
-                if (this.progressSource != ProgressSource.Account)
+                if (canBeAnothers || this.progressSource != ProgressSource.Account)
                 {
                     this.oldNews = this.owner.OldNews(before is null ? (Func<int, bool>)null : id => before.TryGetValue(id, out var had) && had.Done);
                 }
 
-                anotherAccount = this.owner.Switches > 0;
+                careful = this.owner.Careful;
                 replacesSaved = this.progressSource == ProgressSource.Saved;
                 this.PlayerAchievements = byId.Values.ToList();
                 this.PlayerAchievementsById = byId;
                 this.playerAchievementsLoadFailed = false;
-                Volatile.Write(ref this.lastAnswer, new Answer(byId, askedUtc, this.owner.Account, this.owner.SeveralAccounts));
+                Volatile.Write(ref this.lastAnswer, this.owner.MaySave ? new Answer(byId, askedUtc, this.owner.Account, this.owner.SeveralAccounts) : null);
                 this.progressSource = ProgressSource.Account;
             }
 
@@ -1247,12 +1275,13 @@ namespace Wisp.Services
                     this.ManualCompletedAchievements,
                     ticked.Where(byId.ContainsKey).Select(id => (id, byId[id].Done, (IReadOnlyCollection<int>)byId[id].Bits)),
                     before is null ? null : ticked.Where(before.ContainsKey).ToDictionary(id => id, id => (before[id].Done, (IReadOnlyCollection<int>)before[id].Bits)),
-                    anotherAccount);
+                    careful);
             }
 
             if (ticksDropped)
             {
-                // Saved now: a tick that came back after a crash wouldn't be dropped again, as the saved progress has its step by then.
+                // So that it's saved within seconds, like a tick. With several accounts one that came back after a crash wouldn't be dropped
+                // again: the saved progress has its step by then.
                 this.ManualStepsChanged?.Invoke();
             }
 
@@ -1398,7 +1427,7 @@ namespace Wisp.Services
 
                     if (answer is null)
                     {
-                        // Another account's progress is on its way.
+                        // Another account's progress is on its way, or nobody knows whose this is.
                         return;
                     }
 

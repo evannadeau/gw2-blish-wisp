@@ -49,7 +49,7 @@ namespace Wisp.Services
         {
             this.gw2ApiManager = gw2ApiManager;
             this.logger = logger;
-            this.loader = new MapLoader(this.FetchMapAsync, this.FetchFloorDataAsync, Task.Delay, (ex, m) => logger.Warn(ex, m), m => logger.Info(m));
+            this.loader = new MapLoader(this.FetchMapAsync, this.FetchFloorDataAsync, Task.Delay, (ex, m) => { if (ex is null) { logger.Warn(m); } else { logger.Warn(ex, m); } }, m => logger.Info(m));
             this.loader.Changed += this.Loader_Changed;
 
             // GameService.Gw2Mumble is a Blish-wide static, so this handler must be unsubscribed in
@@ -82,15 +82,9 @@ namespace Wisp.Services
             return false;
         }
 
-        // False for a map the API doesn't have.
+        // False when the API says it has no such map.
         private async Task<bool> FetchMapAsync(int mapId)
         {
-            // 0 at character select.
-            if (mapId <= 0)
-            {
-                return false;
-            }
-
             if (this.mapCache.ContainsKey(mapId))
             {
                 return true;
@@ -103,7 +97,6 @@ namespace Wisp.Services
             }
             catch (NotFoundException)
             {
-                this.logger.Warn($"The game's API has no map {mapId}.");
                 return false;
             }
         }
@@ -121,19 +114,11 @@ namespace Wisp.Services
             }
 
             var map = this.mapCache[mapId];
-            var tried = this.floorLadders.ContainsKey(mapId);
             var ladder = this.floorLadders.GetOrAdd(mapId, _ => new FloorLadder(map.DefaultFloor, map.Floors));
-            var found = await ladder.ClimbAsync(floor => this.FetchFloorAsync(map, floor));
-
-            if (!found && !tried)
-            {
-                this.logger.Warn($"Map {mapId} is on none of its floors in the game's API, so its waypoints and areas aren't known; the copy icon will use marker-pack codes instead.");
-            }
-
-            return found;
+            return await ladder.ClimbAsync(floor => this.FetchFloorAsync(map, floor));
         }
 
-        // False when the map isn't on this floor.
+        // False when the API says the map isn't on this floor.
         private async Task<bool> FetchFloorAsync(Map map, int floor)
         {
             ContinentFloorRegionMap floorMap;

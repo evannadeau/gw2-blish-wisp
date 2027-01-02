@@ -362,7 +362,9 @@ the two places.
   account's own progress differs from what they were built from.
 - **Another account (1.1.0):** every new API key from Blish is asked whose it is (one request). If it's another account's, the progress shown
   goes, `AccountSwitches` goes up and this account's own is fetched. What it had done before is a baseline: not announced, not untracked, and
-  no reason to drop a hand tick (`ProgressOwner`, `HandTicks`). The Target List, hides and hand ticks are shared by all accounts.
+  no reason to drop a hand tick (`ProgressOwner`, `HandTicks`). When the API won't say whose the key is but does give the progress, that
+  progress is shown after the quick retries (10, 30, 60 s), handled as if it were another account's and not saved until the account is known;
+  with no account known before, at once and as usual. The Target List, hides and hand ticks are shared by all accounts.
 - **Session summary and empty-state label:** `BodyFont`, `TextMuted`. The empty state reads "No targets
   yet — open Wisp and target something."
 
